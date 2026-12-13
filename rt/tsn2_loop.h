@@ -311,7 +311,7 @@ TSN2_FN TSN2_LP_O2 void tsn2_io_poll(double timeout_ms) {
     int h = (int)(uint32_t)u; uint32_t gen = (uint32_t)(u >> 32);
     if (h >= tsn2_nw || !tsn2_w[h].live || tsn2_w[h].gen != gen) continue;  // removed (or reused) by an earlier callback
     int r = 0;
-    if (ev[i].filter == EVFILT_READ) { r |= TSN2_IO_R; if (ev[i].fflags) r |= TSN2_IO_ERR; }
+    if (ev[i].filter == EVFILT_READ) { r |= TSN2_IO_R; if (ev[i].fflags || ((ev[i].flags & EV_EOF) && ev[i].data == 0)) r |= TSN2_IO_ERR; }
     else if (ev[i].filter == EVFILT_WRITE) { r |= TSN2_IO_W; if ((ev[i].flags & EV_EOF) || ev[i].fflags) r |= TSN2_IO_ERR; }
     if (ev[i].flags & EV_ERROR) r |= TSN2_IO_ERR;
     r &= tsn2_w[h].events | TSN2_IO_ERR;
