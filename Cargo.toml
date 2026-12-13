@@ -17,7 +17,13 @@ tsrs_parser = { git = "https://github.com/typenoon/tsrs.git", rev = "ec71d3e867f
 rustc-hash = "2"
 rayon = "1"
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
+forge = { git = "https://github.com/0xtlt/forge", rev = "4e78b6b28a1dac23d218e088affcd03d0d5764ee", optional = true }
+forge-ir = { git = "https://github.com/0xtlt/forge", rev = "4e78b6b28a1dac23d218e088affcd03d0d5764ee", optional = true }
 wasmparser = { version = "0.264", default-features = false, features = ["std", "validate", "features", "simd", "hash-collections"] }
+
+[features]
+# --backend=forge (spike): LIR straight to object code through Forge (src/emit_forge.rs)
+forge = ["dep:forge", "dep:forge-ir"]
 
 [profile.release]
 debug = false

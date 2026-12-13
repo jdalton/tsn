@@ -345,6 +345,13 @@ impl Machine {
         Some(Machine { states, nslots })
     }
 
+    /// per suspension (resume block, state number, saved values: (value, first slot, its C-frame record)); the frame's
+    /// slots before the parameters (src/emit_forge.rs: the same frame layout)
+    #[cfg_attr(not(feature = "forge"), allow(dead_code))]
+    pub fn layout(&self) -> (&[(u32, u32, Vec<(LVal, usize, Option<u32>)>)], usize) {
+        (&self.states, self.nslots)
+    }
+
     fn state_of(&self, resume: u32) -> &(u32, u32, Vec<(LVal, usize, Option<u32>)>) {
         self.states.iter().find(|s| s.0 == resume).unwrap()
     }
