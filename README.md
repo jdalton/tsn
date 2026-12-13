@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-banner-dark.svg">
-    <img alt="tsn by Type Noon — TypeScript compiled ahead-of-time to native executables" src="docs/assets/hero-banner-light.svg" width="100%">
+    <img alt="tsn — TypeScript compiled ahead-of-time to native executables" src="docs/assets/hero-banner-light.svg" width="100%">
   </picture>
 </p>
 
@@ -176,7 +176,7 @@ Four engineering principles — plus one cultural one — follow from this thesi
 - **Performance guide for JS/npm library authors:** Publish a practical guide showing how to write idiomatic TypeScript libraries that compile to maximum native speed under `tsn` while staying 100% compatible with Node and Bun.
 
 ### Long-Term Horizon
-- **A separate superset language built on `tsn` (without ever forking `tsn` from TypeScript):** `tsn` itself will stay strictly aligned with standard TypeScript so your code never locks you out of the TypeScript ecosystem. Over time, Type Noon may explore a distinct superset language layered on top of `tsn` — much like Hack grew alongside PHP — for capabilities that go beyond JavaScript's heritage, while keeping `tsn` itself faithful to TypeScript.
+- **A separate superset language built on `tsn` (without ever forking `tsn` from TypeScript):** `tsn` itself will stay strictly aligned with standard TypeScript so your code never locks you out of the TypeScript ecosystem. Over time, we may explore a distinct superset language layered on top of `tsn` — much like Hack grew alongside PHP — for capabilities that go beyond JavaScript's heritage, while keeping `tsn` itself faithful to TypeScript.
 
 ### Scope & Phase-1 Non-Goals
 - **Target sweet spot (a modern, richly typed Go):** CLI tools, developer tooling, AI agents, daemons, backend services, and container/edge binaries — anywhere Go's single-binary deployment, millisecond startup, and low memory shine, but you want TypeScript's type system and ergonomics.
