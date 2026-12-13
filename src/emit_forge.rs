@@ -80,7 +80,7 @@ fn rt_sym(name: &str) -> Option<String> {
 /// The program's Forge side: one module per lowered function (merged at the end), the glue's names they use.
 #[derive(Default)]
 pub struct Program {
-    mods: Vec<Module>,
+    fns: Vec<(u64, Lowered)>,
     /// f_<id> compiled by Forge
     pub done: FxHashSet<u64>,
     /// glue statics named through fx_ aliases
@@ -124,9 +124,7 @@ pub fn try_function(f: &LFunc, strs: &Strings) {
             p.stats.fns_forge += 1;
             p.stats.insts_forge += n;
             p.done.insert(f.id.0);
-            p.refs.extend(l.refs);
-            p.words.extend(l.words);
-            p.mods.push(l.module);
+            p.fns.push((f.id.0, l));
         }
         Err(why) => *p.stats.why.entry(why).or_default() += 1,
     }
@@ -182,6 +180,13 @@ struct Lower<'a> {
     cells: Option<StackSlot>,
     /// iteration records I_[n] (OOp::IterHere): a frame slot each
     iters: FxHashMap<u32, StackSlot>,
+    /// an import declared with another signature elsewhere in the program
+    sig_clash: Option<String>,
+}
+
+fn sigs() -> &'static Mutex<FxHashMap<String, Signature>> {
+    static S: OnceLock<Mutex<FxHashMap<String, Signature>>> = OnceLock::new();
+    S.get_or_init(Default::default)
 }
 
 type R<T> = Result<T, String>;
@@ -193,7 +198,7 @@ impl<'a> Lower<'a> {
     fn run(f: &'a LFunc, strs: &'a Strings) -> R<Lowered> {
         precheck(f, strs)?;
         let fr = emit_gc::frame(f);
-        let mut l = Lower { f, strs, fr, m: Module::new(), refs: Default::default(), words: Default::default(), vals: vec![None; f.tys.len()], blocks: vec![], params: vec![], args: None, cells: None, iters: Default::default() };
+        let mut l = Lower { f, strs, fr, m: Module::new(), refs: Default::default(), words: Default::default(), vals: vec![None; f.tys.len()], blocks: vec![], params: vec![], args: None, cells: None, iters: Default::default(), sig_clash: None };
         let sig = l.fn_sig(&f.ptys, f.rty);
         let id = l.m.declare_func(&fname(f.id), sig.clone(), Linkage::Hidden);
         let mut func = Function::new(fname(f.id), sig);
@@ -252,6 +257,9 @@ impl<'a> Lower<'a> {
             b.seal_all_blocks();
             b.finalize();
         }
+        if let Some(n) = l.sig_clash.take() {
+            return no(format!("sig:{n}"));
+        }
         l.m.define_func(id, func);
         forge_ir::verify::verify_module(&l.m).map_err(|e| format!("verify: {e}"))?;
         Ok(Lowered { module: l.m, refs: l.refs, words: l.words })
@@ -286,6 +294,13 @@ impl<'a> Lower<'a> {
         b.symbol_addr(Symbol::Data(d), off)
     }
     fn import_fn(&mut self, name: &str, sig: Signature) -> FuncId {
+        // (one signature per symbol in the whole program: the merge requires it; a disagreement fails this function)
+        let mut reg = sigs().lock().unwrap();
+        match reg.get(name) {
+            Some(s) if *s != sig => self.sig_clash = Some(name.to_string()),
+            Some(_) => {}
+            None => drop(reg.insert(name.to_string(), sig.clone())),
+        }
         self.m.declare_func(name, sig, Linkage::Import)
     }
     fn call(&mut self, b: &mut FunctionBuilder, name: &str, sig: Signature, args: &[Value]) -> Option<Value> {
@@ -527,6 +542,15 @@ impl<'a> Lower<'a> {
                 if super::super::lir_big::takes_buf(name) {
                     return no("bigint buf");
                 }
+                if *name == "tsn2p_init_run" {
+                    // ({ static TsnInitC2 *ir_; tsn2p_init_run_o(&ir_, (const TsnV[]){args}, (n - 2) / 2) }) (rt/tsn2_priv.h)
+                    let d = self.m.declare_data(&format!("fxir_{:016x}_{}", f.id.0, i.dst), Linkage::Local, DataKind::Zeroed);
+                    self.m.decls.define_data(d, 8, vec![0; 8], vec![]);
+                    let cp = b.symbol_addr(Symbol::Data(d), 0);
+                    let a = self.argv(b, args)?;
+                    let n = b.iconst(Type::I32, ((args.len().max(2) - 2) / 2) as i64);
+                    return self.rt(b, "tsn2p_init_run_o", "ppi", 'v', &[cp, a, n]);
+                }
                 self.typed_call(b, name, args, i.dst)?
             }
             LOp::Native(name, args) => {
@@ -767,6 +791,33 @@ impl<'a> Lower<'a> {
         b.jump(join, &[x]);
         b.switch_to_block(join);
         Ok(r)
+    }
+    /// branch to `hit` when `ov` is an object whose class is the glue's `*cls` (else `slow`); the object pointer
+    fn is_class(&mut self, b: &mut FunctionBuilder, ov: Value, cls: &str, hit: Block, slow: Block) -> Value {
+        let p = self.obj(b, ov);
+        let s48 = b_i64(b, 48);
+        let top = b.ushr(ov, s48);
+        let isobj = b.icmp_imm(IntCC::Eq, top, 0xFFFC);
+        let chk = b.create_block();
+        b.brif(isobj, chk, &[], slow, &[]);
+        b.switch_to_block(chk);
+        let h = b.load(Type::I64, MemFlags::trusted(), p, 0);
+        let ca = self.glue_addr(b, cls, 0);
+        let c = b.load(Type::I64, MemFlags::trusted(), ca, 0);
+        let eq = b.icmp(IntCC::Eq, h, c);
+        b.brif(eq, hit, &[], slow, &[]);
+        p
+    }
+    /// a kinded slot written with `x`: unless it is a number, `name(args)` (rt/tsn2_kind.h)
+    fn kinded(&mut self, b: &mut FunctionBuilder, x: Value, name: &str, ps: &str, args: &[Value]) -> R<()> {
+        let isn = b.icmp_imm(IntCC::Ult, x, (0xFFF9u64 << 48) as i64);
+        let (other, join) = (b.create_block(), b.create_block());
+        b.brif(isn, join, &[], other, &[]);
+        b.switch_to_block(other);
+        self.rt(b, name, ps, '_', args)?;
+        b.jump(join, &[]);
+        b.switch_to_block(join);
+        Ok(())
     }
     /// the card barrier after storing `x` at p + off (TSN2_STORE_SLOT: when x is a heap pointer)
     fn barrier(&mut self, b: &mut FunctionBuilder, p: Value, off: i32, x: Value) -> R<()> {
@@ -1329,6 +1380,142 @@ impl<'a> Lower<'a> {
                 b.switch_to_block(join);
                 self.undef(b)
             }
+            OOp::StrLen(o) => {
+                let o = self.v(*o)?;
+                let p = self.obj(b, o);
+                let n = b.load(Type::I32, MemFlags::trusted(), p, 0);
+                b.unary(UnaryOp::Uext, Type::I64, n)
+            }
+            OOp::InstGet { o, slot, proven: true, .. } => {
+                let o = self.v(*o)?;
+                let p = self.obj(b, o);
+                b.load(Type::I64, MemFlags::trusted(), p, OBJ_S + 8 * *slot as i32)
+            }
+            OOp::InstGet { site: n, o, k, d, slot, .. } => {
+                // the instance class of constructor d (hci_<d>): the slot; else the generic [[Get]]
+                let ov = self.v(*o)?;
+                let (hit, slow, join) = (b.create_block(), b.create_block(), b.create_block());
+                let r = b.append_block_param(join, Type::I64);
+                let p = self.is_class(b, ov, &format!("hci_{:016x}", d.0), hit, slow);
+                b.switch_to_block(hit);
+                let x = b.load(Type::I64, MemFlags::trusted(), p, OBJ_S + 8 * *slot as i32);
+                b.jump(join, &[x]);
+                b.switch_to_block(slow);
+                let kp = self.key(b, *k);
+                let ic = self.ic(b, "ic", *n);
+                let g = self.rt(b, "tsn2_get", "vpp", 'v', &[ov, kp, ic])?;
+                b.jump(join, &[g]);
+                b.switch_to_block(join);
+                r
+            }
+            OOp::InstSet { o, slot, v, proven: true, kind, .. } => {
+                let (ov, xv) = (self.v(*o)?, self.v(*v)?);
+                let p = self.obj(b, ov);
+                let off = OBJ_S + 8 * *slot as i32;
+                b.store(MemFlags::trusted(), xv, p, off);
+                if self.fr.needs_wb(*v) {
+                    self.barrier(b, p, off, xv)?;
+                }
+                if *kind != 0 && !self.fr.boxed[*v as usize] {
+                    let sl = b.iconst(Type::I32, *slot as i64);
+                    self.kinded(b, xv, "tsn2_kind_w", "pip", &[p, sl, xv])?;
+                }
+                self.undef(b)
+            }
+            OOp::InstSet { site: n, o, k, d, slot, v, kind, .. } => {
+                let (ov, xv) = (self.v(*o)?, self.v(*v)?);
+                let (hit, slow, join) = (b.create_block(), b.create_block(), b.create_block());
+                let p = self.is_class(b, ov, &format!("hci_{:016x}", d.0), hit, slow);
+                b.switch_to_block(hit);
+                let off = OBJ_S + 8 * *slot as i32;
+                b.store(MemFlags::trusted(), xv, p, off);
+                if self.fr.needs_wb(*v) {
+                    self.barrier(b, p, off, xv)?;
+                }
+                if *kind != 0 && !self.fr.boxed[*v as usize] {
+                    self.kinded(b, xv, "tsn2_kind_break", "p", &[p])?;
+                }
+                b.jump(join, &[]);
+                b.switch_to_block(slow);
+                let kp = self.key(b, *k);
+                let ic = self.ic(b, "ic", *n);
+                let nm = if self.fr.needs_wb(*v) { "tsn2_set_wb" } else if self.fr.boxed[*v as usize] { "tsn2_setn" } else { "tsn2_set" };
+                self.rt(b, nm, "vpvp", '_', &[ov, kp, xv, ic])?;
+                b.jump(join, &[]);
+                b.switch_to_block(join);
+                self.undef(b)
+            }
+            OOp::InstDef { o, kv, k, d, slot, v, named, proven, kind } => {
+                let (ov, xv) = (self.v(*o)?, self.v(*v)?);
+                let (hit, slow, join) = (b.create_block(), b.create_block(), b.create_block());
+                let p = if *proven {
+                    let p = self.obj(b, ov);
+                    b.jump(hit, &[]);
+                    p
+                } else {
+                    self.is_class(b, ov, &format!("hci_{:016x}", d.0), hit, slow)
+                };
+                b.switch_to_block(hit);
+                if *named {
+                    let kp = self.key(b, *k);
+                    let e = self.cstr(b, "");
+                    self.rt(b, "tsn2_fn_setname", "vpp", '_', &[xv, kp, e])?;
+                }
+                let off = OBJ_S + 8 * *slot as i32;
+                b.store(MemFlags::trusted(), xv, p, off);
+                if self.fr.needs_wb(*v) {
+                    self.barrier(b, p, off, xv)?;
+                }
+                if *kind != 0 && !self.fr.boxed[*v as usize] {
+                    if *proven {
+                        let sl = b.iconst(Type::I32, *slot as i64);
+                        self.kinded(b, xv, "tsn2_kind_w", "pip", &[p, sl, xv])?;
+                    } else {
+                        self.kinded(b, xv, "tsn2_kind_break", "p", &[p])?;
+                    }
+                }
+                b.jump(join, &[]);
+                b.switch_to_block(slow);
+                if !*proven {
+                    let kvv = self.v(*kv)?;
+                    self.rt(b, "tsn2_def_field", "vvv", 'v', &[ov, kvv, xv])?;
+                }
+                b.jump(join, &[]);
+                b.switch_to_block(join);
+                self.undef(b)
+            }
+            OOp::CallNativeSM(f, m, o, k, args) => {
+                // the class test passed at the LoadM (TSN2_HOLE): the native; else the method loaded
+                let (mv, ov) = (self.v(*m)?, self.v(*o)?);
+                let (fast, gnr, join) = (b.create_block(), b.create_block(), b.create_block());
+                let r = b.append_block_param(join, Type::I64);
+                let hole = b.icmp_imm(IntCC::Eq, mv, (0xFFF9u64 << 48 | 5) as i64);
+                b.brif(hole, fast, &[], gnr, &[]);
+                b.switch_to_block(fast);
+                let x = if let Some(c) = f.strip_prefix("tsn2_collm_") {
+                    let mut av = vec![ov];
+                    let mut ps = String::from("v");
+                    for a in args {
+                        av.push(self.v(*a)?);
+                        ps.push(letter(self.ty(*a)));
+                    }
+                    self.rt(b, &format!("tsn2p_cmd_{c}"), &ps, 'v', &av)?
+                } else {
+                    let z = b.iconst(Type::I64, 0);
+                    let c = b.iconst(Type::I32, args.len() as i64);
+                    let a = if args.is_empty() { b.iconst(Type::I64, 0) } else { self.argv(b, args)? };
+                    self.rt(b, f, "pvip", 'v', &[z, ov, c, a])?
+                };
+                b.jump(join, &[x]);
+                b.switch_to_block(gnr);
+                let kp = self.key(b, *k);
+                let c = b.iconst(Type::I32, args.len() as i64);
+                let a = if args.is_empty() { b.iconst(Type::I64, 0) } else { self.argv(b, args)? };
+                let y = self.rt(b, "tsn2p_callmf", "vvpip", 'v', &[mv, ov, kp, c, a])?;
+                b.jump(join, &[y]);
+                b.switch_to_block(join);
+                r
+            }
             OOp::IterHere(n, f, v) => {
                 let slot = match self.iters.get(n) {
                     Some(s) => *s,
@@ -1585,6 +1772,23 @@ fn precheck(f: &LFunc, _strs: &Strings) -> R<()> {
 /// The glue unit: the program's C (`link`'s text) without the definitions of the functions Forge compiled, their
 /// prototypes `extern`, plus the aliases and words the Forge code names and the layout checks.
 pub fn glue(c: &str, p: &mut Program) -> String {
+    // the functions the program has (`link` leaves out units nothing references): only those of Forge's go in the object
+    let mut defined: FxHashSet<u64> = FxHashSet::default();
+    for line in c.lines() {
+        if let Some(rest) = line.strip_prefix("TSN2_UFN ")
+            && let Some(at) = rest.find(" f_")
+            && rest.len() >= at + 20
+            && rest.as_bytes()[at + 19] == b'('
+            && let Ok(id) = u64::from_str_radix(&rest[at + 3..at + 19], 16)
+            && rest.split("//").next().unwrap_or(rest).trim_end().ends_with('{')
+        {
+            defined.insert(id);
+        }
+    }
+    p.fns.retain(|(id, _)| defined.contains(id));
+    p.done = p.fns.iter().map(|(id, _)| *id).collect();
+    p.refs = p.fns.iter().flat_map(|(_, l)| l.refs.iter().cloned()).collect();
+    p.words = p.fns.iter().flat_map(|(_, l)| l.words.iter().copied()).collect();
     let mut o = String::with_capacity(c.len() + 4096);
     // `#define pic<site> pics_<id>[j]` (emit_c_site.rs): an element of the function's cache array
     let mut elems: FxHashMap<&str, (&str, usize)> = FxHashMap::default();
@@ -1669,7 +1873,7 @@ pub fn ldscript(p: &Program) -> String {
 
 /// Merge the lowered functions and compile them to one object.
 pub fn object(p: &mut Program) -> Result<Vec<u8>, String> {
-    let mods = std::mem::take(&mut p.mods);
+    let mods: Vec<Module> = std::mem::take(&mut p.fns).into_iter().map(|(_, l)| l.module).collect();
     let m = forge_ir::try_merge_modules(mods)?;
     let opts = forge::CompileOptions { triple: "x86_64-unknown-linux-gnu".into(), opt_level: forge::OptLevel::O2, verify: true, ..Default::default() };
     forge::compile_module(m, &opts).map_err(|e| format!("forge: {}", e.0))

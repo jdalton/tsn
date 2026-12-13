@@ -436,10 +436,10 @@ pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -> 
 #[cfg(feature = "forge")]
 fn forge_out(c: String) -> Result<String, String> {
     let mut p = emit_c::forge::program().lock().unwrap();
+    let glue = emit_c::forge::glue(&c, &mut p);
     let obj = emit_c::forge::object(&mut p)?;
     let path = std::env::var_os("TSN_FORGE_OBJ").ok_or("--backend=forge: TSN_FORGE_OBJ not set")?;
     std::fs::write(&path, obj).map_err(|e| format!("cannot write the forge object: {e}"))?;
-    let glue = emit_c::forge::glue(&c, &mut p);
     let mut ld = std::path::PathBuf::from(&path).into_os_string();
     ld.push(".ld");
     std::fs::write(&ld, emit_c::forge::ldscript(&p)).map_err(|e| format!("cannot write the forge linker script: {e}"))?;
