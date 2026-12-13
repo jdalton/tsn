@@ -57,6 +57,7 @@ declare function __tsn2_close_cb(cb: () => void): void;
 declare function __tsn2_guess_handle(fd: number): number;
 declare function __tsn2_set_blocking(fd: number, on: boolean): number;
 declare function __tsn2_stdio_write(fd: number, view: unknown): number;
+declare function __tsn2_bytes_copy(dst: unknown, dstStart: number, src: unknown, srcStart: number, srcEnd: number): number;
 
 // Node's ErrnoException / ExceptionWithHostPort / DNSException: Errors with errno, code, syscall (address, port, hostname)
 export type ErrnoException = Error & {
@@ -364,25 +365,25 @@ function closeSocketHandle(self: Socket, isException: boolean, isCleanupPending:
 }
 
 export class Socket extends Duplex {
-  connecting: boolean;
-  _hadError: boolean;
+  declare connecting: boolean;
+  declare _hadError: boolean;
   // tsn: the original keeps the handle in this[kHandle] with a `_handle` accessor pair
-  _handle: TCP | null;
-  _parent: Socket | null;
-  _host: string | null;
-  __kLastWriteQueueSize: number;
-  __kTimeout: UnrefTimer | null;
+  declare _handle: TCP | null;
+  declare _parent: Socket | null;
+  declare _host: string | null;
+  declare __kLastWriteQueueSize: number;
+  declare __kTimeout: UnrefTimer | null;
   __kTimeoutMs: number = 0;
-  _closeAfterHandlingError: boolean;
-  __kSetNoDelay: boolean;
-  __kSetKeepAlive: boolean;
-  __kSetKeepAliveInitialDelay: number;
-  _pendingData: unknown;
-  _pendingEncoding: string;
-  server: Server | null;
-  _server: Server | null;
-  __kBytesRead: number;
-  __kBytesWritten: number;
+  declare _closeAfterHandlingError: boolean;
+  declare __kSetNoDelay: boolean;
+  declare __kSetKeepAlive: boolean;
+  declare __kSetKeepAliveInitialDelay: number;
+  declare _pendingData: unknown;
+  declare _pendingEncoding: string;
+  declare server: Server | null;
+  declare _server: Server | null;
+  declare __kBytesRead: number;
+  declare __kBytesWritten: number;
   _sockname: AddressInfo | null = null;
   _peername: AddressInfo | null = null;
   // `timeout` set by setTimeout (undefined until then)
@@ -400,6 +401,8 @@ export class Socket extends Duplex {
   parser: unknown = null;
   _paused: boolean = false;
   __httpSetEncodingForbidden: boolean = false;
+  __httpServerManaged: boolean = false;
+  __httpResCloseAttached: boolean = false;
   __httpOnError: ((e: Error) => void) | null = null;
   __httpOnResClose: Listener | null = null;
 
@@ -448,7 +451,7 @@ export class Socket extends Duplex {
     this.__kSetKeepAliveInitialDelay = ~~((options?.keepAliveInitialDelay ?? 0) / 1000);
 
     // Shut down the socket when we're finished with it.
-    this.on("end", (...a: unknown[]) => onReadableStreamEnd(this));
+    this.on("end", () => onReadableStreamEnd(this));
 
     initSocketHandle(this);
 
@@ -486,8 +489,8 @@ export class Socket extends Duplex {
     // `_parent` may be null; we use a loose `!= null` check in case external
     // code sets it to undefined.
     for (let s: Socket | null = this; s != null; s = s._parent) {
-      if (s.__kTimeout) {
-        s.__refreshTimeout();
+      if (s.__kTimeout !== null && s.__kTimeoutMs > 0) {
+        s.__kTimeout.refresh();
       }
     }
   }
@@ -540,13 +543,17 @@ export class Socket extends Duplex {
 
   // re-arm the idle timer (kTimeout.refresh())
   __refreshTimeout(): void {
-    if (this.__kTimeout) this.__kTimeout.refresh();
+    if (this.__kTimeout !== null && this.__kTimeoutMs > 0) this.__kTimeout.refresh();
   }
 
   __armTimeout(msecs: number): void {
     this.__kTimeoutMs = msecs;
     // reuseOrCreateUnrefTimeout: the idle timer does not keep the process alive
-    this.__kTimeout = new UnrefTimer(() => this._onTimeout(), msecs);
+    if (this.__kTimeout !== null) {
+      this.__kTimeout.rearm(msecs);
+    } else {
+      this.__kTimeout = new UnrefTimer(() => this._onTimeout(), msecs);
+    }
   }
 
   _onTimeout(): void {
@@ -696,7 +703,7 @@ export class Socket extends Duplex {
     // `_parent` may be null; we use a loose `!= null` check in case external
     // code sets it to undefined.
     for (let s: Socket | null = this; s != null; s = s._parent) {
-      if (s.__kTimeout) { s.__kTimeout.close(); s.__kTimeout = null; }
+      if (s.__kTimeout) { s.__kTimeout.close(); s.__kTimeout = null; s.__kTimeoutMs = 0; }
     }
 
     if (this._handle) {
@@ -2110,18 +2117,17 @@ function setStreamTimeout(self: Socket, msecs: number, callback?: () => void): S
     throw codedRangeError("ERR_OUT_OF_RANGE", `The value of "msecs" is out of range. It must be >= 0 && <= 2147483647. Received ${msecs}`);
   }
 
-  if (self.__kTimeout) self.__kTimeout.close();
-  self.__kTimeout = null;
-
   if (msecs === 0) {
+    self.__kTimeoutMs = 0;
+    if (self.__kTimeout !== null) self.__kTimeout.disarm();
     if (callback !== undefined) {
-      self.removeListener("timeout", (...a: unknown[]) => callback());
+      self.removeListener("timeout", callback);
     }
   } else {
     self.__armTimeout(msecs);
 
     if (callback !== undefined) {
-      self.once("timeout", (...a: unknown[]) => callback());
+      self.once("timeout", callback);
     }
   }
   return self;
@@ -2150,10 +2156,13 @@ class QueuedWrite {
   }
 }
 
+let sharedReadBuf: Buffer | null = null;
+let sharedReadInUse = false;
+
 export class TCP {
   fd: number = -1;
-  isPipe: boolean;
-  isServer: boolean;
+  declare isPipe: boolean;
+  declare isServer: boolean;
   // the Socket / Server owning the handle (Node: handle[owner_symbol])
   owner: Socket | Server | null = null;
   reading: boolean = false;
@@ -2161,6 +2170,8 @@ export class TCP {
   bytesWritten: number = 0;
   writeQueueSize: number = 0;
   onconnection: ((handle: TCP, err: number, client: TCP | null) => void) | null = null;
+  __httpConsume: ((buf: Buffer, len: number) => void) | null = null;
+  __httpOnData: Listener | null = null;
   __refed: boolean = true;
   __closed: boolean = false;
   __wq: QueuedWrite[] = [];
@@ -2247,14 +2258,67 @@ export class TCP {
 
   // one read (at most 64 KiB, as libuv's default allocation): data, EOF or an error goes to onStreamRead
   __readOnce(): void {
-    const buf = Buffer.allocUnsafe(65536);
-    const n = __tsn2_fd_read_nb(this.fd, buf, 0, 65536);
+    let rbuf: Buffer;
+    let borrowed = false;
+    if (!sharedReadInUse) {
+      if (sharedReadBuf === null) sharedReadBuf = Buffer.allocUnsafeSlow(65536);
+      rbuf = sharedReadBuf;
+      sharedReadInUse = true;
+      borrowed = true;
+    } else {
+      rbuf = Buffer.allocUnsafeSlow(65536);
+    }
+    const n = __tsn2_fd_read_nb(this.fd, rbuf, 0, 65536);
     if (n > 0) {
-      const chunk = buf.subarray(0, n);
       this.bytesRead += n;
+      const httpConsume = this.__httpConsume;
+      if (httpConsume !== null) {
+        const stream = this.owner as Socket | null;
+        if (stream !== null && !stream.destroyed) {
+          const rs = stream._readableState as ReadableState;
+          if (
+            stream.readableFlowing === true &&
+            !stream._paused &&
+            rs.length === 0 &&
+            !rs.sync &&
+            !rs.ended &&
+            rs.erroredValue === null &&
+            rs.decoderValue === null &&
+            rs.pipes.length === 0 &&
+            stream._events.data === this.__httpOnData &&
+            stream._events.readable === undefined
+          ) {
+            rs.dataEmitted = true;
+            stream._unrefTimer();
+            try {
+              httpConsume(rbuf, n);
+            } finally {
+              if (borrowed) sharedReadInUse = false;
+            }
+            return;
+          }
+        }
+      }
+      let chunk: Buffer;
+      if (n === 65536) {
+        chunk = rbuf;
+        if (borrowed) {
+          sharedReadBuf = null;
+          sharedReadInUse = false;
+          borrowed = false;
+        }
+      } else {
+        chunk = Buffer.allocUnsafe(n);
+        __tsn2_bytes_copy(chunk, 0, rbuf, 0, n);
+        if (borrowed) {
+          sharedReadInUse = false;
+          borrowed = false;
+        }
+      }
       onStreamRead(this, n, chunk);
       return;
     }
+    if (borrowed) sharedReadInUse = false;
     const e = -n;
     if (e === EAGAIN) return;
     if (e === 0) {
@@ -2349,6 +2413,8 @@ export class TCP {
   close(cb?: () => void): void {
     if (this.__closed) return;
     this.__closed = true;
+    this.__httpConsume = null;
+    this.__httpOnData = null;
     if (this.fd >= 0) {
       this.__setWatch(0);
       __tsn2_fd_close(this.fd);

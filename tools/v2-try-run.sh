@@ -17,7 +17,7 @@ if [ "$OS" = Darwin ]; then
   sedi() { sed -i '' "$@"; }
   if command -v timeout >/dev/null 2>&1; then TIMEOUT=timeout
   elif command -v gtimeout >/dev/null 2>&1; then TIMEOUT=gtimeout
-  else TIMEOUT() { shift; "$@"; }; fi
+  else run_no_timeout() { shift; "$@"; }; TIMEOUT=run_no_timeout; fi
 else
   CC=gcc; CC_EXTRA=""; MD5_CMD="md5sum"; TIMEOUT=timeout
   sedi() { sed -i "$@"; }

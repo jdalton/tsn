@@ -19,17 +19,29 @@ import { EventEmitter } from "../events.ts";
 import { codedError, codedTypeError, codedRangeError } from "./errors.ts";
 import { URL } from "../url.ts";
 import { Readable, ReadableState, Stream, Writable, __eos, __getDefaultHighWaterMark } from "./streams.ts";
-import type { StreamCallback } from "./streams.ts";
-import { Server as NetServer, Socket, isIP } from "./net.ts";
+import type { StreamCallback, WritableState } from "./streams.ts";
+import { FdHandle, Server as NetServer, Socket, isIP } from "./net.ts";
 import { Buffer } from "../buffer.ts";
 
 type Listener = (...args: any[]) => void;
 type SecureContext = unknown;
 type PeerCertificate = unknown;
-declare function __tsn2_hp_new(type: number, cb: (kind: number) => void, maxHeaderSize: number, lenient: number): number;
+declare function __tsn2_wall_now_ms(): number;
+declare function __tsn2_bytes_copy(dst: unknown, dstStart: number, src: unknown, srcStart: number, srcEnd: number): number;
+declare function __tsn2_hp_new(
+  type: number,
+  cb: (kind: number, packed?: number, headers?: string[], urlOrStatus?: string, statusCode?: number) => number,
+  maxHeaderSize: number,
+  lenient: number,
+): number;
 declare function __tsn2_hp_close(h: number): void;
 declare function __tsn2_hp_execute(h: number, data: Uint8Array): number[];
+declare function __tsn2_hp_execute_len(h: number, data: Uint8Array, len: number): number;
 declare function __tsn2_hp_finish(h: number): number[];
+declare function __tsn2_hp_finish_num(h: number): number;
+declare function __tsn2_hp_msg_start(h: number): number;
+declare function __tsn2_hp_clear_msg_start(h: number): void;
+declare function __tsn2_hp_headers_done(h: number): boolean;
 declare function __tsn2_hp_error(h: number): string[];
 declare function __tsn2_hp_headers(h: number): string[];
 declare function __tsn2_hp_have_flushed(h: number): boolean;
@@ -43,6 +55,17 @@ declare function __tsn2_hp_body_into(h: number, b: Uint8Array): number;
 declare function __tsn2_hp_current_len(h: number): number;
 declare function __tsn2_hp_current_into(h: number, b: Uint8Array): number;
 declare function __tsn2_hp_method_name(m: number): string;
+declare function __tsn2_hp_send(
+  fd: number,
+  header: string,
+  body: string | Uint8Array,
+  encCode: number,
+  chunked: boolean,
+  hasBody: boolean,
+  trailer: string,
+): number;
+declare function __tsn2_hp_unsent_len(): number;
+declare function __tsn2_hp_take_unsent(b: Uint8Array): number;
 declare function __tsn2_unsupported(what: string): never;
 
 export interface IncomingHttpHeaders {
@@ -140,18 +163,31 @@ export class HTTPParserError extends Error {
 // ---------------------------------------------------------------------------------------------------------------
 
 let utcCache: string | undefined = undefined;
+let utcDateLineCache: string = "";
 let utcCacheUntil = 0;
 
 // Node caches the Date header for the rest of the current second (an unref'd timer clears it); an expiry time does
 // the same without a timer per second
 function utcDate(): string {
-  const now = Date.now();
+  const now = __tsn2_wall_now_ms();
   if (!utcCache || now >= utcCacheUntil) {
     const d = new Date(now);
     utcCache = d.toUTCString();
+    utcDateLineCache = "Date: " + utcCache + "\r\n";
     utcCacheUntil = now - d.getMilliseconds() + 1000;
   }
   return utcCache;
+}
+
+function utcDateLine(): string {
+  const now = __tsn2_wall_now_ms();
+  if (!utcCache || now >= utcCacheUntil) {
+    const d = new Date(now);
+    utcCache = d.toUTCString();
+    utcDateLineCache = "Date: " + utcCache + "\r\n";
+    utcCacheUntil = now - d.getMilliseconds() + 1000;
+  }
+  return utcDateLineCache;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -183,70 +219,75 @@ export class HTTPParser {
   outgoing: OutgoingMessage | null = null;
   maxHeaderPairs: number = MAX_HEADER_PAIRS;
   _consumed: boolean = false;
-  onIncoming: ((req: IncomingMessage, shouldKeepAlive: boolean) => number) | null = null;
+  onIncoming: ((req: IncomingMessage, shouldKeepAlive: boolean, hasHost: boolean, hasExpect: boolean) => number) | null = null;
   joinDuplicateHeaders: boolean | null = null;
-  // the time the current message started (ConnectionsList's last_message_start_), 0 when idle
-  __messageStart: number = 0;
-  __headersCompleted: boolean = false;
 
   initialize(type: number, maxHeaderSize: number, lenient: number): void {
     if (this.__h >= 0) __tsn2_hp_close(this.__h);
     this.__type = type;
-    this.__h = __tsn2_hp_new(type, (kind: number) => this.__callback(kind), maxHeaderSize, lenient);
-    this.__messageStart = Date.now();
-    this.__headersCompleted = false;
+    this.__h = __tsn2_hp_new(
+      type,
+      (kind: number, packed?: number, headers?: string[], urlOrStatus?: string, statusCode?: number) =>
+        this.__callback(kind, packed, headers, urlOrStatus, statusCode),
+      maxHeaderSize,
+      lenient,
+    );
   }
 
   // the binding calling back into JavaScript
-  __callback(kind: number): void {
+  __callback(kind: number, packed?: number, headers?: string[], urlOrStatus?: string, statusCode?: number): number {
     const h = this.__h;
-    if (kind === kOnMessageBegin) {
-      this.__messageStart = Date.now();
-      this.__headersCompleted = false;
-    } else if (kind === kOnHeaders) {
-      parserOnHeaders(this, __tsn2_hp_headers(h), __tsn2_hp_url(h));
-    } else if (kind === kOnHeadersComplete) {
-      this.__headersCompleted = true;
-      const info = __tsn2_hp_info(h);
-      // slow case (headers were flushed): headers and url are undefined, the accumulated ones are used
-      const flushed = __tsn2_hp_have_flushed(h);
-      const headers = flushed ? undefined : __tsn2_hp_headers(h);
+    if (kind === kOnHeadersComplete) {
+      const pk = packed as number;
       const isRequest = this.__type === HTTPParser.REQUEST;
-      const url = !flushed && isRequest ? __tsn2_hp_url(h) : undefined;
-      const r = parserOnHeadersComplete(this, info[0], info[1], headers,
-                                        isRequest ? info[2] : undefined, url,
-                                        isRequest ? undefined : info[3],
-                                        isRequest ? undefined : __tsn2_hp_status_message(h),
-                                        info[4] !== 0, info[5] !== 0);
-      __tsn2_hp_set_result(h, r);
+      return parserOnHeadersComplete(
+        this,
+        pk & 15,
+        (pk >> 4) & 15,
+        headers,
+        isRequest ? ((pk >> 8) & 255) : undefined,
+        isRequest ? urlOrStatus : undefined,
+        isRequest ? undefined : statusCode,
+        isRequest ? undefined : urlOrStatus,
+        (pk & (1 << 16)) !== 0,
+        (pk & (1 << 17)) !== 0,
+        (pk & (1 << 18)) !== 0,
+        (pk & (1 << 19)) !== 0,
+      );
     } else if (kind === kOnBody) {
       const body = Buffer.allocUnsafe(__tsn2_hp_body_len(h));
       __tsn2_hp_body_into(h, body);
       parserOnBody(this, body);
     } else if (kind === kOnMessageComplete) {
-      this.__messageStart = 0;
       parserOnMessageComplete(this);
+    } else if (kind === kOnHeaders) {
+      parserOnHeaders(this, __tsn2_hp_headers(h), __tsn2_hp_url(h));
     }
+    return 0;
   }
 
   __type: number = 1;
 
   // execute(buffer): bytes parsed, or the parse error
   execute(data: Buffer): number | HTTPParserError {
-    const r = __tsn2_hp_execute(this.__h, data);
-    if (r.length === 2) {
+    return this.executeLen(data, data.length);
+  }
+
+  executeLen(data: Buffer, len: number): number | HTTPParserError {
+    const r = __tsn2_hp_execute_len(this.__h, data, len);
+    if (r < 0) {
       const e = __tsn2_hp_error(this.__h);
-      return new HTTPParserError(e[0], e[1], r[1]);
+      return new HTTPParserError(e[0], e[1], -1 - r);
     }
-    return r.length > 0 ? r[0] : 0;
+    return r;
   }
 
   // finish(): undefined, or the parse error
   finish(): HTTPParserError | null {
-    const r = __tsn2_hp_finish(this.__h);
-    if (r.length === 2) {
+    const r = __tsn2_hp_finish_num(this.__h);
+    if (r < 0) {
       const e = __tsn2_hp_error(this.__h);
-      return new HTTPParserError(e[0], e[1], r[1]);
+      return new HTTPParserError(e[0], e[1], 0);
     }
     return null;
   }
@@ -266,7 +307,7 @@ export class HTTPParser {
   }
 
   remove(): void {
-    this.__messageStart = 0;
+    if (this.__h >= 0) __tsn2_hp_clear_msg_start(this.__h);
   }
 
   close(): void {
@@ -299,7 +340,7 @@ const HTTP_VERSION_1_1 = "1.1";
 
 function parserOnHeadersComplete(parser: HTTPParser, versionMajor: number, versionMinor: number, headers: string[] | undefined, method: number | undefined,
                                  url: string | undefined, statusCode: number | undefined, statusMessage: string | undefined, upgrade: boolean,
-                                 shouldKeepAlive: boolean): number {
+                                 shouldKeepAlive: boolean, hasHost: boolean, hasExpect: boolean): number {
   const socket = parser.socket;
 
   if (headers === undefined) {
@@ -329,8 +370,8 @@ function parserOnHeadersComplete(parser: HTTPParser, versionMajor: number, versi
   let n = headers.length;
 
   // If parser.maxHeaderPairs <= 0 assume that there's no limit.
-  if (parser.maxHeaderPairs > 0)
-    n = Math.min(n, parser.maxHeaderPairs);
+  if (parser.maxHeaderPairs > 0 && n > parser.maxHeaderPairs)
+    n = parser.maxHeaderPairs;
 
   incoming._addHeaderLines(headers, n);
 
@@ -343,7 +384,12 @@ function parserOnHeadersComplete(parser: HTTPParser, versionMajor: number, versi
     incoming.statusMessage = statusMessage ?? null;
   }
 
-  return (parser.onIncoming as (req: IncomingMessage, shouldKeepAlive: boolean) => number)(incoming, shouldKeepAlive);
+  return (parser.onIncoming as (req: IncomingMessage, shouldKeepAlive: boolean, hasHost: boolean, hasExpect: boolean) => number)(
+    incoming,
+    shouldKeepAlive,
+    hasHost,
+    hasExpect,
+  );
 }
 
 function parserOnBody(parser: HTTPParser, b: Buffer): void {
@@ -400,6 +446,10 @@ function freeParser(parser: HTTPParser | null, req: IncomingMessage | null, sock
   }
   if (socket) {
     socket.parser = null;
+    if (socket._handle !== null) {
+      socket._handle.__httpConsume = null;
+      socket._handle.__httpOnData = null;
+    }
   }
 }
 
@@ -429,14 +479,9 @@ const validTokenChars = new Uint8Array([
  * See https://tools.ietf.org/html/rfc7230#section-3.2.6
  */
 export function _checkIsHttpToken(val: string): boolean {
-  if (val.length >= 10) {
-    return tokenRegExp.test(val);
-  }
-
-  if (val.length === 0) return false;
-
-  // Use lookup table for short strings, regex for longer ones
-  for (let i = 0; i < val.length; i++) {
+  const len = val.length;
+  if (len === 0) return false;
+  for (let i = 0; i < len; i++) {
     const c = val.charCodeAt(i);
     if (c > 255 || !validTokenChars[c]) {
       return false;
@@ -445,18 +490,25 @@ export function _checkIsHttpToken(val: string): boolean {
   return true;
 }
 
-const strictHeaderCharRegex = /[^\t\x20-\x7e\x80-\xff]/;
-
-const lenientHeaderCharRegex = /[\x00\x0a\x0d]|[^\x00-\xff]/;
-
 /**
  * True if val contains an invalid header value character.
  * By default uses strict validation per RFC 7230.
  * When lenient=true, uses relaxed validation per Fetch spec.
  */
 export function _checkInvalidHeaderChar(val: string, lenient: boolean = false): boolean {
-  const regex = lenient ? lenientHeaderCharRegex : strictHeaderCharRegex;
-  return regex.test(val);
+  const len = val.length;
+  if (lenient) {
+    for (let i = 0; i < len; i++) {
+      const c = val.charCodeAt(i);
+      if (c > 0xff || c === 0x00 || c === 0x0a || c === 0x0d) return true;
+    }
+    return false;
+  }
+  for (let i = 0; i < len; i++) {
+    const c = val.charCodeAt(i);
+    if ((c < 0x20 && c !== 0x09) || c === 0x7f || c > 0xff) return true;
+  }
+  return false;
 }
 
 const chunkExpression = /(?:^|\W)chunked(?:$|\W)/i;
@@ -499,7 +551,7 @@ function calculateLenientFlags(httpValidation: string | undefined, insecureHTTPP
 // ---------------------------------------------------------------------------------------------------------------
 
 function readStart(socket: Socket | null): void {
-  if (socket && !socket._paused && socket.readable)
+  if (socket && !socket._paused && socket.readable && socket.readableFlowing !== true)
     socket.resume();
 }
 
@@ -508,29 +560,31 @@ function readStop(socket: Socket | null): void {
     socket.pause();
 }
 
+const kDefaultHwm = __getDefaultHighWaterMark(false);
+
 /* Abstract base class for ServerRequest and ClientResponse. */
 export class IncomingMessage extends Readable {
-  socket: Socket | null;
-  httpVersionMajor: number | null;
-  httpVersionMinor: number | null;
-  httpVersion: string | null;
-  complete: boolean;
-  __kHeaders: IncomingHttpHeaders | null;
-  __kHeadersCount: number;
-  rawHeaders: string[];
-  __kTrailers: IncomingHttpHeaders | null;
-  __kTrailersCount: number;
-  rawTrailers: string[];
-  joinDuplicateHeaders: boolean;
-  aborted: boolean;
-  upgrade: boolean | null;
-  url: string;
-  method: string | null;
-  statusCode: number | null;
-  statusMessage: string | null;
-  client: Socket | null;
-  _consuming: boolean;
-  _dumped: boolean;
+  declare socket: Socket | null;
+  declare httpVersionMajor: number | null;
+  declare httpVersionMinor: number | null;
+  declare httpVersion: string | null;
+  declare complete: boolean;
+  declare __kHeaders: IncomingHttpHeaders | null;
+  declare __kHeadersCount: number;
+  declare rawHeaders: string[];
+  declare __kTrailers: IncomingHttpHeaders | null;
+  declare __kTrailersCount: number;
+  declare rawTrailers: string[];
+  declare joinDuplicateHeaders: boolean;
+  declare aborted: boolean;
+  declare upgrade: boolean | null;
+  declare url: string;
+  declare method: string | null;
+  declare statusCode: number | null;
+  declare statusMessage: string | null;
+  declare client: Socket | null;
+  declare _consuming: boolean;
+  declare _dumped: boolean;
   // _http_common's kSkipPendingData
   __kSkipPendingData: boolean = false;
   // the client's request (set by parserOnIncomingClient)
@@ -540,7 +594,8 @@ export class IncomingMessage extends Readable {
 
   constructor(socket: Socket | null) {
     // tsn: the original's `streamOptions = { highWaterMark: socket.readableHighWaterMark }` passed to Readable.call
-    super(socket ? { highWaterMark: socket.readableHighWaterMark } : undefined);
+    const hwm = socket !== null ? socket.readableHighWaterMark : kDefaultHwm;
+    super(hwm === kDefaultHwm ? undefined : { highWaterMark: hwm });
 
     (this._readableState as ReadableState).readingMore = true;
 
@@ -978,7 +1033,20 @@ class HeaderState {
   constructor(firstLine: string) {
     this.header = firstLine;
   }
+  reset(firstLine: string): void {
+    this.connection = false;
+    this.contLen = false;
+    this.te = false;
+    this.date = false;
+    this.expect = false;
+    this.trailer = false;
+    this.header = firstLine;
+  }
 }
+
+const sharedHeaderState = new HeaderState("");
+let sharedHeaderStateInUse = false;
+const nopPendingData = (_delta: number): void => {};
 
 const RE_CONN_CLOSE = /(?:^|\W)close(?:$|\W)/i;
 
@@ -999,58 +1067,59 @@ function chunkByteLength(chunk: string | Uint8Array, encoding: string | null): n
 export class OutgoingMessage extends Stream {
   // Queue that holds all currently pending data, until the response will be
   // assigned to the socket (until it will its turn in the HTTP pipeline).
-  outputData: OutputData[];
+  declare outputData: OutputData[];
 
   // `outputSize` is an approximate measure of how much data is queued on this
   // response. `_onPendingData` will be invoked to update similar global
   // per-connection counter. That counter will be used to pause/unpause the
   // TCP socket and HTTP Parser and thus handle the backpressure.
-  outputSize: number;
+  declare outputSize: number;
 
-  writable: boolean;
-  __destroyed: boolean;
+  declare writable: boolean;
+  declare __destroyed: boolean;
 
-  _last: boolean;
-  chunkedEncoding: boolean;
-  shouldKeepAlive: boolean;
-  maxRequestsOnConnectionReached: boolean;
-  _defaultKeepAlive: boolean;
-  useChunkedEncodingByDefault: boolean;
-  sendDate: boolean;
-  _removedConnection: boolean;
-  _removedContLen: boolean;
-  _removedTE: boolean;
+  declare _last: boolean;
+  declare chunkedEncoding: boolean;
+  declare shouldKeepAlive: boolean;
+  declare maxRequestsOnConnectionReached: boolean;
+  declare _defaultKeepAlive: boolean;
+  declare useChunkedEncodingByDefault: boolean;
+  declare sendDate: boolean;
+  declare _removedConnection: boolean;
+  declare _removedContLen: boolean;
+  declare _removedTE: boolean;
 
-  strictContentLength: boolean;
-  __kBytesWritten: number;
-  _contentLength: number | null;
-  _hasBody: boolean;
-  _trailer: string;
-  __kNeedDrain: boolean;
+  declare strictContentLength: boolean;
+  declare __kBytesWritten: number;
+  declare _contentLength: number | null;
+  declare _hasBody: boolean;
+  declare _trailer: string;
+  declare __kNeedDrain: boolean;
 
-  finished: boolean;
-  _headerSent: boolean;
-  __kCorked: number;
-  __kChunkedBuffer: ChunkedEntry[];
-  __kChunkedLength: number;
-  _closed: boolean;
+  declare finished: boolean;
+  declare _headerSent: boolean;
+  declare __kCorked: number;
+  declare __kChunkedBuffer: ChunkedEntry[] | null;
+  declare __kChunkedLength: number;
+  declare _closed: boolean;
 
-  __kSocket: Socket | null;
-  _header: string | null;
-  __kOutHeaders: Map<string, OutHeader> | null;
+  declare __kSocket: Socket | null;
+  declare _header: string | null;
+  declare __kOutHeaders: Map<string, OutHeader> | null;
 
-  _keepAliveTimeout: number;
+  declare _keepAliveTimeout: number;
   _maxRequestsPerSocket: number = 0;
 
-  _onPendingData: (delta: number) => void;
+  declare _onPendingData: (delta: number) => void;
 
-  __kErrored: Error | null;
-  __kWritableFinished: boolean;
-  __kEndCallbacks: StreamCallback[] | null;
-  __kFlushError: Error | null;
-  __kHighWaterMark: number;
-  __kRejectNonStandardBodyWrites: boolean;
+  declare __kErrored: Error | null;
+  declare __kWritableFinished: boolean;
+  declare __kEndCallbacks: StreamCallback[] | null;
+  declare __kFlushError: Error | null;
+  declare __kHighWaterMark: number;
+  declare __kRejectNonStandardBodyWrites: boolean;
   __kUniqueHeaders: Set<string> | null = null;
+  __srvConnState: ConnState | null = null;
   // ServerResponse's statusCode (read by _storeHeader)
   statusCode: number = 200;
 
@@ -1084,7 +1153,7 @@ export class OutgoingMessage extends Stream {
     this.finished = false;
     this._headerSent = false;
     this.__kCorked = 0;
-    this.__kChunkedBuffer = [];
+    this.__kChunkedBuffer = null;
     this.__kChunkedLength = 0;
     this._closed = false;
 
@@ -1094,14 +1163,53 @@ export class OutgoingMessage extends Stream {
 
     this._keepAliveTimeout = 0;
 
-    this._onPendingData = (delta: number) => {};
+    this._onPendingData = nopPendingData;
 
     this.__kErrored = null;
     this.__kWritableFinished = false;
     this.__kEndCallbacks = null;
     this.__kFlushError = null;
-    this.__kHighWaterMark = options?.highWaterMark ?? __getDefaultHighWaterMark(false);
-    this.__kRejectNonStandardBodyWrites = options?.rejectNonStandardBodyWrites ?? false;
+    this.__kHighWaterMark = options !== undefined && options.highWaterMark !== undefined ? options.highWaterMark : kDefaultHwm;
+    this.__kRejectNonStandardBodyWrites = options !== undefined && options.rejectNonStandardBodyWrites !== undefined ? options.rejectNonStandardBodyWrites : false;
+  }
+
+  __materializeSrvFinish(): void {
+    const st = this.__srvConnState;
+    if (st !== null) {
+      this.__srvConnState = null;
+      const self = this as unknown as ServerResponse;
+      super.on("finish", () => resOnFinish(self.req, self, st.socket, st, st.server));
+    }
+  }
+
+  prependListener(type: string | symbol, listener: Listener): this {
+    if (type === "finish") this.__materializeSrvFinish();
+    return super.prependListener(type, listener);
+  }
+
+  prependOnceListener(type: string | symbol, listener: Listener): this {
+    if (type === "finish") this.__materializeSrvFinish();
+    return super.prependOnceListener(type, listener);
+  }
+
+  listeners(type: string | symbol): Listener[] {
+    if (type === "finish") this.__materializeSrvFinish();
+    return super.listeners(type);
+  }
+
+  rawListeners(type: string | symbol): Listener[] {
+    if (type === "finish") this.__materializeSrvFinish();
+    return super.rawListeners(type);
+  }
+
+  listenerCount(type: string | symbol, listener?: Listener): number {
+    if (type === "finish") this.__materializeSrvFinish();
+    return super.listenerCount(type, listener);
+  }
+
+  removeAllListeners(...args: (string | symbol | undefined)[]): this {
+    if (args.length === 0 || args[0] === "finish") this.__materializeSrvFinish();
+    return super.removeAllListeners(...args);
   }
 
   // tsn: `destroyed` is a plain field in the original; Stream declares it as an accessor
@@ -1181,12 +1289,12 @@ export class OutgoingMessage extends Stream {
       this.__kSocket.uncork();
     }
 
-    if (this.__kCorked || this.__kChunkedBuffer.length === 0) {
+    const buf = this.__kChunkedBuffer;
+    if (this.__kCorked || buf === null || buf.length === 0) {
       return;
     }
 
     const len = this.__kChunkedLength;
-    const buf = this.__kChunkedBuffer;
 
     let callbacks: StreamCallback[] | undefined;
     this._send(len.toString(16), "latin1", null);
@@ -1205,7 +1313,7 @@ export class OutgoingMessage extends Stream {
       }
     } : null);
 
-    this.__kChunkedBuffer.length = 0;
+    buf.length = 0;
     this.__kChunkedLength = 0;
 
     if (this.__kNeedDrain && this.writableLength === 0) {
@@ -1302,118 +1410,115 @@ export class OutgoingMessage extends Stream {
   _storeHeader(firstLine: string, outHeaders: Map<string, OutHeader> | null, flat: string[] | null, obj: OutgoingHttpHeaders | null): void {
     // firstLine in the case of request is: 'GET /index.html HTTP/1.1\r\n'
     // in the case of response it is: 'HTTP/1.1 200 OK\r\n'
-    const state = new HeaderState(firstLine);
-    const lenient = this._isLenientHeaderValidation();
+    let state: HeaderState;
+    let borrowed = false;
+    if (!sharedHeaderStateInUse) {
+      sharedHeaderState.reset(firstLine);
+      state = sharedHeaderState;
+      sharedHeaderStateInUse = true;
+      borrowed = true;
+    } else {
+      state = new HeaderState(firstLine);
+    }
+    try {
+      const lenient = this._isLenientHeaderValidation();
 
-    if (outHeaders !== null) {
-      for (const entry of outHeaders.values()) {
-        processHeader(this, state, entry.name, entry.value, false, lenient);
-      }
-    } else if (flat !== null) {
-      if (flat.length % 2 !== 0) {
-        throw codedTypeError("ERR_INVALID_ARG_VALUE", `The argument 'headers' is invalid. Received [ ${flat.map((s) => "'" + s + "'").join(", ")} ]`);
-      }
-
-      for (let n = 0; n < flat.length; n += 2) {
-        processHeader(this, state, flat[n + 0], flat[n + 1], true, lenient);
-      }
-    } else if (obj !== null) {
-      for (const key of Object.keys(obj)) {
-        const v = obj[key];
-        if (v === undefined) {
-          processHeader(this, state, key, undefined, true, lenient);
-        } else {
-          processHeader(this, state, key, v, true, lenient);
+      if (outHeaders !== null) {
+        for (const entry of outHeaders.values()) {
+          processHeader(this, state, entry.name, entry.value, false, lenient);
         }
-      }
-    }
+      } else if (flat !== null) {
+        if (flat.length % 2 !== 0) {
+          throw codedTypeError("ERR_INVALID_ARG_VALUE", `The argument 'headers' is invalid. Received [ ${flat.map((s) => "'" + s + "'").join(", ")} ]`);
+        }
 
-    let header = state.header;
-
-    // Date header
-    if (this.sendDate && !state.date) {
-      header += "Date: " + utcDate() + "\r\n";
-    }
-
-    // Force the connection to close when the response is a 204 No Content or
-    // a 304 Not Modified and the user has set a "Transfer-Encoding: chunked"
-    // header.
-    //
-    // RFC 2616 mandates that 204 and 304 responses MUST NOT have a body but
-    // node.js used to send out a zero chunk anyway to accommodate clients
-    // that don't have special handling for those responses.
-    //
-    // It was pointed out that this might confuse reverse proxies to the point
-    // of creating security liabilities, so suppress the zero chunk and force
-    // the connection to close.
-    if (this.chunkedEncoding && (this.statusCode === 204 ||
-                                 this.statusCode === 304)) {
-      this.chunkedEncoding = false;
-      this.shouldKeepAlive = false;
-    }
-
-    // keep-alive logic
-    if (this._removedConnection) {
-      // shouldKeepAlive is generally true for HTTP/1.1. In that common case,
-      // even if the connection header isn't sent, we still persist by default.
-      this._last = !this.shouldKeepAlive;
-    } else if (!state.connection) {
-      // tsn: `this.agent` is ClientRequest's (__hasAgent)
-      const shouldSendKeepAlive = this.shouldKeepAlive &&
-          (state.contLen || this.useChunkedEncodingByDefault || this.__hasAgent());
-      if (shouldSendKeepAlive && this.maxRequestsOnConnectionReached) {
-        header += "Connection: close\r\n";
-      } else if (shouldSendKeepAlive) {
-        header += "Connection: keep-alive\r\n";
-        if (this._keepAliveTimeout && this._defaultKeepAlive) {
-          const timeoutSeconds = Math.floor(this._keepAliveTimeout / 1000);
-          let max = "";
-          if (~~this._maxRequestsPerSocket > 0) {
-            max = `, max=${this._maxRequestsPerSocket}`;
+        for (let n = 0; n < flat.length; n += 2) {
+          processHeader(this, state, flat[n + 0], flat[n + 1], true, lenient);
+        }
+      } else if (obj !== null) {
+        const keys = Object.keys(obj);
+        for (let i = 0; i < keys.length; i++) {
+          const key = keys[i];
+          const v = obj[key];
+          if (v === undefined) {
+            processHeader(this, state, key, undefined, true, lenient);
+          } else {
+            processHeader(this, state, key, v, true, lenient);
           }
-          header += `Keep-Alive: timeout=${timeoutSeconds}${max}\r\n`;
         }
-      } else {
-        this._last = true;
-        header += "Connection: close\r\n";
       }
-    }
 
-    if (!state.contLen && !state.te) {
-      if (!this._hasBody) {
-        // Make sure we don't end the 0\r\n\r\n at the end of the message.
+      let header = state.header;
+
+      // Date header
+      if (this.sendDate && !state.date) {
+        header += utcDateLine();
+      }
+
+      if (this.chunkedEncoding && (this.statusCode === 204 ||
+                                   this.statusCode === 304)) {
         this.chunkedEncoding = false;
-      } else if (!this.useChunkedEncodingByDefault) {
-        this._last = true;
-      } else if (!state.trailer &&
-                 !this._removedContLen &&
-                 typeof this._contentLength === "number") {
-        header += "Content-Length: " + this._contentLength + "\r\n";
-      } else if (!this._removedTE) {
-        header += "Transfer-Encoding: chunked\r\n";
-        this.chunkedEncoding = true;
-      } else {
-        // We should only be able to get here if both Content-Length and
-        // Transfer-Encoding are removed by the user.
-        // See: test/parallel/test-http-remove-header-stays-removed.js
-        this._last = true;
+        this.shouldKeepAlive = false;
       }
+
+      // keep-alive logic
+      if (this._removedConnection) {
+        this._last = !this.shouldKeepAlive;
+      } else if (!state.connection) {
+        // tsn: `this.agent` is ClientRequest's (__hasAgent)
+        const shouldSendKeepAlive = this.shouldKeepAlive &&
+            (state.contLen || this.useChunkedEncodingByDefault || this.__hasAgent());
+        if (shouldSendKeepAlive && this.maxRequestsOnConnectionReached) {
+          header += "Connection: close\r\n";
+        } else if (shouldSendKeepAlive) {
+          header += "Connection: keep-alive\r\n";
+          if (this._keepAliveTimeout && this._defaultKeepAlive) {
+            const timeoutSeconds = Math.floor(this._keepAliveTimeout / 1000);
+            let max = "";
+            if (~~this._maxRequestsPerSocket > 0) {
+              max = `, max=${this._maxRequestsPerSocket}`;
+            }
+            header += `Keep-Alive: timeout=${timeoutSeconds}${max}\r\n`;
+          }
+        } else {
+          this._last = true;
+          header += "Connection: close\r\n";
+        }
+      }
+
+      if (!state.contLen && !state.te) {
+        if (!this._hasBody) {
+          this.chunkedEncoding = false;
+        } else if (!this.useChunkedEncodingByDefault) {
+          this._last = true;
+        } else if (!state.trailer &&
+                   !this._removedContLen &&
+                   typeof this._contentLength === "number") {
+          header += "Content-Length: " + this._contentLength + "\r\n";
+        } else if (!this._removedTE) {
+          header += "Transfer-Encoding: chunked\r\n";
+          this.chunkedEncoding = true;
+        } else {
+          this._last = true;
+        }
+      }
+
+      if (this.chunkedEncoding !== true && state.trailer) {
+        throw ERR_HTTP_TRAILER_INVALID();
+      }
+
+      this._header = header + "\r\n";
+      this._headerSent = false;
+
+      const sendExpect = state.expect;
+      if (borrowed) {
+        sharedHeaderStateInUse = false;
+        borrowed = false;
+      }
+      if (sendExpect) this._send("", null, null);
+    } finally {
+      if (borrowed) sharedHeaderStateInUse = false;
     }
-
-    // Test non-chunked message does not have trailer header set,
-    // message will be terminated by the first empty line after the
-    // header fields, regardless of the header fields present in the
-    // message, and thus cannot contain a message body or 'trailers'.
-    if (this.chunkedEncoding !== true && state.trailer) {
-      throw ERR_HTTP_TRAILER_INVALID();
-    }
-
-    this._header = header + "\r\n";
-    this._headerSent = false;
-
-    // Wait until the first body chunk, or close(), is sent to flush,
-    // UNLESS we're sending Expect: 100-continue.
-    if (state.expect) this._send("", null, null);
   }
 
   setHeader(name: string, value: number | string): OutgoingMessage {
@@ -1625,7 +1730,7 @@ export class OutgoingMessage extends Stream {
   // This function is called once all user data are flushed to the socket.
   // Note that it has a chance that the socket is not drained.
   _finish(): void {
-    this.emit("prefinish");
+    if (this._eventsCount > 0) this.emit("prefinish");
   }
 
   // This logic is probably a bit confusing. Let me explain a bit:
@@ -1755,15 +1860,45 @@ function processHeader(self: OutgoingMessage, state: HeaderState, key: string, v
 }
 
 function storeHeader(self: OutgoingMessage, state: HeaderState, key: string, value: number | string | undefined, validate: boolean, lenient: boolean): void {
+  const sVal = typeof value === "string" ? value : value === undefined ? undefined : String(value);
   if (validate)
-    validateHeaderValue(key, value, lenient);
-  state.header += key + ": " + value + "\r\n";
-  matchHeader(self, state, key, String(value));
+    validateHeaderValue(key, sVal, lenient);
+  state.header += key + ": " + (sVal as string) + "\r\n";
+  matchHeader(self, state, key, sVal as string);
 }
 
 function matchHeader(self: OutgoingMessage, state: HeaderState, field: string, value: string): void {
-  if (field.length < 4 || field.length > 17)
+  const flen = field.length;
+  if (flen < 4 || flen > 17)
     return;
+  if (flen === 12 && (field === "content-type" || field === "Content-Type")) return;
+  if (flen === 13 && (field === "cache-control" || field === "Cache-Control")) return;
+  if (flen === 14 && (field === "content-length" || field === "Content-Length")) {
+    state.contLen = true;
+    self._contentLength = +value;
+    self._removedContLen = false;
+    return;
+  }
+  if (flen === 10 && (field === "connection" || field === "Connection")) {
+    state.connection = true;
+    self._removedConnection = false;
+    if (value === "close" || (value !== "keep-alive" && RE_CONN_CLOSE.test(value)))
+      self._last = true;
+    else
+      self.shouldKeepAlive = true;
+    return;
+  }
+  if (flen === 17 && (field === "transfer-encoding" || field === "Transfer-Encoding")) {
+    state.te = true;
+    self._removedTE = false;
+    if (value === "chunked" || chunkExpression.test(value))
+      self.chunkedEncoding = true;
+    return;
+  }
+  if (flen === 4 && (field === "date" || field === "Date")) {
+    state.date = true;
+    return;
+  }
   field = field.toLowerCase();
   switch (field) {
     case "connection":
@@ -1913,7 +2048,7 @@ function write_(msg: OutgoingMessage, chunk: string | Uint8Array | null, encodin
   if (msg.chunkedEncoding && chunk.length !== 0) {
     len ??= chunkByteLength(chunk, encoding);
     if (msg.__kCorked && msg._headerSent) {
-      msg.__kChunkedBuffer.push(new ChunkedEntry(chunk, encoding, callback));
+      (msg.__kChunkedBuffer ??= []).push(new ChunkedEntry(chunk, encoding, callback));
       msg.__kChunkedLength += len;
       ret = msg.__kChunkedLength < msg.__kHighWaterMark;
     } else {
@@ -1985,11 +2120,122 @@ function onFinish(outmsg: OutgoingMessage, err?: Error | null): void {
 
   outmsg.__kWritableFinished = true;
   flushEndCallbacks(outmsg, null);
-  outmsg.emit("finish");
+  const srvState = outmsg.__srvConnState;
+  if (srvState !== null) {
+    outmsg.__srvConnState = null;
+    resOnFinish((outmsg as ServerResponse).req, outmsg as ServerResponse, srvState.socket, srvState, srvState.server);
+  }
+  if (outmsg._eventsCount > 0) {
+    outmsg.emit("finish");
+  }
+}
+
+function fastSendEncCode(encoding: string | null): number {
+  if (encoding === null || encoding === "utf8" || encoding === "utf-8") return 0;
+  if (encoding === "latin1" || encoding === "binary" || encoding === "ascii") return 1;
+  if (encoding === "base64") return 2;
+  if (encoding === "hex") return 3;
+  if (encoding === "utf16le" || encoding === "utf-16le" || encoding === "ucs2" || encoding === "ucs-2") return 4;
+  if (encoding === "base64url") return 5;
+  const lc = encoding.toLowerCase();
+  if (lc === "utf8" || lc === "utf-8") return 0;
+  if (lc === "latin1" || lc === "binary" || lc === "ascii") return 1;
+  if (lc === "base64") return 2;
+  if (lc === "hex") return 3;
+  if (lc === "utf16le" || lc === "utf-16le" || lc === "ucs2" || lc === "ucs-2") return 4;
+  if (lc === "base64url") return 5;
+  return -1;
+}
+
+function tryFastEnd(self: OutgoingMessage, chunk: string | Uint8Array | null, encoding: string | null, callback: StreamCallback | null): boolean {
+  if (
+    self.finished ||
+    self.__destroyed ||
+    self._headerSent ||
+    self.strictContentLength ||
+    self.__kRejectNonStandardBodyWrites ||
+    self.__kCorked !== 0 ||
+    self.outputData.length !== 0 ||
+    self.__kChunkedLength !== 0
+  ) {
+    return false;
+  }
+  if (chunk !== null && typeof chunk !== "string" && !(chunk instanceof Uint8Array)) {
+    return false;
+  }
+  const conn = self.__kSocket;
+  if (
+    conn === null ||
+    conn.destroyed ||
+    conn.connecting ||
+    conn._httpMessage !== self ||
+    !conn.writable
+  ) {
+    return false;
+  }
+  const handle = conn._handle;
+  if (
+    handle === null ||
+    handle.fd < 0 ||
+    handle.__closed ||
+    handle.__wq.length !== 0 ||
+    handle instanceof FdHandle
+  ) {
+    return false;
+  }
+  const ws = conn._writableState as WritableState;
+  if (ws.length !== 0 || ws.corked !== 0 || ws.writing || ws.ending || ws.errored !== null) {
+    return false;
+  }
+  const encCode = typeof chunk === "string" ? fastSendEncCode(encoding) : 0;
+  if (encCode < 0) return false;
+
+  if (!self._header) {
+    if (chunk) {
+      self._contentLength = chunkByteLength(chunk, encoding);
+    } else {
+      self._contentLength = 0;
+    }
+    self._implicitHeader();
+  }
+  if (self._headerSent || self._header === null || self.outputData.length !== 0) {
+    return false;
+  }
+
+  const bodyArg: string | Uint8Array = chunk ? chunk : "";
+  const r = __tsn2_hp_send(handle.fd, self._header, bodyArg, encCode, self.chunkedEncoding, self._hasBody, self._trailer);
+  if (r >= 0) {
+    conn._unrefTimer();
+    self._headerSent = true;
+    handle.bytesWritten += r;
+    if (callback !== null) queueEndCallback(self, callback);
+    process.nextTick(onFinish, self);
+    self.finished = true;
+    self._finish();
+    return true;
+  }
+  if (r <= -1000000) {
+    const sent = -1000000 - r;
+    const remLen = __tsn2_hp_unsent_len();
+    const rem = Buffer.allocUnsafe(remLen);
+    __tsn2_hp_take_unsent(rem);
+    conn._unrefTimer();
+    self._headerSent = true;
+    handle.bytesWritten += sent;
+    if (callback !== null) queueEndCallback(self, callback);
+    conn.write(rem, null, (err?: Error | null) => onFinish(self, err));
+    self.finished = true;
+    self._finish();
+    return true;
+  }
+  return false;
 }
 
 function OutgoingMessage_end(self: OutgoingMessage, chunk: string | Uint8Array | null, encoding: string | null, callback: StreamCallback | null): OutgoingMessage {
   // (the typeof-function argument shuffling is done by OutgoingMessage.end)
+  if (tryFastEnd(self, chunk, encoding, callback)) {
+    return self;
+  }
 
   let finishCallback: StreamCallback | null = null;
 
@@ -2140,9 +2386,9 @@ export const STATUS_CODES: Record<number, string> = {
 };
 
 export class ServerResponse extends OutgoingMessage {
-  req: IncomingMessage;
-  _sent100: boolean;
-  _expect_continue: boolean;
+  declare req: IncomingMessage;
+  declare _sent100: boolean;
+  declare _expect_continue: boolean;
   statusMessage: string | undefined = undefined;
 
   constructor(req: IncomingMessage, options?: { highWaterMark?: number; rejectNonStandardBodyWrites?: boolean }) {
@@ -2172,16 +2418,29 @@ export class ServerResponse extends OutgoingMessage {
       throw ERR_HTTP_SOCKET_ASSIGNED();
     }
     socket._httpMessage = this;
-    // tsn: onServerResponseClose uses `this` (the socket): one closure per socket, kept on it to remove it again
-    socket.__httpOnResClose ??= (...a: unknown[]) => onServerResponseClose(socket);
-    socket.on("close", socket.__httpOnResClose);
+    if (
+      socket.__httpServerManaged &&
+      typeof socket._events.close === "function" &&
+      socket._events.newListener === undefined &&
+      socket._events.removeListener === undefined
+    ) {
+      // socketOnClose is the sole 'close' listener and invokes onServerResponseClose(socket) directly
+    } else {
+      // tsn: onServerResponseClose uses `this` (the socket): one closure per socket, kept on it to remove it again
+      socket.__httpOnResClose ??= () => onServerResponseClose(socket);
+      socket.on("close", socket.__httpOnResClose);
+      socket.__httpResCloseAttached = true;
+    }
     this.socket = socket;
-    this.emit("socket", socket);
-    this._flush();
+    if (this._eventsCount > 0) this.emit("socket", socket);
+    if (this.outputData.length > 0 || this.__kNeedDrain || this.finished) this._flush();
   }
 
   detachSocket(socket: Socket): void {
-    if (socket.__httpOnResClose !== null) socket.removeListener("close", socket.__httpOnResClose);
+    if (socket.__httpResCloseAttached) {
+      socket.__httpResCloseAttached = false;
+      if (socket.__httpOnResClose !== null) socket.removeListener("close", socket.__httpOnResClose);
+    }
     socket._httpMessage = null;
     this.socket = null;
   }
@@ -2243,6 +2502,23 @@ export class ServerResponse extends OutgoingMessage {
   }
 
   __isServerResponse(): boolean { return true; }
+}
+
+function fastStatusLine(code: number, msg: string): string | null {
+  switch (code) {
+    case 200: return msg === "OK" ? "HTTP/1.1 200 OK\r\n" : null;
+    case 201: return msg === "Created" ? "HTTP/1.1 201 Created\r\n" : null;
+    case 204: return msg === "No Content" ? "HTTP/1.1 204 No Content\r\n" : null;
+    case 301: return msg === "Moved Permanently" ? "HTTP/1.1 301 Moved Permanently\r\n" : null;
+    case 302: return msg === "Found" ? "HTTP/1.1 302 Found\r\n" : null;
+    case 304: return msg === "Not Modified" ? "HTTP/1.1 304 Not Modified\r\n" : null;
+    case 400: return msg === "Bad Request" ? "HTTP/1.1 400 Bad Request\r\n" : null;
+    case 401: return msg === "Unauthorized" ? "HTTP/1.1 401 Unauthorized\r\n" : null;
+    case 403: return msg === "Forbidden" ? "HTTP/1.1 403 Forbidden\r\n" : null;
+    case 404: return msg === "Not Found" ? "HTTP/1.1 404 Not Found\r\n" : null;
+    case 500: return msg === "Internal Server Error" ? "HTTP/1.1 500 Internal Server Error\r\n" : null;
+    default: return null;
+  }
 }
 
 function onServerResponseClose(socket: Socket): void {
@@ -2332,10 +2608,13 @@ function writeHead(self: ServerResponse, statusCode: number, reason: string | un
     headersObj = obj;
   }
 
-  if (_checkInvalidHeaderChar(self.statusMessage as string))
-    throw ERR_INVALID_CHAR("statusMessage");
-
-  const statusLine = `HTTP/1.1 ${statusCode} ${self.statusMessage}\r\n`;
+  const sm = self.statusMessage as string;
+  let statusLine = fastStatusLine(statusCode, sm);
+  if (statusLine === null) {
+    if (_checkInvalidHeaderChar(sm))
+      throw ERR_INVALID_CHAR("statusMessage");
+    statusLine = `HTTP/1.1 ${statusCode} ${sm}\r\n`;
+  }
 
   if (statusCode === 204 || statusCode === 304 ||
       (statusCode >= 100 && statusCode <= 199)) {
@@ -2396,18 +2675,18 @@ class ConnectionsList {
     return this.list.slice();
   }
   idle(): HTTPParser[] {
-    return this.list.filter((p) => p.__messageStart === 0);
+    return this.list.filter((p) => p.__h < 0 || __tsn2_hp_msg_start(p.__h) === 0);
   }
   // parsers whose headers did not complete within headersTimeout, or whose request did not within requestTimeout
   expired(headersTimeout: number, requestTimeout: number): HTTPParser[] {
-    const now = Date.now();
+    const now = __tsn2_wall_now_ms();
     const out: HTTPParser[] = [];
     for (const p of this.list.slice()) {
-      const start = p.__messageStart;
+      const start = p.__h >= 0 ? __tsn2_hp_msg_start(p.__h) : 0;
       if (start === 0) continue;
-      if ((!p.__headersCompleted && headersTimeout > 0 && now - start > headersTimeout) ||
+      if ((!__tsn2_hp_headers_done(p.__h) && headersTimeout > 0 && now - start > headersTimeout) ||
           (requestTimeout > 0 && now - start > requestTimeout)) {
-        p.__messageStart = 0;
+        __tsn2_hp_clear_msg_start(p.__h);
         this.pop(p);
         out.push(p);
       }
@@ -2482,7 +2761,7 @@ export class http_Server extends NetServer {
     this.rejectNonStandardBodyWrites = options?.rejectNonStandardBodyWrites ?? false;
 
     if (requestListener) {
-      this.on("request", (...a: unknown[]) => requestListener(a[0] as IncomingMessage, a[1] as ServerResponse));
+      this.on("request", requestListener);
     }
 
     // Similar option to this. Too lazy to write my own docs.
@@ -2490,8 +2769,8 @@ export class http_Server extends NetServer {
     // https://wiki.squid-cache.org/SquidFaq/InnerWorkings#What_is_a_half-closed_filedescriptor.3F
     this.httpAllowHalfOpen = false;
 
-    this.on("connection", (...a: unknown[]) => connectionListenerInternal(this, a[0] as Socket));
-    this.on("listening", (...a: unknown[]) => setupConnectionsTracking(this));
+    this.on("connection", (sock: Socket) => connectionListenerInternal(this, sock));
+    this.on("listening", () => setupConnectionsTracking(this));
 
     this.timeout = 0;
     this.maxHeadersCount = null;
@@ -2604,17 +2883,25 @@ function checkConnections(server: http_Server): void {
 
 // the per-connection `state` object
 class ConnState {
-  onData: Listener = (...a: unknown[]) => {};
-  onEnd: Listener = (...a: unknown[]) => {};
-  onClose: Listener = (...a: unknown[]) => {};
-  onDrain: Listener = (...a: unknown[]) => {};
-  onError: Listener = (...a: unknown[]) => {};
-  onTimeout: Listener = (...a: unknown[]) => {};
+  declare server: http_Server;
+  declare socket: Socket;
+  declare onData: Listener;
+  declare onEnd: Listener;
+  declare onClose: Listener;
+  declare onDrain: Listener;
+  declare onError: Listener;
+  declare onTimeout: Listener;
+  declare onPendingData: (delta: number) => void;
   outgoing: ServerResponse[] = [];
   incoming: IncomingMessage[] = [];
   outgoingData: number = 0;
   requestsCount: number = 0;
   keepAliveTimeoutSet: boolean = false;
+  constructor(server: http_Server, socket: Socket) {
+    this.server = server;
+    this.socket = socket;
+    this.onPendingData = (delta: number) => updateOutgoingData(socket, this, delta);
+  }
 }
 
 function connectionListenerInternal(server: http_Server, socket: Socket): void {
@@ -2625,11 +2912,11 @@ function connectionListenerInternal(server: http_Server, socket: Socket): void {
   // otherwise, destroy on timeout by default
   if (server.timeout)
     socket.setTimeout(server.timeout);
-  const state = new ConnState();
+  const state = new ConnState(server, socket);
   // tsn: socketOnTimeout / socketOnError use `this` (the socket): closures over it
-  state.onTimeout = (...a: unknown[]) => socketOnTimeout(socket);
-  state.onError = (...a: unknown[]) => socketOnError(socket, state, a[0] as Error);
-  socket.__httpOnError = (e: Error) => socketOnError(socket, state, e);
+  state.onTimeout = () => socketOnTimeout(socket);
+  state.onError = (e: Error) => socketOnError(socket, state, e);
+  socket.__httpOnError = state.onError;
   socket.on("timeout", state.onTimeout);
 
   const parser = newParser();
@@ -2650,16 +2937,22 @@ function connectionListenerInternal(server: http_Server, socket: Socket): void {
     parser.maxHeaderPairs = server.maxHeadersCount << 1;
   }
 
-  state.onData = (...a: unknown[]) => socketOnData(server, socket, parser, state, a[0] as Buffer);
-  state.onEnd = (...a: unknown[]) => socketOnEnd(server, socket, parser, state);
-  state.onClose = (...a: unknown[]) => socketOnClose(socket, state);
-  state.onDrain = (...a: unknown[]) => socketOnDrain(socket, state);
+  state.onData = (d: Buffer) => socketOnData(server, socket, parser, state, d);
+  state.onEnd = () => socketOnEnd(server, socket, parser, state);
+  state.onClose = () => socketOnClose(socket, state);
+  state.onDrain = () => socketOnDrain(socket, state);
   socket.on("data", state.onData);
   socket.on("error", state.onError);
   socket.on("end", state.onEnd);
   socket.on("close", state.onClose);
   socket.on("drain", state.onDrain);
-  parser.onIncoming = (req: IncomingMessage, keepAlive: boolean) => parserOnIncoming(server, socket, state, req, keepAlive);
+  socket.__httpServerManaged = true;
+  if (socket._handle !== null) {
+    socket._handle.__httpOnData = state.onData;
+    socket._handle.__httpConsume = (rbuf: Buffer, len: number) => socketOnDataFast(server, socket, parser, state, rbuf, len);
+  }
+  parser.onIncoming = (req: IncomingMessage, keepAlive: boolean, hasHost: boolean, hasExpect: boolean) =>
+    parserOnIncoming(server, socket, parser, state, req, keepAlive, hasHost, hasExpect);
 
   // We are consuming socket, so it won't get any actual data
   // tsn: the parser never consumes the handle (parser.consume): data comes through the socket's 'data' events, so the
@@ -2708,6 +3001,7 @@ function socketOnClose(socket: Socket, state: ConnState): void {
   freeParserOf(socket);
   abortIncoming(state.incoming);
   abortOutgoing(state.outgoing);
+  if (!socket.__httpResCloseAttached) onServerResponseClose(socket);
 }
 
 function freeParserOf(socket: Socket): void {
@@ -2751,6 +3045,17 @@ function socketOnEnd(server: http_Server, socket: Socket, parser: HTTPParser, st
 function socketOnData(server: http_Server, socket: Socket, parser: HTTPParser, state: ConnState, d: Buffer): void {
   const ret = parser.execute(d);
   onParserExecuteCommon(server, socket, parser, state, ret, d);
+}
+
+function socketOnDataFast(server: http_Server, socket: Socket, parser: HTTPParser, state: ConnState, rbuf: Buffer, len: number): void {
+  const ret = parser.executeLen(rbuf, len);
+  if (ret instanceof HTTPParserError || parser.incoming?.upgrade) {
+    const owned = Buffer.allocUnsafe(len);
+    __tsn2_bytes_copy(owned, 0, rbuf, 0, len);
+    onParserExecuteCommon(server, socket, parser, state, ret, owned);
+    return;
+  }
+  onParserExecuteCommon(server, socket, parser, state, ret, undefined);
 }
 
 function onRequestTimeout(socket: Socket): void {
@@ -2876,8 +3181,14 @@ function resOnFinish(req: IncomingMessage, res: ServerResponse, socket: Socket, 
   // If the user never called req.read(), and didn't pipe() or
   // .resume() or .on('data'), then we call req._dump() so that the
   // bytes will be pulled off the wire.
-  if (!req._consuming && !(req._readableState as ReadableState).resumeScheduled)
-    req._dump();
+  const rs = req._readableState as ReadableState;
+  if (!req._consuming && !rs.resumeScheduled) {
+    if (req.complete && rs.length === 0 && req._eventsCount === 0) {
+      req._dumpAndCloseReadable();
+    } else {
+      req._dump();
+    }
+  }
 
   res.detachSocket(socket);
   clearIncoming(req);
@@ -2908,7 +3219,7 @@ function emitCloseNT(self: ServerResponse): void {
   if (!self._closed) {
     self.destroyed = true;
     self._closed = true;
-    self.emit("close");
+    if (self._eventsCount > 0) self.emit("close");
   }
 }
 
@@ -2919,7 +3230,16 @@ function hasBodyHeaders(headers: IncomingHttpHeaders): boolean {
 // The following callback is issued after the headers have been read on a
 // new message. In this callback we setup the response object and pass it
 // to the user.
-function parserOnIncoming(server: http_Server, socket: Socket, state: ConnState, req: IncomingMessage, keepAlive: boolean): number {
+function parserOnIncoming(
+  server: http_Server,
+  socket: Socket,
+  parser: HTTPParser,
+  state: ConnState,
+  req: IncomingMessage,
+  keepAlive: boolean,
+  hasHost: boolean,
+  hasExpect: boolean,
+): number {
   resetSocketTimeout(server, socket, state);
 
   if (req.upgrade) {
@@ -2946,14 +3266,18 @@ function parserOnIncoming(server: http_Server, socket: Socket, state: ConnState,
     }
   }
 
-  const res = new ServerResponse(req,
-                                 {
-                                   highWaterMark: socket.writableHighWaterMark,
-                                   rejectNonStandardBodyWrites: server.rejectNonStandardBodyWrites,
-                                 });
+  const wHwm = socket.writableHighWaterMark;
+  const rejectNonStandard = server.rejectNonStandardBodyWrites;
+  const res =
+    wHwm === kDefaultHwm && !rejectNonStandard
+      ? new ServerResponse(req)
+      : new ServerResponse(req, {
+          highWaterMark: wHwm,
+          rejectNonStandardBodyWrites: rejectNonStandard,
+        });
   res._keepAliveTimeout = server.keepAliveTimeout;
   res._maxRequestsPerSocket = server.maxRequestsPerSocket;
-  res._onPendingData = (delta: number) => updateOutgoingData(socket, state, delta);
+  res._onPendingData = state.onPendingData;
 
   res.shouldKeepAlive = keepAlive;
   res.__kUniqueHeaders = server.__kUniqueHeaders;
@@ -2967,7 +3291,7 @@ function parserOnIncoming(server: http_Server, socket: Socket, state: ConnState,
 
   // When we're finished writing the response, check if this is the last
   // response, if so destroy the socket.
-  res.on("finish", (...a: unknown[]) => resOnFinish(req, res, socket, state, server));
+  res.__srvConnState = state;
 
   let handled = false;
 
@@ -2977,7 +3301,10 @@ function parserOnIncoming(server: http_Server, socket: Socket, state: ConnState,
     // From RFC 7230 5.4 https://datatracker.ietf.org/doc/html/rfc7230#section-5.4
     // A server MUST respond with a 400 (Bad Request) status code to any
     // HTTP/1.1 request message that lacks a Host header field
-    if (server.requireHostHeader && req.headers["host"] === undefined) {
+    if (
+      server.requireHostHeader &&
+      (!hasHost || (parser.maxHeaderPairs > 0 && req.__kHeadersCount >= parser.maxHeaderPairs && req.headers["host"] === undefined))
+    ) {
       res.writeHead(400, ["Connection", "close"]);
       res.end();
       return 0;
@@ -3000,7 +3327,7 @@ function parserOnIncoming(server: http_Server, socket: Socket, state: ConnState,
       server.emit("dropRequest", req, socket);
       res.writeHead(503);
       res.end();
-    } else if (req.headers["expect"] !== undefined) {
+    } else if (hasExpect && req.headers["expect"] !== undefined) {
       handled = true;
 
       if (continueExpression.test(req.headers["expect"] as string)) {
@@ -4673,7 +5000,8 @@ function tickOnSocket(req: ClientRequest, socket: Socket): void {
 
   parser.joinDuplicateHeaders = req.joinDuplicateHeaders ?? null;
 
-  parser.onIncoming = (res: IncomingMessage, shouldKeepAlive: boolean) => parserOnIncomingClient(parser, res, shouldKeepAlive);
+  parser.onIncoming = (res: IncomingMessage, shouldKeepAlive: boolean, _hasHost: boolean, _hasExpect: boolean) =>
+    parserOnIncomingClient(parser, res, shouldKeepAlive);
   socket.on("data", req.__l.onData);
   socket.on("end", req.__l.onEnd);
   socket.on("close", req.__l.onClose);

@@ -22,6 +22,10 @@ declare function __tsn2_available_memory(): number;
 declare function __tsn2_umask(mask: number | undefined): number;
 declare function __tsn2_since_start_ms(): number;
 declare function __tsn2_isatty(fd: number): boolean;
+declare function __tsn2_next_tick0(callback: unknown): void;
+declare function __tsn2_next_tick1(callback: unknown, a0: unknown): void;
+declare function __tsn2_next_tick2(callback: unknown, a0: unknown, a1: unknown): void;
+declare function __tsn2_next_tick3(callback: unknown, a0: unknown, a1: unknown, a2: unknown): void;
 declare function __tsn2_next_tick(callback: unknown, args: unknown[]): void;
 
 export const argv: string[] = __tsn2_argv();
@@ -494,7 +498,12 @@ export function emitWarning(warning: unknown, type?: unknown, code?: unknown, ct
 
 // the nextTick queue of the event loop (rt/tsn2_async.h)
 export function nextTick(callback: (...args: any[]) => void, ...args: any[]): void {
-  __tsn2_next_tick(callback, args);
+  const n = args.length;
+  if (n === 0) __tsn2_next_tick0(callback);
+  else if (n === 1) __tsn2_next_tick1(callback, args[0]);
+  else if (n === 2) __tsn2_next_tick2(callback, args[0], args[1]);
+  else if (n === 3) __tsn2_next_tick3(callback, args[0], args[1], args[2]);
+  else __tsn2_next_tick(callback, args.slice());
 }
 
 const process = {

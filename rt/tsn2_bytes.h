@@ -548,6 +548,22 @@ TSN2_FN TsnV tsn2_ta_badlen(TsnV v) {
   if (d == trunc(d) && fabs(d) < 1e21) snprintf(m, sizeof m, "Invalid typed array length: %.0f", d); else snprintf(m, sizeof m, "Invalid typed array length: %g", d);
   return tsn2_bytes_err(TSN2_B_RANGE, NULL, m);
 }
+// Buffer.allocUnsafeSlow / Buffer pool slab: uninitialized RAW bytes
+#if defined(__GNUC__) && !defined(__clang__)
+#define TSN2_B_O2 __attribute__((optimize("O2")))
+#else
+#define TSN2_B_O2
+#endif
+TSN2_FN TSN2_B_O2 TsnV __tsn2_ta_alloc_unsafe(TsnV nt, TsnV sizev) {
+  size_t n;
+  if (!tsn2_toindex(sizev, &n) || n >= TSN2_BYTES_MAX) return tsn2_ta_badlen(sizev);
+  return tsn2_ta_alloc_u8_fill(tsn2_bytes_proto_h(nt), n);
+}
+TSN2_FN TSN2_B_O2 TsnV __tsn2_ab_alloc_unsafe(TsnV sizev) {
+  size_t n;
+  if (!tsn2_toindex(sizev, &n) || n >= TSN2_BYTES_MAX) return tsn2_bytes_err(TSN2_B_RANGE, NULL, "Invalid array buffer length");
+  return tsn2_abuf_new_z(NULL, n, false);
+}
 // new %TypedArray%(a, b, c) for element kind ek: a length, an ArrayBuffer (+ byteOffset, length), a typed array, or an
 // array-like (iterables were turned into arrays by the TypeScript constructor)
 TSN2_FN TsnV __tsn2_ta_new(TsnV nt, TsnV ekv, TsnV a, TsnV b, TsnV c) {

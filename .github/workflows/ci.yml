@@ -100,12 +100,13 @@ jobs:
 
       - name: Run core tests/v2 sample
         run: |
-          tools/v2-try.sh \
-            tests/v2/v2_01_basic.ts \
+          tools/v2-try.sh tests/v2/v2_01_basic.ts
+          V2_STRESS=0 tools/v2-try.sh \
             tests/v2/v2_node_02_path.ts \
             tests/v2/v2_node_25_http.ts \
             tests/v2/v2_node_67_small_apis.ts \
-            tests/v2/v2_node_87_sqlite.ts
+            tests/v2/v2_node_87_sqlite.ts \
+            tests/v2/v2_node_http_fastpaths.ts
 
       - name: Package & verify release archive
         run: |

@@ -255,11 +255,27 @@ TSN2_FN void tsn2_child_ref(int h, bool ref) {
 TSN2_FN bool tsn2_loop_ext_alive(void) { return tsn2_wref > 0 || tsn2_chlive > 0 || tsn2_closes; }
 TSN2_FN bool tsn2_loop_ext_pending(void) { return tsn2_closes != NULL; }
 TSN2_FN bool tsn2_gc_idle_due(void); TSN2_FN void tsn2_gc_idle(void);   // tsn2_gc_idle.h
+TSN2_FN double tsn2_now_fresh(void);                                    // tsn2_async.h
+#if defined(__GNUC__) && !defined(__clang__)
+#define TSN2_LP_O2 __attribute__((optimize("O2")))
+#else
+#define TSN2_LP_O2
+#endif
+TSN2_VAR bool tsn2_in_poll;
+TSN2_VAR double tsn2_poll_wall_ms;
+TSN2_VAR double tsn2_wall_off_ms;
+TSN2_VAR double tsn2_wall_sync_at;
+TSN2_FN TSN2_LP_O2 double tsn2_wall_now_ms(void) {
+  if (tsn2_in_poll) return tsn2_poll_wall_ms;
+  struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
+  return floor((double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6);
+}
+TSN2_FN TSN2_LP_O2 TsnV __tsn2_wall_now_ms(void) { return tsn2_num(tsn2_wall_now_ms()); }
 #ifndef TSN2_IDLE_MS
 #define TSN2_IDLE_MS 250
 #endif
 // the poll phase: wait up to timeout_ms (-1 = forever) and run the ready callbacks
-TSN2_FN void tsn2_io_poll(double timeout_ms) {
+TSN2_FN TSN2_LP_O2 void tsn2_io_poll(double timeout_ms) {
   if (tsn2_epfd < 0 || (!tsn2_wref && !tsn2_chlive && timeout_ms < 0)) {  // unref'd watchers (signals) still fire while timers wait
     if (timeout_ms > 0 && tsn2_on) tsn2_flush();
     if (timeout_ms > 0) { struct timespec ts = { (time_t)(timeout_ms / 1000), (long)(fmod(timeout_ms, 1000) * 1e6) }; nanosleep(&ts, NULL); }
@@ -279,6 +295,17 @@ TSN2_FN void tsn2_io_poll(double timeout_ms) {
       n = tsn2_kq_wait(ev, 64, ms);
     }
   } else n = tsn2_kq_wait(ev, 64, ms);
+  if (n > 0) {
+    double mono = tsn2_now_fresh();
+    if (mono >= tsn2_wall_sync_at || tsn2_wall_sync_at == 0) {
+      struct timespec wts; clock_gettime(CLOCK_REALTIME, &wts);
+      double wall = floor((double)wts.tv_sec * 1000.0 + (double)wts.tv_nsec / 1e6);
+      tsn2_wall_off_ms = wall - mono;
+      tsn2_wall_sync_at = mono + 50.0;
+    }
+    tsn2_poll_wall_ms = mono + tsn2_wall_off_ms;
+    tsn2_in_poll = true;
+  }
   for (int i = 0; i < n; i++) {
     uint64_t u = (uint64_t)(uintptr_t)ev[i].udata;
     int h = (int)(uint32_t)u; uint32_t gen = (uint32_t)(u >> 32);
@@ -308,6 +335,17 @@ TSN2_FN void tsn2_io_poll(double timeout_ms) {
       n = epoll_wait(tsn2_epfd, ev, 64, ms);
     }
   } else n = epoll_wait(tsn2_epfd, ev, 64, ms);
+  if (n > 0) {
+    double mono = tsn2_now_fresh();
+    if (mono >= tsn2_wall_sync_at || tsn2_wall_sync_at == 0) {
+      struct timespec wts; clock_gettime(CLOCK_REALTIME, &wts);
+      double wall = floor((double)wts.tv_sec * 1000.0 + (double)wts.tv_nsec / 1e6);
+      tsn2_wall_off_ms = wall - mono;
+      tsn2_wall_sync_at = mono + 50.0;
+    }
+    tsn2_poll_wall_ms = mono + tsn2_wall_off_ms;
+    tsn2_in_poll = true;
+  }
   for (int i = 0; i < n; i++) {
     int h = (int)(uint32_t)ev[i].data.u64; uint32_t gen = (uint32_t)(ev[i].data.u64 >> 32);
     if (h >= tsn2_nw || !tsn2_w[h].live || tsn2_w[h].gen != gen) continue;  // removed (or reused) by an earlier callback
@@ -321,4 +359,5 @@ TSN2_FN void tsn2_io_poll(double timeout_ms) {
     tsn2_after_cb();
   }
 #endif
+  tsn2_in_poll = false;
 }

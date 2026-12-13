@@ -24,9 +24,9 @@ function checkListener(listener: unknown): void {
 }
 
 export class EventEmitter {
-  _events: any;
-  _eventsCount: number;
-  _maxListeners: number | undefined;
+  declare _events: any;
+  declare _eventsCount: number;
+  declare _maxListeners: number | undefined;
   [kShapeMode]: boolean;
   [kCapture]: boolean;
 
@@ -70,7 +70,13 @@ export class EventEmitter {
     let doError = type === "error";
     const events = this._events;
     if (events !== undefined) {
-      if (doError && events[kErrorMonitor] !== undefined) this.emit(kErrorMonitor, ...args);
+      if (doError && events[kErrorMonitor] !== undefined) {
+        const n = args.length;
+        if (n === 0) this.emit(kErrorMonitor);
+        else if (n === 1) this.emit(kErrorMonitor, args[0]);
+        else if (n === 2) this.emit(kErrorMonitor, args[0], args[1]);
+        else this.emit(kErrorMonitor, ...args.slice());
+      }
       doError = doError && events.error === undefined;
     } else if (!doError) {
       return false;
@@ -84,11 +90,27 @@ export class EventEmitter {
     }
     const handler: Handler | undefined = events[type];
     if (handler === undefined) return false;
+    const len = args.length;
     if (typeof handler === "function") {
-      handler.apply(this, args);
+      switch (len) {
+        case 0: handler.call(this); break;
+        case 1: handler.call(this, args[0]); break;
+        case 2: handler.call(this, args[0], args[1]); break;
+        case 3: handler.call(this, args[0], args[1], args[2]); break;
+        default: handler.apply(this, args.slice()); break;
+      }
     } else {
       const listeners = handler.slice();
-      for (let i = 0; i < listeners.length; ++i) listeners[i].apply(this, args);
+      for (let i = 0; i < listeners.length; ++i) {
+        const fn = listeners[i];
+        switch (len) {
+          case 0: fn.call(this); break;
+          case 1: fn.call(this, args[0]); break;
+          case 2: fn.call(this, args[0], args[1]); break;
+          case 3: fn.call(this, args[0], args[1], args[2]); break;
+          default: fn.apply(this, args.slice()); break;
+        }
+      }
     }
     return true;
   }
@@ -242,6 +264,24 @@ __tsn2_class_call(EventEmitter, emitterInit);
 // streams: Node's `this._events ??= { close: undefined, … }` before EventEmitter.init, which then turns shape mode on.
 // Here the constructors run after EventEmitter's, so the slots are put first and any listener already added kept.
 export function __streamEventSlots(ee: EventEmitter, names: string[]): void {
+  if (ee._eventsCount === 0) {
+    if (names.length === 5) {
+      if (names[2] === "data") {
+        ee._events = { close: undefined, error: undefined, data: undefined, end: undefined, readable: undefined };
+        ee[kShapeMode] = true;
+        return;
+      }
+      if (names[2] === "prefinish") {
+        ee._events = { close: undefined, error: undefined, prefinish: undefined, finish: undefined, drain: undefined };
+        ee[kShapeMode] = true;
+        return;
+      }
+    } else if (names.length === 8 && names[0] === "close" && names[7] === "readable") {
+      ee._events = { close: undefined, error: undefined, prefinish: undefined, finish: undefined, drain: undefined, data: undefined, end: undefined, readable: undefined };
+      ee[kShapeMode] = true;
+      return;
+    }
+  }
   const old = ee._events;
   const ev: any = {};
   for (const n of names) ev[n] = undefined;

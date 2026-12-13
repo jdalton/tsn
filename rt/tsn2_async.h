@@ -583,8 +583,32 @@ TSN2_FN void tsn2_run_microtasks(void) {
 }
 
 // ---- process.nextTick ----
-typedef struct TsnTick2 { TsnV fn; int argc; TsnV *argv; TsnV actx; struct TsnTick2 *next; } TsnTick2;
-TSN2_VAR TsnTick2 *tsn2_ticks; TSN2_VAR TsnTick2 *tsn2_ticks_last;
+typedef struct TsnTickEnt2 { TsnV fn, a[3], actx; TsnV *argv; int argc; } TsnTickEnt2;
+TSN2_VAR TsnTickEnt2 *tsn2_tq;
+TSN2_VAR uint64_t tsn2_tq_head;
+TSN2_VAR uint64_t tsn2_tq_tail;
+TSN2_VAR uint64_t tsn2_tq_seen;
+TSN2_VAR uint32_t tsn2_tq_cap;
+TSN2_VAR bool tsn2_tq_traced;
+TSN2_FN void tsn2_tq_trace(void *d) {
+  (void)d;
+  for (uint64_t i = tsn2_gc.phase == 1 && tsn2_tq_seen > tsn2_tq_head ? tsn2_tq_seen : tsn2_tq_head; i != tsn2_tq_tail; i++) {
+    TsnTickEnt2 *e = &tsn2_tq[i & (tsn2_tq_cap - 1)];
+    tsn2_visit_v(&e->fn); tsn2_visit_v(&e->actx);
+    if (e->argc <= 3) {
+      for (int k = 0; k < e->argc; k++) tsn2_visit_v(&e->a[k]);
+    } else {
+      for (int k = 0; k < e->argc; k++) tsn2_visit_v(&e->argv[k]);
+    }
+  }
+  tsn2_tq_seen = tsn2_tq_tail;
+}
+TSN2_FN void tsn2_tq_resize(uint32_t cap) {
+  if (!tsn2_tq_traced) { tsn2_tq_traced = true; tsn2_gc_tracer(tsn2_tq_trace, NULL); }
+  TsnTickEnt2 *q = (TsnTickEnt2 *)malloc(sizeof(TsnTickEnt2) * cap); if (!q) tsn2_oom();
+  for (uint64_t i = tsn2_tq_head; i != tsn2_tq_tail; i++) q[i & (cap - 1)] = tsn2_tq[i & (tsn2_tq_cap - 1)];
+  free(tsn2_tq); tsn2_tq = q; tsn2_tq_cap = cap;
+}
 TSN2_FN void tsn2_unhandled_report(TsnV reason);
 // Node's processPromiseRejections: the first still-unhandled rejection is an uncaught exception
 TSN2_FN bool tsn2_process_rejections(void) {
@@ -598,19 +622,29 @@ TSN2_FN bool tsn2_process_rejections(void) {
   }
   return false;
 }
+#if defined(__GNUC__) && !defined(__clang__)
+#define TSN2_AS_O2 __attribute__((optimize("O2")))
+#else
+#define TSN2_AS_O2
+#endif
 // processTicksAndRejections (lib/internal/process/task_queues.js)
-TSN2_FN void tsn2_ticks_and_rejections(void) {
+TSN2_FN TSN2_AS_O2 void tsn2_ticks_and_rejections(void) {
   do {
-    while (tsn2_ticks) {
-      TsnTick2 *t = tsn2_ticks; tsn2_ticks = t->next; if (!tsn2_ticks) tsn2_ticks_last = NULL;
-      t->next = NULL;   // (an old dead tick does not keep the ones after it)
-      tsn2_actx = t->actx;
-      tsn2_call(t->fn, TSN2_UNDEF, t->argc, t->argv);
+    while (tsn2_tq_head != tsn2_tq_tail) {
+      TsnTickEnt2 cur = tsn2_tq[tsn2_tq_head++ & (tsn2_tq_cap - 1)];
+      tsn2_actx = cur.actx;
+      if (cur.argc <= 3) {
+        tsn2_call(cur.fn, TSN2_UNDEF, cur.argc, cur.a);
+      } else {
+        TSN2_TMP_ROOTS(cur.argv, (size_t)cur.argc);
+        tsn2_call(cur.fn, TSN2_UNDEF, cur.argc, cur.argv);
+        free(cur.argv);
+      }
       tsn2_actx = TSN2_UNDEF;
       tsn2_job_done();
     }
     tsn2_run_microtasks();
-  } while (tsn2_ticks || tsn2_process_rejections());
+  } while (tsn2_tq_head != tsn2_tq_tail || tsn2_process_rejections());
   tsn2_gc_turn();   // (a macrotask and its microtasks are done: a nursery that filled up meanwhile is collected now)
 }
 TSN2_FN void tsn2_check_fn(TsnV f) {
@@ -627,24 +661,65 @@ TSN2_FN void tsn2_check_fn(TsnV f) {
   // Node's ERR_INVALID_ARG_TYPE carries a code
   tsn2_put(tsn2_o(tsn2_exc_val), "code", tsn2_cstr("ERR_INVALID_ARG_TYPE"));
 }
-TSN2_FN TsnV tsn2_next_tick(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) {
+static inline TsnTickEnt2 *tsn2_tq_push_slot(void) {
+  if (__builtin_expect(tsn2_tq_tail - tsn2_tq_head == tsn2_tq_cap, 0)) tsn2_tq_resize(tsn2_tq_cap ? tsn2_tq_cap * 2 : 64);
+  return &tsn2_tq[tsn2_tq_tail++ & (tsn2_tq_cap - 1)];
+}
+TSN2_FN TSN2_AS_O2 TsnV __tsn2_next_tick0(TsnV fn) {
+  tsn2_check_fn(fn); if (tsn2_pend) return TSN2_UNDEF;
+  TsnTickEnt2 *e = tsn2_tq_push_slot();
+  e->fn = fn; e->argc = 0; e->argv = NULL; e->actx = tsn2_actx;
+  return TSN2_UNDEF;
+}
+TSN2_FN TSN2_AS_O2 TsnV __tsn2_next_tick1(TsnV fn, TsnV a0) {
+  tsn2_check_fn(fn); if (tsn2_pend) return TSN2_UNDEF;
+  TsnTickEnt2 *e = tsn2_tq_push_slot();
+  e->fn = fn; e->a[0] = a0; e->argc = 1; e->argv = NULL; e->actx = tsn2_actx;
+  return TSN2_UNDEF;
+}
+TSN2_FN TSN2_AS_O2 TsnV __tsn2_next_tick2(TsnV fn, TsnV a0, TsnV a1) {
+  tsn2_check_fn(fn); if (tsn2_pend) return TSN2_UNDEF;
+  TsnTickEnt2 *e = tsn2_tq_push_slot();
+  e->fn = fn; e->a[0] = a0; e->a[1] = a1; e->argc = 2; e->argv = NULL; e->actx = tsn2_actx;
+  return TSN2_UNDEF;
+}
+TSN2_FN TSN2_AS_O2 TsnV __tsn2_next_tick3(TsnV fn, TsnV a0, TsnV a1, TsnV a2) {
+  tsn2_check_fn(fn); if (tsn2_pend) return TSN2_UNDEF;
+  TsnTickEnt2 *e = tsn2_tq_push_slot();
+  e->fn = fn; e->a[0] = a0; e->a[1] = a1; e->a[2] = a2; e->argc = 3; e->argv = NULL; e->actx = tsn2_actx;
+  return TSN2_UNDEF;
+}
+TSN2_FN TSN2_AS_O2 TsnV tsn2_next_tick(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) {
   (void)f; (void)t;
   TsnV fn = argc ? argv[0] : TSN2_UNDEF;
   tsn2_check_fn(fn); if (tsn2_pend) return TSN2_UNDEF;
-  TsnV *av = NULL;
-  if (argc > 1) { av = (TsnV *)tsn2_alloc(TSN2_GK_VALS, sizeof(TsnV) * (size_t)(argc - 1)); memcpy(av, argv + 1, sizeof(TsnV) * (size_t)(argc - 1)); }
-  TsnTick2 *k = TSN2_NEWC(TsnTick2); k->fn = fn; k->argc = argc > 1 ? argc - 1 : 0; k->argv = av; k->actx = tsn2_actx;
-  if (tsn2_ticks_last) TSN2_ST(tsn2_ticks_last->next, k); else tsn2_ticks = k; tsn2_ticks_last = k;
+  int n = argc > 1 ? argc - 1 : 0;
+  TsnTickEnt2 *e = tsn2_tq_push_slot();
+  e->fn = fn; e->argc = n; e->actx = tsn2_actx;
+  if (n <= 3) {
+    for (int i = 0; i < n; i++) e->a[i] = argv[i + 1];
+    e->argv = NULL;
+  } else {
+    TsnV *av = (TsnV *)malloc(sizeof(TsnV) * (size_t)n); if (!av) tsn2_oom();
+    memcpy(av, argv + 1, sizeof(TsnV) * (size_t)n);
+    e->argv = av;
+  }
   return TSN2_UNDEF;
 }
 // process.nextTick (lib/node/process.ts): the callback and the array of its arguments
-TSN2_FN TsnV __tsn2_next_tick(TsnV f, TsnV args) {
+TSN2_FN TSN2_AS_O2 TsnV __tsn2_next_tick(TsnV f, TsnV args) {
   TsnArr2 *a = tsn2_isarr(args) ? (TsnArr2 *)tsn2_o(args) : NULL;
   uint32_t n = a ? a->len : 0;
-  TsnV *argv = (TsnV *)malloc(sizeof(TsnV) * (n + 1));
+  if (n == 0) return __tsn2_next_tick0(f);
+  if (n <= 3) {
+    TsnV b[3];
+    for (uint32_t i = 0; i < n; i++) { TsnV v = tsn2_arr_get(a, i); b[i] = v == TSN2_HOLE ? TSN2_UNDEF : v; }
+    return n == 1 ? __tsn2_next_tick1(f, b[0]) : n == 2 ? __tsn2_next_tick2(f, b[0], b[1]) : __tsn2_next_tick3(f, b[0], b[1], b[2]);
+  }
+  TsnV *argv = (TsnV *)malloc(sizeof(TsnV) * (n + 1)); if (!argv) tsn2_oom();
   TSN2_TMP_ROOTS(argv, n + 1);
   argv[0] = f;
-  for (uint32_t i = 0; i < n; i++) argv[i + 1] = tsn2_arr_get(a, i) == TSN2_HOLE ? TSN2_UNDEF : tsn2_arr_get(a, i);
+  for (uint32_t i = 0; i < n; i++) { TsnV v = tsn2_arr_get(a, i); argv[i + 1] = v == TSN2_HOLE ? TSN2_UNDEF : v; }
   tsn2_next_tick(NULL, TSN2_UNDEF, (int)n + 1, argv);
   free(argv);
   return TSN2_UNDEF;
@@ -768,11 +843,28 @@ TSN2_FN TsnV tsn2_im_ref(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) {
 TSN2_FN TsnV tsn2_im_unref(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) { return tsn2_tm_ref(f, t, argc, argv, true, false); }
 TSN2_FN TsnV tsn2_to_hasref(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) { (void)f; (void)argc; (void)argv; TsnTimer2 *x = tsn2_this_timer(t, false); return x ? tsn2_bool(x->refed) : TSN2_UNDEF; }
 TSN2_FN TsnV tsn2_im_hasref(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) { (void)f; (void)argc; (void)argv; TsnTimer2 *x = tsn2_this_timer(t, true); return x ? tsn2_bool(x->refed) : TSN2_UNDEF; }
-TSN2_FN TsnV tsn2_to_refresh(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) {
+TSN2_FN TSN2_AS_O2 TsnV tsn2_to_refresh(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) {
   (void)f; (void)argc; (void)argv; TsnTimer2 *x = tsn2_this_timer(t, false); if (!x) return TSN2_UNDEF;
   // re-inserted at the end of its list from now (also a timer that already fired, never a cleared one)
-  if (!x->cleared) tsn2_timer_insert(x, tsn2_now_fresh());
+  if (!x->cleared) tsn2_timer_insert(x, tsn2_in_poll ? tsn2_loop_now : tsn2_now_fresh());
   return t;
+}
+// Reusable internal unref timers (UnrefTimer on sockets): disarm without permanently clearing, and rearm with a new duration
+TSN2_FN TSN2_AS_O2 TsnV __tsn2_timer_rearm(TsnV t, TsnV msv) {
+  TsnTimer2 *x = tsn2_this_timer(t, false); if (!x || x->cleared) return TSN2_UNDEF;
+  double ms = tsn2_tonum(msv);
+  if (!(ms >= 1 && ms <= 2147483647)) ms = 1;
+  x->ms = trunc(ms);
+  tsn2_timer_insert(x, tsn2_in_poll ? tsn2_loop_now : tsn2_now_fresh());
+  return t;
+}
+TSN2_FN TSN2_AS_O2 TsnV __tsn2_timer_disarm(TsnV t) {
+  TsnTimer2 *x = tsn2_this_timer(t, false); if (!x || !x->active) return TSN2_UNDEF;
+  x->active = false;
+  TsnTList2 *l = x->list;
+  tsn2_timer_unlink(x);
+  if (l && !l->head && x->refed) tsn2_tlist_del(l);
+  return TSN2_UNDEF;
 }
 TSN2_FN TsnV tsn2_to_close(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) { (void)f; (void)argc; (void)argv; TsnTimer2 *x = tsn2_this_timer(t, false); if (!x) return TSN2_UNDEF; tsn2_timer_stop(x); return t; }
 TSN2_FN TsnV tsn2_to_toprim(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) { (void)f; (void)argc; (void)argv; TsnTimer2 *x = tsn2_this_timer(t, false); return x ? tsn2_num(x->id) : TSN2_UNDEF; }
@@ -784,7 +876,8 @@ TSN2_FN bool tsn2_timers_alive(void) {
 }
 // the timers phase: Node's processTimers(now) / listOnTimeout (see tsn2_timer_insert); ticks and microtasks after each
 // callback
-TSN2_FN bool tsn2_run_timers(void) {
+TSN2_FN TSN2_AS_O2 bool tsn2_run_timers(void) {
+  if (!tsn2_ntlists) return false;
   bool ran = false;
   double now = tsn2_now_fresh();
   tsn2_tlist_depth++;
@@ -831,7 +924,7 @@ TSN2_FN void tsn2_tla_exit(void) {
   if (tsn2_iskind(tsn2_tla_main, TSN2_K_PROMISE) && tsn2_prom(tsn2_tla_main)->state == 0) tsn2_exit_code = 13;
 }
 // the event loop after the module bodies: until no timer or immediate is pending
-TSN2_FN void tsn2_run_loop(void) {
+TSN2_FN TSN2_AS_O2 void tsn2_run_loop(void) {
   tsn2_gc_turns_on();
   // an ES module's top level runs in a promise job: its microtasks run before the nextTick queue
   if (tsn2_esm) tsn2_run_microtasks();
@@ -841,7 +934,7 @@ TSN2_FN void tsn2_run_loop(void) {
   for (;;) {
     tsn2_gc_timers();
     if (!tsn2_timers_alive() && !tsn2_loop_ext_alive()) return;
-    tsn2_run_timers();
+    bool ran = tsn2_run_timers();
     tsn2_gc_timers();
     // poll phase: wait for io until the first timer is due (not at all with immediates or close callbacks pending)
     double wait = -1;
@@ -850,7 +943,7 @@ TSN2_FN void tsn2_run_loop(void) {
     else if (tsn2_ntimers) {
       double next = -1;
       for (uint32_t i = 0; i < tsn2_ntlists; i++) if (next < 0 || tsn2_tlists[i]->expiry < next) next = tsn2_tlists[i]->expiry;
-      if (next >= 0) { wait = next - tsn2_clock_ms(); if (wait < 0) wait = 0; }
+      if (next >= 0) { wait = next - (ran ? tsn2_clock_ms() : tsn2_loop_now); if (wait < 0) wait = 0; }
     }
     if (wait != 0 || tsn2_loop_ext_alive()) tsn2_io_poll(wait);
     // check phase: the immediates queued before it starts

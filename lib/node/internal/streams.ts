@@ -608,18 +608,24 @@ function uint8ArrayToBuffer(chunk: unknown): Buffer {
 // the two state fields (null for the absent side), placeholders for the user-overridable methods (Writable's _write /
 // _writev / _final, _construct, _destroy), and __has* / __*Prop for the duck-typing checks.
 export class Stream extends EventEmitter {
-  _readableState: ReadableState | null = null;
-  _writableState: WritableState | null = null;
+  declare _readableState: ReadableState | null;
+  declare _writableState: WritableState | null;
   // original stream[kIsDestroyed] (the mark destroyer() puts on streams without `destroyed`)
-  __isDestroyedMark: boolean = false;
+  declare __isDestroyedMark: boolean;
   // original dest._isStdio (process.stdout / stderr)
-  _isStdio: boolean = false;
+  declare _isStdio: boolean;
   // destroy.js's kDestroy / kConstruct events (see above)
-  __kDestroy: ((err?: Error | null) => void)[] | null = null;
-  __kConstruct: (() => void)[] | null = null;
+  declare __kDestroy: ((err?: Error | null) => void)[] | null;
+  declare __kConstruct: (() => void)[] | null;
 
   constructor(opts?: DuplexOptions) {
     super();
+    this._readableState = null;
+    this._writableState = null;
+    this.__isDestroyedMark = false;
+    this._isStdio = false;
+    this.__kDestroy = null;
+    this.__kConstruct = null;
   }
 
   // Methods users may override. These on Stream are placeholders: callers ask __tsn_has_method first.
@@ -1467,16 +1473,16 @@ const kEndScheduled = 1 << 28;
 export class ReadableState {
   // Bit map field to store ReadableState more efficiently with 1 bit per field
   // instead of a V8 slot per field.
-  state: number;
-  highWaterMark: number;
-  buffer: unknown[];
-  bufferIndex: number;
-  length: number;
-  pipes: any[];
+  declare state: number;
+  declare highWaterMark: number;
+  declare buffer: unknown[];
+  declare bufferIndex: number;
+  declare length: number;
+  declare pipes: any[];
   // Ref the piped dest which we need a drain event on it
   // type: null | Writable | Set<Writable>.
   // tsn: the original keeps three kinds of value in one field (null / a stream / a Set), told apart by kMultiAwaitDrain; here two fields, also chosen by kMultiAwaitDrain
-  awaitDrainWriters: any;
+  declare awaitDrainWriters: any;
   awaitDrainWritersSet: Set<any> | null = null;
   erroredValue: Error | null = null;
   defaultEncodingValue: string = "utf8";
@@ -1686,11 +1692,15 @@ export class ReadableState {
 //      ObjectSetPrototypeOf(Duplex.prototype, Readable.prototype)) and builds both states itself, so the constructor takes an internal __duplex flag: with super(options, true) only the Stream part runs here.
 // the event slots Node's stream constructors pre-create, in order
 
+const kReadableSlots = ["close", "error", "data", "end", "readable"];
+const kWritableSlots = ["close", "error", "prefinish", "finish", "drain"];
+const kDuplexSlots = ["close", "error", "prefinish", "finish", "drain", "data", "end", "readable"];
+
 export class Readable extends Stream {
   constructor(options?: DuplexOptions, __duplex?: boolean) {
     super(options);
     if (__duplex === true) return;
-    __streamEventSlots(this, ["close", "error", "data", "end", "readable"]);
+    __streamEventSlots(this, kReadableSlots);
 
     this._readableState = new ReadableState(options, this, false);
 
@@ -2823,49 +2833,123 @@ function streamToAsyncIterator(stream: any, options: { destroyOnReturn?: boolean
   if (typeof stream.read !== "function") {
     stream = Readable.wrap(stream, { objectMode: true });
   }
-  const iter = createAsyncIterator(stream, options);
-  // tsn: the original's `iter.stream = stream` (a property on the generator object) is dropped
-  return iter;
+  return createAsyncIterator(stream, options);
 }
 
-async function* createAsyncIterator(stream: any, options: { destroyOnReturn?: boolean } | undefined): AsyncGenerator<unknown> {
-  let callback: () => void = () => {};
+const kAsyncIteratorProto = Object.getPrototypeOf(Object.getPrototypeOf((async function* () {})()));
 
-  // tsn: the original next serves two roles: as the 'readable' listener (this === stream) it calls callback, as the
-  //      new Promise(next) executor (this !== stream) it records resolve as callback; here they are two functions
-  const next = (...a: unknown[]): void => {
-    callback();
-    callback = () => {};
-  };
+interface AsyncIterReq {
+  kind: number;
+  val: unknown;
+  res: (v: IteratorResult<unknown>) => void;
+  rej: (e: unknown) => void;
+}
 
-  stream.on("readable", next);
+class ReadableAsyncIterator {
+  declare stream: any;
+  declare _destroyOnReturn: boolean;
+  declare _error: Error | null | undefined;
+  declare _done: boolean;
+  declare _pending: boolean;
+  declare _eosCalled: boolean;
+  declare _readableFinished: boolean;
+  declare _res: ((v: IteratorResult<unknown>) => void) | null;
+  declare _rej: ((e: unknown) => void) | null;
+  declare _queue: AsyncIterReq[] | null;
+  declare _onReadable: Listener;
+  declare _onEnd: Listener | null;
+  declare _onError: Listener | null;
+  declare _onClose: Listener | null;
+  declare _eosCleanup: (() => void) | null;
 
-  let error: Error | null | undefined = undefined;
-  const cleanup = __eos(stream, { writable: false }, (err?: Error | null) => {
-    error = err ? aggregateTwoErrors(error, err) : null;
-    callback();
-    callback = () => {};
-  });
+  constructor(stream: any, options: { destroyOnReturn?: boolean } | undefined) {
+    this.stream = stream;
+    this._destroyOnReturn = options?.destroyOnReturn !== false;
+    this._error = undefined;
+    this._done = false;
+    this._pending = false;
+    this._eosCalled = false;
+    this._readableFinished = false;
+    this._res = null;
+    this._rej = null;
+    this._queue = null;
 
-  try {
-    while (true) {
-      const chunk = stream.destroyed ? null : stream.read();
-      if (chunk !== null) {
-        yield chunk;
-      } else if (error) {
-        throw error;
-      } else if (error === null) {
+    const onReadable = (): void => { this._wake(); };
+    this._onReadable = onReadable;
+    stream.on("readable", onReadable);
+
+    if (stream instanceof Readable && stream._writableState === null) {
+      const rState = stream._readableState as ReadableState;
+      const st = rState.state;
+      const willEmitClose = (st & (kAutoDestroy | kEmitClose | kConstructed)) === (kAutoDestroy | kEmitClose | kConstructed);
+      if (
+        (st & (kClosed | kErrorEmitted | kEndEmitted | kDestroyed)) === 0 &&
+        willEmitClose &&
+        rState.readable !== false &&
+        !((stream as any).req && (stream as any).aborted)
+      ) {
+        const onEnd = (): void => {
+          this._readableFinished = true;
+          if (this.stream.destroyed) {
+            this._completeEos(null);
+          }
+        };
+        const onError = (err: Error): void => {
+          this._completeEos(err);
+        };
+        const onClose = (): void => {
+          this._completeEos(getEosOnCloseError(this.stream, true, this._readableFinished, false, false));
+        };
+        this._onEnd = onEnd;
+        this._onError = onError;
+        this._onClose = onClose;
+        this._eosCleanup = null;
+        stream.on("end", onEnd);
+        stream.on("error", onError);
+        stream.on("close", onClose);
         return;
-      } else {
-        await new Promise<void>((resolve) => {
-          callback = resolve;
-        });
       }
     }
-  } catch (err) {
-    error = aggregateTwoErrors(error, err as Error);
-    throw error;
-  } finally {
+
+    this._onEnd = null;
+    this._onError = null;
+    this._onClose = null;
+    this._eosCleanup = __eos(stream, { writable: false }, (err?: Error | null) => {
+      this._error = err ? aggregateTwoErrors(this._error, err) : null;
+      this._wake();
+    });
+  }
+
+  _completeEos(err?: Error | null): void {
+    if (this._eosCalled) return;
+    this._eosCalled = true;
+    this._error = err ? aggregateTwoErrors(this._error, err) : null;
+    this._wake();
+  }
+
+  _cleanupListeners(): void {
+    if (this._eosCleanup !== null) {
+      const c = this._eosCleanup;
+      this._eosCleanup = null;
+      c();
+    } else {
+      this._eosCalled = true;
+      const s = this.stream;
+      if (this._onEnd !== null) {
+        removeListener(s, "end", this._onEnd);
+        removeListener(s, "error", this._onError as Listener);
+        removeListener(s, "close", this._onClose as Listener);
+        this._onEnd = null;
+        this._onError = null;
+        this._onClose = null;
+      }
+    }
+  }
+
+  _finish(error: Error | null | undefined): void {
+    if (this._done) return;
+    this._done = true;
+    const stream = this.stream;
     const preserveHalfOpenDuplex =
       error === null &&
       stream.allowHalfOpen === true &&
@@ -2873,16 +2957,174 @@ async function* createAsyncIterator(stream: any, options: { destroyOnReturn?: bo
       stream.writableEnded !== true;
 
     if (
-      (error || options?.destroyOnReturn !== false) &&
+      (error || this._destroyOnReturn) &&
       (error === undefined || stream._readableState?.autoDestroy) &&
       !preserveHalfOpenDuplex
     ) {
       destroyer(stream, null);
     } else {
-      removeListener(stream, "readable", next);
-      cleanup();
+      removeListener(stream, "readable", this._onReadable);
+      this._cleanupListeners();
     }
   }
+
+  _advanceQueue(): void {
+    const q = this._queue;
+    if (q !== null && q.length > 0 && q[0].kind === 0) {
+      const head = q.shift() as AsyncIterReq;
+      this._res = head.res;
+      this._rej = head.rej;
+    } else {
+      this._pending = false;
+      this._res = null;
+      this._rej = null;
+    }
+  }
+
+  _drainDoneQueue(): void {
+    const q = this._queue;
+    if (q === null) return;
+    while (q.length > 0) {
+      const item = q.shift() as AsyncIterReq;
+      if (item.kind === 0) item.res({ value: undefined, done: true });
+      else if (item.kind === 1) item.res({ value: item.val, done: true });
+      else item.rej(item.val);
+    }
+  }
+
+  _drainControlQueue(): void {
+    const q = this._queue;
+    if (q === null || q.length === 0 || q[0].kind === 0) return;
+    const item = q.shift() as AsyncIterReq;
+    if (item.kind === 1) {
+      this._finish(this._error);
+      item.res({ value: item.val, done: true });
+    } else {
+      const err = aggregateTwoErrors(this._error, item.val as Error);
+      this._error = err;
+      this._finish(err);
+      item.rej(err);
+    }
+    this._drainDoneQueue();
+  }
+
+  _wake(): void {
+    while (this._pending) {
+      if (this._done) {
+        const res = this._res as (v: IteratorResult<unknown>) => void;
+        this._advanceQueue();
+        res({ value: undefined, done: true });
+        this._drainDoneQueue();
+        return;
+      }
+      const stream = this.stream;
+      let chunk: unknown;
+      try {
+        chunk = stream.destroyed ? null : stream.read();
+      } catch (e) {
+        const err = aggregateTwoErrors(this._error, e as Error);
+        this._error = err;
+        this._finish(err);
+        const rej = this._rej as (e: unknown) => void;
+        this._advanceQueue();
+        rej(err);
+        this._drainDoneQueue();
+        return;
+      }
+      if (chunk !== null) {
+        const res = this._res as (v: IteratorResult<unknown>) => void;
+        this._advanceQueue();
+        res({ value: chunk, done: false });
+        this._drainControlQueue();
+      } else if (this._error) {
+        const err = this._error;
+        this._finish(err);
+        const rej = this._rej as (e: unknown) => void;
+        this._advanceQueue();
+        rej(err);
+        this._drainDoneQueue();
+        return;
+      } else if (this._error === null) {
+        this._finish(null);
+        const res = this._res as (v: IteratorResult<unknown>) => void;
+        this._advanceQueue();
+        res({ value: undefined, done: true });
+        this._drainDoneQueue();
+        return;
+      } else {
+        return;
+      }
+    }
+  }
+
+  next(): Promise<IteratorResult<unknown>> {
+    if (this._done) return Promise.resolve({ value: undefined, done: true });
+    if (this._pending) {
+      return new Promise<IteratorResult<unknown>>((res, rej) => {
+        (this._queue ??= []).push({ kind: 0, val: undefined, res, rej });
+      });
+    }
+    const stream = this.stream;
+    let chunk: unknown;
+    try {
+      chunk = stream.destroyed ? null : stream.read();
+    } catch (e) {
+      const err = aggregateTwoErrors(this._error, e as Error);
+      this._error = err;
+      this._finish(err);
+      return Promise.reject(err);
+    }
+    if (chunk !== null) {
+      return Promise.resolve({ value: chunk, done: false });
+    }
+    if (this._error) {
+      const err = this._error;
+      this._finish(err);
+      return Promise.reject(err);
+    }
+    if (this._error === null) {
+      this._finish(null);
+      return Promise.resolve({ value: undefined, done: true });
+    }
+    this._pending = true;
+    return new Promise<IteratorResult<unknown>>((res, rej) => {
+      this._res = res;
+      this._rej = rej;
+    });
+  }
+
+  return(value?: unknown): Promise<IteratorResult<unknown>> {
+    if (this._done) return Promise.resolve({ value, done: true });
+    if (this._pending) {
+      return new Promise<IteratorResult<unknown>>((res, rej) => {
+        (this._queue ??= []).push({ kind: 1, val: value, res, rej });
+      });
+    }
+    this._finish(this._error);
+    return Promise.resolve({ value, done: true });
+  }
+
+  throw(err?: unknown): Promise<IteratorResult<unknown>> {
+    if (this._done) return Promise.reject(err);
+    if (this._pending) {
+      return new Promise<IteratorResult<unknown>>((res, rej) => {
+        (this._queue ??= []).push({ kind: 2, val: err, res, rej });
+      });
+    }
+    const error = aggregateTwoErrors(this._error, err as Error);
+    this._error = error;
+    this._finish(error);
+    return Promise.reject(error);
+  }
+
+  [Symbol.asyncIterator](): this {
+    return this;
+  }
+}
+Object.setPrototypeOf(ReadableAsyncIterator.prototype, kAsyncIteratorProto);
+
+function createAsyncIterator(stream: any, options: { destroyOnReturn?: boolean } | undefined): AsyncGenerator<unknown> {
+  return new ReadableAsyncIterator(stream, options) as unknown as AsyncGenerator<unknown>;
 }
 
 // Pluck off n bytes from an array of buffers.
@@ -3319,14 +3561,14 @@ const kBuffered = 1 << 29;
 const kWEnded = 1 << 30; // tsn: kEnded in the original
 
 export class WritableState {
-  state: number;
-  highWaterMark: number;
-  length: number;
-  corked: number;
-  onwrite: StreamCallback;
-  writelen: number;
+  declare state: number;
+  declare highWaterMark: number;
+  declare length: number;
+  declare corked: number;
+  declare onwrite: StreamCallback;
+  declare writelen: number;
   bufferedIndex: number = 0;
-  pendingcb: number;
+  declare pendingcb: number;
   onFinishedValue: StreamCallback[] | null = null;
   erroredValue: Error | null = null;
   defaultEncodingValue: string = "utf8";
@@ -3566,7 +3808,7 @@ function resetBuffer(state: WritableState): void {
 export class Writable extends Stream {
   constructor(options?: DuplexOptions) {
     super(options);
-    __streamEventSlots(this, ["close", "error", "prefinish", "finish", "drain"]);
+    __streamEventSlots(this, kWritableSlots);
 
     this._writableState = new WritableState(options, this, false);
 
@@ -4333,7 +4575,7 @@ export class Duplex extends Readable {
 
   constructor(options?: DuplexOptions) {
     super(options, true);
-    __streamEventSlots(this, ["close", "error", "prefinish", "finish", "drain", "data", "end", "readable"]);
+    __streamEventSlots(this, kDuplexSlots);
 
     this._readableState = new ReadableState(options, this, true);
     this._writableState = new WritableState(options, this, true);

@@ -14,6 +14,8 @@ declare function __tsn2_bytes_copy(dst: unknown, dstStart: number, src: unknown,
 declare function __tsn2_class_callable(c: unknown): void;
 declare function __tsn2_statics_enum(c: unknown): void;
 declare function __tsn2_ta_new(nt: unknown, ek: number, a: unknown, b: unknown, c: unknown): any;
+declare function __tsn2_ta_alloc_unsafe(nt: unknown, size: number): any;
+declare function __tsn2_ab_alloc_unsafe(size: number): any;
 declare function __tsn2_ta_view(nt: unknown, ek: number, ab: unknown, byteOffset: number, len: number): any;
 declare function __tsn2_ta_buffer(v: unknown): any;
 declare function __tsn2_ta_off(v: unknown): number;
@@ -55,6 +57,35 @@ function checkSize(size: unknown): number {
   if (typeof size !== "number") throw invalidArgType("size", "number", size);
   if (!(size >= 0 && size <= kMaxLength)) throw outOfRange("size", `>= 0 && <= ${kMaxLength}`, size);
   return size;
+}
+
+// Node's 8 KiB Buffer slab pool for Buffer.allocUnsafe (sizes < Buffer.poolSize >>> 1)
+let poolSize = 8192;
+let poolOffset = 8193;
+let allocPool: any = null;
+let zeroAb: any = null;
+function createPool(): void {
+  poolSize = Buffer.poolSize;
+  allocPool = __tsn2_ab_alloc_unsafe(poolSize);
+  poolOffset = 0;
+}
+function allocPoolSlice(size: number): Buffer {
+  if (size === 0) {
+    if (zeroAb === null) zeroAb = __tsn2_ab_alloc_unsafe(0);
+    return __tsn2_ta_view(Buffer, 1, zeroAb, 0, 0);
+  }
+  const ps = Buffer.poolSize;
+  if (size < (ps >>> 1)) {
+    if (allocPool === null || ps !== poolSize || size > poolSize - poolOffset) createPool();
+    const b: Buffer = __tsn2_ta_view(Buffer, 1, allocPool, poolOffset, size);
+    poolOffset += size;
+    if (poolOffset & 7) {
+      poolOffset |= 7;
+      poolOffset++;
+    }
+    return b;
+  }
+  return __tsn2_ta_alloc_unsafe(Buffer, size);
 }
 
 export class Buffer extends Uint8Array {
@@ -101,7 +132,7 @@ export class Buffer extends Uint8Array {
     return b;
   }
   static allocUnsafe(size: number): Buffer {
-    return __tsn2_ta_new(Buffer, 1, checkSize(size), undefined, undefined);
+    return allocPoolSlice(Math.trunc(checkSize(size)));
   }
   declare static allocUnsafeSlow: (size: number) => Buffer;
   static isBuffer(v: unknown): boolean {
@@ -111,12 +142,13 @@ export class Buffer extends Uint8Array {
     return typeof enc === "string" && enc.length !== 0 && normalizeEncoding(enc) !== undefined;
   }
   static byteLength(s: unknown, encoding?: string): number {
-    if (typeof s !== "string") {
-      if (__tsn2_is_view(s) || __tsn2_is_ab(s)) return (s as any).byteLength;
-      throw invalidArgType("string", "string or an instance of Buffer or ArrayBuffer", s);
+    if (typeof s === "string") {
+      if (encoding === undefined || encoding === "utf8" || encoding === "utf-8") return __tsn2_byte_length(s, "utf8");
+      const e = normalizeEncoding(encoding);
+      return __tsn2_byte_length(s, e === undefined ? "utf8" : e);
     }
-    const e = normalizeEncoding(encoding);
-    return __tsn2_byte_length(s, e === undefined ? "utf8" : e);
+    if (__tsn2_is_view(s) || __tsn2_is_ab(s)) return (s as any).byteLength;
+    throw invalidArgType("string", "string or an instance of Buffer or ArrayBuffer", s);
   }
   static compare(a: unknown, b: unknown): number {
     if (!(a instanceof Uint8Array)) throw invalidArgType("buf1", "an instance of Buffer or Uint8Array", a);
@@ -426,7 +458,7 @@ export function btoa(s: string): string {
 // Node's Buffer.allocUnsafeSlow is an ordinary function: cbor-x calls it with `new` (the object it returns is the result)
 Object.defineProperty(Buffer, "allocUnsafeSlow", {
   value: function allocUnsafeSlow(size: number): Buffer {
-    return __tsn2_ta_new(Buffer, 1, checkSize(size), undefined, undefined);
+    return __tsn2_ta_alloc_unsafe(Buffer, Math.trunc(checkSize(size)));
   },
   writable: true,
   enumerable: true,

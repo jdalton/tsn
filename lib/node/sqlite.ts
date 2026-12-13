@@ -15,6 +15,8 @@ declare function __tsn2_sqlite_reset(st: number, bindings: boolean): void;
 declare function __tsn2_sqlite_bind(st: number, i: number, v: unknown): number;
 declare function __tsn2_sqlite_step(st: number): boolean;
 declare function __tsn2_sqlite_row(st: number, bigInts: boolean, arrays: boolean, u8: unknown): any;
+declare function __tsn2_sqlite_all_fast(st: number, bigInts: boolean, arrays: boolean, u8: unknown): any[];
+declare function __tsn2_sqlite_get_fast(st: number, bigInts: boolean, arrays: boolean, u8: unknown): any;
 declare function __tsn2_sqlite_changes(db: number, bigInts: boolean): any[];
 declare function __tsn2_sqlite_columns(st: number): any[];
 declare function __tsn2_sqlite_sql(st: number, expanded: boolean): string;
@@ -41,10 +43,15 @@ interface StmtState {
   arrays: boolean;
   bare: boolean;
   unknownNames: boolean;
+  allAnon: boolean;
   params: any[];
   names: Map<string, number> | undefined;   // bare names -> parameter numbers
   runs: number;   // a new run ends the iterators of the one before
 }
+let cachedObj0: unknown = null;
+let cachedSt0: StmtState | null = null;
+let cachedObj1: unknown = null;
+let cachedSt1: StmtState | null = null;
 const dbs = new WeakMap<object, DbState>();
 // (the database object stays alive as long as a statement of it does)
 const stmts = new WeakMap<object, { st: StmtState; owner: object }>();
@@ -59,6 +66,8 @@ const droppedStmts = new FinalizationRegistry<StmtState>((s) => {
   s.db.statements.delete(s);
 });
 function closeDb(s: DbState): void {
+  cachedObj0 = cachedObj1 = null;
+  cachedSt0 = cachedSt1 = null;
   for (const st of s.statements) st.h = 0;
   s.statements.clear();
   const h = s.h;
@@ -83,9 +92,21 @@ function openState(o: unknown): DbState {
   return s;
 }
 function stmtState(o: unknown): StmtState {
+  if (o === cachedObj0 && cachedSt0 !== null) {
+    if (cachedSt0.h === 0) throw invalidState("statement has been finalized");
+    return cachedSt0;
+  }
+  if (o === cachedObj1 && cachedSt1 !== null) {
+    if (cachedSt1.h === 0) throw invalidState("statement has been finalized");
+    return cachedSt1;
+  }
   const s = typeof o === "object" && o !== null ? stmts.get(o) : undefined;
   if (s === undefined) throw new TypeError("Illegal invocation");
   if (s.st.h === 0) throw invalidState("statement has been finalized");
+  cachedObj1 = cachedObj0;
+  cachedSt1 = cachedSt0;
+  cachedObj0 = o;
+  cachedSt0 = s.st;
   return s.st;
 }
 function pathOf(path: any): string {
@@ -164,10 +185,15 @@ export class DatabaseSync {
     if (typeof o !== "object" || o === null) throw argType('The "options" argument must be an object.');
     const h = __tsn2_sqlite_prepare(s.h, sql);
     if (h === 0) throw codedTypeError("ERR_INVALID_ARG_VALUE", "The SQL query contains no statements.");
+    const params = __tsn2_sqlite_params(h);
+    let allAnon = true;
+    for (let i = 0; i < params.length; i++) {
+      if (params[i] !== null && params[i][0] !== "?") { allAnon = false; break; }
+    }
     const st: StmtState = {
       h: h, db: s, bigInts: booleanOption(o, "readBigInts", s.bigInts), arrays: booleanOption(o, "returnArrays", s.arrays),
       bare: booleanOption(o, "allowBareNamedParameters", s.bare), unknownNames: booleanOption(o, "allowUnknownNamedParameters", s.unknownNames),
-      params: __tsn2_sqlite_params(h), names: undefined, runs: 0,
+      allAnon: allAnon, params: params, names: undefined, runs: 0,
     };
     const r: any = Object.create(StatementSync.prototype);
     s.statements.add(st);
@@ -233,10 +259,18 @@ function live(st: StmtState): number {
 // the statement ready to run, its parameters bound: ({names}?, ...values)
 function bind(st: StmtState, args: any[]): void {
   st.runs++;
+  const nArgs = args.length;
+  const a0 = nArgs > 0 ? args[0] : undefined;
+  const isNamedObj = nArgs > 0 && typeof a0 === "object" && a0 !== null && !ArrayBuffer.isView(a0);
+  if (!isNamedObj && st.allAnon) {
+    __tsn2_sqlite_reset(st.h, nArgs < st.params.length);
+    for (let k = 0; k < nArgs; k++) bindValue(st, k + 1, args[k]);
+    return;
+  }
   __tsn2_sqlite_reset(st.h, true);
   let first = 0;
-  const a = args[0];
-  if (typeof a === "object" && a !== null && !ArrayBuffer.isView(a)) {
+  if (isNamedObj) {
+    const a = a0;
     first = 1;
     if (st.bare && st.names === undefined) {
       const m = new Map<string, number>();
@@ -261,7 +295,7 @@ function bind(st: StmtState, args: any[]): void {
     }
   }
   let i = 1;
-  for (let k = first; k < args.length; k++) {
+  for (let k = first; k < nArgs; k++) {
     // (a numbered one, ?1, counts as one without a name)
     while (i <= st.params.length && st.params[i - 1] !== null && st.params[i - 1][0] !== "?") i++;
     bindValue(st, i, args[k]);
@@ -341,23 +375,27 @@ export class StatementSync {
   }
   all(...args: any[]): any[] {
     const st = stmtState(this);
-    bind(st, args);
-    const out: any[] = [];
-    try {
-      while (__tsn2_sqlite_step(st.h)) out.push(rowOf(st));
-    } finally {
-      __tsn2_sqlite_reset(st.h, false);
+    const n = args.length;
+    if (st.allAnon && (n === 0 || typeof args[0] !== "object" || args[0] === null)) {
+      st.runs++;
+      __tsn2_sqlite_reset(st.h, n < st.params.length);
+      for (let k = 0; k < n; k++) bindValue(st, k + 1, args[k]);
+    } else {
+      bind(st, args.slice());
     }
-    return out;
+    return __tsn2_sqlite_all_fast(st.h, st.bigInts, st.arrays, Uint8Array);
   }
   get(...args: any[]): any {
     const st = stmtState(this);
-    bind(st, args);
-    try {
-      return __tsn2_sqlite_step(st.h) ? rowOf(st) : undefined;
-    } finally {
-      __tsn2_sqlite_reset(st.h, false);
+    const n = args.length;
+    if (st.allAnon && (n === 0 || typeof args[0] !== "object" || args[0] === null)) {
+      st.runs++;
+      __tsn2_sqlite_reset(st.h, n < st.params.length);
+      for (let k = 0; k < n; k++) bindValue(st, k + 1, args[k]);
+    } else {
+      bind(st, args.slice());
     }
+    return __tsn2_sqlite_get_fast(st.h, st.bigInts, st.arrays, Uint8Array);
   }
   run(...args: any[]): any {
     const st = stmtState(this);
@@ -402,6 +440,8 @@ export class StatementSync {
   }
   close(): void {
     const st = stmtState(this);
+    cachedObj0 = cachedObj1 = null;
+    cachedSt0 = cachedSt1 = null;
     __tsn2_sqlite_finalize(st.h);
     st.h = 0;
     st.db.statements.delete(st);

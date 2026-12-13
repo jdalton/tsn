@@ -573,6 +573,12 @@ export class TextDecoder {
   #fatal: boolean;
   #ignoreBOM: boolean;
   constructor(label?: string, options?: { fatal?: boolean; ignoreBOM?: boolean }) {
+    if (label === undefined && options === undefined) {
+      this.#enc = "utf-8";
+      this.#fatal = false;
+      this.#ignoreBOM = false;
+      return;
+    }
     const l = label === undefined ? "utf-8" : String(label).trim().toLowerCase();
     const e = DECODER_LABELS[l];
     if (e === undefined) {
@@ -597,18 +603,44 @@ export class TextDecoder {
   // the stream); a call without it flushes, then the decoder starts over
   decode(input?: unknown, options?: { stream?: boolean }): string {
     const stream = options !== undefined && options !== null && options.stream === true;
+    const pend = this.#pending;
+    if (input === undefined && (pend === undefined || pend.length === 0)) {
+      this.#pending = undefined;
+      if (!stream) this.#bomDone = false;
+      return "";
+    }
+    if ((pend === undefined || pend.length === 0) && this.#enc === "utf-8" && __tsn2_is_view(input) && __tsn2_ta_ek(input) === 1) {
+      this.#pending = undefined;
+      const t = input as Uint8Array;
+      const n = t.length;
+      if (n === 0) {
+        if (!stream) this.#bomDone = false;
+        return "";
+      }
+      const tail = stream ? incompleteTail(t, "utf-8") : 0;
+      if (tail === 0) {
+        let out = "";
+        try {
+          out = __tsn2_decode(t, "utf-8", this.#fatal, !this.#ignoreBOM && !this.#bomDone);
+        } catch (e) {
+          this.#bomDone = false;
+          throw e;
+        }
+        this.#bomDone = stream;
+        return out;
+      }
+    }
     let v: Uint8Array;
     if (input === undefined) v = new Uint8Array(0);
     else if (__tsn2_is_ab(input)) v = new Uint8Array(input as ArrayBuffer);
     else if (__tsn2_is_view(input)) {
       const t = input as Uint8Array;
-      v = new Uint8Array(t.buffer, t.byteOffset, t.byteLength);
+      v = __tsn2_ta_ek(t) === 1 ? t : new Uint8Array(t.buffer, t.byteOffset, t.byteLength);
     } else {
       const err = new TypeError(`The "input" argument must be an instance of ArrayBuffer or ArrayBufferView.`);
       (err as unknown as { code: string }).code = "ERR_INVALID_ARG_TYPE";
       throw err;
     }
-    const pend = this.#pending;
     if (pend !== undefined && pend.length > 0) {
       const all = new Uint8Array(pend.length + v.length);
       all.set(pend, 0);
