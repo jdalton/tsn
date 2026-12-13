@@ -5,7 +5,7 @@
 # in parallel with the glue, each cached by content in $TSN_CACHE_DIR/forge-rx), the runtime archive of the program's
 # configuration (tools/forge/build-rt.sh) and the program's link set (tools/v2-libs.sh). The glue is compiled to GIMPLE
 # (-flto) and optimized at the link in parallel partitions (-flto=<cores>): its gcc time is the C functions Forge does
-# not cover, one unit (yaml: 11.6 -> 5.1 s). TSN_FORGE_LTO=0: plain -O2 object.
+# not cover, one unit (yaml: 11.6 -> 5.1 s). TSN_FORGE_LTO=0: plain -O2 object. A glue without such functions: -O0.
 set -eu
 # the C compiler: gcc on Linux, the system's clang on macOS; TSN_FORGE_CC: a cross compiler (aarch64-linux-gnu-gcc) for a
 # TSN_FORGE_TRIPLE build
@@ -24,7 +24,9 @@ A=$("$TSN/tools/forge/build-rt.sh" $defs)
 G=${OBJ%.o}.glue.o
 # (clang: ThinLTO, parallel at the link by itself)
 LTO=(); [ "${TSN_FORGE_LTO:-1}" = 0 ] || { [ "$OS" = Darwin ] && LTO=(-flto=thin) || LTO=(-flto); }
-$CC -O2 -ffp-contract=off -g1 -w ${LTO[@]+"${LTO[@]}"} ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -c -o "$G" "$OUTC" &
+# (a glue whose code only runs once, src/emit_forge.rs `glue` "tsn-forge-glue: cold": -O0, no LTO, a plain link)
+OPT=-O2; if grep -q '^// tsn-forge-glue: cold$' "$OUTC"; then OPT=-O0; LTO=(); fi
+$CC $OPT -ffp-contract=off -g1 -w ${LTO[@]+"${LTO[@]}"} ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -c -o "$G" "$OUTC" &
 GLUE=$!
 RXO=()
 if [ -d "$OBJ.rx" ]; then

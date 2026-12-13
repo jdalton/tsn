@@ -98,6 +98,8 @@ pub struct Program {
     pub rdone: FxHashSet<u64>,
     /// functions whose [[Call]] entry e_<id> Forge compiled (`Lower::entry`)
     pub edone: FxHashSet<u64>,
+    /// ... and [[Construct]] entry c_<id>
+    pub cdone: FxHashSet<u64>,
     /// the regular expression matchers taken out of the glue (`glue`): (name, C unit), compiled apart (`rx_units`)
     pub rx: Vec<(String, String)>,
     /// the glue definitions Forge code names
@@ -187,10 +189,14 @@ struct Lowered {
     /// C thunks (definitions) the glue unit adds; the operations they do
     thunks: Vec<String>,
     thunked: Vec<String>,
-    /// the generic body r_<id> of a receiver-contract function (not f_<id>)
+    /// the generic body r_<id> of a receiver-contract function (not f_<id>), or a generator's resumable body
     rcon: bool,
+    /// ... and a generator's entry f_<id> too
+    fwrap: bool,
     /// the [[Call]] entry e_<id> is Forge's too (`entry`)
     entry: bool,
+    /// ... and the [[Construct]] entry c_<id>
+    centry: bool,
     refs: FxHashSet<String>,
     words: FxHashSet<u64>,
 }
@@ -339,7 +345,13 @@ impl<'a> Lower<'a> {
             }
             let first = l.blocks[0];
             match l.gs.take() {
-                None => b.jump(first, &[]),
+                None => {
+                    if let Some((clone, kinds, ptys, rty, _)) = &f.hint {
+                        l.hint_entry(&mut b, *clone, kinds, ptys, *rty, first)?;
+                    } else {
+                        b.jump(first, &[]);
+                    }
+                }
                 Some(g) => {
                     // why = 0; dispatch on the resume point: 0 the start, k the restore of suspension k's values
                     let z = b.iconst(Type::I32, 0);
@@ -451,7 +463,60 @@ impl<'a> Lower<'a> {
             return no(format!("sig:{n}"));
         }
         l.m.define_func(id, func);
-        let entry = f.rcon.is_none() && mach.is_none() && entry_on() && l.entry(id, &sig)?;
+        // a generator / async function's entry f_<id> (emit_c_exc.rs Machine::entry): a new frame for r_<id> handed to the
+        // driver of its kind; then its [[Call]] / [[Construct]] entries call that f_ as any function's
+        let mut fwrap = None;
+        if let Some(m) = &mach {
+            let fsig = l.fn_sig(&f.ptys, f.rty);
+            let fid = l.m.declare_func(&fname(f.id), fsig.clone(), Linkage::Hidden);
+            let mut wf = Function::new(fname(f.id), fsig.clone());
+            let slot = (f.nparams > 0).then(|| wf.create_stack_slot(8 * f.nparams, 8));
+            let mut ssa = SsaState::default();
+            {
+                let mut b = FunctionBuilder::new(&mut wf, &mut ssa);
+                let entry = b.create_block();
+                b.switch_to_block(entry);
+                let mut ps = Vec::new();
+                for _ in 0..3 + f.nparams {
+                    ps.push(b.append_block_param(entry, Type::I64));
+                }
+                let args = match slot {
+                    Some(sl) => {
+                        let base = b.stack_addr(sl, 0);
+                        for i in 0..f.nparams as usize {
+                            b.store(MemFlags::trusted(), ps[3 + i], base, 8 * i as i32);
+                        }
+                        base
+                    }
+                    None => b.iconst(Type::I64, 0),
+                };
+                let body = b.symbol_addr(Symbol::Func(id), 0);
+                let np = b.iconst(Type::I32, f.nparams as i64);
+                let ns = b.iconst(Type::I32, m.layout().1 as i64);
+                let r = if f.gk == super::super::hir::GenKind::Generator {
+                    // (the generator object and its frame are one block)
+                    l.rt(&mut b, "tsn2_gen_new", "ppvipi", 'v', &[body, ps[0], ps[1], np, args, ns])?
+                } else {
+                    let gf = l.rt(&mut b, "tsn2_gframe_new", "ppvipi", 'p', &[body, ps[0], ps[1], np, args, ns])?;
+                    let start = if f.gk == super::super::hir::GenKind::Async { "tsn2_async_start" } else { "tsn2_agen_start" };
+                    l.rt(&mut b, start, "p", 'v', &[gf])?
+                };
+                b.ret(&[r]);
+                b.seal_all_blocks();
+                b.finalize();
+            }
+            l.m.define_func(fid, wf);
+            fwrap = Some((fid, fsig));
+        }
+        if let Some(r) = f.rcon.as_ref().filter(|r| !r.count && mach.is_none()) {
+            fwrap = Some(l.rcon_entry(r, id)?);
+        }
+        let (entry, centry) = match (&fwrap, entry_on()) {
+            (_, false) => (false, false),
+            (None, true) if f.rcon.is_none() => l.entry(id, &sig)?,
+            (None, true) => (false, false),
+            (Some((fid, fsig)), true) => l.entry(*fid, fsig)?,
+        };
         l.m.decls.debug = Some(Box::new(forge_ir::DebugInfo {
             producer: "tsn".into(),
             name: format!("{}.forge", fname(f.id)),
@@ -460,20 +525,62 @@ impl<'a> Lower<'a> {
             funcs: vec![forge_ir::DebugFunc { func: id, name: f.name.clone(), linkage_name: fname(f.id), file: 0, line: 1 }],
         }));
         forge_ir::verify::verify_module(&l.m).map_err(|e| format!("verify: {e}"))?;
-        Ok(Lowered { module: l.m, thunks: l.thunks, thunked: l.thunked, rcon: f.rcon.is_some() || mach.is_some(), entry, refs: l.refs, words: l.words })
+        Ok(Lowered { module: l.m, thunks: l.thunks, thunked: l.thunked, rcon: f.rcon.is_some() || mach.is_some(), fwrap: fwrap.is_some(), entry, centry, refs: l.refs, words: l.words })
     }
 
-    /// The [[Call]] entry e_<id> (emit_c.rs `entry`, the plain case: every parameter a TsnV, no rest parameter, not a class):
-    /// missing arguments undefined, extra ones dropped, the result boxed. Its C one is a function of its own in the glue
-    /// per used function (a fifth to a quarter of the glue's gcc time). Others keep their C entry (false).
-    fn entry(&mut self, fid: FuncId, sig: &Signature) -> R<bool> {
+    /// The [[Call]] entry e_<id> and the [[Construct]] entry c_<id> (emit_c.rs `entry`): missing arguments undefined, extra
+    /// ones dropped, each fixed one brought to the direct entry's representation, a rest parameter an array of the rest
+    /// (tsn2_rest_args; emit_c's stack array for one only read is not done here), the result boxed. A class's [[Call]]
+    /// throws (tsn2_e_class). Their C ones were a function each in the glue. Returns (e_ done, c_ done).
+    fn entry(&mut self, fid: FuncId, sig: &Signature) -> R<(bool, bool)> {
         use super::super::hir::FnKind;
         let f = self.f;
-        if f.rest || matches!(f.kind, FnKind::ClassBase | FnKind::ClassDerived | FnKind::ClassDerivedDefault) || f.ptys.iter().any(|t| *t != LTy::V) {
-            return Ok(false);
+        let class = matches!(f.kind, FnKind::ClassBase | FnKind::ClassDerived | FnKind::ClassDerivedDefault);
+        let nfixed = if f.rest { f.nparams - 1 } else { f.nparams } as usize;
+        // (a representation the unboxing does not know: the C entries stay)
+        if f.ptys.iter().take(nfixed).any(|t| matches!(t, LTy::Cell)) || f.rest && f.ptys.last() != Some(&LTy::V) {
+            return Ok((false, false));
         }
-        let name = format!("e_{:016x}", f.id.0);
+        let id = f.id.0;
         let esig = Signature::new(&[Type::I64, Type::I64, Type::I32, Type::I64], &[Type::I64]);
+        let csig = Signature::new(&[Type::I64, Type::I32, Type::I64, Type::I64], &[Type::I64]);
+        // the direct entry's arguments after env / this / new.target: argc > i ? argv[i] : undefined, unboxed; the rest array
+        let args = |l: &mut Self, b: &mut FunctionBuilder, argc: Value, argv: Value| -> R<Vec<Value>> {
+            let mut av = Vec::new();
+            for i in 0..nfixed {
+                let (ld, join) = (b.create_block(), b.create_block());
+                let a = b.append_block_param(join, Type::I64);
+                let u = l.undef(b);
+                let more = b.icmp_imm(IntCC::Sgt, argc, i as i64);
+                b.brif(more, ld, &[], join, &[u]);
+                b.switch_to_block(ld);
+                let x = b.load(Type::I64, MemFlags::trusted(), argv, 8 * i as i32);
+                b.jump(join, &[x]);
+                b.switch_to_block(join);
+                av.push(match f.ptys[i] {
+                    LTy::V => a,
+                    LTy::F64 => b.unary(UnaryOp::Bitcast, Type::F64, a),
+                    LTy::I32 => {
+                        let d = b.unary(UnaryOp::Bitcast, Type::F64, a);
+                        b.unary(UnaryOp::FToSSat, Type::I32, d)
+                    }
+                    LTy::I64 => {
+                        let d = b.unary(UnaryOp::Bitcast, Type::F64, a);
+                        b.unary(UnaryOp::FToSSat, Type::I64, d)
+                    }
+                    LTy::Bool => b.icmp_imm(IntCC::Eq, a, TRUE),
+                    LTy::Cell => unreachable!(),
+                });
+            }
+            if f.rest {
+                let from = b.iconst(Type::I32, nfixed as i64);
+                av.push(l.rt(b, "tsn2_rest_args", "ipi", 'v', &[argc, argv, from])?);
+            }
+            Ok(av)
+        };
+        let rt: Vec<Type> = sig.returns.iter().map(|r| r.ty).collect();
+        // e_<id>(self, this, argc, argv)
+        let name = format!("e_{id:016x}");
         let eid = self.m.declare_func(&name, esig.clone(), Linkage::Hidden);
         let mut func = Function::new(name, esig);
         let mut ssa = SsaState::default();
@@ -482,35 +589,89 @@ impl<'a> Lower<'a> {
             let entry = b.create_block();
             b.switch_to_block(entry);
             let (sf, this, argc, argv) = (b.append_block_param(entry, Type::I64), b.append_block_param(entry, Type::I64), b.append_block_param(entry, Type::I32), b.append_block_param(entry, Type::I64));
-            // env = self ? self->env : NULL (TsnFn2's env is its trailing array)
-            let z = b.iconst(Type::I64, 0);
-            let nz = b.icmp_imm(IntCC::Ne, sf, 0);
-            let e = b.iadd_imm(sf, FN_ENV as i64);
-            let env = b.select(nz, e, z);
-            let mut args = vec![env, this, self.undef(&mut b)];
-            // argument i: argc > i ? argv[i] : undefined (argv is not read past argc)
-            for i in 0..f.nparams {
-                let (ld, join) = (b.create_block(), b.create_block());
-                let a = b.append_block_param(join, Type::I64);
-                let u = self.undef(&mut b);
-                let more = b.icmp_imm(IntCC::Sgt, argc, i as i64);
-                b.brif(more, ld, &[], join, &[u]);
-                b.switch_to_block(ld);
-                let x = b.load(Type::I64, MemFlags::trusted(), argv, 8 * i as i32);
-                b.jump(join, &[x]);
-                b.switch_to_block(join);
-                args.push(a);
-            }
-            let rt: Vec<Type> = sig.returns.iter().map(|r| r.ty).collect();
-            let call = b.call(fid, &args, &rt);
-            let r = b.func.first_result(call);
-            let r = self.box_as(&mut b, f.rty, r)?;
+            let r = if class {
+                self.rt(&mut b, "tsn2_e_class", "p", 'v', &[sf])?
+            } else {
+                // env = self ? self->env : NULL (TsnFn2's env is its trailing array)
+                let z = b.iconst(Type::I64, 0);
+                let nz = b.icmp_imm(IntCC::Ne, sf, 0);
+                let e = b.iadd_imm(sf, FN_ENV as i64);
+                let env = b.select(nz, e, z);
+                let mut av = vec![env, this, self.undef(&mut b)];
+                av.extend(args(self, &mut b, argc, argv)?);
+                let call = b.call(fid, &av, &rt);
+                let r = b.func.first_result(call);
+                self.box_as(&mut b, f.rty, r)?
+            };
             b.ret(&[r]);
             b.seal_all_blocks();
             b.finalize();
         }
         self.m.define_func(eid, func);
-        Ok(true)
+        // c_<id>(self, argc, argv, new.target) (none: a plain constructor's is the runtime's, tsn2_plain_ctor)
+        let ctor = match f.kind {
+            FnKind::Normal => !super::plain_ctor(f),
+            FnKind::ClassBase | FnKind::ClassDerived | FnKind::ClassDerivedDefault => true,
+            _ => false,
+        };
+        if !ctor {
+            return Ok((true, false));
+        }
+        let name = format!("c_{id:016x}");
+        let cid = self.m.declare_func(&name, csig.clone(), Linkage::Hidden);
+        let mut func = Function::new(name, csig);
+        let mut ssa = SsaState::default();
+        {
+            let mut b = FunctionBuilder::new(&mut func, &mut ssa);
+            let entry = b.create_block();
+            b.switch_to_block(entry);
+            let (sf, argc, argv, nt) = (b.append_block_param(entry, Type::I64), b.append_block_param(entry, Type::I32), b.append_block_param(entry, Type::I64), b.append_block_param(entry, Type::I64));
+            let env = b.iadd_imm(sf, FN_ENV as i64);
+            match f.kind {
+                // this = OrdinaryCreateFromConstructor(newTarget); an object result wins
+                FnKind::Normal | FnKind::ClassBase => {
+                    let this = self.rt(&mut b, "tsn2_ordinary_create", "v", 'v', &[nt])?;
+                    let mut av = vec![env, this, nt];
+                    av.extend(args(self, &mut b, argc, argv)?);
+                    let call = b.call(fid, &av, &rt);
+                    let r = b.func.first_result(call);
+                    let r = self.box_as(&mut b, f.rty, r)?;
+                    let sh = b.iconst(Type::I64, 48);
+                    let t = b.ushr(r, sh);
+                    let isobj = b.icmp_imm(IntCC::Eq, t, 0xFFFC);
+                    let x = b.select(isobj, r, this);
+                    b.ret(&[x]);
+                }
+                // this is bound by super() inside; the body returns the result
+                FnKind::ClassDerived => {
+                    let mut av = vec![env, self.undef(&mut b), nt];
+                    av.extend(args(self, &mut b, argc, argv)?);
+                    let call = b.call(fid, &av, &rt);
+                    let r = b.func.first_result(call);
+                    let r = self.box_as(&mut b, f.rty, r)?;
+                    b.ret(&[r]);
+                }
+                // constructor(...args) { super(...args); } then the field initializers (the body) on this; not when super() threw
+                _ => {
+                    let this = self.rt(&mut b, "tsn2_super_construct", "pipv", 'v', &[sf, argc, argv, nt])?;
+                    let g = self.import_data_b(&mut b, "tsn2_pend");
+                    let p = b.load(Type::I8, MemFlags::trusted(), g, 0);
+                    let (out, cont) = (b.create_block(), b.create_block());
+                    b.brif(p, out, &[], cont, &[]);
+                    b.switch_to_block(out);
+                    let u = self.undef(&mut b);
+                    b.ret(&[u]);
+                    b.switch_to_block(cont);
+                    let av = vec![env, this, nt];
+                    b.call(fid, &av, &rt);
+                    b.ret(&[this]);
+                }
+            }
+            b.seal_all_blocks();
+            b.finalize();
+        }
+        self.m.define_func(cid, func);
+        Ok((true, true))
     }
     fn fn_sig(&self, ptys: &[LTy], rty: LTy) -> Signature {
         let mut ps = vec![Type::I64, Type::I64, Type::I64];
@@ -1312,7 +1473,15 @@ impl<'a> Lower<'a> {
                 self.rt(b, "tsn2_call_method_elem", "vvip", 'v', &[ov, kv, c, a])?
             }
             LOp::CatchValue => self.rt(b, "tsn2_catch", "", 'v', &[])?,
-            LOp::EvalMods(_) | LOp::RegExpLit(..) => self.thunk_lop(b, i)?,
+            LOp::RegExpLit(n, src, fl, once) => {
+                // tsn2_regexp_lit(&rl<site>, k_<source>, "<flags>") (emit_c.rs): the site's cache in the glue, the flags a C string
+                let site = self.glue_addr(b, &format!("rl{}_{n}", &fname(self.f.id)[2..]), 0);
+                let k = self.key(b, *src);
+                let flags = self.strs.list[*fl as usize].clone();
+                let fp = self.cstr(b, &flags);
+                self.rt(b, if *once { "tsn2_regexp_lit1" } else { "tsn2_regexp_lit" }, "ppp", 'v', &[site, k, fp])?
+            }
+            LOp::EvalMods(_) => self.thunk_lop(b, i)?,
             LOp::ResumeKind => {
                 let rk = self.gs.as_ref().ok_or("resume kind outside a resumable body")?.rk;
                 b.unary(UnaryOp::SToF, Type::F64, rk)
@@ -1439,6 +1608,277 @@ impl<'a> Lower<'a> {
         b.jump(join, &[y]);
         b.switch_to_block(join);
         Ok(r)
+    }
+
+    /// Constant data private to the object: bytes, pointers at `relocs` (offset, symbol). Writable when it holds pointers (no
+    /// text relocation in a position-independent executable; Mach-O wants pointer tables in a writable segment too).
+    fn const_data(&mut self, bytes: Vec<u8>, relocs: Vec<(u32, Symbol)>, align: u32) -> forge_ir::DataId {
+        let kind = if relocs.is_empty() { DataKind::ReadOnly } else { DataKind::Writable };
+        let rs = relocs.into_iter().map(|(offset, target)| forge_ir::DataReloc { offset, target, addend: 0 }).collect();
+        self.m.decls.anon_data(kind, align, bytes, rs)
+    }
+    fn cstr_data(&mut self, t: &str) -> forge_ir::DataId {
+        let mut bytes = t.as_bytes().to_vec();
+        bytes.push(0);
+        self.const_data(bytes, vec![], 1)
+    }
+    /// an array of pointers (None: NULL)
+    fn ptr_array(&mut self, xs: &[Option<Symbol>]) -> forge_ir::DataId {
+        let relocs = xs.iter().enumerate().filter_map(|(i, x)| x.map(|s| (8 * i as u32, s))).collect();
+        self.const_data(vec![0; 8 * xs.len()], relocs, 8)
+    }
+
+    /// The receiver-contract entry f_<id> (emit_c.rs `rcon_entry`): when every receiver passes its contract (rt/tsn2_contract.h
+    /// TSN2_RCON_OK: the classes cached in a TsnRcon2, else tsn2_rcon_slow with the descriptor TsnCtr2), the clone runs, else
+    /// the generic body r_<id> (`generic`). Returns the entry and its signature.
+    fn rcon_entry(&mut self, r: &super::super::predict::rcon::Rcon, generic: FuncId) -> R<(FuncId, Signature)> {
+        let f = self.f;
+        let fsig = self.fn_sig(&f.ptys, f.rty);
+        let esig = Signature::new(&[Type::I64, Type::I64, Type::I32, Type::I64], &[Type::I64]);
+        // the checks' constant parts: per receiver a TsnCtr2 { name, on, nk, nm, wr, ks, ms, es } (56 bytes) and its cache
+        let name = self.cstr_data(&f.name);
+        let mut recv = Vec::new();
+        for rv in &r.recv {
+            let (mut ks, mut wr, mut pv) = (Vec::new(), String::new(), Vec::new());
+            for (k, &w) in rv.keys.iter().zip(&rv.writes) {
+                match k.strip_prefix('\u{1}') {
+                    Some(e) => {
+                        ks.push(None);
+                        match e.parse::<u32>() {
+                            Ok(e) => {
+                                pv.push(e);
+                                wr.push('c');
+                            }
+                            Err(_) => wr.push('u'),
+                        }
+                    }
+                    None => {
+                        let d = self.cstr_data(k);
+                        ks.push(Some(Symbol::Data(d)));
+                        wr.push(if w { 'w' } else { 'r' });
+                    }
+                }
+            }
+            let ms: Vec<Option<Symbol>> = rv.methods.iter().map(|(k, _)| Some(Symbol::Data(self.cstr_data(k)))).collect();
+            let es: Vec<Option<Symbol>> = rv.methods.iter().map(|(_, d)| Some(Symbol::Func(self.import_fn(&format!("e_{:016x}", d.0), esig.clone())))).collect();
+            let wrd = self.cstr_data(&wr);
+            let mut bytes = vec![0u8; 56];
+            bytes[8..12].copy_from_slice(&1u32.to_le_bytes());
+            bytes[12..16].copy_from_slice(&(ks.len() as u32).to_le_bytes());
+            bytes[16..20].copy_from_slice(&(ms.len() as u32).to_le_bytes());
+            let mut relocs = vec![(0, Symbol::Data(name)), (24, Symbol::Data(wrd))];
+            if !ks.is_empty() {
+                relocs.push((32, Symbol::Data(self.ptr_array(&ks))));
+            }
+            if !ms.is_empty() {
+                relocs.push((40, Symbol::Data(self.ptr_array(&ms))));
+                relocs.push((48, Symbol::Data(self.ptr_array(&es))));
+            }
+            let rd = self.const_data(bytes, relocs, 8);
+            // TsnRcon2 { ok[2], bad, ep }: 32 zero bytes
+            let rc = self.m.decls.anon_data(DataKind::Zeroed, 8, vec![0; 32], vec![]);
+            recv.push((rv.at, rd, rc, pv));
+        }
+        let fid = self.m.declare_func(&fname(f.id), fsig.clone(), Linkage::Hidden);
+        let mut func = Function::new(fname(f.id), fsig.clone());
+        let npv = recv.iter().map(|x| x.3.len()).max().unwrap_or(0);
+        let pvslot = (npv > 0).then(|| func.create_stack_slot(8 * npv as u32, 8));
+        let mut ssa = SsaState::default();
+        {
+            let mut b = FunctionBuilder::new(&mut func, &mut ssa);
+            let entry = b.create_block();
+            b.switch_to_block(entry);
+            let mut ps = vec![b.append_block_param(entry, Type::I64), b.append_block_param(entry, Type::I64), b.append_block_param(entry, Type::I64)];
+            for t in &f.ptys {
+                ps.push(b.append_block_param(entry, ir_ty(*t)));
+            }
+            let rt: Vec<Type> = fsig.returns.iter().map(|r| r.ty).collect();
+            let (clone, generic_b) = (b.create_block(), b.create_block());
+            let mut next = b.create_block();
+            let epa = self.import_data_b(&mut b, "tsn2_proto_epoch");
+            if r.trusted {
+                // (new.target TSN2_TRUE: a caller whose check covered this one)
+                let t = b.icmp_imm(IntCC::Eq, ps[2], TRUE);
+                b.brif(t, clone, &[], next, &[]);
+            } else {
+                b.jump(next, &[]);
+            }
+            for (k, (at, rd, rc, pv)) in recv.iter().enumerate() {
+                b.switch_to_block(next);
+                next = if k + 1 < recv.len() { b.create_block() } else { clone };
+                let x = if *at == super::super::predict::rcon::THIS { ps[1] } else { ps[3 + *at as usize] };
+                let rca = b.symbol_addr(Symbol::Data(*rc), 0);
+                // tsn2_rcon_fast: an object whose class passed (ok[0], ok[1]) / failed (bad) at this prototype epoch
+                let (obj, h1, h2, h3, slow) = (b.create_block(), b.create_block(), b.create_block(), b.create_block(), b.create_block());
+                b.set_cold(slow);
+                let sh = b.iconst(Type::I64, 48);
+                let t = b.ushr(x, sh);
+                let isobj = b.icmp_imm(IntCC::Eq, t, 0xFFFC);
+                b.brif(isobj, obj, &[], slow, &[]);
+                b.switch_to_block(obj);
+                let ep = b.load(Type::I64, MemFlags::trusted(), rca, 24);
+                let cur = b.load(Type::I64, MemFlags::trusted(), epa, 0);
+                let same = b.icmp(IntCC::Eq, ep, cur);
+                b.brif(same, h1, &[], slow, &[]);
+                b.switch_to_block(h1);
+                let p = self.obj(&mut b, x);
+                let h = b.load(Type::I64, MemFlags::trusted(), p, 0);
+                let ok0 = b.load(Type::I64, MemFlags::trusted(), rca, 0);
+                let e0 = b.icmp(IntCC::Eq, h, ok0);
+                b.brif(e0, next, &[], h2, &[]);
+                b.switch_to_block(h2);
+                let ok1 = b.load(Type::I64, MemFlags::trusted(), rca, 8);
+                let e1 = b.icmp(IntCC::Eq, h, ok1);
+                b.brif(e1, next, &[], h3, &[]);
+                b.switch_to_block(h3);
+                let bad = b.load(Type::I64, MemFlags::trusted(), rca, 16);
+                let eb = b.icmp(IntCC::Eq, h, bad);
+                b.brif(eb, generic_b, &[], slow, &[]);
+                // tsn2_rcon_slow(t, c, d, pv): pv the private names' values (*env[e])
+                b.switch_to_block(slow);
+                let pva = match pvslot.filter(|_| !pv.is_empty()) {
+                    Some(sl) => {
+                        let base = b.stack_addr(sl, 0);
+                        for (i, e) in pv.iter().enumerate() {
+                            let cell = b.load(Type::I64, MemFlags::trusted(), ps[0], 8 * *e as i32);
+                            let v = b.load(Type::I64, MemFlags::trusted(), cell, 0);
+                            b.store(MemFlags::trusted(), v, base, 8 * i as i32);
+                        }
+                        base
+                    }
+                    None => b.iconst(Type::I64, 0),
+                };
+                let rda = b.symbol_addr(Symbol::Data(*rd), 0);
+                let ok = self.rt(&mut b, "tsn2_rcon_slow", "vppp", 'b', &[x, rca, rda, pva])?;
+                b.brif(ok, next, &[], generic_b, &[]);
+            }
+            if recv.is_empty() {
+                b.switch_to_block(next);
+                b.jump(clone, &[]);
+            }
+            b.switch_to_block(clone);
+            let c = self.direct(&mut b, r.id, &f.ptys, f.rty, &ps);
+            b.ret(&[c]);
+            b.switch_to_block(generic_b);
+            let call = b.call(generic, &ps, &rt);
+            let g = b.func.first_result(call);
+            b.ret(&[g]);
+            b.seal_all_blocks();
+            b.finalize();
+        }
+        self.m.define_func(fid, func);
+        Ok((fid, fsig))
+    }
+
+    /// AGO hint entry (emit_c.rs `hint_entry`): when every hinted parameter has its hinted kind, the specialized clone runs
+    /// (arguments unboxed, its result boxed), else the body (`body`). Without emit_c's hit/miss counters (TSN2_HINT_STATS).
+    #[allow(clippy::too_many_arguments)]
+    fn hint_entry(&mut self, b: &mut FunctionBuilder, clone: super::super::hir::DeclId, kinds: &[u8], ptys: &[LTy], rty: LTy, body: Block) -> R<()> {
+        use super::super::predict::{P_BOOL, P_I32, P_NULL, P_NUM, P_STR, P_UNDEF};
+        let f = self.f;
+        // tsn2p_is_i32: an int32 value, not -0 (the saturating conversion makes the out-of-range ones differ)
+        let is_i32 = |b: &mut FunctionBuilder, d: Value| {
+            let i = b.unary(UnaryOp::FToSSat, Type::I32, d);
+            let back = b.unary(UnaryOp::SToF, Type::F64, i);
+            let eq = b.fcmp(FloatCC::Eq, d, back);
+            let bits = b.unary(UnaryOp::Bitcast, Type::I64, d);
+            let nz = b.icmp_imm(IntCC::Ne, bits, i64::MIN);
+            b.band(eq, nz)
+        };
+        let mut cond: Option<Value> = None;
+        let mut and = |b: &mut FunctionBuilder, c: Value| cond = Some(match cond { Some(x) => b.band(x, c), None => c });
+        for (i, &k) in kinds.iter().enumerate() {
+            let a = self.params[3 + i];
+            if k == P_I32 {
+                match f.ptys[i] {
+                    LTy::V => {
+                        // (a number first: a value that is not one is never read as a double)
+                        let n = self.isnum(b, a);
+                        let (chk, join) = (b.create_block(), b.create_block());
+                        let r = b.append_block_param(join, Type::I8);
+                        let no = b.iconst(Type::I8, 0);
+                        b.brif(n, chk, &[], join, &[no]);
+                        b.switch_to_block(chk);
+                        let d = b.unary(UnaryOp::Bitcast, Type::F64, a);
+                        let y = is_i32(b, d);
+                        b.jump(join, &[y]);
+                        b.switch_to_block(join);
+                        and(b, r);
+                    }
+                    LTy::F64 => {
+                        let y = is_i32(b, a);
+                        and(b, y);
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+            if k == 0 || f.ptys[i] != LTy::V {
+                continue;
+            }
+            let mut alt: Option<Value> = None;
+            let mut or = |b: &mut FunctionBuilder, c: Value| alt = Some(match alt { Some(x) => b.bor(x, c), None => c });
+            if k & P_NUM != 0 {
+                let c = self.isnum(b, a);
+                or(b, c);
+            }
+            if k & P_BOOL != 0 {
+                let x = b.icmp_imm(IntCC::Eq, a, TRUE);
+                let y = b.icmp_imm(IntCC::Eq, a, FALSE);
+                or(b, x);
+                or(b, y);
+            }
+            if k & P_STR != 0 {
+                let sh = b.iconst(Type::I64, 48);
+                let t = b.ushr(a, sh);
+                let c = b.icmp_imm(IntCC::Eq, t, 0xFFFB);
+                or(b, c);
+            }
+            if k & P_UNDEF != 0 {
+                let c = b.icmp_imm(IntCC::Eq, a, UNDEF);
+                or(b, c);
+            }
+            if k & P_NULL != 0 {
+                let c = b.icmp_imm(IntCC::Eq, a, NULL);
+                or(b, c);
+            }
+            match alt {
+                Some(c) => and(b, c),
+                None => return no("hint kind"),
+            }
+        }
+        let fast = b.create_block();
+        match cond {
+            Some(c) => b.brif(c, fast, &[], body, &[]),
+            None => b.jump(fast, &[]),
+        }
+        b.switch_to_block(fast);
+        let mut av = vec![self.params[0], self.params[1], self.params[2]];
+        for (i, &t) in ptys.iter().enumerate() {
+            let a = self.params[3 + i];
+            av.push(match (f.ptys[i], t) {
+                (x, y) if x == y => a,
+                (LTy::V, LTy::F64) => b.unary(UnaryOp::Bitcast, Type::F64, a),
+                (LTy::V, LTy::I32) => {
+                    let d = b.unary(UnaryOp::Bitcast, Type::F64, a);
+                    b.unary(UnaryOp::FToSSat, Type::I32, d)
+                }
+                (LTy::V, LTy::I64) => {
+                    let d = b.unary(UnaryOp::Bitcast, Type::F64, a);
+                    b.unary(UnaryOp::FToSSat, Type::I64, d)
+                }
+                (LTy::V, LTy::Bool) => b.icmp_imm(IntCC::Eq, a, TRUE),
+                (from, to) => return no(format!("hint argument {from:?} -> {to:?}")),
+            });
+        }
+        let r = self.direct(b, clone, ptys, rty, &av);
+        let r = match (rty, f.rty) {
+            (x, y) if x == y => r,
+            (from, LTy::V) => self.box_as(b, from, r)?,
+            (from, to) => return no(format!("hint result {from:?} -> {to:?}")),
+        };
+        b.ret(&[r]);
+        Ok(())
     }
 
     /// a call of function `d`'s direct entry
@@ -1724,7 +2164,8 @@ impl<'a> Lower<'a> {
                     self.getm_inline(b, ov, kp, pic)?
                 }
             }
-            OOp::CallM(n, o, k, args) if !special_callm(&self.strs.list[*k as usize], args.len()) => {
+            // (splice / map: special to emit_c.rs only; lir_opt.rs `emit` calls tsn2p_callm)
+            OOp::CallM(n, o, k, args) if !special_callm(&self.strs.list[*k as usize], args.len()) || ["splice", "map"].contains(&self.strs.list[*k as usize].as_str()) => {
                 let ov = self.v(*o)?;
                 let kp = self.key(b, *k);
                 let pic = self.ic(b, "pic", *n);
@@ -1760,7 +2201,11 @@ impl<'a> Lower<'a> {
                 let a = self.import_data_b(b, t);
                 b.load(ir_ty(dty), MemFlags::trusted(), a, 0)
             }
-            OOp::Raw(t, ..) => self.thunk(b, op, dst).map_err(|_| format!("raw:{}", t.split(['(', ' ']).next().unwrap_or("")))?,
+            OOp::LitTree(t) => self.lit_tree(b, t)?,
+            OOp::Raw(t, xs, _) => match self.raw(b, t, xs, dty)? {
+                Some(v) => v,
+                None => self.thunk(b, op, dst).map_err(|_| format!("raw:{}", t.split(['(', ' ']).next().unwrap_or("")))?,
+            },
             OOp::Trap(at, hit) => {
                 let msg = self.cstr(b, at);
                 self.rt(b, if *hit { "tsn2p_unreach_hit" } else { "tsn2p_unreachable" }, "p", '_', &[msg])?;
@@ -2198,6 +2643,17 @@ impl<'a> Lower<'a> {
                 let ps = format!("p{}", letter(self.ty(*v)));
                 self.rt(b, f, &ps, letter(dty), &[rec, vv])?
             }
+            // (lir_opt.rs `emit`: charCodeAt on a receiver that may be a string; a collection method)
+            OOp::CallNativeS(n, f, o, k, args) if (*f == "tsn2_strp_charcodeat" && args.len() == 1) || f.starts_with("tsn2_collm_") => {
+                let name = if *f == "tsn2_strp_charcodeat" { "tsn2p_cca_maybe".to_string() } else { format!("tsn2p_cm_{}", &f[11..]) };
+                let mut av = vec![self.v(*o)?, self.key(b, *k), self.ic(b, "pic", *n)];
+                let mut ps = "vpp".to_string();
+                for a in args {
+                    av.push(self.v(*a)?);
+                    ps.push(letter(self.ty(*a)));
+                }
+                self.rt(b, &name, &ps, letter(dty), &av)?
+            }
             OOp::CallNativeS(n, f, o, k, args) if *f != "tsn2_strp_charcodeat" && !f.starts_with("tsn2_collm_") && !f.contains("+x") => {
                 let (f, h) = match f.strip_suffix("+u") {
                     Some(f) => (f, "stru".to_string()),
@@ -2216,6 +2672,184 @@ impl<'a> Lower<'a> {
 
             o => self.thunk(b, o, dst)?,
         })
+    }
+
+    /// A literal made from its tables (lir_lit.rs `emit`): tsn2_lit_tree(nn, nodes, vals, strs, hcs, gens)
+    fn lit_tree(&mut self, b: &mut FunctionBuilder, t: &super::super::lir_lit::Tree) -> R<Value> {
+        use super::super::lir_lit::PartVal;
+        let p = super::super::lir_lit::parts(t);
+        let mut vb = Vec::with_capacity(8 * (p.vals.len() + 1));
+        for v in &p.vals {
+            let x = match v {
+                PartVal::Num(x) => *x,
+                PartVal::Str(i) => 0x7FF6u64 << 48 | *i as u64,
+                PartVal::Node(j) => 0x7FF5u64 << 48 | *j as u64,
+                PartVal::Bool(true) => TRUE as u64,
+                PartVal::Bool(false) => FALSE as u64,
+                PartVal::Undef => UNDEF as u64,
+                PartVal::Null => NULL as u64,
+            };
+            vb.extend_from_slice(&x.to_le_bytes());
+        }
+        vb.extend_from_slice(&0u64.to_le_bytes());
+        let lv = self.const_data(vb, vec![], 8);
+        let nb: Vec<u8> = p.nodes.iter().flat_map(|(k, n)| k.to_le_bytes().into_iter().chain(n.to_le_bytes())).collect();
+        let ln = self.const_data(nb, vec![], 2);
+        let ks = |x: &str| format!("ks{}", &kname(x)[1..]);
+        let sym = |l: &mut Self, name: String| {
+            l.refs.insert(name.clone());
+            Some(Symbol::Data(l.m.declare_data(&name, Linkage::Import, DataKind::Writable)))
+        };
+        let ls = if p.strs.is_empty() {
+            None
+        } else {
+            let xs: Vec<Option<Symbol>> = p.strs.iter().map(|x| sym(self, ks(x))).collect();
+            Some(self.ptr_array(&xs))
+        };
+        let lg = if p.gens.is_empty() {
+            None
+        } else {
+            let mut gs = Vec::new();
+            for keys in &p.gens {
+                let mut xs: Vec<Option<Symbol>> = keys.iter().map(|x| sym(self, ks(x))).collect();
+                xs.push(None);
+                gs.push(Some(Symbol::Data(self.ptr_array(&xs))));
+            }
+            Some(self.ptr_array(&gs))
+        };
+        // (the shapes' classes: values of the glue's, made at their first use)
+        let hcs = if p.shapes.is_empty() {
+            b.iconst(Type::I64, 0)
+        } else {
+            let slot = b.func.create_stack_slot(8 * p.shapes.len() as u32, 8);
+            let base = b.stack_addr(slot, 0);
+            for (i, sh) in p.shapes.iter().enumerate() {
+                let hc = self.shape_hc(b, &sh.cname())?;
+                b.store(MemFlags::trusted(), hc, base, 8 * i as i32);
+            }
+            base
+        };
+        let nn = b.iconst(Type::I32, p.nodes.len() as i64);
+        let lnv = b.symbol_addr(Symbol::Data(ln), 0);
+        let lvv = b.symbol_addr(Symbol::Data(lv), 0);
+        let lsv = match ls {
+            Some(d) => b.symbol_addr(Symbol::Data(d), 0),
+            None => b.iconst(Type::I64, 0),
+        };
+        let lgv = match lg {
+            Some(d) => b.symbol_addr(Symbol::Data(d), 0),
+            None => b.iconst(Type::I64, 0),
+        };
+        self.rt(b, "tsn2_lit_tree", "ippppp", 'v', &[nn, lnv, lvv, lsv, hcs, lgv])
+    }
+
+    /// A Raw operation's C text (lir_opt.rs, lir_contract.rs) this lowering recognizes: a direct call of a trusted callee
+    /// (lir_contract.rs `finish`), a runtime function of a known signature (`$k` operands, integer constants); None: else
+    fn raw(&mut self, b: &mut FunctionBuilder, t: &str, xs: &[LVal], dty: LTy) -> R<Option<Value>> {
+        // f_<id>(env, $0, TSN2_TRUE, $k...)
+        if let Some(h) = t.strip_prefix("f_").or_else(|| t.strip_prefix("(__builtin_expect(tsn2_isobj($1), 1) ? f_"))
+            && let Some(Ok(d)) = h.get(..16).map(|h| u64::from_str_radix(h, 16))
+        {
+            let d = super::super::hir::DeclId(d);
+            let maybe = t.starts_with('(');
+            let env_f = maybe || h[16..].starts_with("(((TsnFn2");
+            let first = if env_f { 2 } else { 1 };
+            let a: String = (first..xs.len()).map(|k| format!(", ${k}")).collect();
+            let env = if env_f { "((TsnFn2 *)tsn2_o($1))->env" } else { "NULL" };
+            let call = format!("f_{:016x}({env}, $0, TSN2_TRUE{a})", d.0);
+            let none = if dty == LTy::V { "TSN2_UNDEF" } else { "0" };
+            let want = if maybe { format!("(__builtin_expect(tsn2_isobj($1), 1) ? {call} : (tsn2_call($1, $0, 0, NULL), {none}))") } else { call };
+            if want != t || xs.len() < first || (maybe && !matches!(dty, LTy::V | LTy::F64 | LTy::I32 | LTy::Bool | LTy::I64)) {
+                return Ok(None);
+            }
+            let this = self.v(xs[0])?;
+            let nt = b.iconst(Type::I64, TRUE);
+            let ptys: Vec<LTy> = xs[first..].iter().map(|&x| self.ty(x)).collect();
+            let mut av = vec![b.iconst(Type::I64, 0), this, nt];
+            for &x in &xs[first..] {
+                av.push(self.v(x)?);
+            }
+            if !env_f {
+                let sig = self.fn_sig(&ptys, dty);
+                let name = fname(d);
+                self.refs.insert(name.clone());
+                return Ok(self.call(b, &name, sig, &av));
+            }
+            let fv = self.v(xs[1])?;
+            if !maybe {
+                let p = self.obj(b, fv);
+                av[0] = b.iadd_imm(p, FN_ENV as i64);
+                return Ok(Some(self.direct(b, d, &ptys, dty, &av)));
+            }
+            let (yes, nob, join) = (b.create_block(), b.create_block(), b.create_block());
+            let r = b.append_block_param(join, ir_ty(dty));
+            let s48 = b_i64(b, 48);
+            let top = b.ushr(fv, s48);
+            let isobj = b.icmp_imm(IntCC::Eq, top, 0xFFFC);
+            b.brif(isobj, yes, &[], nob, &[]);
+            b.switch_to_block(yes);
+            let p = self.obj(b, fv);
+            av[0] = b.iadd_imm(p, FN_ENV as i64);
+            let x = self.direct(b, d, &ptys, dty, &av);
+            b.jump(join, &[x]);
+            b.switch_to_block(nob);
+            let z = b.iconst(Type::I32, 0);
+            let np = b.iconst(Type::I64, 0);
+            self.rt(b, "tsn2_call", "vvip", 'v', &[fv, this, z, np])?;
+            let none = match dty {
+                LTy::V => b.iconst(Type::I64, UNDEF),
+                LTy::F64 => b.f64const(0.0),
+                t => b.iconst(ir_ty(t), 0),
+            };
+            b.jump(join, &[none]);
+            b.switch_to_block(join);
+            return Ok(Some(r));
+        }
+        // [(][!]name($k | integer, ...)[)]
+        let (s, paren) = match t.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
+            Some(x) => (x, true),
+            None => (t, false),
+        };
+        let (s, not) = match s.strip_prefix('!') {
+            Some(x) if paren => (x, true),
+            _ => (s, false),
+        };
+        let Some((name, rest)) = s.split_once('(') else { return Ok(None) };
+        let Some(inner) = rest.strip_suffix(')') else { return Ok(None) };
+        if !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_') {
+            return Ok(None);
+        }
+        // (the runtime functions Raw texts call, their C signatures)
+        const SIGS: &[(&str, &str, char)] = &[
+            ("tsn2p_rxc_groups", "vvv", 'v'),
+            ("tsn2p_rxc_index", "v", 'v'),
+            ("tsn2p_rxc_cap", "vvi", 'v'),
+            ("tsn2p_shr_get", "vv", 'v'),
+            ("tsn2p_rxc_get", "vvi", 'v'),
+            ("tsn2p_strelem_in", "vdv", 'b'),
+            ("tsn2p_strelem_is", "vdi", 'b'),
+        ];
+        let Some(&(_, ps, ret)) = SIGS.iter().find(|x| x.0 == name) else { return Ok(None) };
+        let mut av = Vec::new();
+        let mut got = String::new();
+        if !inner.is_empty() {
+            for a in inner.split(", ") {
+                if let Some(k) = a.strip_prefix('$').and_then(|k| k.parse::<usize>().ok()).filter(|&k| k < xs.len()) {
+                    av.push(self.v(xs[k])?);
+                    got.push(letter(self.ty(xs[k])));
+                } else if let Ok(c) = a.parse::<i32>() {
+                    av.push(b.iconst(Type::I32, c as i64));
+                    got.push('i');
+                } else {
+                    return Ok(None);
+                }
+            }
+        }
+        if got != ps || letter(dty) != ret || (not && ret != 'b') {
+            return Ok(None);
+        }
+        let r = self.rt(b, name, ps, ret, &av)?;
+        Ok(Some(if not { b.icmp_imm(IntCC::Eq, r, 0) } else { r }))
     }
 
     /// An operation this lowering does not do itself: its C (lir_opt.rs `emit`) as a function of the glue unit,
@@ -2634,6 +3268,16 @@ fn b_one(b: &mut FunctionBuilder) -> Value {
     b.iconst(Type::I8, 1)
 }
 /// CallM keys lir_opt.rs `emit` gives a dedicated runtime entry (not covered here yet)
+/// The glue defines no function but main and the modules' static initializers si_<id> (the glue's text so far: the
+/// thunks come after; a function definition's head is a line at column 0 with a parameter list that ends in `{`)
+fn glue_cold(o: &str) -> bool {
+    o.lines().all(|l| {
+        let h = l.split("//").next().unwrap_or(l).trim_end();
+        let def = !l.starts_with([' ', '\t', '#']) && h.ends_with('{') && h.contains('(') && !h.contains('=');
+        !def || h.contains(" si_") || h.contains(" main(")
+    })
+}
+
 fn special_callm(k: &str, n: usize) -> bool {
     matches!((k, n), ("fromCharCode", 1) | ("substring" | "slice", 2) | ("get" | "has" | "delete" | "add", 1) | ("set", 2) | ("charCodeAt", 1) | ("floor" | "ceil" | "round" | "abs" | "trunc" | "sign" | "clz32", 1) | ("max" | "min" | "imul", 2))
         || ["splice", "map"].contains(&k)
@@ -2766,19 +3410,16 @@ fn precheck(f: &LFunc, _strs: &Strings) -> R<()> {
     if exc::Machine::new(f).is_some() && std::env::var("TSN_FORGE_GEN").is_ok_and(|v| v == "0") {
         return no("generator/async");
     }
-    if f.hint.is_some() {
-        return no("ago hint");
-    }
     if f.rcon.is_some() && !super::rcon_split() {
         return no("rcon (unsplit)");
     }
     // a function whose innermost loops emit_c copies into fast loops (emit_c_fast.rs: loop versioning, bounds and kind
-    // checks hoisted) stays C until Forge has the same (TSN_FORGE_FASTLOOP=1: Forge anyway), unless no loop may run it
-    // and no hint says hot (TSN_FORGE_FASTLOOP=all: every one stays C). Not "a loop calls it directly": fflate's dflt
-    // (called once per compress, its own loops hot) is 3.7x slower without its fast loops, htmlparser2 1.5x.
+    // checks hoisted) has no such copies in Forge: compiled anyway (the dev build; `tsn build --release` is C), slower in
+    // those loops (fflate's dflt 3.7x, htmlparser2 1.5x before the default changed). TSN_FORGE_FASTLOOP=c: such a function
+    // stays C unless no loop may run it and no hint says hot (the old rule); =all: every one stays C.
     let fl = std::env::var("TSN_FORGE_FASTLOOP").unwrap_or_default();
     let once_cold = f.once && super::super::heat::hinted(f.id) != Some(super::super::heat::Heat::Hot);
-    if fl != "1" && (!once_cold || fl == "all") {
+    if (fl == "c" && !once_cold) || fl == "all" {
         let fr = emit_gc::frame(f);
         let sw = super::switch::Switches::new(f);
         if !super::fast::plan(f, &fr, _strs, &sw).text.is_empty() {
@@ -2808,9 +3449,10 @@ pub fn glue(c: &str, p: &mut Program) -> String {
         }
     }
     p.fns.retain(|(id, _)| defined.contains(id));
-    p.done = p.fns.iter().filter(|(_, l)| !l.rcon).map(|(id, _)| *id).collect();
+    p.done = p.fns.iter().filter(|(_, l)| !l.rcon || l.fwrap).map(|(id, _)| *id).collect();
     p.rdone = p.fns.iter().filter(|(_, l)| l.rcon).map(|(id, _)| *id).collect();
     p.edone = p.fns.iter().filter(|(_, l)| l.entry).map(|(id, _)| *id).collect();
+    p.cdone = p.fns.iter().filter(|(_, l)| l.centry).map(|(id, _)| *id).collect();
     p.refs = p.fns.iter().flat_map(|(_, l)| l.refs.iter().cloned()).collect();
     p.words = p.fns.iter().flat_map(|(_, l)| l.words.iter().copied()).collect();
     let mut o = String::with_capacity(c.len() + 4096);
@@ -2904,11 +3546,11 @@ pub fn glue(c: &str, p: &mut Program) -> String {
             o.push_str(rest);
             continue;
         }
-        // a [[Call]] entry Forge compiled: its prototype extern (hidden), its (one-line) definition dropped
-        if let Some(rest) = line.strip_prefix("TSN2_UFN ")
-            && let Some(at) = rest.find("TsnV e_")
+        // a [[Call]] / [[Construct]] entry Forge compiled: its prototype extern (hidden), its (one-line) definition dropped
+        if let Some(rest) = line.strip_prefix("TSN2_UFN ").or_else(|| line.strip_prefix("extern "))
+            && let Some(at) = rest.find("TsnV e_").or_else(|| rest.find("TsnV c_"))
             && let Ok(id) = u64::from_str_radix(&rest[at + 7..(at + 23).min(rest.len())], 16)
-            && p.edone.contains(&id)
+            && (if rest.as_bytes()[at + 5] == b'e' { &p.edone } else { &p.cdone }).contains(&id)
             && rest[at + 23..].starts_with("(TsnFn2 *self")
         {
             if !rest.split("//").next().unwrap_or(rest).trim_end().ends_with(';') {
@@ -2946,6 +3588,11 @@ pub fn glue(c: &str, p: &mut Program) -> String {
         o.push_str(line);
     }
     o.push_str("\n// ---- --backend=forge glue (src/emit_forge.rs) ----\n#include <stddef.h>\n");
+    // no function in the glue but run-once code (main, the modules' static initializers), so
+    // tools/forge/forge-cc.sh compiles it at -O0 without LTO (its compile then is mostly the runtime headers)
+    if glue_cold(&o) && p.fns.iter().all(|(_, l)| l.thunks.is_empty()) {
+        o.push_str("// tsn-forge-glue: cold\n");
+    }
     o.push_str("_Static_assert(offsetof(TsnPT2, d) == 32, \"emit_forge.rs PT_D\");\n_Static_assert(sizeof(TsnIter2) == 40, \"emit_forge.rs ITER_SIZE\");\n_Static_assert(offsetof(TsnArr2, len) == 16, \"emit_forge.rs ARR_LEN\");\n_Static_assert(offsetof(TsnObj2, s) == 8, \"emit_forge.rs OBJ_S\");\n_Static_assert(offsetof(TsnFn2, env) == 64, \"emit_forge.rs FN_ENV\");\n_Static_assert(offsetof(TsnStr2, len) == 0 && offsetof(TsnStr2, interned) == 5 && offsetof(TsnHC2, kind) == 8 && TSN2_K_FUNC == 1 && TSN2_K_PROXY == 8, \"emit_forge.rs stricteq / tyobj\");\n_Static_assert(offsetof(TsnGFrame2, env) == 8 && offsetof(TsnGFrame2, this_) == 16 && offsetof(TsnGFrame2, state) == 24 && offsetof(TsnGFrame2, why) == 28 && offsetof(TsnGFrame2, s) == 40 && sizeof(TsnSlot2) == 8, \"emit_forge.rs GF_*\");\n_Static_assert(offsetof(TsnArr2, el) == 24 && offsetof(TsnPICE2, p) == 8 && offsetof(TsnPICE2, ep) == 16 && offsetof(TsnPICE2, off) == 24 && offsetof(TsnHC2, kind) == 8 && TSN2_K_ARRAY == 2, \"emit_forge.rs PICE / ARR_EL / HC_KIND\");\n#ifdef TSN2_EK\n#error \"emit_forge.rs arr_geti_inline: no elements kinds\"\n#endif\n");
     let mut bases: Vec<&str> = elems.values().map(|(base, _)| *base).filter(|b| need.contains(b)).collect();
     bases.sort();

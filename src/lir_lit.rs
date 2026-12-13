@@ -236,6 +236,56 @@ pub(crate) fn lower(s: &mut Sp, i: &mir::Inst) -> bool {
 }
 
 /// The C expression building `t`. `sname`: a string constant's value macro `s_<hash>` (its object is `ks_<hash>`).
+/// A tree as tsn2_lit_tree's tables (rt/tsn2_littree.h), for src/emit_forge.rs: per node (kind, count), the values
+/// (strings and nodes by index), the strings, the shapes (kind < 0xFFFD indexes these), the key lists of TSN2_LIT_GEN nodes.
+pub struct Parts<'a> {
+    pub nodes: Vec<(u16, u16)>,
+    pub vals: Vec<PartVal>,
+    pub strs: Vec<&'a str>,
+    pub shapes: Vec<&'a Shape>,
+    pub gens: Vec<&'a [String]>,
+}
+pub enum PartVal {
+    Num(u64),
+    Str(u32),
+    Node(u32),
+    Bool(bool),
+    Undef,
+    Null,
+}
+pub fn parts(t: &Tree) -> Parts<'_> {
+    let mut p = Parts { nodes: vec![], vals: vec![], strs: vec![], shapes: vec![], gens: vec![] };
+    for n in &t.nodes {
+        let k = match &n.kind {
+            LitKind::Obj(sh) => p.shapes.iter().position(|x| x.cname() == sh.cname()).unwrap_or_else(|| {
+                p.shapes.push(sh);
+                p.shapes.len() - 1
+            }) as u16,
+            LitKind::Gen(keys) => {
+                p.gens.push(keys);
+                0xFFFD
+            }
+            LitKind::Arr => 0xFFFF,
+            LitKind::ArrF64 => 0xFFFE,
+        };
+        p.nodes.push((k, n.vals.len() as u16));
+        for v in &n.vals {
+            p.vals.push(match v {
+                LitVal::Num(x) => PartVal::Num(if x.is_nan() { 0x7FF8000000000000u64 } else { x.to_bits() }),
+                LitVal::Str(x) => PartVal::Str(p.strs.iter().position(|s| *s == x).unwrap_or_else(|| {
+                    p.strs.push(x);
+                    p.strs.len() - 1
+                }) as u32),
+                LitVal::Bool(b) => PartVal::Bool(*b),
+                LitVal::Undef => PartVal::Undef,
+                LitVal::Null => PartVal::Null,
+                LitVal::Node(j) => PartVal::Node(*j),
+            });
+        }
+    }
+    p
+}
+
 pub fn emit(t: &Tree, sname: &dyn Fn(&str) -> String) -> String {
     let ks = |x: &str| format!("ks{}", &sname(x)[1..]);
     let (mut vals, mut nodes) = (String::new(), String::new());
