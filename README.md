@@ -161,7 +161,7 @@ Teams rarely rewrite a working TypeScript application in Rust or Go because Type
 
 The reason people pay the rewrite tax is almost always **the JavaScript runtime**: multi-hundred-millisecond cold starts, high memory overhead, JIT warm-up, and 100+ MB "single-file" executables that ship an entire V8 or JavaScriptCore engine alongside your script. Moving high-level application logic into a systems language just to escape a JS VM trades away expressiveness and adds cognitive overhead where it does not belong. Systems languages shine for kernels, databases, and compilers — which is why `tsn` itself is written in Rust.
 
-**`tsn` aims for the operational sweet spot of a modern, richly typed Go — written in TypeScript.** Keep TypeScript's expressiveness and ecosystem, and solve the runtime footprint at the compiler layer. Real-world TypeScript programs are overwhelmingly static: carve away only the small dynamic corner of JavaScript that blocks ahead-of-time reasoning (`eval`, arbitrary runtime code loading, mutating built-in prototypes after startup), keep the real TypeScript type checker inside the compiler, and compile everyday TypeScript into small, fast, Go-class native executables for CLIs, daemons, agents, and backend services.
+**`tsn` aims for Go-class native performance and single-binary deployment — without leaving TypeScript.** Keep TypeScript's expressiveness and ecosystem, and solve the runtime footprint at the compiler layer. Real-world TypeScript programs are overwhelmingly static: carve away only the small dynamic corner of JavaScript that blocks ahead-of-time reasoning (`eval`, arbitrary runtime code loading, mutating built-in prototypes after startup), keep the real TypeScript type checker inside the compiler, and compile everyday TypeScript into small, fast, Go-class native executables for CLIs, daemons, agents, and backend services.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
@@ -199,7 +199,7 @@ Four engineering principles — plus one cultural one — follow from this thesi
 - **A separate superset language built on `tsn` (without ever forking `tsn` from TypeScript):** `tsn` itself will stay strictly aligned with standard TypeScript so your code never locks you out of the TypeScript ecosystem. Over time, we may explore a distinct superset language layered on top of `tsn` — much like Hack grew alongside PHP — for capabilities that go beyond JavaScript's heritage, while keeping `tsn` itself faithful to TypeScript.
 
 ### Scope & Phase-1 Non-Goals
-- **Target sweet spot (a modern, richly typed Go):** CLI tools, developer tooling, AI agents, daemons, backend services, and container/edge binaries — anywhere Go's single-binary deployment, millisecond startup, and low memory shine, but you want TypeScript's type system and ergonomics.
+- **Target sweet spot (Go-class native performance, TypeScript ergonomics):** CLI tools, developer tooling, AI agents, daemons, backend services, and container/edge binaries — anywhere Go's single-binary deployment, millisecond startup, and low memory shine, but you want TypeScript's type system and ergonomics.
 - **Not a Phase-1 goal (browser frontend & WebAssembly):** Browsers already ship a built-in JavaScript engine, so compiling frontend code to native or targeting WebAssembly has far less leverage early on and is intentionally out of scope for Phase 1.
 
 ---
