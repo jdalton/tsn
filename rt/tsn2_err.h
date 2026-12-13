@@ -159,9 +159,7 @@ TSN2_FNS bool tsn2_kind_get(TsnObj2 *o, TsnStr2 *k, TsnV *out) {
     *out = tsn2_num(((TsnColl2 *)o)->live); return true;
   }
   if (o->hc->kind == TSN2_K_ERROR && k == tsn2_k_stack) return tsn2_err_stack(o, out);
-#ifdef TSN2_HAVE_REGEX
-  if (o->hc->kind == 14 /* TSN2_K_REGEXP */) return tsn2_regexp_kind_get(o, k, out);
-#endif
+  if (o->hc->kind == 14 /* TSN2_K_REGEXP */ && tsn2_rxh.kind_get) return tsn2_rxh.kind_get(o, k, out);
   return false;
 }
 TSN2_FN void tsn2_err_trace(void *p) { TsnErr2 *e = (TsnErr2 *)p; tsn2_visit_inline((TsnObj2 *)e, 1); tsn2_visit_v(&e->stack); tsn2_visit_p(&e->bt); }

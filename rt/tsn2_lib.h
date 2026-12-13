@@ -1447,6 +1447,25 @@ TSN2_FN void tsn2_regexp_init(void);
 TSN2_FN void tsn2_date_init(void);    // tsn2_date.h
 #endif
 TSN2_FN void tsn2_lib2_init(void);   // tsn2_lib2.h
+// The built-in groups a program may do without (src/emit_c.rs `groups`): main sets a group's installer before tsn2_start when
+// the program names something of it (or may reach the global object dynamically); unset, the group is not installed and,
+// nothing else naming its code, the link leaves that out (hello: RegExp, Date, JSON, String.prototype.normalize).
+TSN2_VAR void (*tsn2_grp_regexp)(int phase);   // tsn2_regexp_grp: 0 String.prototype's methods, 1 RegExp
+// what the rest of the runtime calls of RegExp's (set by tsn2_regexp_grp; no RegExp exists while they are unset)
+typedef struct {
+  bool (*proto_call)(TsnV t, TsnStr2 *S, TsnV o, bool split, TsnV lim, TsnV *out);
+  TsnV (*split)(TsnV s, TsnV re, TsnV limit);
+  TsnV (*replace)(TsnV s, TsnV re, TsnV repl, bool all);
+  bool (*kind_get)(TsnObj2 *o, TsnStr2 *k, TsnV *out);
+  void (*inspect)(TsnSB2 *out, TsnObj2 *o);
+} TsnRxHooks2;
+TSN2_VAR TsnRxHooks2 tsn2_rxh;
+TSN2_FN void tsn2_regexp_grp(int phase);
+TSN2_VAR void (*tsn2_grp_date)(void);
+TSN2_VAR void (*tsn2_grp_json)(void);
+TSN2_VAR void (*tsn2_grp_normalize)(void);
+TSN2_FN void tsn2_json_init(void);
+TSN2_FN void tsn2_normalize_init(void);
 TSN2_FN void tsn2_init_protos(void) {
   tsn2_k_prototype = tsn2_iname("prototype"); tsn2_k_constructor = tsn2_iname("constructor");
   tsn2_k_name = tsn2_iname("name"); tsn2_k_length = tsn2_iname("length"); tsn2_k_arguments = tsn2_iname("arguments"); tsn2_k_caller = tsn2_iname("caller");
@@ -1571,7 +1590,7 @@ TSN2_FN void tsn2_init_protos(void) {
 #undef TSN2_DEFM
 
   tsn2_string_ctor_init();
-  tsn2_defv(tsn2_global, "JSON", tsn2_json_object(), TSN2_A_NOENUM);
+  if (tsn2_grp_json) tsn2_grp_json();
   tsn2_coll_init();
   tsn2_err_init();
   tsn2_proxy_init();
@@ -1582,12 +1601,8 @@ TSN2_FN void tsn2_init_protos(void) {
   tsn2_arrsub_init();
   tsn2_args_init();
   tsn2_misc_init();
-#ifdef TSN2_HAVE_REGEX
-  tsn2_regexp_init();
-#endif
-#if __has_include("tsn2_date.h")
-  tsn2_date_init();
-#endif
+  if (tsn2_grp_regexp) tsn2_grp_regexp(1);
+  if (tsn2_grp_date) tsn2_grp_date();
   tsn2_defv(tsn2_global, "console", tsn2_console_object(), TSN2_A_NOENUM);
   tsn2_lib2_init();
 }
