@@ -420,6 +420,8 @@ pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -> 
         None => wasm::append(lir_opt::prelude(opts, emit_c::link(&units, &module_vars, &inits, esm, &emit_c::fnsrc::Table::new(&mods), &img)), &all)?,
     };
     crate::prof::mark("v2: linked");
+    #[cfg(feature = "forge")]
+    let c = if emit_c::forge::on() { forge_out(c)? } else { c };
     if let Some(r) = refused {
         eprintln!("v2 through: {} units, {} bytes of C", units.len(), c.len());
         if let Some(p) = std::env::var_os("TSN_V2_PARTIAL_C") {
@@ -428,6 +430,21 @@ pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -> 
         return Err(r.lines().next().unwrap_or("").to_string());
     }
     Ok(c)
+}
+
+/// --backend=forge: the Forge object ($TSN_FORGE_OBJ) and its linker script (.ld next to it); returns the glue C.
+#[cfg(feature = "forge")]
+fn forge_out(c: String) -> Result<String, String> {
+    let mut p = emit_c::forge::program().lock().unwrap();
+    let obj = emit_c::forge::object(&mut p)?;
+    let path = std::env::var_os("TSN_FORGE_OBJ").ok_or("--backend=forge: TSN_FORGE_OBJ not set")?;
+    std::fs::write(&path, obj).map_err(|e| format!("cannot write the forge object: {e}"))?;
+    let glue = emit_c::forge::glue(&c, &mut p);
+    let mut ld = std::path::PathBuf::from(&path).into_os_string();
+    ld.push(".ld");
+    std::fs::write(&ld, emit_c::forge::ldscript(&p)).map_err(|e| format!("cannot write the forge linker script: {e}"))?;
+    emit_c::forge::report(&p);
+    Ok(glue)
 }
 
 /// Split emission into `dir`: each file written only when its text changed (make rebuilds what changed), stale

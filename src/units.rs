@@ -307,11 +307,18 @@ fn compile_fn(f: &mir::Func, p: &FuncPred, nothrow: &Nothrow, heat: u8) -> Resul
     })?; // representation agreement (no silent conversion in the C)
     super::fncount::note(&l);
     super::acccount::ceiling(&mut l);
-    Ok(Unit { assumed, ..emit_c::emit_unit(&l, &strs) })
+    let u = Unit { assumed, ..emit_c::emit_unit(&l, &strs) };
+    #[cfg(feature = "forge")]
+    if emit_c::forge::on() {
+        emit_c::forge::try_function(&l, &strs);
+    }
+    Ok(u)
 }
 
 /// One function's unit, from the cache when its MIR and predictions were seen before. Returns (unit, cache hit).
 fn unit(f: &mir::Func, p: &FuncPred, dir: Option<&PathBuf>, nothrow: &Nothrow, heat: u8) -> Result<(Unit, bool), String> {
+    #[cfg(feature = "forge")]
+    let dir = dir.filter(|_| !emit_c::forge::on());   // (--backend=forge lowers every function: no unit cache)
     let Some(dir) = dir.filter(|_| !super::fncount::on()) else { return Ok((compile_fn(f, p, nothrow, heat)?, false)) };
     let key = unit_key(f, p, nothrow, heat);
     let path = dir.join(&key[..2]).join(&key);

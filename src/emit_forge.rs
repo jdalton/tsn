@@ -1,0 +1,1690 @@
+//! `--backend=forge` (spike): a function's LIR straight to Forge IR (github.com/0xtlt/forge), compiled to an object file
+//! without a C compiler. Mixed mode: a function this lowering covers is compiled by Forge; any other stays C (`emit_c`)
+//! in the program's glue unit, which also keeps everything `link` makes (constants, inline caches, shapes, tables, entries,
+//! `main`). The two meet through the C ABI:
+//!   - Forge-compiled `f_<id>` are defined in the object; the glue declares them `extern` (`strip`).
+//!   - the glue's file-scope statics Forge code names (`ic…`, `ks_…`, `g_…`, `P_…`, `ct_…`, other `f_`/`e_`) get a hidden
+//!     alias `fx_<name>` (GCC `alias` of a static in the same unit), appended by `glue_tail`; constants that are only C
+//!     expressions (`TSN2_FNWORD(cap_, ln_)`) get a hidden variable `fxw_<id>`.
+//!   - the runtime's `static inline` helpers are called through their extern wrappers `tsn2x_*` (tools/forge/gen_shim.py,
+//!     in libtsn_rt.a with the runtime unit); its other functions directly.
+//! Layout assumptions about C structures are `_Static_assert`ed in the glue.
+use super::super::hir::BinOp;
+use super::super::lir::{LExc, LFunc, LOp, LTerm, LTy, LVal, Strings};
+use super::{emit_gc, exc, fname, gname, kname, nmname, site};
+use forge_ir::builder::{FunctionBuilder, SsaState};
+use forge_ir::{BinaryOp, Block, DataKind, FloatCC, FuncId, Function, IntCC, Linkage, MemFlags, Module, Signature, StackSlot, Symbol, Type, UnaryOp, Value};
+use rustc_hash::{FxHashMap, FxHashSet};
+use std::sync::{Mutex, OnceLock};
+
+const UNDEF: i64 = (0xFFF9u64 << 48 | 1) as i64;
+const NULL: i64 = (0xFFF9u64 << 48 | 2) as i64;
+const FALSE: i64 = (0xFFF9u64 << 48 | 3) as i64;
+const TRUE: i64 = (0xFFF9u64 << 48 | 4) as i64;
+const STR_TAG: i64 = (0xFFFBu64 << 48) as i64;
+/// offsetof(TsnArr2, len), offsetof(TsnObj2, s), offsetof(TsnFn2, env) (rt/tsn2_obj.h): asserted by the glue
+const ARR_LEN: i32 = 16;
+const OBJ_S: i32 = 8;
+const FN_ENV: i32 = 64;
+/// sizeof(TsnIter2) (rt/tsn2_syn.h): asserted by the glue
+const ITER_SIZE: u32 = 40;
+/// lir_opt.rs NUM_FAST: natives whose number argument is handled inline
+const NUM_FAST: &[&str] = &["tsn2_number_call", "tsn2_number_isinteger", "tsn2_number_isnan", "tsn2_number_isfinite", "tsn2_global_isnan", "tsn2_global_isfinite"];
+/// the element size of a `pics_<id>` array (TsnPIC2 *, emit_c_site.rs): asserted by the glue
+const PIC_SIZE: usize = 8;
+/// offsetof(TsnPT2, d) (rt/tsn2_srcpos.h, without TSN2_SITELOC): asserted by the glue
+const PT_D: i32 = 32;
+
+/// libm functions generated code calls directly (MathFn)
+const LIBM: &[&str] = &["floor", "ceil", "trunc", "round", "sqrt", "fabs", "fmin", "fmax", "pow", "fmod", "exp", "log", "sin", "cos", "tan", "atan2", "atan", "asin", "acos", "cbrt", "hypot", "log2", "log10", "expm1", "log1p", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "nearbyint", "rint"];
+
+pub fn on() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("TSN_BACKEND").is_ok_and(|v| v == "forge"))
+}
+
+/// Names of the runtime's static inline helpers (wrapped as tsn2x_*) and of its extern functions: $TSN_FORGE_RTSYMS
+/// (written next to libtsn_rt.a by tools/forge/build-rt.sh: `x <name>` / `f <name>` lines).
+struct RtSyms {
+    inline: FxHashSet<String>,
+    ext: FxHashSet<String>,
+}
+fn rtsyms() -> &'static RtSyms {
+    static S: OnceLock<RtSyms> = OnceLock::new();
+    S.get_or_init(|| {
+        let mut s = RtSyms { inline: Default::default(), ext: Default::default() };
+        if let Some(t) = std::env::var_os("TSN_FORGE_RTSYMS").and_then(|p| std::fs::read_to_string(p).ok()) {
+            for l in t.lines() {
+                match l.split_once(' ') {
+                    Some(("x", n)) => drop(s.inline.insert(n.to_string())),
+                    Some(("f", n)) => drop(s.ext.insert(n.to_string())),
+                    _ => {}
+                }
+            }
+        }
+        s
+    })
+}
+/// the linkable symbol of runtime function `name`, None when the runtime has none (a macro, or unknown)
+fn rt_sym(name: &str) -> Option<String> {
+    let s = rtsyms();
+    if s.inline.contains(name) {
+        Some(format!("tsn2x_{name}"))
+    } else if s.ext.contains(name) {
+        Some(name.to_string())
+    } else {
+        None
+    }
+}
+
+/// The program's Forge side: one module per lowered function (merged at the end), the glue's names they use.
+#[derive(Default)]
+pub struct Program {
+    mods: Vec<Module>,
+    /// f_<id> compiled by Forge
+    pub done: FxHashSet<u64>,
+    /// glue statics named through fx_ aliases
+    pub refs: FxHashSet<String>,
+    /// fxw_<id> words needed
+    pub words: FxHashSet<u64>,
+    /// linker-script lines `glue` adds (names the C defines as array elements)
+    ld_extra: String,
+    /// coverage: (functions, instructions) lowered / total; reasons of fallbacks
+    pub stats: Stats,
+}
+#[derive(Default, Debug)]
+pub struct Stats {
+    pub fns: usize,
+    pub fns_forge: usize,
+    pub insts: usize,
+    pub insts_forge: usize,
+    pub why: FxHashMap<String, usize>,
+}
+
+pub fn program() -> &'static Mutex<Program> {
+    static P: OnceLock<Mutex<Program>> = OnceLock::new();
+    P.get_or_init(Default::default)
+}
+
+/// Lower `f` if it is covered; record the outcome. Called once per function unit (units.rs compile_fn).
+pub fn try_function(f: &LFunc, strs: &Strings) {
+    let n: usize = f.blocks.iter().map(|b| b.insts.len()).sum();
+    // (bisection: TSN_FORGE_ONLY / TSN_FORGE_SKIP = comma-separated function ids in hex)
+    let id = format!("{:016x}", f.id.0);
+    let listed = |var: &str| std::env::var(var).ok().map(|l| l.split(',').any(|x| x == id));
+    let r = if listed("TSN_FORGE_ONLY") == Some(false) || listed("TSN_FORGE_SKIP") == Some(true) { Err("skipped".to_string()) } else { Lower::run(f, strs) };
+    if std::env::var("TSN_FORGE_STATS").is_ok_and(|v| v == "2") {
+        eprintln!("forge fn {id} {} {}", f.name, match &r { Ok(_) => "ok", Err(e) => e });
+    }
+    let mut p = program().lock().unwrap();
+    p.stats.fns += 1;
+    p.stats.insts += n;
+    match r {
+        Ok(l) => {
+            p.stats.fns_forge += 1;
+            p.stats.insts_forge += n;
+            p.done.insert(f.id.0);
+            p.refs.extend(l.refs);
+            p.words.extend(l.words);
+            p.mods.push(l.module);
+        }
+        Err(why) => *p.stats.why.entry(why).or_default() += 1,
+    }
+}
+
+fn ir_ty(t: LTy) -> Type {
+    match t {
+        LTy::F64 => Type::F64,
+        LTy::Bool => Type::I8,
+        LTy::V | LTy::Cell | LTy::I64 => Type::I64,
+        LTy::I32 => Type::I32,
+    }
+}
+
+/// C signature letters of runtime calls: v TsnV, p pointer, d double, b bool, i int32 / uint32, _ void (result only)
+fn sig_of(params: &str, ret: char) -> Signature {
+    let t = |c: char| match c {
+        'v' | 'p' => Type::I64,
+        'd' => Type::F64,
+        'b' => Type::I8,
+        'i' => Type::I32,
+        _ => unreachable!(),
+    };
+    let ps: Vec<Type> = params.chars().map(t).collect();
+    let rs: Vec<Type> = if ret == '_' { vec![] } else { vec![t(ret)] };
+    let mut s = Signature::new(&ps, &rs);
+    for (p, c) in s.params.iter_mut().zip(params.chars()) {
+        if c == 'b' {
+            p.ext = forge_ir::ArgExt::Zext;
+        }
+    }
+    s
+}
+
+struct Lowered {
+    module: Module,
+    refs: FxHashSet<String>,
+    words: FxHashSet<u64>,
+}
+
+struct Lower<'a> {
+    f: &'a LFunc,
+    strs: &'a Strings,
+    fr: emit_gc::Frame,
+    m: Module,
+    refs: FxHashSet<String>,
+    words: FxHashSet<u64>,
+    vals: Vec<Option<Value>>,
+    blocks: Vec<Block>,
+    params: Vec<Value>,
+    /// the argument area A_ / cell area C_ (one stack slot each, sized for the largest use)
+    args: Option<StackSlot>,
+    cells: Option<StackSlot>,
+    /// iteration records I_[n] (OOp::IterHere): a frame slot each
+    iters: FxHashMap<u32, StackSlot>,
+}
+
+type R<T> = Result<T, String>;
+fn no<T>(why: impl Into<String>) -> R<T> {
+    Err(why.into())
+}
+
+impl<'a> Lower<'a> {
+    fn run(f: &'a LFunc, strs: &'a Strings) -> R<Lowered> {
+        precheck(f, strs)?;
+        let fr = emit_gc::frame(f);
+        let mut l = Lower { f, strs, fr, m: Module::new(), refs: Default::default(), words: Default::default(), vals: vec![None; f.tys.len()], blocks: vec![], params: vec![], args: None, cells: None, iters: Default::default() };
+        let sig = l.fn_sig(&f.ptys, f.rty);
+        let id = l.m.declare_func(&fname(f.id), sig.clone(), Linkage::Hidden);
+        let mut func = Function::new(fname(f.id), sig);
+        let nargs = f.blocks.iter().flat_map(|b| &b.insts).map(|i| arg_count(&i.op)).max().unwrap_or(0);
+        let ncells = f.blocks.iter().flat_map(|b| &b.insts).map(|i| if let LOp::MakeClosure(_, c) = &i.op { c.len() } else { 0 }).max().unwrap_or(0);
+        if nargs > 0 {
+            l.args = Some(func.create_stack_slot(8 * nargs as u32, 8));
+        }
+        if ncells > 0 {
+            l.cells = Some(func.create_stack_slot(8 * ncells as u32, 8));
+        }
+        let mut ssa = SsaState::default();
+        {
+            let mut b = FunctionBuilder::new(&mut func, &mut ssa);
+            let entry = b.create_block();
+            b.switch_to_block(entry);
+            let mut ps = vec![b.append_block_param(entry, Type::I64), b.append_block_param(entry, Type::I64), b.append_block_param(entry, Type::I64)];
+            for t in &f.ptys {
+                ps.push(b.append_block_param(entry, ir_ty(*t)));
+            }
+            l.params = ps;
+            for blk in &f.blocks {
+                let nb = b.create_block();
+                for &p in &blk.params {
+                    let v = b.append_block_param(nb, ir_ty(f.tys[p as usize]));
+                    l.vals[p as usize] = Some(v);
+                }
+                l.blocks.push(nb);
+            }
+            let first = l.blocks[0];
+            b.jump(first, &[]);
+            // (reverse postorder: a value's definition is lowered before its uses in the blocks it dominates)
+            let order = rpo(f);
+            let mut reached = vec![false; f.blocks.len()];
+            for &bi in &order {
+                reached[bi] = true;
+            }
+            for bi in (0..f.blocks.len()).filter(|&bi| !reached[bi]) {
+                b.switch_to_block(l.blocks[bi]);
+                b.trap(1);
+            }
+            for bi in order {
+                let blk = &f.blocks[bi];
+                b.switch_to_block(l.blocks[bi]);
+                for i in &blk.insts {
+                    let v = l.inst(&mut b, i)?;
+                    // (a runtime signature that disagrees with the LIR's representation: not lowered, never miscompiled)
+                    if b.ty(v) != ir_ty(f.tys[i.dst as usize]) {
+                        return no(format!("ty:{}", op_name(&i.op)));
+                    }
+                    l.vals[i.dst as usize] = Some(v);
+                    l.check(&mut b, i)?;
+                }
+                l.term(&mut b, &blk.term)?;
+            }
+            b.seal_all_blocks();
+            b.finalize();
+        }
+        l.m.define_func(id, func);
+        forge_ir::verify::verify_module(&l.m).map_err(|e| format!("verify: {e}"))?;
+        Ok(Lowered { module: l.m, refs: l.refs, words: l.words })
+    }
+
+    fn fn_sig(&self, ptys: &[LTy], rty: LTy) -> Signature {
+        let mut ps = vec![Type::I64, Type::I64, Type::I64];
+        ps.extend(ptys.iter().map(|t| ir_ty(*t)));
+        let mut s = Signature::new(&ps, &[ir_ty(rty)]);
+        for (p, t) in s.params.iter_mut().skip(3).zip(ptys) {
+            if *t == LTy::Bool {
+                p.ext = forge_ir::ArgExt::Zext;
+            }
+        }
+        if rty == LTy::Bool {
+            s.returns[0].ext = forge_ir::ArgExt::Zext;
+        }
+        s
+    }
+
+    fn v(&self, x: LVal) -> R<Value> {
+        self.vals[x as usize].ok_or_else(|| "value before definition".to_string())
+    }
+    fn ty(&self, x: LVal) -> LTy {
+        self.f.tys[x as usize]
+    }
+
+    /// the address of a glue static (through its fx_ alias), plus `off`
+    fn glue_addr(&mut self, b: &mut FunctionBuilder, name: &str, off: i32) -> Value {
+        self.refs.insert(name.to_string());
+        let d = self.m.declare_data(&format!("fx_{name}"), Linkage::Import, DataKind::Writable);
+        b.symbol_addr(Symbol::Data(d), off)
+    }
+    fn import_fn(&mut self, name: &str, sig: Signature) -> FuncId {
+        self.m.declare_func(name, sig, Linkage::Import)
+    }
+    fn call(&mut self, b: &mut FunctionBuilder, name: &str, sig: Signature, args: &[Value]) -> Option<Value> {
+        let has_ret = !sig.returns.is_empty();
+        let rt: Vec<Type> = sig.returns.iter().map(|r| r.ty).collect();
+        let id = self.import_fn(name, sig);
+        let inst = b.call(id, args, &rt);
+        has_ret.then(|| b.func.first_result(inst))
+    }
+    /// call runtime function `name` (C letters `ps` → `ret`)
+    fn rt(&mut self, b: &mut FunctionBuilder, name: &str, ps: &str, ret: char, args: &[Value]) -> R<Value> {
+        let Some(sym) = rt_sym(name).or_else(|| LIBM.contains(&name).then(|| name.to_string())) else { return no(format!("rt:{name}")) };
+        let r = self.call(b, &sym, sig_of(ps, ret), args);
+        Ok(r.unwrap_or_else(|| b.iconst(Type::I64, UNDEF)))
+    }
+    fn undef(&self, b: &mut FunctionBuilder) -> Value {
+        b.iconst(Type::I64, UNDEF)
+    }
+    /// copy values into the argument area A_; its address
+    fn argv(&mut self, b: &mut FunctionBuilder, xs: &[LVal]) -> R<Value> {
+        // (one area per site: Forge's stack-slot colouring shares them)
+        let slot = b.func.create_stack_slot(8 * xs.len().max(1) as u32, 8);
+        let base = b.stack_addr(slot, 0);
+        for (k, x) in xs.iter().enumerate() {
+            let v = self.v(*x)?;
+            b.store(MemFlags::trusted(), v, base, 8 * k as i32);
+        }
+        Ok(base)
+    }
+    /// interned key pointer k_<hash> of string constant k
+    fn key(&mut self, b: &mut FunctionBuilder, k: u32) -> Value {
+        let n = kname(&self.strs.list[k as usize]);
+        self.glue_addr(b, &format!("ks{}", &n[1..]), 0)
+    }
+    fn ic(&mut self, b: &mut FunctionBuilder, pre: &str, n: u32) -> Value {
+        let s = format!("{pre}{}", site(self.f, n));
+        self.glue_addr(b, &s, 0)
+    }
+    fn bool_v(&self, b: &mut FunctionBuilder, x: Value) -> Value {
+        let t = b.iconst(Type::I64, TRUE);
+        let f = b.iconst(Type::I64, FALSE);
+        b.select(x, t, f)
+    }
+    fn toi32(&mut self, b: &mut FunctionBuilder, x: Value) -> R<Value> {
+        self.rt(b, "tsn2_toi32", "d", 'i', &[x])
+    }
+    fn i2d(&self, b: &mut FunctionBuilder, x: Value) -> Value {
+        b.unary(UnaryOp::SToF, Type::F64, x)
+    }
+    fn word(&mut self, b: &mut FunctionBuilder, d: u64) -> Value {
+        self.words.insert(d);
+        let a = self.glue_addr(b, &format!("fxw_{d:016x}"), 0);
+        // (the fxw_ word is itself hidden and needs no alias: glue_tail skips names starting fxw_)
+        b.load(Type::I32, MemFlags::trusted(), a, 0)
+    }
+    fn loc(&mut self, b: &mut FunctionBuilder, off: u32) -> Option<Value> {
+        let k = self.f.locs.iter().position(|l| l.off == off)?;
+        let p = format!("P_{:016x}", self.f.id.0);
+        Some(self.glue_addr(b, &p, PT_D + k as i32))
+    }
+
+    fn inst(&mut self, b: &mut FunctionBuilder, i: &super::super::lir::LInst) -> R<Value> {
+        use BinOp::*;
+        let f = self.f;
+        Ok(match &i.op {
+            LOp::ConstF64(n) => b.f64const(*n),
+            LOp::ConstBool(x) => b.iconst(Type::I8, *x as i64),
+            LOp::ConstUndef => b.iconst(Type::I64, UNDEF),
+            LOp::ConstNull => b.iconst(Type::I64, NULL),
+            LOp::ConstStr(k) => {
+                if self.strs.list[*k as usize].starts_with(super::BIGINT_MARK) {
+                    return no("bigint const");
+                }
+                let p = self.key(b, *k);
+                let t = b.iconst(Type::I64, STR_TAG);
+                b.bor(p, t)
+            }
+            LOp::Param(k) => self.params[3 + *k as usize],
+            LOp::This => self.params[1],
+            LOp::NewTarget => self.params[2],
+            LOp::EnvVal(k) | LOp::EnvCell(k) => b.load(Type::I64, MemFlags::trusted(), self.params[0], 8 * *k as i32),
+            LOp::BoxF64(a) => {
+                let a = self.v(*a)?;
+                b.unary(UnaryOp::Bitcast, Type::I64, a)
+            }
+            LOp::BoxBool(a) => {
+                let a = self.v(*a)?;
+                self.bool_v(b, a)
+            }
+            LOp::ToNumV(a) => {
+                let a = self.v(*a)?;
+                self.rt(b, "tsn2_tonum", "v", 'd', &[a])?
+            }
+            LOp::ToNumMixV(a) => {
+                let a = self.v(*a)?;
+                self.rt(b, "tsn2_tonum_mix", "v", 'd', &[a])?
+            }
+            LOp::BoolToF64(a) => {
+                let a = self.v(*a)?;
+                let w = b.unary(UnaryOp::Uext, Type::I32, a);
+                self.i2d(b, w)
+            }
+            LOp::TruthyV(a) => {
+                let a = self.v(*a)?;
+                self.rt(b, "tsn2_truthy", "v", 'b', &[a])?
+            }
+            LOp::TruthyF64(a) => {
+                let a = self.v(*a)?;
+                let z = b.f64const(0.0);
+                let ne = b.fcmp(FloatCC::Ne, a, z);
+                let eq = b.fcmp(FloatCC::Eq, a, a);
+                b.band(ne, eq)
+            }
+            LOp::F64Bin(op, x, y) => {
+                let (x, y) = (self.v(*x)?, self.v(*y)?);
+                match op {
+                    Add => b.binary(BinaryOp::Fadd, x, y),
+                    Sub => b.binary(BinaryOp::Fsub, x, y),
+                    Mul => b.binary(BinaryOp::Fmul, x, y),
+                    Div => b.binary(BinaryOp::Fdiv, x, y),
+                    Mod => self.rt(b, "tsn2p_fmod", "dd", 'd', &[x, y])?,
+                    Exp => self.rt(b, "tsn2_pow", "dd", 'd', &[x, y])?,
+                    BitAnd | BitOr | BitXor | Shl | Shr | UShr => {
+                        let (p, q) = (self.toi32(b, x)?, self.toi32(b, y)?);
+                        let r = match op {
+                            BitAnd => b.band(p, q),
+                            BitOr => b.bor(p, q),
+                            BitXor => b.bxor(p, q),
+                            _ => {
+                                let s = b.band_imm(q, 31);
+                                match op {
+                                    Shl => b.ishl(p, s),
+                                    Shr => b.sshr(p, s),
+                                    _ => {
+                                        let u = b.ushr(p, s);
+                                        let w = b.unary(UnaryOp::Uext, Type::I64, u);
+                                        return Ok(self.i2d(b, w));
+                                    }
+                                }
+                            }
+                        };
+                        self.i2d(b, r)
+                    }
+                    _ => return no("f64bin op"),
+                }
+            }
+            LOp::F64Cmp(op, x, y) => {
+                let (x, y) = (self.v(*x)?, self.v(*y)?);
+                let cc = match op {
+                    Lt => FloatCC::Lt,
+                    Le => FloatCC::Le,
+                    Gt => FloatCC::Gt,
+                    Ge => FloatCC::Ge,
+                    StrictEq | LooseEq => FloatCC::Eq,
+                    StrictNe | LooseNe => FloatCC::Ne,
+                    _ => return no("f64cmp op"),
+                };
+                b.fcmp(cc, x, y)
+            }
+            LOp::F64Neg(a) => {
+                let a = self.v(*a)?;
+                b.unary(UnaryOp::Fneg, Type::F64, a)
+            }
+            LOp::F64BitNot(a) => {
+                let a = self.v(*a)?;
+                let p = self.toi32(b, a)?;
+                let n = b.unary(UnaryOp::Bnot, Type::I32, p);
+                self.i2d(b, n)
+            }
+            LOp::BoolNot(a) => {
+                let a = self.v(*a)?;
+                let one = b.iconst(Type::I8, 1);
+                b.bxor(a, one)
+            }
+            LOp::BoolEq(eq, x, y) => {
+                let (x, y) = (self.v(*x)?, self.v(*y)?);
+                b.icmp(if *eq { IntCC::Eq } else { IntCC::Ne }, x, y)
+            }
+            LOp::VAdd(x, y) => match super::mixed(&self.fr, *x, *y) {
+                Some((d, o, swap)) => {
+                    let (d, o) = (self.v(d)?, self.v(o)?);
+                    if swap { self.rt(b, "tsn2_add_vd", "vd", 'v', &[o, d])? } else { self.rt(b, "tsn2_add_dv", "dv", 'v', &[d, o])? }
+                }
+                None => {
+                    let (x, y) = (self.v(*x)?, self.v(*y)?);
+                    self.rt(b, "tsn2_add", "vv", 'v', &[x, y])?
+                }
+            },
+            LOp::VCmp(op, x, y) => self.vcmp(b, *op, *x, *y)?,
+            LOp::VToStr(a) => {
+                let a = self.v(*a)?;
+                self.rt(b, "tsn2_tostr", "v", 'v', &[a])?
+            }
+            LOp::VTypeof(a) => {
+                let a = self.v(*a)?;
+                self.rt(b, "tsn2_typeof", "v", 'v', &[a])?
+            }
+            LOp::VIsNullish(a) => {
+                let a = self.v(*a)?;
+                self.rt(b, "tsn2_nullish", "v", 'b', &[a])?
+            }
+            LOp::VRel(op, x, y) => {
+                let (x, y) = (self.v(*x)?, self.v(*y)?);
+                match op {
+                    InstanceOf => self.rt(b, "tsn2_instanceof", "vv", letter(self.ty(i.dst)), &[x, y])?,
+                    In => self.rt(b, "tsn2_has", "vv", letter(self.ty(i.dst)), &[y, x])?,
+                    _ => return no("vrel op"),
+                }
+            }
+            LOp::LoadMod(d) => {
+                let t = self.ty(i.dst);
+                let a = self.glue_addr(b, &gname(*d), 0);
+                b.load(ir_ty(t), MemFlags::trusted(), a, 0)
+            }
+            LOp::StoreMod(d, x) => {
+                let a = self.glue_addr(b, &gname(*d), 0);
+                let x = self.v(*x)?;
+                b.store(MemFlags::trusted(), x, a, 0);
+                self.undef(b)
+            }
+            LOp::CallDirect(d, args) => {
+                let ptys: Vec<LTy> = args.iter().map(|a| self.ty(*a)).collect();
+                let sig = self.fn_sig(&ptys, self.ty(i.dst));
+                let mut av = vec![b.iconst(Type::I64, 0), b.iconst(Type::I64, UNDEF), b.iconst(Type::I64, UNDEF)];
+                for a in args {
+                    av.push(self.v(*a)?);
+                }
+                // a C function of the glue (static there): through its alias; a Forge one: directly (merged)
+                let name = fname(*d);
+                self.refs.insert(name.clone());
+                self.call(b, &format!("fx_{name}"), sig, &av).unwrap()
+            }
+            LOp::ConsoleLog(xs) => {
+                let n = b.iconst(Type::I32, xs.len() as i64);
+                let a = if xs.is_empty() { b.iconst(Type::I64, 0) } else { self.argv(b, xs)? };
+                self.rt(b, "tsn2_console_log", "ip", '_', &[n, a])?
+            }
+            LOp::Rt(name, args) => {
+                if super::super::lir_big::takes_buf(name) {
+                    return no("bigint buf");
+                }
+                self.typed_call(b, name, args, i.dst)?
+            }
+            LOp::Native(name, args) => {
+                if let Some(id) = name.strip_prefix(crate::inline::FNIS).or_else(|| name.strip_prefix(crate::mir_yieldstar::GENIS).filter(|_| args.len() == 1)) {
+                    // tsn2_bool(tsn2p_isfnc(f, e_<id>) [&& …]): the guards of inline.rs / mir_yieldstar.rs
+                    let fv = self.v(args[0])?;
+                    let e = self.glue_addr(b, &format!("e_{id}"), 0);
+                    let mut t = self.rt(b, "tsn2p_isfnc", "vp", 'b', &[fv, e])?;
+                    if name.starts_with(crate::inline::FNIS) && args.len() == 2 {
+                        let a1 = self.v(args[1])?;
+                        let u = self.rt(b, "tsn2_arr_species_plain_c", "v", 'b', &[a1])?;
+                        t = b.band(t, u);
+                    } else if name.starts_with(crate::mir_yieldstar::GENIS) {
+                        let u = self.rt(b, "tsn2_gen_proto_plain", "", 'b', &[])?;
+                        t = b.band(t, u);
+                    } else if args.len() != 1 {
+                        return no("native fnis");
+                    }
+                    let tb = self.bool_v(b, t);
+                    return Ok(tb);
+                }
+                if name.starts_with(crate::mir_yieldstar::GENIS) && args.is_empty() {
+                    let t = self.rt(b, "tsn2_gen_proto_plain", "", 'b', &[])?;
+                    return Ok(self.bool_v(b, t));
+                }
+                if name == "__tsn2_dv_get" && args.len() == 4 && super::dv_inline() {
+                    return self.typed_call(b, "tsn2p_dv_get", args, i.dst);
+                }
+                self.typed_call(b, name, args, i.dst)?
+            }
+            LOp::NewCell(x) => {
+                let x = self.v(*x)?;
+                self.rt(b, "tsn2_cell", "v", 'p', &[x])?
+            }
+            LOp::LoadCell(c) => {
+                let c = self.v(*c)?;
+                b.load(Type::I64, MemFlags::trusted(), c, 0)
+            }
+            LOp::StoreCell(c, x) => {
+                let (cv, xv) = (self.v(*c)?, self.v(*x)?);
+                b.store(MemFlags::trusted(), xv, cv, 0);
+                if self.fr.needs_wb(*x) {
+                    self.rt(b, "tsn2_wb", "p", '_', &[cv])?;
+                }
+                self.undef(b)
+            }
+            LOp::MakeClosure(d, cells) => {
+                let code = self.glue_addr(b, &format!("e_{:016x}", d.0), 0);
+                let cta = self.glue_addr(b, &format!("ct_{:016x}", d.0), 0);
+                let ct = b.load(Type::I64, MemFlags::trusted(), cta, 0);
+                let w = self.word(b, d.0);
+                let nm = self.glue_addr(b, &nmname(*d), 0);
+                let n = b.iconst(Type::I32, cells.len() as i64);
+                let cv = if cells.is_empty() {
+                    b.iconst(Type::I64, 0)
+                } else {
+                    let base = b.stack_addr(self.cells.unwrap(), 0);
+                    for (k, c) in cells.iter().enumerate() {
+                        let v = self.v(*c)?;
+                        b.store(MemFlags::trusted(), v, base, 8 * k as i32);
+                    }
+                    base
+                };
+                let r = self.rt(b, "tsn2_closure_u", "ppipip", 'v', &[code, ct, w, nm, n, cv])?;
+                let vm = cells.iter().enumerate().filter(|(k, c)| *k < 32 && f.tys[**c as usize] == LTy::V).fold(0u32, |m, (k, _)| m | 1 << k);
+                if vm != 0 {
+                    let m = b.iconst(Type::I32, vm as i64);
+                    self.rt(b, "tsn2_fn_vmask", "vi", 'v', &[r, m])?
+                } else {
+                    r
+                }
+            }
+            LOp::FuncObj(d) => {
+                let slot = self.glue_addr(b, &format!("fo_{:016x}", d.0), 0);
+                let code = self.glue_addr(b, &format!("e_{:016x}", d.0), 0);
+                let cta = self.glue_addr(b, &format!("ct_{:016x}", d.0), 0);
+                let ct = b.load(Type::I64, MemFlags::trusted(), cta, 0);
+                let w = self.word(b, d.0);
+                let nm = self.glue_addr(b, &nmname(*d), 0);
+                self.rt(b, "tsn2_funcobj", "pppip", 'v', &[slot, code, ct, w, nm])?
+            }
+            LOp::Call(fv, t, args) => {
+                let (fv, t) = (self.v(*fv)?, self.v(*t)?);
+                let n = b.iconst(Type::I32, args.len() as i64);
+                let a = if args.is_empty() { b.iconst(Type::I64, 0) } else { self.argv(b, args)? };
+                self.rt(b, "tsn2_call", "vvip", 'v', &[fv, t, n, a])?
+            }
+            LOp::Construct(fv, args, nt, text) => {
+                let (fv, ntv) = (self.v(*fv)?, self.v(*nt)?);
+                let n = b.iconst(Type::I32, args.len() as i64);
+                let a = if args.is_empty() { b.iconst(Type::I64, 0) } else { self.argv(b, args)? };
+                let k = self.key(b, *text);
+                let sited = !self.strs.list.get(*text as usize).is_some_and(|t| t == "Super constructor");
+                let loc = if sited { self.loc(b, i.src) } else { None };
+                // TSN2_NEW_SITE: the place a constructed Error captures, saved and restored around the construct
+                let nl = match loc {
+                    Some(l) => {
+                        let g = self.import_data_b(b, "tsn2_new_loc");
+                        let old = b.load(Type::I64, MemFlags::trusted(), g, 0);
+                        b.store(MemFlags::trusted(), l, g, 0);
+                        Some((g, old))
+                    }
+                    None if sited => {
+                        let g = self.import_data_b(b, "tsn2_new_loc");
+                        let old = b.load(Type::I64, MemFlags::trusted(), g, 0);
+                        let z = b.iconst(Type::I64, 0);
+                        b.store(MemFlags::trusted(), z, g, 0);
+                        Some((g, old))
+                    }
+                    None => None,
+                };
+                let r = self.rt(b, "tsn2_construct", "vipvp", 'v', &[fv, n, a, ntv, k])?;
+                if let Some((g, old)) = nl {
+                    b.store(MemFlags::trusted(), old, g, 0);
+                }
+                r
+            }
+            LOp::NewArr(vs) => match vs.len() {
+                0 => self.rt(b, "tsn2_new_arr0", "", 'v', &[])?,
+                1 => {
+                    let x = self.v(vs[0])?;
+                    self.rt(b, "tsn2_new_arr1", "v", 'v', &[x])?
+                }
+                2 => {
+                    let (x, y) = (self.v(vs[0])?, self.v(vs[1])?);
+                    self.rt(b, "tsn2_new_arr2", "vv", 'v', &[x, y])?
+                }
+                _ => {
+                    let n = b.iconst(Type::I32, vs.len() as i64);
+                    let a = self.argv(b, vs)?;
+                    self.rt(b, "tsn2_new_arr", "ip", 'v', &[n, a])?
+                }
+            },
+            LOp::NewObj(n, ks, vs) => {
+                let lit = self.ic(b, "lit", *n);
+                if ks.is_empty() {
+                    self.rt(b, "tsn2_new_obj0", "p", 'v', &[lit])?
+                } else {
+                    // the key array: a stack copy of the interned key pointers after the values
+                    let a = self.argv(b, vs)?;
+                    let kslot = b.func.create_stack_slot(8 * ks.len() as u32, 8);
+                    let kb = b.stack_addr(kslot, 0);
+                    for (j, k) in ks.iter().enumerate() {
+                        let kp = self.key(b, *k);
+                        b.store(MemFlags::trusted(), kp, kb, 8 * j as i32);
+                    }
+                    let c = b.iconst(Type::I32, ks.len() as i64);
+                    self.rt(b, "tsn2_new_obj", "pipp", 'v', &[lit, c, kb, a])?
+                }
+            }
+            LOp::GetIC(n, o, k) => {
+                let ov = self.v(*o)?;
+                let kp = self.key(b, *k);
+                let ic = self.ic(b, "ic", *n);
+                let nm = if self.strs.list[*k as usize] == "length" { if super::dual() && super::dualk() != 2 { "tsn2p_getlen2" } else { "tsn2_getlen" } } else { "tsn2_get" };
+                self.rt(b, nm, "vpp", 'v', &[ov, kp, ic])?
+            }
+            LOp::SetIC(n, o, k, x) => {
+                let (ov, xv) = (self.v(*o)?, self.v(*x)?);
+                let kp = self.key(b, *k);
+                let ic = self.ic(b, "ic", *n);
+                let nm = if self.fr.needs_wb(*x) { "tsn2_set_wb" } else if self.fr.boxed[*x as usize] { "tsn2_setn" } else { "tsn2_set" };
+                self.rt(b, nm, "vpvp", '_', &[ov, kp, xv, ic])?;
+                self.undef(b)
+            }
+            LOp::GlobalIC(n, k) => {
+                let kp = self.key(b, *k);
+                let ic = self.ic(b, "ic", *n);
+                self.rt(b, "tsn2_global_get", "pp", 'v', &[kp, ic])?
+            }
+            LOp::GetElemV(o, k) => {
+                if super::ckeys() || self.fr.modkey[*k as usize] {
+                    return no("getelem keyed");
+                }
+                let (ov, kv) = (self.v(*o)?, self.v(*k)?);
+                let nm = format!("tsn2p_get_elem{}{}", if self.fr.boxed[*k as usize] { "a" } else { "v" }, if super::dual() && super::dualk() != 1 { "2" } else { "" });
+                self.rt(b, &nm, "vv", 'v', &[ov, kv])?
+            }
+            LOp::SetElemV(o, k, x) => {
+                let (ov, kv, xv) = (self.v(*o)?, self.v(*k)?, self.v(*x)?);
+                let fast = format!("tsn2p_set_elem{}", if self.fr.boxed[*k as usize] { "a" } else { "v" });
+                let ok = self.rt(b, &fast, "vvv", 'b', &[ov, kv, xv])?;
+                let slow = b.create_block();
+                let join = b.create_block();
+                b.brif(ok, join, &[], slow, &[]);
+                b.switch_to_block(slow);
+                let nm = if self.fr.needs_wb(*x) { "tsn2_set_elem_wb" } else { "tsn2_set_elem" };
+                self.rt(b, nm, "vvv", '_', &[ov, kv, xv])?;
+                b.jump(join, &[]);
+                b.switch_to_block(join);
+                self.undef(b)
+            }
+            LOp::CallMethodIC(n, o, k, args) => {
+                let ov = self.v(*o)?;
+                let kp = self.key(b, *k);
+                let ic = self.ic(b, "ic", *n);
+                let c = b.iconst(Type::I32, args.len() as i64);
+                let a = if args.is_empty() { b.iconst(Type::I64, 0) } else { self.argv(b, args)? };
+                self.rt(b, "tsn2_call_method", "vppip", 'v', &[ov, kp, ic, c, a])?
+            }
+            LOp::CallMethodElem(o, k, args) => {
+                let (ov, kv) = (self.v(*o)?, self.v(*k)?);
+                let c = b.iconst(Type::I32, args.len() as i64);
+                let a = if args.is_empty() { b.iconst(Type::I64, 0) } else { self.argv(b, args)? };
+                self.rt(b, "tsn2_call_method_elem", "vvip", 'v', &[ov, kv, c, a])?
+            }
+            LOp::CatchValue => self.rt(b, "tsn2_catch", "", 'v', &[])?,
+            LOp::EvalMods(_) | LOp::RegExpLit(..) => return no(format!("op:{}", op_name(&i.op))),
+            LOp::ResumeKind | LOp::ResumeVal | LOp::DelegateIter(_) | LOp::DelegateStep(..) => return no("generator op"),
+            LOp::Opt(o) => self.opt(b, o, i.dst)?,
+        })
+    }
+
+    /// the object pointer of a tagged object value (tsn2_o)
+    fn obj(&self, b: &mut FunctionBuilder, v: Value) -> Value {
+        b.band_imm(v, 0x0000_FFFF_FFFF_FFFF)
+    }
+
+    /// a C string constant (NUL-terminated, private to the object)
+    fn cstr(&mut self, b: &mut FunctionBuilder, t: &str) -> Value {
+        let mut bytes = t.as_bytes().to_vec();
+        bytes.push(0);
+        let d = self.m.decls.anon_data(DataKind::ReadOnly, 1, bytes, vec![]);
+        b.symbol_addr(Symbol::Data(d), 0)
+    }
+    /// a shape's hidden class (`hcl_<h>`: the cached pointer, else made from its descriptor, emit_c_consts.rs)
+    fn shape_hc(&mut self, b: &mut FunctionBuilder, cname: &str) -> R<Value> {
+        let va = self.glue_addr(b, &format!("v{cname}"), 0);
+        let h = b.load(Type::I64, MemFlags::trusted(), va, 0);
+        let (mk, join) = (b.create_block(), b.create_block());
+        let r = b.append_block_param(join, Type::I64);
+        b.set_cold(mk);
+        let null = b.icmp_imm(IntCC::Eq, h, 0);
+        b.brif(null, mk, &[], join, &[h]);
+        b.switch_to_block(mk);
+        let sd = self.glue_addr(b, &format!("sd{cname}"), 0);
+        let x = self.rt(b, "tsn2p_shape_hcd", "p", 'p', &[sd])?;
+        b.jump(join, &[x]);
+        b.switch_to_block(join);
+        Ok(r)
+    }
+    /// the card barrier after storing `x` at p + off (TSN2_STORE_SLOT: when x is a heap pointer)
+    fn barrier(&mut self, b: &mut FunctionBuilder, p: Value, off: i32, x: Value) -> R<()> {
+        let h = b.icmp_imm(IntCC::Uge, x, (0xFFFAu64 << 48) as i64);
+        let (wb, join) = (b.create_block(), b.create_block());
+        b.brif(h, wb, &[], join, &[]);
+        b.switch_to_block(wb);
+        let slot = b.iadd_imm(p, off as i64);
+        self.rt(b, "tsn2_wb", "p", '_', &[slot])?;
+        b.jump(join, &[]);
+        b.switch_to_block(join);
+        Ok(())
+    }
+    /// a result in a representation, boxed as a value (lir_opt.rs `boxed`)
+    fn box_as(&mut self, b: &mut FunctionBuilder, t: LTy, x: Value) -> R<Value> {
+        Ok(match t {
+            LTy::V => x,
+            LTy::F64 => b.unary(UnaryOp::Bitcast, Type::I64, x),
+            LTy::Bool => self.bool_v(b, x),
+            LTy::I32 | LTy::I64 => {
+                let d = self.i2d(b, x);
+                b.unary(UnaryOp::Bitcast, Type::I64, d)
+            }
+            LTy::Cell => return no("cell result"),
+        })
+    }
+    /// method `fv` of `ov`: `d`'s direct entry when it is a closure of d (its result boxed), else [[Call]] of it with `va`
+    #[allow(clippy::too_many_arguments)]
+    fn method_direct(&mut self, b: &mut FunctionBuilder, fv: Value, ov: Value, kp: Value, d: super::super::hir::DeclId, args: &[LVal], va: &[LVal], ret: LTy) -> R<Value> {
+        let e = self.glue_addr(b, &format!("e_{:016x}", d.0), 0);
+        let is = self.rt(b, "tsn2p_isfnc", "vp", 'b', &[fv, e])?;
+        let (yes, nob, join) = (b.create_block(), b.create_block(), b.create_block());
+        let r = b.append_block_param(join, Type::I64);
+        b.brif(is, yes, &[], nob, &[]);
+        b.switch_to_block(yes);
+        let p = self.obj(b, fv);
+        let env = b.iadd_imm(p, FN_ENV as i64);
+        let mut av = vec![env, ov, b.iconst(Type::I64, UNDEF)];
+        for a in args {
+            av.push(self.v(*a)?);
+        }
+        let ptys: Vec<LTy> = args.iter().map(|a| self.ty(*a)).collect();
+        let x = self.direct(b, d, &ptys, ret, &av);
+        let x = self.box_as(b, ret, x)?;
+        b.jump(join, &[x]);
+        b.switch_to_block(nob);
+        let c = b.iconst(Type::I32, va.len() as i64);
+        let a = if va.is_empty() { b.iconst(Type::I64, 0) } else { self.argv(b, va)? };
+        let y = self.rt(b, "tsn2p_callmf", "vvpip", 'v', &[fv, ov, kp, c, a])?;
+        b.jump(join, &[y]);
+        b.switch_to_block(join);
+        Ok(r)
+    }
+
+    /// a call of function `d`'s direct entry
+    fn direct(&mut self, b: &mut FunctionBuilder, d: super::super::hir::DeclId, ptys: &[LTy], rty: LTy, av: &[Value]) -> Value {
+        let sig = self.fn_sig(ptys, rty);
+        let name = fname(d);
+        self.refs.insert(name.clone());
+        self.call(b, &format!("fx_{name}"), sig, av).unwrap()
+    }
+
+    /// `name(args...)` returning `ret` (None: void, the value is undefined), arguments in their representations
+    fn call_typed(&mut self, b: &mut FunctionBuilder, name: &str, args: &[LVal], ret: Option<LTy>) -> R<Value> {
+        let ps: String = args.iter().map(|a| letter(self.ty(*a))).collect();
+        let av = args.iter().map(|a| self.v(*a)).collect::<R<Vec<_>>>()?;
+        self.rt(b, name, &ps, ret.map_or('_', letter), &av)
+    }
+
+    fn opt(&mut self, b: &mut FunctionBuilder, op: &super::super::lir_opt::OOp, dst: LVal) -> R<Value> {
+        use super::super::lir_opt::OOp;
+        use BinOp::*;
+        let dty = self.ty(dst);
+        Ok(match op {
+            OOp::Unbox(t, a) => {
+                let a = self.v(*a)?;
+                match t {
+                    LTy::F64 => b.unary(UnaryOp::Bitcast, Type::F64, a),
+                    LTy::I32 | LTy::I64 => {
+                        let d = b.unary(UnaryOp::Bitcast, Type::F64, a);
+                        b.unary(UnaryOp::FToSSat, ir_ty(*t), d)
+                    }
+                    LTy::Bool => b.icmp_imm(IntCC::Eq, a, TRUE),
+                    _ => return no("unbox ty"),
+                }
+            }
+            OOp::Conv(from, to, a) => {
+                let a = self.v(*a)?;
+                match (from, to) {
+                    (x, y) if x == y => a,
+                    (LTy::Bool, LTy::I32 | LTy::I64) => b.unary(UnaryOp::Uext, ir_ty(*to), a),
+                    (LTy::Bool, LTy::F64) => {
+                        let w = b.unary(UnaryOp::Uext, Type::I32, a);
+                        self.i2d(b, w)
+                    }
+                    (LTy::I32 | LTy::I64, LTy::Bool) => b.icmp_imm(IntCC::Ne, a, 0),
+                    (LTy::F64, LTy::Bool) => {
+                        let z = b.f64const(0.0);
+                        let ne = b.fcmp(FloatCC::Ne, a, z);
+                        let eq = b.fcmp(FloatCC::Eq, a, a);
+                        b.band(ne, eq)
+                    }
+                    (LTy::I32, LTy::I64) => b.unary(UnaryOp::Sext, Type::I64, a),
+                    (LTy::I64, LTy::I32) => b.unary(UnaryOp::Trunc, Type::I32, a),
+                    (LTy::I32 | LTy::I64, LTy::F64) => self.i2d(b, a),
+                    (LTy::F64, LTy::I32 | LTy::I64) => b.unary(UnaryOp::FToSSat, ir_ty(*to), a),
+                    _ => return no("conv"),
+                }
+            }
+            OOp::IntBin(op, x, y) => {
+                let (x, y) = (self.v(*x)?, self.v(*y)?);
+                match op {
+                    Add => b.iadd(x, y),
+                    Sub => b.isub(x, y),
+                    Mul => b.imul(x, y),
+                    Mod => b.binary(BinaryOp::Srem, x, y),
+                    _ => return no("intbin op"),
+                }
+            }
+            OOp::BitBin(op, x, y) => {
+                let (x, y) = (self.v(*x)?, self.v(*y)?);
+                match op {
+                    BitAnd => b.band(x, y),
+                    BitOr => b.bor(x, y),
+                    BitXor => b.bxor(x, y),
+                    Shl | Shr | UShr => {
+                        let s = b.band_imm(y, 31);
+                        match op {
+                            Shl => b.ishl(x, s),
+                            Shr => b.sshr(x, s),
+                            _ => {
+                                let u = b.ushr(x, s);
+                                b.unary(UnaryOp::Uext, Type::I64, u)
+                            }
+                        }
+                    }
+                    _ => return no("bitbin op"),
+                }
+            }
+            OOp::ToI32(t, a) => {
+                let a = self.v(*a)?;
+                match t {
+                    LTy::I64 => b.unary(UnaryOp::Trunc, Type::I32, a),
+                    LTy::F64 => self.toi32(b, a)?,
+                    LTy::I32 => a,
+                    _ => return no("toi32 ty"),
+                }
+            }
+            OOp::IntNeg(a) => {
+                let a = self.v(*a)?;
+                let t = b.ty(a);
+                b.unary(UnaryOp::Ineg, t, a)
+            }
+            OOp::IntCmp(op, x, y) => {
+                let (x, y) = (self.v(*x)?, self.v(*y)?);
+                let cc = match op {
+                    Lt => IntCC::Slt,
+                    Le => IntCC::Sle,
+                    Gt => IntCC::Sgt,
+                    Ge => IntCC::Sge,
+                    StrictEq | LooseEq => IntCC::Eq,
+                    StrictNe | LooseNe => IntCC::Ne,
+                    _ => return no("intcmp op"),
+                };
+                b.icmp(cc, x, y)
+            }
+            OOp::TypeofIs(eq, t, v) => {
+                let r = self.call_typed(b, t, &[*v], Some(LTy::Bool))?;
+                if *eq { r } else { let one = b_one(b); b.bxor(r, one) }
+            }
+            OOp::StrictEqNum(eq, v, x) => {
+                let r = self.call_typed(b, "tsn2p_eqnum", &[*v, *x], Some(LTy::Bool))?;
+                if *eq { r } else { let one = b_one(b); b.bxor(r, one) }
+            }
+            OOp::ToNumPrim(a) => self.call_typed(b, "tsn2p_tonum", &[*a], Some(LTy::F64))?,
+            OOp::MathFn(f, a) => self.call_typed(b, f, &[*a], Some(dty))?,
+            OOp::MathFn2(f, x, y) => self.call_typed(b, f, &[*x, *y], Some(dty))?,
+            OOp::Cat(vs) => match vs.len() {
+                0 => return no("cat0"),
+                1 => self.call_typed(b, "tsn2_tostr", vs, Some(LTy::V))?,
+                2 => self.call_typed(b, "tsn2_cat2", vs, Some(LTy::V))?,
+                n => {
+                    let a = self.argv(b, vs)?;
+                    let c = b.iconst(Type::I32, n as i64);
+                    self.rt(b, "tsn2_cat_n", "ip", 'v', &[c, a])?
+                }
+            },
+            OOp::CatPart(t, v) => self.call_typed(b, if *t { "tsn2_catstr" } else { "tsn2_catpart" }, &[*v], Some(LTy::V))?,
+            OOp::ArrLen(o) => {
+                let o = self.v(*o)?;
+                let p = self.obj(b, o);
+                let n = b.load(Type::I32, MemFlags::trusted(), p, ARR_LEN);
+                b.unary(UnaryOp::Uext, Type::I64, n)
+            }
+            OOp::ArrGet(o, k, c) => self.call_typed(b, &format!("tsn2p_arr_geti{}", if *c { "c" } else { "" }), &[*o, *k], Some(dty))?,
+            OOp::ArrGetD(o, k, c) => self.call_typed(b, &format!("tsn2p_arr_getd{}", if *c { "c" } else { "" }), &[*o, *k], Some(dty))?,
+            OOp::ArrGetShr(o, k) => self.call_typed(b, "tsn2p_shr_getd", &[*o, *k], Some(dty))?,
+            OOp::ArrGetDN(o, k, c) => self.call_typed(b, &format!("tsn2p_arr_getdn{}", if *c { "c" } else { "" }), &[*o, *k], Some(dty))?,
+            OOp::ArrGetIN(o, k, c) => self.call_typed(b, &format!("tsn2p_arr_getin{}", if *c { "c" } else { "" }), &[*o, *k], Some(dty))?,
+            OOp::ArrGetFN(o, k) => self.call_typed(b, "tsn2p_arr_getfn", &[*o, *k], Some(dty))?,
+            OOp::ArrGetF(o, k) => self.call_typed(b, "tsn2p_arr_getf", &[*o, *k], Some(dty))?,
+            OOp::ArrGetV(o, k, c) => self.call_typed(b, &format!("tsn2p_arr_getv{}", if *c { "c" } else { "" }), &[*o, *k], Some(dty))?,
+            OOp::ArrPush(o, v) => self.call_typed(b, "tsn2p_arr_push1", &[*o, *v], Some(dty))?,
+            OOp::ArrPushF(o, v) => self.call_typed(b, "tsn2p_arr_pushf", &[*o, *v], Some(dty))?,
+            OOp::ArrSet(o, k, v, c) => self.call_typed(b, &format!("tsn2p_arr_seti{}", if *c { "c" } else { "" }), &[*o, *k, *v], None)?,
+            OOp::ArrSetD(o, k, v, c) => self.call_typed(b, &format!("tsn2p_arr_setd{}", if *c { "c" } else { "" }), &[*o, *k, *v], None)?,
+            OOp::ArrSetV(o, k, v, c) => self.call_typed(b, &format!("tsn2p_arr_setv{}", if *c { "c" } else { "" }), &[*o, *k, *v], None)?,
+            OOp::ArrSetF(o, k, v) => self.call_typed(b, "tsn2p_arr_setf", &[*o, *k, *v], None)?,
+            OOp::LoadSlot(o, n, _) => {
+                let o = self.v(*o)?;
+                let p = self.obj(b, o);
+                b.load(Type::I64, MemFlags::trusted(), p, OBJ_S + 8 * *n as i32)
+            }
+            OOp::StoreSlot(o, n, _, x) => {
+                let (o, xv) = (self.v(*o)?, self.v(*x)?);
+                let p = self.obj(b, o);
+                b.store(MemFlags::trusted(), xv, p, OBJ_S + 8 * *n as i32);
+                if self.fr.needs_wb(*x) {
+                    // the card barrier when the value is a heap pointer (tsn2_isheapv)
+                    let h = b.icmp_imm(IntCC::Uge, xv, (0xFFFAu64 << 48) as i64);
+                    let wb = b.create_block();
+                    let join = b.create_block();
+                    b.brif(h, wb, &[], join, &[]);
+                    b.switch_to_block(wb);
+                    let slot = b.iadd_imm(p, (OBJ_S + 8 * *n as i32) as i64);
+                    self.rt(b, "tsn2_wb", "p", '_', &[slot])?;
+                    b.jump(join, &[]);
+                    b.switch_to_block(join);
+                }
+                self.undef(b)
+            }
+            OOp::GetM(n, o, k) => {
+                let ov = self.v(*o)?;
+                let kp = self.key(b, *k);
+                let pic = self.ic(b, "pic", *n);
+                let nm = if self.strs.list[*k as usize] == "length" { "tsn2p_get_len" } else { "tsn2p_getm" };
+                self.rt(b, nm, "vpp", 'v', &[ov, kp, pic])?
+            }
+            OOp::CallM(n, o, k, args) if !special_callm(&self.strs.list[*k as usize], args.len()) => {
+                let ov = self.v(*o)?;
+                let kp = self.key(b, *k);
+                let pic = self.ic(b, "pic", *n);
+                let c = b.iconst(Type::I32, args.len() as i64);
+                let a = if args.is_empty() { b.iconst(Type::I64, 0) } else { self.argv(b, args)? };
+                self.rt(b, "tsn2p_callm", "vppip", 'v', &[ov, kp, pic, c, a])?
+            }
+            OOp::Call { d, env, this, args } => {
+                let env = match env {
+                    Some(fv) => {
+                        let fv = self.v(*fv)?;
+                        let p = self.obj(b, fv);
+                        b.iadd_imm(p, FN_ENV as i64)
+                    }
+                    None => b.iconst(Type::I64, 0),
+                };
+                let this = match this {
+                    Some(t) => self.v(*t)?,
+                    None => b.iconst(Type::I64, UNDEF),
+                };
+                let mut av = vec![env, this, b.iconst(Type::I64, UNDEF)];
+                for a in args {
+                    av.push(self.v(*a)?);
+                }
+                let ptys: Vec<LTy> = args.iter().map(|a| self.ty(*a)).collect();
+                let sig = self.fn_sig(&ptys, dty);
+                let name = fname(*d);
+                self.refs.insert(name.clone());
+                self.call(b, &format!("fx_{name}"), sig, &av).unwrap()
+            }
+            // a runtime variable read (`tsn2_gp_<name>`: a pinned global, pins.rs)
+            OOp::Raw(t, xs, _) if xs.is_empty() && t.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_') && rtsyms().ext.contains(t.as_str()) => {
+                let a = self.import_data_b(b, t);
+                b.load(ir_ty(dty), MemFlags::trusted(), a, 0)
+            }
+            OOp::Raw(t, ..) => return no(format!("raw:{}", t.split(['(', ' ']).next().unwrap_or(""))),
+            OOp::Trap(at, hit) => {
+                let msg = self.cstr(b, at);
+                self.rt(b, if *hit { "tsn2p_unreach_hit" } else { "tsn2p_unreachable" }, "p", '_', &[msg])?;
+                self.undef(b)
+            }
+            OOp::LoadM(n, o, k, mk) => {
+                use super::super::lir_opt::LoadMK;
+                let ov = self.v(*o)?;
+                let kp = self.key(b, *k);
+                let pic = self.ic(b, "pic", *n);
+                match mk {
+                    LoadMK::Test(t) => {
+                        // the class test passes: TSN2_HOLE (the native runs), else the method through the cache
+                        let hit = self.rt(b, t, "v", 'b', &[ov])?;
+                        let (yes, nob, join) = (b.create_block(), b.create_block(), b.create_block());
+                        let r = b.append_block_param(join, Type::I64);
+                        b.brif(hit, yes, &[], nob, &[]);
+                        b.switch_to_block(yes);
+                        let h = b.iconst(Type::I64, (0xFFF9u64 << 48 | 5) as i64);
+                        b.jump(join, &[h]);
+                        b.switch_to_block(nob);
+                        let m = self.rt(b, "tsn2p_loadm", "vpp", 'v', &[ov, kp, pic])?;
+                        b.jump(join, &[m]);
+                        b.switch_to_block(join);
+                        r
+                    }
+                    LoadMK::Proto => self.rt(b, "tsn2p_getmp", "vpp", 'v', &[ov, kp, pic])?,
+                    LoadMK::Str => self.rt(b, "tsn2p_loadm_s", "vpp", 'v', &[ov, kp, pic])?,
+                    _ => self.rt(b, "tsn2p_loadm", "vpp", 'v', &[ov, kp, pic])?,
+                }
+            }
+            OOp::PrivGet(n, o, k) => {
+                let (ov, kv) = (self.v(*o)?, self.v(*k)?);
+                let pic = self.ic(b, "pic", *n);
+                self.rt(b, "tsn2p_priv_get", "vvp", 'v', &[ov, kv, pic])?
+            }
+            OOp::PrivSet(n, o, k, x) => {
+                let (ov, kv, xv) = (self.v(*o)?, self.v(*k)?, self.v(*x)?);
+                let pic = self.ic(b, "pic", *n);
+                self.rt(b, "tsn2p_priv_set", "vvvp", 'v', &[ov, kv, xv, pic])?
+            }
+            OOp::GetGuard(n, o, k, list) => {
+                let ov = self.v(*o)?;
+                let kp = self.key(b, *k);
+                let ic = self.ic(b, "ic", *n);
+                if list.is_empty() {
+                    self.rt(b, "tsn2_get_o", "vpp", 'v', &[ov, kp, ic])?
+                } else {
+                    // the receiver's class against each shape's cached class: its slot; else the generic [[Get]]
+                    let join = b.create_block();
+                    let r = b.append_block_param(join, Type::I64);
+                    let slow = b.create_block();
+                    let p = self.obj(b, ov);
+                    let s48 = b_i64(b, 48); let top = b.ushr(ov, s48);
+                    let isobj = b.icmp_imm(IntCC::Eq, top, 0xFFFC);
+                    let chk = b.create_block();
+                    b.brif(isobj, chk, &[], slow, &[]);
+                    b.switch_to_block(chk);
+                    let h = b.load(Type::I64, MemFlags::trusted(), p, 0);
+                    for (sh, slot) in list {
+                        let va = self.glue_addr(b, &format!("v{}", sh.cname()), 0);
+                        let vh = b.load(Type::I64, MemFlags::trusted(), va, 0);
+                        let eq = b.icmp(IntCC::Eq, h, vh);
+                        let (hit, next) = (b.create_block(), b.create_block());
+                        b.brif(eq, hit, &[], next, &[]);
+                        b.switch_to_block(hit);
+                        let x = b.load(Type::I64, MemFlags::trusted(), p, OBJ_S + 8 * *slot as i32);
+                        b.jump(join, &[x]);
+                        b.switch_to_block(next);
+                    }
+                    b.jump(slow, &[]);
+                    b.switch_to_block(slow);
+                    let g = self.rt(b, "tsn2_get", "vpp", 'v', &[ov, kp, ic])?;
+                    b.jump(join, &[g]);
+                    b.switch_to_block(join);
+                    r
+                }
+            }
+            OOp::NewLit(sh, slots, vs, None, far) => {
+                // the slots are stored before anything that may allocate or call (tsn2_gc.h): no barrier
+                let o = if *far {
+                    let sd = self.glue_addr(b, &format!("sd{}", sh.cname()), 0);
+                    self.rt(b, "tsn2p_lit_alloc_sd", "p", 'p', &[sd])?
+                } else {
+                    let hc = self.shape_hc(b, &sh.cname())?;
+                    let cap = b.iconst(Type::I32, sh.cap as i64);
+                    self.rt(b, "tsn2p_lit_alloc", "pi", 'p', &[hc, cap])?
+                };
+                for (k, x) in slots.iter().zip(vs) {
+                    let xv = self.v(*x)?;
+                    b.store(MemFlags::trusted(), xv, o, OBJ_S + 8 * *k as i32);
+                }
+                let tag = b.iconst(Type::I64, (0xFFFCu64 << 48) as i64);
+                b.bor(o, tag)
+            }
+            OOp::CallMaybe { d, f: fv, this, args, ret } => {
+                // a function object: its direct entry; else [[Call]] (which throws) and a zero result
+                let fv = self.v(*fv)?;
+                let this = match this {
+                    Some(t) => self.v(*t)?,
+                    None => b.iconst(Type::I64, UNDEF),
+                };
+                let s48 = b_i64(b, 48); let top = b.ushr(fv, s48);
+                let isobj = b.icmp_imm(IntCC::Eq, top, 0xFFFC);
+                let (yes, nob, join) = (b.create_block(), b.create_block(), b.create_block());
+                let r = b.append_block_param(join, ir_ty(*ret));
+                b.brif(isobj, yes, &[], nob, &[]);
+                b.switch_to_block(yes);
+                let p = self.obj(b, fv);
+                let env = b.iadd_imm(p, FN_ENV as i64);
+                let mut av = vec![env, this, b.iconst(Type::I64, UNDEF)];
+                for a in args {
+                    av.push(self.v(*a)?);
+                }
+                let ptys: Vec<LTy> = args.iter().map(|a| self.ty(*a)).collect();
+                let x = self.direct(b, *d, &ptys, *ret, &av);
+                b.jump(join, &[x]);
+                b.switch_to_block(nob);
+                let z = b.iconst(Type::I32, 0);
+                let np = b.iconst(Type::I64, 0);
+                self.rt(b, "tsn2_call", "vvip", 'v', &[fv, this, z, np])?;
+                let none = match ret {
+                    LTy::V => b.iconst(Type::I64, UNDEF),
+                    LTy::F64 => b.f64const(0.0),
+                    t => b.iconst(ir_ty(*t), 0),
+                };
+                b.jump(join, &[none]);
+                b.switch_to_block(join);
+                r
+            }
+            OOp::CallM(n, o, k, args) if special_callm(&self.strs.list[*k as usize], args.len()) && !["splice", "map"].contains(&self.strs.list[*k as usize].as_str()) => {
+                let ks = self.strs.list[*k as usize].clone();
+                let nm = match (ks.as_str(), args.len()) {
+                    ("fromCharCode", 1) => "tsn2p_callm_fcc".to_string(),
+                    ("substring" | "slice", 2) => "tsn2p_callm_sub".to_string(),
+                    ("get", 1) => "tsn2p_coll_get".into(),
+                    ("has", 1) => "tsn2p_coll_has".into(),
+                    ("delete", 1) => "tsn2p_coll_del".into(),
+                    ("add", 1) => "tsn2p_coll_sadd".into(),
+                    ("set", 2) => "tsn2p_coll_set".into(),
+                    ("charCodeAt", 1) => "tsn2p_callm_cca".into(),
+                    (m, _) => format!("tsn2p_callm_{m}"),
+                };
+                let ov = self.v(*o)?;
+                let kp = self.key(b, *k);
+                let pic = self.ic(b, "pic", *n);
+                let mut av = vec![ov, kp, pic];
+                let mut ps = String::from("vpp");
+                for a in args {
+                    av.push(self.v(*a)?);
+                    ps.push(letter(self.ty(*a)));
+                }
+                self.rt(b, &nm, &ps, letter(dty), &av)?
+            }
+            OOp::CallNative(f, o, args) if args.len() == 1 && NUM_FAST.contains(f) => {
+                // a number argument inline (lir_opt.rs NUM_FAST), anything else through the native
+                let a = self.v(args[0])?;
+                let _ = o;
+                let (num, other, join) = (b.create_block(), b.create_block(), b.create_block());
+                let r = b.append_block_param(join, Type::I64);
+                let isn = b.icmp_imm(IntCC::Ult, a, (0xFFF9u64 << 48) as i64);
+                b.brif(isn, num, &[], other, &[]);
+                b.switch_to_block(num);
+                let d = b.unary(UnaryOp::Bitcast, Type::F64, a);
+                let x = match *f {
+                    "tsn2_number_call" => a,
+                    "tsn2_number_isinteger" => {
+                        let ab = b.unary(UnaryOp::Fabs, Type::F64, d);
+                        let lim = b.f64const(9007199254740992.0);
+                        let small = b.fcmp(FloatCC::Lt, ab, lim);
+                        let t = b.unary(UnaryOp::FTrunc, Type::F64, d);
+                        let int = b.fcmp(FloatCC::Eq, t, d);
+                        let z = b.binary(BinaryOp::Fsub, d, d);
+                        let zero = b.f64const(0.0);
+                        let fin = b.fcmp(FloatCC::Eq, z, zero);
+                        let c = b.select(small, int, fin);
+                        self.bool_v(b, c)
+                    }
+                    "tsn2_number_isnan" | "tsn2_global_isnan" => {
+                        let c = b.fcmp(FloatCC::Ne, d, d);
+                        self.bool_v(b, c)
+                    }
+                    _ => {
+                        let z = b.binary(BinaryOp::Fsub, d, d);
+                        let zero = b.f64const(0.0);
+                        let c = b.fcmp(FloatCC::Eq, z, zero);
+                        self.bool_v(b, c)
+                    }
+                };
+                b.jump(join, &[x]);
+                b.switch_to_block(other);
+                let y = if f.starts_with("tsn2_number_is") {
+                    b.iconst(Type::I64, FALSE)
+                } else {
+                    let Some(fs) = rt_sym(f) else { return no(format!("rt:{f}")) };
+                    let fid = self.import_fn(&fs, sig_of("pvip", 'v'));
+                    let fp = b.symbol_addr(Symbol::Func(fid), 0);
+                    self.rt(b, "tsn2_native1", "pv", 'v', &[fp, a])?
+                };
+                b.jump(join, &[y]);
+                b.switch_to_block(join);
+                r
+            }
+            OOp::CallNative(f, o, args) if !f.contains("+x") => {
+                let ov = self.v(*o)?;
+                let z = b.iconst(Type::I64, 0);
+                let c = b.iconst(Type::I32, args.len() as i64);
+                let a = if args.is_empty() { b.iconst(Type::I64, 0) } else { self.argv(b, args)? };
+                self.rt(b, f, "pvip", 'v', &[z, ov, c, a])?
+            }
+            OOp::CallMF(m, o, k, args) => {
+                let ks = self.strs.list[*k as usize].clone();
+                let (mv, ov) = (self.v(*m)?, self.v(*o)?);
+                let kp = self.key(b, *k);
+                match (ks.as_str(), args.len()) {
+                    ("substring" | "slice", 2) | ("floor" | "ceil" | "round" | "abs" | "trunc" | "sign" | "clz32", 1) | ("max" | "min" | "imul", 2) | ("charCodeAt", 1) => {
+                        let nm = match ks.as_str() {
+                            "substring" | "slice" => "tsn2p_callmf_sub".to_string(),
+                            "charCodeAt" => "tsn2p_callmf_cca".to_string(),
+                            m => format!("tsn2p_callmf_{m}"),
+                        };
+                        let mut av = vec![mv, ov, kp];
+                        let mut ps = String::from("vvp");
+                        for a in args {
+                            av.push(self.v(*a)?);
+                            ps.push(letter(self.ty(*a)));
+                        }
+                        self.rt(b, &nm, &ps, letter(dty), &av)?
+                    }
+                    _ => {
+                        let c = b.iconst(Type::I32, args.len() as i64);
+                        let a = if args.is_empty() { b.iconst(Type::I64, 0) } else { self.argv(b, args)? };
+                        self.rt(b, "tsn2p_callmf", "vvpip", 'v', &[mv, ov, kp, c, a])?
+                    }
+                }
+            }
+            OOp::CallMD(n, o, k, d, args, va, ret) => {
+                let ov = self.v(*o)?;
+                let kp = self.key(b, *k);
+                let pic = self.ic(b, "pic", *n);
+                let get = if crate::predict::conames_on() && std::env::var("TSN_V2_CONAMES_GETMPD").map_or(true, |v| v != "0") { "tsn2p_getmpd" } else { "tsn2p_getmp" };
+                let fv = self.rt(b, get, "vpp", 'v', &[ov, kp, pic])?;
+                self.method_direct(b, fv, ov, kp, *d, args, va, *ret)?
+            }
+            OOp::CallMDF(m, o, k, d, args, va, ret) => {
+                let (fv, ov) = (self.v(*m)?, self.v(*o)?);
+                let kp = self.key(b, *k);
+                self.method_direct(b, fv, ov, kp, *d, args, va, *ret)?
+            }
+            OOp::SetGuard(n, o, k, list, x) => {
+                let (ov, xv) = (self.v(*o)?, self.v(*x)?);
+                let kp = self.key(b, *k);
+                let ic = self.ic(b, "ic", *n);
+                let wb = self.fr.needs_wb(*x);
+                let join = b.create_block();
+                let slow = b.create_block();
+                let p = self.obj(b, ov);
+                let s48 = b_i64(b, 48);
+                let top = b.ushr(ov, s48);
+                let isobj = b.icmp_imm(IntCC::Eq, top, 0xFFFC);
+                let chk = b.create_block();
+                b.brif(isobj, chk, &[], slow, &[]);
+                b.switch_to_block(chk);
+                let h = b.load(Type::I64, MemFlags::trusted(), p, 0);
+                for (sh, slot) in list {
+                    let va = self.glue_addr(b, &format!("v{}", sh.cname()), 0);
+                    let vh = b.load(Type::I64, MemFlags::trusted(), va, 0);
+                    let eq = b.icmp(IntCC::Eq, h, vh);
+                    let (hit, next) = (b.create_block(), b.create_block());
+                    b.brif(eq, hit, &[], next, &[]);
+                    b.switch_to_block(hit);
+                    let off = OBJ_S + 8 * *slot as i32;
+                    b.store(MemFlags::trusted(), xv, p, off);
+                    if wb {
+                        self.barrier(b, p, off, xv)?;
+                    }
+                    b.jump(join, &[]);
+                    b.switch_to_block(next);
+                }
+                b.jump(slow, &[]);
+                b.switch_to_block(slow);
+                let nm = if wb { "tsn2_set_wb" } else if self.fr.boxed[*x as usize] { "tsn2_setn" } else { "tsn2_set" };
+                self.rt(b, nm, "vpvp", '_', &[ov, kp, xv, ic])?;
+                b.jump(join, &[]);
+                b.switch_to_block(join);
+                self.undef(b)
+            }
+            OOp::IterHere(n, f, v) => {
+                let slot = match self.iters.get(n) {
+                    Some(s) => *s,
+                    None => {
+                        let s = b.func.create_stack_slot(ITER_SIZE, 8);
+                        self.iters.insert(*n, s);
+                        s
+                    }
+                };
+                let rec = b.stack_addr(slot, 0);
+                let vv = self.v(*v)?;
+                let ps = format!("p{}", letter(self.ty(*v)));
+                self.rt(b, f, &ps, letter(dty), &[rec, vv])?
+            }
+            OOp::CallNativeS(n, f, o, k, args) if *f != "tsn2_strp_charcodeat" && !f.starts_with("tsn2_collm_") && !f.contains("+x") => {
+                let (f, h) = match f.strip_suffix("+u") {
+                    Some(f) => (f, "stru".to_string()),
+                    None => (*f, super::super::lir_opt::native_test(f)["tsn2_is".len()..].trim_end_matches('0').to_string()),
+                };
+                let Some(fs) = rt_sym(f) else { return no(format!("rt:{f}")) };
+                let fid = self.import_fn(&fs, sig_of("pvip", 'v'));
+                let fp = b.symbol_addr(Symbol::Func(fid), 0);
+                let ov = self.v(*o)?;
+                let kp = self.key(b, *k);
+                let pic = self.ic(b, "pic", *n);
+                let c = b.iconst(Type::I32, args.len() as i64);
+                let a = if args.is_empty() { b.iconst(Type::I64, 0) } else { self.argv(b, args)? };
+                self.rt(b, &format!("tsn2p_ns_{h}"), "pvppip", 'v', &[fp, ov, kp, pic, c, a])?
+            }
+
+            o => return no(format!("opt:{}", format!("{o:?}").split(['(', ' ', '{']).next().unwrap_or(""))),
+        })
+    }
+
+    fn vcmp(&mut self, b: &mut FunctionBuilder, op: BinOp, x: LVal, y: LVal) -> R<Value> {
+        use BinOp::*;
+        if matches!(op, Lt | Gt | Le | Ge | StrictEq | StrictNe)
+            && let Some((d, o, swap)) = super::mixed(&self.fr, x, y)
+        {
+            let (d, o) = (self.v(d)?, self.v(o)?);
+            let cmp = |s: &mut Self, b: &mut FunctionBuilder, eq: bool, d_left: bool| -> R<Value> {
+                let nm = format!("tsn2_{}_{}", if eq { "le" } else { "lt" }, if d_left { "dv" } else { "vd" });
+                if d_left { s.rt(b, &nm, "dv", 'b', &[d, o]) } else { s.rt(b, &nm, "vd", 'b', &[o, d]) }
+            };
+            return match op {
+                Lt => cmp(self, b, false, !swap),
+                Le => cmp(self, b, true, !swap),
+                Gt => cmp(self, b, false, swap),
+                Ge => cmp(self, b, true, swap),
+                StrictEq => self.rt(b, "tsn2_seq_dv", "dv", 'b', &[d, o]),
+                _ => {
+                    let r = self.rt(b, "tsn2_seq_dv", "dv", 'b', &[d, o])?;
+                    let one = b.iconst(Type::I8, 1);
+                    Ok(b.bxor(r, one))
+                }
+            };
+        }
+        let (x, y) = (self.v(x)?, self.v(y)?);
+        let (nm, a, c, neg) = match op {
+            Lt => ("tsn2_lt", x, y, false),
+            Gt => ("tsn2_lt", y, x, false),
+            Le => ("tsn2_le", x, y, false),
+            Ge => ("tsn2_le", y, x, false),
+            StrictEq => ("tsn2_stricteq", x, y, false),
+            StrictNe => ("tsn2_stricteq", x, y, true),
+            LooseEq => ("tsn2_looseeq", x, y, false),
+            LooseNe => ("tsn2_looseeq", x, y, true),
+            _ => return no("vcmp op"),
+        };
+        let r = self.rt(b, nm, "vv", 'b', &[a, c])?;
+        Ok(if neg {
+            let one = b.iconst(Type::I8, 1);
+            b.bxor(r, one)
+        } else {
+            r
+        })
+    }
+
+    /// `name(args...)` with the arguments' representations, the result in the destination's
+    fn typed_call(&mut self, b: &mut FunctionBuilder, name: &str, args: &[LVal], dst: LVal) -> R<Value> {
+        let letter = |t: LTy| match t {
+            LTy::F64 => 'd',
+            LTy::Bool => 'b',
+            LTy::I32 => 'i',
+            LTy::V | LTy::Cell | LTy::I64 => 'v',
+        };
+        let ps: String = args.iter().map(|a| letter(self.ty(*a))).collect();
+        let av = args.iter().map(|a| self.v(*a)).collect::<R<Vec<_>>>()?;
+        self.rt(b, name, &ps, letter(self.ty(dst)), &av)
+    }
+
+    /// the pending-exception check after an instruction with an exception edge (emit_c_exc.rs `check`)
+    fn check(&mut self, b: &mut FunctionBuilder, i: &super::super::lir::LInst) -> R<()> {
+        if matches!(i.exc, LExc::None) {
+            return Ok(());
+        }
+        let g = self.import_data_b(b, "tsn2_pend");
+        let p = b.load(Type::I8, MemFlags::trusted(), g, 0);
+        let out = b.create_block();
+        b.set_cold(out);
+        let cont = b.create_block();
+        b.brif(p, out, &[], cont, &[]);
+        b.switch_to_block(out);
+        if let Some(l) = self.loc(b, i.src) {
+            self.rt(b, "tsn2_at", "p", '_', &[l])?;
+        }
+        self.leave(b, &i.exc)?;
+        b.switch_to_block(cont);
+        Ok(())
+    }
+    fn import_data_b(&mut self, b: &mut FunctionBuilder, name: &str) -> Value {
+        let d = self.m.declare_data(name, Linkage::Import, DataKind::Writable);
+        b.symbol_addr(Symbol::Data(d), 0)
+    }
+    fn leave(&mut self, b: &mut FunctionBuilder, e: &LExc) -> R<()> {
+        match e {
+            LExc::None => {}
+            LExc::Ret => self.ret_undef(b),
+            LExc::To(h, args) => {
+                let av = args.iter().map(|a| self.v(*a)).collect::<R<Vec<_>>>()?;
+                b.jump(self.blocks[*h as usize], &av);
+            }
+        }
+        Ok(())
+    }
+    /// `return TSN2_UNDEF;` converted to the function's result representation (the caller ignores it: exception pending)
+    fn ret_undef(&mut self, b: &mut FunctionBuilder) {
+        let r = match self.f.rty {
+            LTy::F64 => b.f64const(UNDEF as u64 as f64),
+            LTy::Bool => b.iconst(Type::I8, 1),
+            LTy::I32 => b.iconst(Type::I32, 0),
+            _ => b.iconst(Type::I64, UNDEF),
+        };
+        b.ret(&[r]);
+    }
+
+    fn term(&mut self, b: &mut FunctionBuilder, t: &LTerm) -> R<()> {
+        match t {
+            LTerm::Jump(t, args) => {
+                let av = args.iter().map(|a| self.v(*a)).collect::<R<Vec<_>>>()?;
+                b.jump(self.blocks[*t as usize], &av);
+            }
+            LTerm::Branch(c, t, ta, e, ea) => {
+                let c = self.v(*c)?;
+                let ta = ta.iter().map(|a| self.v(*a)).collect::<R<Vec<_>>>()?;
+                let ea = ea.iter().map(|a| self.v(*a)).collect::<R<Vec<_>>>()?;
+                b.brif(c, self.blocks[*t as usize], &ta, self.blocks[*e as usize], &ea);
+            }
+            LTerm::Return(v) => {
+                let v = self.v(*v)?;
+                b.ret(&[v]);
+            }
+            LTerm::Unreachable => b.trap(1),
+            LTerm::Throw(v, e, off) => {
+                let v = self.v(*v)?;
+                if *off == u32::MAX {
+                    self.rt(b, "tsn2_rethrow", "v", '_', &[v])?;
+                } else {
+                    let l = match self.loc(b, *off) {
+                        Some(l) => l,
+                        None => b.iconst(Type::I64, 0),
+                    };
+                    self.rt(b, "tsn2_throw", "vp", '_', &[v, l])?;
+                }
+                match e {
+                    LExc::None => b.trap(1),
+                    e => self.leave(b, e)?,
+                }
+            }
+            LTerm::Yield(..) | LTerm::Await(..) => return no("suspension"),
+        }
+        Ok(())
+    }
+}
+
+fn letter(t: LTy) -> char {
+    match t {
+        LTy::F64 => 'd',
+        LTy::Bool => 'b',
+        LTy::I32 => 'i',
+        LTy::V | LTy::Cell | LTy::I64 => 'v',
+    }
+}
+fn b_i64(b: &mut FunctionBuilder, x: i64) -> Value {
+    b.iconst(Type::I64, x)
+}
+fn b_one(b: &mut FunctionBuilder) -> Value {
+    b.iconst(Type::I8, 1)
+}
+/// CallM keys lir_opt.rs `emit` gives a dedicated runtime entry (not covered here yet)
+fn special_callm(k: &str, n: usize) -> bool {
+    matches!((k, n), ("fromCharCode", 1) | ("substring" | "slice", 2) | ("get" | "has" | "delete" | "add", 1) | ("set", 2) | ("charCodeAt", 1) | ("floor" | "ceil" | "round" | "abs" | "trunc" | "sign" | "clz32", 1) | ("max" | "min" | "imul", 2))
+        || ["splice", "map"].contains(&k)
+}
+
+/// the reachable blocks in reverse postorder (successors: terminator and exception edges)
+fn rpo(f: &LFunc) -> Vec<usize> {
+    let n = f.blocks.len();
+    let succ: Vec<Vec<usize>> = f.blocks.iter().map(|b| super::succs(b).into_iter().map(|(t, _)| t as usize).collect()).collect();
+    let (mut seen, mut post, mut stack) = (vec![false; n], Vec::with_capacity(n), vec![(0usize, 0usize)]);
+    seen[0] = true;
+    while let Some((b, k)) = stack.pop() {
+        if k < succ[b].len() {
+            stack.push((b, k + 1));
+            let t = succ[b][k];
+            if !seen[t] {
+                seen[t] = true;
+                stack.push((t, 0));
+            }
+        } else {
+            post.push(b);
+        }
+    }
+    post.reverse();
+    post
+}
+
+fn arg_count(op: &LOp) -> usize {
+    use super::super::lir_opt::OOp;
+    if let LOp::Opt(OOp::Cat(a) | OOp::CallM(_, _, _, a)) = op {
+        return a.len();
+    }
+    match op {
+        LOp::ConsoleLog(a) | LOp::Call(_, _, a) | LOp::Construct(_, a, _, _) | LOp::CallMethodIC(_, _, _, a) | LOp::CallMethodElem(_, _, a) | LOp::NewObj(_, _, a) => a.len(),
+        LOp::NewArr(a) if a.len() > 2 => a.len(),
+        _ => 0,
+    }
+}
+
+fn op_name(op: &LOp) -> String {
+    format!("{op:?}").split(['(', ' ']).next().unwrap_or("").to_string()
+}
+
+/// What this lowering does not cover at all (whole-function fallback before any work).
+fn precheck(f: &LFunc, _strs: &Strings) -> R<()> {
+    if exc::Machine::new(f).is_some() {
+        return no("generator/async");
+    }
+    if f.hint.is_some() {
+        return no("ago hint");
+    }
+    if f.rcon.is_some() {
+        return no("rcon");
+    }
+    if !f.locals.is_empty() {
+        return no("locals");
+    }
+    if super::super::acccount::on() || super::super::acccount::guard_on() || super::super::esccount::on() {
+        return no("counting build");
+    }
+    Ok(())
+}
+
+/// The glue unit: the program's C (`link`'s text) without the definitions of the functions Forge compiled, their
+/// prototypes `extern`, plus the aliases and words the Forge code names and the layout checks.
+pub fn glue(c: &str, p: &mut Program) -> String {
+    let mut o = String::with_capacity(c.len() + 4096);
+    // `#define pic<site> pics_<id>[j]` (emit_c_site.rs): an element of the function's cache array
+    let mut elems: FxHashMap<&str, (&str, usize)> = FxHashMap::default();
+    for line in c.lines() {
+        if let Some(rest) = line.strip_prefix("#define pic")
+            && let Some((name, e)) = rest.split_once(' ')
+            && let Some((base, j)) = e.strip_suffix(']').and_then(|e| e.split_once('['))
+            && base.starts_with("pics_")
+            && let Ok(j) = j.parse::<usize>()
+        {
+            elems.insert(&line[8..8 + 3 + name.len()], (base, j));
+        }
+    }
+    let mut skip = false;
+    for line in c.split_inclusive('\n') {
+        if skip {
+            if line == "}\n" {
+                skip = false;
+            }
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("TSN2_UFN ")
+            && let Some(at) = rest.find(" f_")
+            && let Ok(id) = u64::from_str_radix(&rest[at + 3..(at + 19).min(rest.len())], 16)
+            && p.done.contains(&id)
+            && rest[at + 19..].starts_with('(')
+        {
+            let head = rest.split("//").next().unwrap_or(rest);
+            if head.trim_end().ends_with('{') {
+                // the definition (up to its closing line)
+                skip = true;
+                continue;
+            }
+            o.push_str("extern ");
+            o.push_str(rest);
+            continue;
+        }
+        o.push_str(line);
+    }
+    o.push_str("\n// ---- --backend=forge glue (src/emit_forge.rs) ----\n#include <stddef.h>\n");
+    o.push_str("_Static_assert(offsetof(TsnPT2, d) == 32, \"emit_forge.rs PT_D\");\n_Static_assert(sizeof(TsnIter2) == 40, \"emit_forge.rs ITER_SIZE\");\n_Static_assert(offsetof(TsnArr2, len) == 16, \"emit_forge.rs ARR_LEN\");\n_Static_assert(offsetof(TsnObj2, s) == 8, \"emit_forge.rs OBJ_S\");\n_Static_assert(offsetof(TsnFn2, env) == 64, \"emit_forge.rs FN_ENV\");\n");
+    let mut refs: Vec<&String> = p.refs.iter().collect();
+    refs.sort();
+    let mut bases: FxHashSet<&str> = FxHashSet::default();
+    let mut ld = String::new();
+    for r in refs {
+        if r.starts_with("fxw_") {
+            continue;
+        }
+        if let Some(id) = r.strip_prefix("f_").and_then(|h| u64::from_str_radix(h, 16).ok())
+            && p.done.contains(&id)
+        {
+            continue; // Forge's own: `ldscript`
+        }
+        if let Some((base, j)) = elems.get(r.as_str()) {
+            if bases.insert(*base) {
+                let _ = std::fmt::Write::write_fmt(&mut o, format_args!("extern __typeof__({base}) fx_{base} __attribute__((alias(\"{base}\"), visibility(\"hidden\")));\n_Static_assert(sizeof {base}[0] == {PIC_SIZE}, \"emit_forge.rs PIC_SIZE\");\n"));
+            }
+            ld.push_str(&format!("fx_{r} = fx_{base} + {};\n", j * PIC_SIZE));
+            continue;
+        }
+        let _ = std::fmt::Write::write_fmt(&mut o, format_args!("extern __typeof__({r}) fx_{r} __attribute__((alias(\"{r}\"), visibility(\"hidden\")));\n"));
+    }
+    let mut words: Vec<&u64> = p.words.iter().collect();
+    words.sort();
+    for w in words {
+        let _ = std::fmt::Write::write_fmt(&mut o, format_args!("__attribute__((visibility(\"hidden\"))) const uint32_t fx_fxw_{w:016x} = TSN2_FNWORD(cap_{w:016x}, ln_{w:016x});\n"));
+    }
+    p.ld_extra = ld;
+    o
+}
+
+/// Linker script assignments: fx_f_<id> of the functions Forge compiled (their definitions are in the object, so a
+/// C alias cannot name them)
+pub fn ldscript(p: &Program) -> String {
+    let mut ids: Vec<u64> = p.refs.iter().filter_map(|r| r.strip_prefix("f_").and_then(|h| u64::from_str_radix(h, 16).ok())).filter(|id| p.done.contains(id)).collect();
+    ids.sort();
+    let mut o: String = ids.iter().map(|id| format!("fx_f_{id:016x} = f_{id:016x};\n")).collect();
+    o.push_str(&p.ld_extra);
+    o
+}
+
+/// Merge the lowered functions and compile them to one object.
+pub fn object(p: &mut Program) -> Result<Vec<u8>, String> {
+    let mods = std::mem::take(&mut p.mods);
+    let m = forge_ir::try_merge_modules(mods)?;
+    let opts = forge::CompileOptions { triple: "x86_64-unknown-linux-gnu".into(), opt_level: forge::OptLevel::O2, verify: true, ..Default::default() };
+    forge::compile_module(m, &opts).map_err(|e| format!("forge: {}", e.0))
+}
+
+/// Coverage report ($TSN_FORGE_STATS).
+pub fn report(p: &Program) {
+    if std::env::var_os("TSN_FORGE_STATS").is_none() {
+        return;
+    }
+    let s = &p.stats;
+    eprintln!("forge: {}/{} functions, {}/{} instructions", s.fns_forge, s.fns, s.insts_forge, s.insts);
+    let mut why: Vec<_> = s.why.iter().collect();
+    why.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
+    for (w, n) in why.iter().take(25) {
+        eprintln!("  {n:6} {w}");
+    }
+}

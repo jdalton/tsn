@@ -34,6 +34,9 @@ mod switch;
 pub mod srcpos;
 #[path = "emit_c_entry.rs"]
 mod entry_shared;
+#[cfg(feature = "forge")]
+#[path = "emit_forge.rs"]
+pub mod forge;
 
 /// A function's name as the text of a `//` comment: a name can be any property key (php-parser's lexer has a method
 /// named `\`, which made the comment run on into the next line and swallow a declaration), so line breaks and other
