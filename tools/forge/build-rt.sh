@@ -17,12 +17,20 @@ TSN=$(cd "$(dirname "$0")/../.." && pwd); RT=$TSN/rt
 defs=$(printf '%s\n' "$@" | LC_ALL=C sort -u | tr '\n' ' ')
 D=${TSN_FORGE_RTCACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/tsn/forge-rt}
 mkdir -p "$D"
+# (a stamp per checkout and configuration: its archive while nothing the key reads is newer than it — the hash of the
+# runtime's text was 70 ms of every link; a compiler upgraded in place is not seen, remove $D/stamp-* then)
+S=$D/stamp-$( (echo "$TSN"; echo "$defs"; echo "${TSN_FORGE_CC:-}"; command -v "$CC" || true; echo "${ARCHF[*]:-}") | hsh | cut -c1-16)
+if [ -z "${TSN_FORGE_PREBUILT:-}" ] && [ -f "$S" ]; then
+  A=$(cat "$S")
+  if [ -f "$A" ] && [ -f "$A.syms" ] && [ -z "$(find "$RT" "$TSN/tools/forge/gen_shim.py" "$TSN/tools/forge/build-rt.sh" -newer "$S" ! -name '*.gcda' ! -path "$RT/prof/*" -print 2>/dev/null | head -1)" ]; then echo "$A"; exit 0; fi
+fi
+St=$(mktemp "$D/stamp.XXXXXX"); trap 'rm -f "$St"' EXIT  # (made before the key is read: a file changed meanwhile is newer)
 # the key: the runtime's text, the generator, this script, the configuration (hs) and the compiler (h)
 hs=$( (cd "$RT" && find . -type f ! -name '*.gcda' ! -path './prof/*' | LC_ALL=C sort | while read -r f; do echo "$f"; cat "$f"; done; cat "$TSN/tools/forge/gen_shim.py" "$TSN/tools/forge/build-rt.sh"; echo "$defs") | hsh | cut -c1-16)
 # a release ships the archive of the default configuration (tools/package-release.sh: <tsn>/forge-rt/): any C compiler
 # of the platform links it, so no compiler (nor python3, for the generator) is needed for it here
 P=$TSN/forge-rt/libtsn_rt-$hs.a
-if [ -z "${TSN_FORGE_CC:-}" ] && [ -z "${TSN_FORGE_PREBUILT:-}" ] && [ -f "$P" ] && [ -f "$P.syms" ]; then echo "$P"; exit 0; fi
+if [ -z "${TSN_FORGE_CC:-}" ] && [ -z "${TSN_FORGE_PREBUILT:-}" ] && [ -f "$P" ] && [ -f "$P.syms" ]; then echo "$P" > "$St"; mv -f "$St" "$S"; echo "$P"; exit 0; fi
 h=$( (echo "$hs"; $CC --version | head -1; echo "${ARCHF[*]:-}") | hsh | cut -c1-16)
 A=$D/libtsn_rt-$h.a
 if [ ! -f "$A" ]; then
@@ -48,4 +56,5 @@ fi
 if [ -n "${TSN_FORGE_PREBUILT:-}" ]; then
   mkdir -p "$TSN_FORGE_PREBUILT"; cp "$A" "$TSN_FORGE_PREBUILT/libtsn_rt-$hs.a"; cp "$A.syms" "$TSN_FORGE_PREBUILT/libtsn_rt-$hs.a.syms"
 fi
+echo "$A" > "$St"; mv -f "$St" "$S"
 echo "$A"
