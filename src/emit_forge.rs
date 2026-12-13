@@ -584,6 +584,10 @@ impl<'a> Lower<'a> {
                     let n = b.iconst(Type::I32, ((args.len().max(2) - 2) / 2) as i64);
                     return self.rt(b, "tsn2p_init_run_o", "ppi", 'v', &[cp, a, n]);
                 }
+                if rt_sym(name).is_none() && !LIBM.contains(name) {
+                    // (not in the runtime archive: another library's, icu / openssl / wasm; the C names it)
+                    return self.thunk_lop(b, i).map_err(|_| format!("rt:{name}"));
+                }
                 self.typed_call(b, name, args, i.dst)?
             }
             LOp::Native(name, args) => {
@@ -611,6 +615,9 @@ impl<'a> Lower<'a> {
                 }
                 if name == "__tsn2_dv_get" && args.len() == 4 && super::dv_inline() {
                     return self.typed_call(b, "tsn2p_dv_get", args, i.dst);
+                }
+                if rt_sym(name).is_none() && !LIBM.contains(&name.as_str()) {
+                    return self.thunk_lop(b, i).map_err(|_| format!("rt:{name}"));
                 }
                 self.typed_call(b, name, args, i.dst)?
             }
@@ -756,7 +763,7 @@ impl<'a> Lower<'a> {
             }
             LOp::GetElemV(o, k) => {
                 if super::ckeys() || self.fr.modkey[*k as usize] {
-                    return no("getelem keyed");
+                    return self.thunk_lop(b, i);
                 }
                 let (ov, kv) = (self.v(*o)?, self.v(*k)?);
                 let nm = format!("tsn2p_get_elem{}{}", if self.fr.boxed[*k as usize] { "a" } else { "v" }, if super::dual() && super::dualk() != 1 { "2" } else { "" });
@@ -791,7 +798,7 @@ impl<'a> Lower<'a> {
                 self.rt(b, "tsn2_call_method_elem", "vvip", 'v', &[ov, kv, c, a])?
             }
             LOp::CatchValue => self.rt(b, "tsn2_catch", "", 'v', &[])?,
-            LOp::EvalMods(_) | LOp::RegExpLit(..) => return no(format!("op:{}", op_name(&i.op))),
+            LOp::EvalMods(_) | LOp::RegExpLit(..) => self.thunk_lop(b, i)?,
             LOp::ResumeKind | LOp::ResumeVal | LOp::DelegateIter(_) | LOp::DelegateStep(..) => return no("generator op"),
             LOp::Opt(o) => self.opt(b, o, i.dst)?,
         })
@@ -1202,7 +1209,7 @@ impl<'a> Lower<'a> {
                 let a = self.import_data_b(b, t);
                 b.load(ir_ty(dty), MemFlags::trusted(), a, 0)
             }
-            OOp::Raw(t, ..) => return no(format!("raw:{}", t.split(['(', ' ']).next().unwrap_or(""))),
+            OOp::Raw(t, ..) => self.thunk(b, op, dst).map_err(|_| format!("raw:{}", t.split(['(', ' ']).next().unwrap_or("")))?,
             OOp::Trap(at, hit) => {
                 let msg = self.cstr(b, at);
                 self.rt(b, if *hit { "tsn2p_unreach_hit" } else { "tsn2p_unreachable" }, "p", '_', &[msg])?;
@@ -1687,9 +1694,37 @@ impl<'a> Lower<'a> {
             &|v| fr.needs_wb(v),
             &|v| fr.boxed[v as usize],
         );
-        if !thunkable(&e) {
-            return no(format!("opt:{what}"));
+        self.thunk_c(b, &format!("opt:{what}"), &xs, &e, stmt, dst)
+    }
+
+    /// A generic LIR operation (emit_c.rs `expr`) as a C thunk, as `thunk`.
+    fn thunk_lop(&mut self, b: &mut FunctionBuilder, i: &super::super::lir::LInst) -> R<Value> {
+        let what = format!("op:{}", op_name(&i.op));
+        let mut us = Vec::new();
+        emit_gc::uses(self.f, &i.op, &mut us);
+        let mut xs: Vec<LVal> = Vec::new();
+        for x in us {
+            if x >= self.f.tys.len() {
+                return no(what);
+            }
+            if !xs.contains(&(x as LVal)) {
+                xs.push(x as LVal);
+            }
         }
+        let names: Vec<String> = (0..self.f.tys.len()).map(|v| xs.iter().position(|&x| x as usize == v).map(|j| format!("p{j}")).unwrap_or_else(|| "\u{1}".into())).collect();
+        let saved = std::mem::replace(&mut self.fr.names, names);
+        let e = exc::op_expr(self.f, &self.fr, self.strs, i).unwrap_or_else(|| super::expr(self.f, &self.fr, self.strs, &i.op));
+        self.fr.names = saved;
+        let stmt = matches!(i.op, LOp::StoreMod(..) | LOp::ConsoleLog(_) | LOp::SetIC(..) | LOp::SetElemV(..) | LOp::StoreCell(..));
+        self.thunk_c(b, &what, &xs, &e, stmt, i.dst)
+    }
+
+    fn thunk_c(&mut self, b: &mut FunctionBuilder, what: &str, xs: &[LVal], e: &str, stmt: bool, dst: LVal) -> R<Value> {
+        let f = self.f;
+        if !thunkable(e) {
+            return no(what.to_string());
+        }
+        let what = what.to_string();
         let name = format!("fxt_{:016x}_{dst}", f.id.0);
         let ps: Vec<String> = xs.iter().enumerate().map(|(i, &x)| format!("{} p{i}", super::cty(self.ty(x)))).collect();
         let ps = if ps.is_empty() { "void".to_string() } else { ps.join(", ") };
