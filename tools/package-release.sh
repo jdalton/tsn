@@ -39,6 +39,9 @@ fi
 
 cp "$ROOT/target/release/tsn" "$PKG/bin/tsn"
 strip "$PKG/bin/tsn" || true
+if [ "$OS" = "darwin" ] && command -v codesign >/dev/null 2>&1; then
+  codesign --force --sign - "$PKG/bin/tsn"
+fi
 cp -a "$ROOT/rt" "$PKG/rt"
 cp -a "$ROOT/lib" "$PKG/lib"
 cp "$ROOT/tools/v2-rtpgo-cc.sh" "$ROOT/tools/v2-libs.sh" "$PKG/tools/"
@@ -51,4 +54,8 @@ printf '%s\n' "$VER" > "$PKG/VERSION"
 
 tar -czf "$OUT" -C "$STAGE" "tsn-${VER}-${TARGET}"
 echo "[package-release] Created $OUT ($(du -h "$OUT" | cut -f1))"
-sha256sum "$OUT"
+if command -v sha256sum >/dev/null 2>&1; then
+  sha256sum "$OUT"
+else
+  shasum -a 256 "$OUT"
+fi

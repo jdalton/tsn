@@ -20,7 +20,7 @@ jobs:
             os: ubuntu-latest
             target: linux-x86_64
           - name: macOS arm64
-            os: macos-14
+            os: macos-latest
             target: darwin-aarch64
     runs-on: ${{ matrix.os }}
     steps:
@@ -28,6 +28,11 @@ jobs:
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Node.js 24 (reference oracle & @types/node)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
 
       - name: Cache Cargo builds
         uses: Swatinem/rust-cache@v2
@@ -37,12 +42,14 @@ jobs:
             icu -> icu/target
             net -> net/target
 
-      - name: Check toolchain
+      - name: Check toolchain & install @types/node
         run: |
+          uname -a
           rustc --version
           cargo --version
           ${CC:-cc} --version
-          node --version || true
+          node --version
+          npm install --no-save --no-audit --no-fund @types/node
 
       - name: Build tsn, icu, and net (release)
         run: |
@@ -55,16 +62,18 @@ jobs:
           ./target/release/tsn explain --list | head -n 10
           cat > /tmp/hello.ts <<'EOF'
           function fib(n: number): number { return n <= 1 ? n : fib(n - 1) + fib(n - 2); }
-          console.log(`fib(20) = ${fib(20)} | ${process.platform}/${process.arch}`);
+          console.log(`fib(20) = ${fib(20)}`);
           EOF
           ./target/release/tsn check /tmp/hello.ts
           ./target/release/tsn run /tmp/hello.ts
           ./target/release/tsn build /tmp/hello.ts -o /tmp/hello_bin
-          /tmp/hello_bin
+          test "$(/tmp/hello_bin)" = "fib(20) = 6765"
 
-      - name: HTTP + SQLite + Intl smoke test
+      - name: HTTP + SQLite + Intl smoke test (links libtsn_icu.a + libtsn_net.a)
         run: |
-          cat > /tmp/smoke_std.ts <<'EOF'
+          mkdir -p /tmp/tsn-smoke
+          ln -sfn "$PWD/node_modules" /tmp/tsn-smoke/node_modules
+          cat > /tmp/tsn-smoke/smoke_std.ts <<'EOF'
           import { DatabaseSync } from "node:sqlite";
           import { createServer } from "node:http";
 
@@ -76,7 +85,7 @@ jobs:
 
           const srv = createServer((_req, res) => {
             res.writeHead(200, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ name: row.name, fmt }));
+            res.end(JSON.stringify({ name: row.name, fmt, platform: process.platform, arch: process.arch }));
           });
           srv.listen(0, "127.0.0.1", async () => {
             const addr = srv.address() as { port: number };
@@ -85,8 +94,9 @@ jobs:
             srv.close();
           });
           EOF
-          ./target/release/tsn build /tmp/smoke_std.ts -o /tmp/smoke_std
-          /tmp/smoke_std
+          ./target/release/tsn check /tmp/tsn-smoke/smoke_std.ts
+          ./target/release/tsn build /tmp/tsn-smoke/smoke_std.ts -o /tmp/tsn-smoke/smoke_std
+          /tmp/tsn-smoke/smoke_std
 
       - name: Run core tests/v2 sample
         run: |
@@ -97,7 +107,11 @@ jobs:
             tests/v2/v2_node_67_small_apis.ts \
             tests/v2/v2_node_87_sqlite.ts
 
-      - name: Package release archive smoke
+      - name: Package & verify release archive
         run: |
           tools/package-release.sh ci-smoke dist/tsn-${{ matrix.target }}.tar.gz
           ls -lh dist/tsn-${{ matrix.target }}.tar.gz
+          rm -rf /tmp/rel-verify && mkdir -p /tmp/rel-verify
+          tar -xzf dist/tsn-${{ matrix.target }}.tar.gz -C /tmp/rel-verify
+          /tmp/rel-verify/tsn-ci-smoke-*/bin/tsn build /tmp/hello.ts -o /tmp/rel-verify/hello
+          test "$(/tmp/rel-verify/hello)" = "fib(20) = 6765"

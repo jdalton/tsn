@@ -26,7 +26,7 @@ jobs:
         include:
           - os: ubuntu-latest
             target: linux-x86_64
-          - os: macos-14
+          - os: macos-latest
             target: darwin-aarch64
     runs-on: ${{ matrix.os }}
     steps:

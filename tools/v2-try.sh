@@ -76,6 +76,7 @@ if [ -n "$F" ]; then
   pass=$((pass + $(grep -c '^PASS ' o.retry))); fail=$(grep -c '^FAIL ' o.retry)
 fi
 echo "v2: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]
 SH
 if [ -n "${V2_TRY_PREPARE:-}" ]; then exit 0; fi
 # machine: TSN_BENCH_MACHINE, else this worktree's home pool machine (the lanes used to share one machine, serially)
