@@ -1040,8 +1040,25 @@ impl<'a> Lower<'a> {
             LOp::ConstUndef => b.iconst(Type::I64, UNDEF),
             LOp::ConstNull => b.iconst(Type::I64, NULL),
             LOp::ConstStr(k) => {
-                if self.strs.list[*k as usize].starts_with(super::BIGINT_MARK) {
-                    return no("bigint const");
+                if let Some(d) = self.strs.list[*k as usize].strip_prefix(super::BIGINT_MARK) {
+                    // (emit_c_consts.rs `defs`: the value made on first use, kept in bv<k>)
+                    let d = d.to_string();
+                    let n = kname(&self.strs.list[*k as usize]);
+                    let bv = self.glue_addr(b, &format!("bv{}", &n[1..]), 0);
+                    let v = b.load(Type::I64, MemFlags::trusted(), bv, 0);
+                    let (make, join) = (b.create_block(), b.create_block());
+                    b.set_cold(make);
+                    let r = b.append_block_param(join, Type::I64);
+                    let z = b.icmp_imm(IntCC::Eq, v, 0);
+                    b.brif(z, make, &[], join, &[v]);
+                    b.switch_to_block(make);
+                    let cp = self.cstr(b, &d);
+                    let len = b.iconst(Type::I64, d.len() as i64);
+                    let m = self.rt(b, "tsn2_big_lit", "pv", 'v', &[cp, len])?;
+                    b.store(MemFlags::trusted(), m, bv, 0);
+                    b.jump(join, &[m]);
+                    b.switch_to_block(join);
+                    return Ok(r);
                 }
                 let p = self.key(b, *k);
                 let t = b.iconst(Type::I64, STR_TAG);
@@ -1233,7 +1250,20 @@ impl<'a> Lower<'a> {
             }
             LOp::Rt(name, args) => {
                 if super::super::lir_big::takes_buf(name) {
-                    return no("bigint buf");
+                    // a BigInt temporary: the result's digits in a frame buffer of this instruction (emit_c.rs
+                    // TSN2_BIGT_DECL, rt/tsn2_big.h: 2 * TSN2_BIGT uint32_t); its address escapes, so Forge keeps the slot
+                    // live from here on
+                    if self.gs.is_some() || args.len() != 2 || args.iter().any(|&a| self.ty(a) != LTy::V) || f.tys[i.dst as usize] != LTy::V {
+                        return no("bigint buf");
+                    }
+                    let slot = b.func.create_stack_slot(8 * 17, 8);
+                    let buf = b.stack_addr(slot, 0);
+                    let (x, y) = (self.v(args[0])?, self.v(args[1])?);
+                    return self.rt(b, name, "vvp", 'v', &[x, y, buf]);
+                }
+                if *name == "tsn2v_ro_mark" {
+                    // (rt/tsn2_obj.h: a mark for TSN2_VERIFY builds only, `--check`; those are not Forge's)
+                    return Ok(self.undef(b));
                 }
                 if *name == "tsn2p_init_run" {
                     // ({ static TsnInitC2 *ir_; tsn2p_init_run_o(&ir_, (const TsnV[]){args}, (n - 2) / 2) }) (rt/tsn2_priv.h)
@@ -1420,6 +1450,12 @@ impl<'a> Lower<'a> {
                 let kp = self.key(b, *k);
                 let ic = self.ic(b, "ic", *n);
                 self.rt(b, "tsn2_global_get", "pp", 'v', &[kp, ic])?
+            }
+            // (keyed by a module variable's value: its site cache, emit_c.rs `inst_c`)
+            LOp::GetElemV(o, k) if !super::ckeys() && self.fr.modkey[*k as usize] && self.ty(*o) == LTy::V && self.ty(*k) == LTy::V => {
+                let (ov, kv) = (self.v(*o)?, self.v(*k)?);
+                let c = self.glue_addr(b, &super::modkey_pic(f, *k), 0);
+                self.rt(b, super::get_elem_s(), "vvp", 'v', &[ov, kv, c])?
             }
             LOp::GetElemV(o, k) => {
                 if super::ckeys() || self.fr.modkey[*k as usize] {
@@ -2202,6 +2238,74 @@ impl<'a> Lower<'a> {
                 b.load(ir_ty(dty), MemFlags::trusted(), a, 0)
             }
             OOp::LitTree(t) => self.lit_tree(b, t)?,
+            // `new C(...)` of a class whose instances have a predicted layout (lir_opt.rs `emit`): the instance from the
+            // class's cache, then the constructor's body on it; a callee that is no object: the generic construct (throws)
+            OOp::NewInst { d, ctor, keys, args, ret, text, kinds, stk: None, guard, .. } => {
+                let c = self.v(*ctor)?;
+                let (yes, no_b, join) = (b.create_block(), b.create_block(), b.create_block());
+                let r = b.append_block_param(join, Type::I64);
+                let s48 = b_i64(b, 48);
+                let top = b.ushr(c, s48);
+                let isobj = b.icmp_imm(IntCC::Eq, top, 0xFFFC);
+                b.brif(isobj, yes, &[], no_b, &[]);
+                b.switch_to_block(yes);
+                let hc = self.glue_addr(b, &super::super::lir_opt::hci(*d), 0);
+                let n = b.iconst(Type::I32, keys.len() as i64);
+                let kl = if keys.is_empty() {
+                    b.iconst(Type::I64, 0)
+                } else {
+                    let xs: Vec<Option<Symbol>> = keys
+                        .iter()
+                        .map(|&k| {
+                            let name = format!("ks{}", &kname(&self.strs.list[k as usize])[1..]);
+                            self.refs.insert(name.clone());
+                            Some(Symbol::Data(self.m.declare_data(&name, Linkage::Import, DataKind::Writable)))
+                        })
+                        .collect();
+                    let a = self.ptr_array(&xs);
+                    b.symbol_addr(Symbol::Data(a), 0)
+                };
+                let kk = if kinds.is_empty() {
+                    b.iconst(Type::I64, 0)
+                } else {
+                    let a = self.const_data(kinds.clone(), vec![], 1);
+                    b.symbol_addr(Symbol::Data(a), 0)
+                };
+                let o = if *guard {
+                    let ge = self.glue_addr(b, &super::super::lir_opt::hge(*d), 0);
+                    self.rt(b, "tsn2p_new_inst_g", "vppipp", 'v', &[c, hc, ge, n, kl, kk])?
+                } else {
+                    self.rt(b, "tsn2p_new_inst", "vpipp", 'v', &[c, hc, n, kl, kk])?
+                };
+                let g = self.import_data_b(b, "tsn2_pend");
+                let pend = b.load(Type::I8, MemFlags::trusted(), g, 0);
+                let (run, done) = (b.create_block(), b.create_block());
+                b.brif(pend, done, &[], run, &[]);
+                b.switch_to_block(run);
+                let p = self.obj(b, c);
+                let env = b.iadd_imm(p, FN_ENV as i64);
+                let mut av = vec![env, o, c];
+                for a in args {
+                    av.push(self.v(*a)?);
+                }
+                let ptys: Vec<LTy> = args.iter().map(|a| self.ty(*a)).collect();
+                self.direct(b, *d, &ptys, *ret, &av);
+                b.jump(done, &[]);
+                b.switch_to_block(done);
+                b.jump(join, &[o]);
+                b.switch_to_block(no_b);
+                let z = b.iconst(Type::I32, 0);
+                let np = b.iconst(Type::I64, 0);
+                let tk = self.key(b, *text);
+                let x = self.rt(b, "tsn2_construct", "vipvp", 'v', &[c, z, np, c, tk])?;
+                b.jump(join, &[x]);
+                b.switch_to_block(join);
+                r
+            }
+            OOp::StrCharCode(o, k) if self.ty(*o) == LTy::V && self.ty(*k) == LTy::F64 && dty == LTy::F64 => {
+                let (ov, kv) = (self.v(*o)?, self.v(*k)?);
+                self.rt(b, "tsn2p_charcode", "vd", 'd', &[ov, kv])?
+            }
             OOp::Raw(t, xs, _) => match self.raw(b, t, xs, dty)? {
                 Some(v) => v,
                 None => self.thunk(b, op, dst).map_err(|_| format!("raw:{}", t.split(['(', ' ']).next().unwrap_or("")))?,
@@ -2643,6 +2747,41 @@ impl<'a> Lower<'a> {
                 let ps = format!("p{}", letter(self.ty(*v)));
                 self.rt(b, f, &ps, letter(dty), &[rec, vv])?
             }
+            // a regular expression method with the pattern's own matcher (`+x`, rx_direct: lir_opt.rs `emit`; rt/tsn2_cold.h
+            // tsn2p_rx_*): the pattern's descriptor rx_<h> (glue data) and its one-byte matcher rx8_<h> (a unit of <obj>.rx)
+            OOp::CallNativeS(n, f, o, k, args) if f.contains("+x") && args.iter().all(|&a| self.ty(a) == LTy::V) && self.ty(*o) == LTy::V => {
+                let (f, x) = f.split_once("+x").unwrap();
+                let (g, c, h) = (i64::from(x.starts_with('g')), if x.starts_with('c') { "_c" } else { "" }, &x[1..]);
+                let (f, u) = match f.strip_suffix("+u") {
+                    Some(f) => (f, 1i64),
+                    None => (f, 0),
+                };
+                let mut av = vec![self.v(*o)?, self.key(b, *k), self.ic(b, "pic", *n)];
+                for a in args {
+                    av.push(self.v(*a)?);
+                }
+                let rx = self.glue_addr(b, &format!("rx_{h}"), 0);
+                let m8 = self.import_fn(&format!("rx8_{h}"), Signature::new(&[Type::I64, Type::I32, Type::I32, Type::I64], &[Type::I32]));
+                let m8 = b.symbol_addr(Symbol::Func(m8), 0);
+                av.extend([rx, m8]);
+                let (name, ps) = match (f, args.len()) {
+                    ("tsn2_rep_test0", 1) => ("tsn2p_rxd_test".to_string(), "vppvpp"),
+                    ("tsn2_rep_exec", 1) => (format!("tsn2p_rxd_exec{c}"), "vppvpp"),
+                    ("tsn2_strp_match", 1) => {
+                        av.extend([b.iconst(Type::I32, u), b.iconst(Type::I32, 0)]);
+                        (format!("tsn2p_rxd_match{c}"), "vppvppii")
+                    }
+                    (_, 2) => {
+                        let Some(fs) = rt_sym(f) else { return no(format!("rt:{f}")) };
+                        let nat = self.import_fn(&fs, sig_of("pvip", 'v'));
+                        av.insert(0, b.symbol_addr(Symbol::Func(nat), 0));
+                        av.extend([b.iconst(Type::I32, g), b.iconst(Type::I32, u), b.iconst(Type::I32, 0)]);
+                        ("tsn2p_rxd_replace".to_string(), "pvppvvppiii")
+                    }
+                    _ => return self.thunk(b, op, dst),
+                };
+                self.rt(b, &name, ps, letter(dty), &av)?
+            }
             // (lir_opt.rs `emit`: charCodeAt on a receiver that may be a string; a collection method)
             OOp::CallNativeS(n, f, o, k, args) if (*f == "tsn2_strp_charcodeat" && args.len() == 1) || f.starts_with("tsn2_collm_") => {
                 let name = if *f == "tsn2_strp_charcodeat" { "tsn2p_cca_maybe".to_string() } else { format!("tsn2p_cm_{}", &f[11..]) };
@@ -2804,6 +2943,35 @@ impl<'a> Lower<'a> {
             b.jump(join, &[none]);
             b.switch_to_block(join);
             return Ok(Some(r));
+        }
+        if t == "$0" && xs.len() == 1 && self.ty(xs[0]) == dty {
+            return Ok(Some(self.v(xs[0])?));
+        }
+        // integer constants and the integer forms of Math.abs / min / max (lir_opt.rs)
+        if let Some(c) = t.strip_prefix("INT32_C(").and_then(|x| x.strip_suffix(')')).and_then(|x| x.parse::<i32>().ok())
+            && xs.is_empty()
+            && dty == LTy::I32
+        {
+            return Ok(Some(b.iconst(Type::I32, c as i64)));
+        }
+        if matches!(t, "($0 < 0 ? -$0 : $0)" | "($0 < $1 ? $0 : $1)" | "($0 > $1 ? $0 : $1)")
+            && xs.len() == if t.contains("$1") { 2 } else { 1 }
+            && xs.iter().all(|&x| self.ty(x) == dty)
+            && matches!(dty, LTy::I64 | LTy::I32)
+        {
+            let x = self.v(xs[0])?;
+            let (cc, y) = match t {
+                "($0 < 0 ? -$0 : $0)" => {
+                    let z = b.iconst(ir_ty(dty), 0);
+                    let neg = b.isub(z, x);
+                    let lt = b.icmp(IntCC::Slt, x, z);
+                    return Ok(Some(b.select(lt, neg, x)));
+                }
+                "($0 < $1 ? $0 : $1)" => (IntCC::Slt, self.v(xs[1])?),
+                _ => (IntCC::Sgt, self.v(xs[1])?),
+            };
+            let c = b.icmp(cc, x, y);
+            return Ok(Some(b.select(c, x, y)));
         }
         // [(][!]name($k | integer, ...)[)]
         let (s, paren) = match t.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
@@ -3595,7 +3763,7 @@ pub fn glue(c: &str, p: &mut Program) -> String {
     if glue_cold(&o) && p.fns.iter().all(|(_, l)| l.thunks.is_empty()) {
         o.push_str("// tsn-forge-glue: cold\n");
     }
-    o.push_str("_Static_assert(offsetof(TsnPT2, d) == 32, \"emit_forge.rs PT_D\");\n_Static_assert(sizeof(TsnIter2) == 40, \"emit_forge.rs ITER_SIZE\");\n_Static_assert(offsetof(TsnArr2, len) == 16, \"emit_forge.rs ARR_LEN\");\n_Static_assert(offsetof(TsnObj2, s) == 8, \"emit_forge.rs OBJ_S\");\n_Static_assert(offsetof(TsnFn2, env) == 64, \"emit_forge.rs FN_ENV\");\n_Static_assert(offsetof(TsnStr2, len) == 0 && offsetof(TsnStr2, interned) == 5 && offsetof(TsnHC2, kind) == 8 && TSN2_K_FUNC == 1 && TSN2_K_PROXY == 8, \"emit_forge.rs stricteq / tyobj\");\n_Static_assert(offsetof(TsnGFrame2, env) == 8 && offsetof(TsnGFrame2, this_) == 16 && offsetof(TsnGFrame2, state) == 24 && offsetof(TsnGFrame2, why) == 28 && offsetof(TsnGFrame2, s) == 40 && sizeof(TsnSlot2) == 8, \"emit_forge.rs GF_*\");\n_Static_assert(offsetof(TsnArr2, el) == 24 && offsetof(TsnPICE2, p) == 8 && offsetof(TsnPICE2, ep) == 16 && offsetof(TsnPICE2, off) == 24 && offsetof(TsnHC2, kind) == 8 && TSN2_K_ARRAY == 2, \"emit_forge.rs PICE / ARR_EL / HC_KIND\");\n#ifdef TSN2_EK\n#error \"emit_forge.rs arr_geti_inline: no elements kinds\"\n#endif\n");
+    o.push_str("_Static_assert(offsetof(TsnPT2, d) == 32, \"emit_forge.rs PT_D\");\n_Static_assert(sizeof(TsnIter2) == 40, \"emit_forge.rs ITER_SIZE\");\n_Static_assert(offsetof(TsnArr2, len) == 16, \"emit_forge.rs ARR_LEN\");\n_Static_assert(offsetof(TsnObj2, s) == 8, \"emit_forge.rs OBJ_S\");\n_Static_assert(offsetof(TsnFn2, env) == 64, \"emit_forge.rs FN_ENV\");\n_Static_assert(offsetof(TsnStr2, len) == 0 && offsetof(TsnStr2, interned) == 5 && offsetof(TsnHC2, kind) == 8 && TSN2_K_FUNC == 1 && TSN2_K_PROXY == 8, \"emit_forge.rs stricteq / tyobj\");\n_Static_assert(offsetof(TsnGFrame2, env) == 8 && offsetof(TsnGFrame2, this_) == 16 && offsetof(TsnGFrame2, state) == 24 && offsetof(TsnGFrame2, why) == 28 && offsetof(TsnGFrame2, s) == 40 && sizeof(TsnSlot2) == 8, \"emit_forge.rs GF_*\");\n_Static_assert(offsetof(TsnArr2, el) == 24 && offsetof(TsnPICE2, p) == 8 && offsetof(TsnPICE2, ep) == 16 && offsetof(TsnPICE2, off) == 24 && offsetof(TsnHC2, kind) == 8 && TSN2_K_ARRAY == 2, \"emit_forge.rs PICE / ARR_EL / HC_KIND\");\n#ifdef TSN2_EK\n#error \"emit_forge.rs arr_geti_inline: no elements kinds\"\n#endif\n#ifdef TSN2_BIGT\n_Static_assert(TSN2_BIGT == 17, \"emit_forge.rs bigint buf\");\n#endif\n");
     let mut bases: Vec<&str> = elems.values().map(|(base, _)| *base).filter(|b| need.contains(b)).collect();
     bases.sort();
     bases.dedup();
