@@ -140,6 +140,13 @@ static inline double tsn2p_fmod(double a, double b) {
       return r == 0 ? copysign(0.0, a) : x < 0 ? -(double)r : (double)r;
     }
   }
+  // `x % 1` (|b| == 1: schema validators' `!(x % 1)`, and every fractional modulo): the fractional part, without libm. For
+  // |a| < 2^52 both the truncation and the subtraction are exact (a's integer part is a double of the same scale); larger a
+  // is integral, and the integer path above has it. A zero result takes the dividend's sign (-1 % 1 is -0, -0 % 1 is -0).
+  if (__builtin_expect(fabs(b) == 1.0, 0) && fabs(a) < 4503599627370496.0) {
+    double r = a - (double)(int64_t)a;
+    return r == 0 ? copysign(0.0, a) : r;
+  }
   return tsn2_canon(fmod(a, b));
 }
 
