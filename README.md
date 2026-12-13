@@ -176,7 +176,7 @@ Four engineering principles — plus one cultural one — follow from this thesi
 - **Performance guide for JS/npm library authors:** Publish a practical guide showing how to write idiomatic TypeScript libraries that compile to maximum native speed under `tsn` while staying 100% compatible with Node and Bun.
 
 ### Long-Term Horizon
-- **A `tsn` superset language:** Much like Hack evolved alongside PHP — preserving compatibility while introducing stronger static guarantees and systems-level constructs — explore a future superset of `tsn` under Type Noon that goes beyond what JavaScript's dynamic heritage allows.
+- **A separate superset language built on `tsn` (without ever forking `tsn` from TypeScript):** `tsn` itself will stay strictly aligned with standard TypeScript so your code never locks you out of the TypeScript ecosystem. Over time, Type Noon may explore a distinct superset language layered on top of `tsn` — much like Hack grew alongside PHP — for capabilities that go beyond JavaScript's heritage, while keeping `tsn` itself faithful to TypeScript.
 
 ### Scope & Phase-1 Non-Goals
 - **Target sweet spot (a modern, richly typed Go):** CLI tools, developer tooling, AI agents, daemons, backend services, and container/edge binaries — anywhere Go's single-binary deployment, millisecond startup, and low memory shine, but you want TypeScript's type system and ergonomics.
