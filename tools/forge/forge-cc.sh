@@ -7,31 +7,42 @@
 # (-flto) and optimized at the link in parallel partitions (-flto=<cores>): its gcc time is the C functions Forge does
 # not cover, one unit (yaml: 11.6 -> 5.1 s). TSN_FORGE_LTO=0: plain -O2 object.
 set -eu
-export CC=${TSN_FORGE_CC:-gcc}  # a cross compiler (aarch64-linux-gnu-gcc) for a TSN_FORGE_TRIPLE build
+# the C compiler: gcc on Linux, the system's clang on macOS; TSN_FORGE_CC: a cross compiler (aarch64-linux-gnu-gcc) for a
+# TSN_FORGE_TRIPLE build
+OS=$(uname -s)
+if [ "$OS" = Darwin ]; then
+  export CC=${TSN_FORGE_CC:-cc}; NCPU=$(sysctl -n hw.ncpu); GC=-Wl,-dead_strip
+else
+  export CC=${TSN_FORGE_CC:-gcc}; NCPU=$(nproc); GC=-Wl,--gc-sections
+fi
+sha() { if command -v sha1sum > /dev/null; then sha1sum; else shasum -a 1; fi; }
 OUTC=$1; OBJ=$2; EXE=$3; shift 3
 TSN=$(cd "$(dirname "$0")/../.." && pwd); RT=$TSN/rt
 LIBS=$(bash "$TSN/tools/v2-libs.sh" "$OUTC")
 defs=$(grep -E '^#define TSN2_[A-Z0-9_]+ 1$' "$OUTC" | awk '{ print "-D" $2 "=1" }' | LC_ALL=C sort -u | tr '\n' ' ')
 A=$("$TSN/tools/forge/build-rt.sh" $defs)
 G=${OBJ%.o}.glue.o
-LTO=(); [ "${TSN_FORGE_LTO:-1}" = 0 ] || LTO=(-flto)
+# (clang: ThinLTO, parallel at the link by itself)
+LTO=(); [ "${TSN_FORGE_LTO:-1}" = 0 ] || { [ "$OS" = Darwin ] && LTO=(-flto=thin) || LTO=(-flto); }
 $CC -O2 -ffp-contract=off -g1 -w "${LTO[@]}" "$@" -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -c -o "$G" "$OUTC" &
 GLUE=$!
 RXO=()
 if [ -d "$OBJ.rx" ]; then
   C=${TSN_CACHE_DIR:-$HOME/.cache/tsn}/forge-rx; mkdir -p "$C"
   # the key: the unit, the header it includes, the compiler and the flags
-  salt=$( ($CC --version | head -1; echo "$*"; cat "$RT/tsn2_rxm.h") | sha1sum | cut -c1-40)
+  salt=$( ($CC --version | head -1; echo "$*"; cat "$RT/tsn2_rxm.h") | sha | cut -c1-40)
   todo=()
   for f in "$OBJ.rx"/*.c; do
-    k=$( (echo "$salt"; cat "$f") | sha1sum | cut -c1-40)
+    k=$( (echo "$salt"; cat "$f") | sha | cut -c1-40)
     RXO+=("$C/$k.o")
     [ -f "$C/$k.o" ] || todo+=("$f=$C/$k.o")
   done
   if [ ${#todo[@]} -gt 0 ]; then
-    printf '%s\n' "${todo[@]}" | xargs -P "$(nproc)" -I{} sh -c 'f=${1%%=*}; o=${1#*=}; shift; $CC -O2 -ffp-contract=off -w "$@" -I "'"$RT"'" -c -o "$o.$$" "$f" && mv "$o.$$" "$o"' _ {} "$@"
+    printf '%s\n' "${todo[@]}" | xargs -P "$NCPU" -I{} sh -c 'f=${1%%=*}; o=${1#*=}; shift; $CC -O2 -ffp-contract=off -w "$@" -I "'"$RT"'" -c -o "$o.$$" "$f" && mv "$o.$$" "$o"' _ {} "$@"
   fi
 fi
 wait $GLUE
-[ ${#LTO[@]} = 0 ] || LTO=(-O2 -ffp-contract=off -g1 -w -flto="$(nproc)" "$@")
-exec $CC "${LTO[@]}" -o "$EXE" "$G" "$OBJ" "${RXO[@]}" "$A" $LIBS -lm -Wl,--gc-sections
+if [ ${#LTO[@]} != 0 ]; then
+  if [ "$OS" = Darwin ]; then LTO=(-O2 -ffp-contract=off -g1 -w -flto=thin "$@"); else LTO=(-O2 -ffp-contract=off -g1 -w -flto="$NCPU" "$@"); fi
+fi
+exec $CC "${LTO[@]}" -o "$EXE" "$G" "$OBJ" "${RXO[@]}" "$A" $LIBS -lm $GC

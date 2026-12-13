@@ -128,11 +128,10 @@ jobs:
             tests/v2/v2_node_http_fastpaths.ts
 
       - name: Forge backend A/B (C vs --backend=forge, tests/v2 sample)
-        if: runner.os == 'Linux'
         run: |
           cargo build --release --features forge
           # every 4th case; tools/forge/ab.sh: one line per case (SAME / DIFF / FORGE_BUILD / REF_BUILD)
-          JOBS=$(nproc) tools/forge/ab.sh /tmp/forge-ab $(ls tests/v2/*.ts | awk 'NR % 4 == 1')
+          JOBS=$(getconf _NPROCESSORS_ONLN) tools/forge/ab.sh /tmp/forge-ab $(ls tests/v2/*.ts | awk 'NR % 4 == 1')
           # v2_lib_26_navigator prints the CPU architecture (same on both sides of one machine)
           if grep -E '^(DIFF|FORGE_BUILD) ' /tmp/forge-ab/results.txt; then
             for n in $(grep -E '^(DIFF|FORGE_BUILD) ' /tmp/forge-ab/results.txt | awk '{ print $2 }'); do

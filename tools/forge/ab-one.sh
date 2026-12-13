@@ -8,10 +8,12 @@
 # stays native (built without TSN_FORGE_TRIPLE).
 set -u
 TSN=$(cd "$(dirname "$0")/../.." && pwd); X=$TSN/target/release/tsn
-c=$(realpath "$1"); n=$(basename "$c" .ts); d=$(realpath -m "$2")/$n; mkdir -p "$d"; cd "$d"
+c=$(cd "$(dirname "$1")" && pwd)/$(basename "$1"); n=$(basename "$c" .ts); mkdir -p "$2/$n"; d=$(cd "$2/$n" && pwd); cd "$d"
 export TSN_NO_TELEMETRY=1
 FRUN=${TSN_FORGE_RUN:-}
-run() { timeout ${TIMEOUT:-10} ${3:-} "$1" < /dev/null > "$2.out" 2> "$2.err"; echo $? > "$2.code"; }
+# (macOS has no timeout(1): perl's alarm)
+if command -v timeout > /dev/null; then TO=(timeout "${TIMEOUT:-10}"); else TO=(perl -e 'alarm shift; exec @ARGV' "${TIMEOUT:-10}"); fi
+run() { "${TO[@]}" ${3:-} "$1" < /dev/null > "$2.out" 2> "$2.err"; echo $? > "$2.code"; }
 if ! (unset TSN_FORGE_TRIPLE; TSN_OUT=ref.c "$X" build "$c" > ref.log 2>&1 && bash "$TSN/tools/v2-rtpgo-cc.sh" ref.c ref >> ref.log 2>&1); then echo "REF_BUILD $n"; exit 0; fi
 if ! (TSN_BACKEND=forge TSN_FORGE_OBJ=$d/f.o TSN_FORGE_STATS=1 TSN_OUT=f.c "$X" build "$c" > f.log 2>&1 && bash "$TSN/tools/forge/forge-cc.sh" f.c f.o fprog >> f.log 2>&1); then echo "FORGE_BUILD $n"; exit 0; fi
 run ./ref ref; run ./fprog f "$FRUN"

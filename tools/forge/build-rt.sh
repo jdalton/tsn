@@ -3,15 +3,18 @@
 # (rt/tsn2_rt.c, -DTSN2_MULTI -DTSN2_RT_IMPL, as tools/v2-rtpgo-cc.sh) plus the generated extern wrappers of the static
 # inline helpers (tools/forge/gen_shim.py: tsn2x_*). Prints the archive path. defs: e.g. -DTSN2_CTR=1 -DTSN2_GETM_PROTO=1
 set -eu
-CC=${TSN_FORGE_CC:-gcc}  # a cross compiler (aarch64-linux-gnu-gcc) for a TSN_FORGE_TRIPLE build
+# the C compiler: gcc on Linux, the system's clang on macOS; TSN_FORGE_CC: a cross compiler (aarch64-linux-gnu-gcc)
+OS=$(uname -s)
+if [ "$OS" = Darwin ]; then CC=${TSN_FORGE_CC:-cc}; US=_; else CC=${TSN_FORGE_CC:-gcc}; US=; fi
+hsh() { if command -v md5sum > /dev/null; then md5sum; else md5 -r; fi; }
 TSN=$(cd "$(dirname "$0")/../.." && pwd); RT=$TSN/rt
 defs=$(printf '%s\n' "$@" | LC_ALL=C sort -u | tr '\n' ' ')
 D=${TSN_FORGE_RTCACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/tsn/forge-rt}
 mkdir -p "$D"
-h=$( (cd "$RT" && find . -type f ! -name '*.gcda' ! -path './prof/*' | LC_ALL=C sort | xargs md5sum; md5sum < "$TSN/tools/forge/gen_shim.py"; md5sum < "$0"; $CC --version | head -1; echo "$defs") | md5sum | cut -c1-16)
+h=$( (cd "$RT" && find . -type f ! -name '*.gcda' ! -path './prof/*' | LC_ALL=C sort | while read -r f; do echo "$f"; cat "$f"; done; cat "$TSN/tools/forge/gen_shim.py" "$TSN/tools/forge/build-rt.sh"; $CC --version | head -1; echo "$defs") | hsh | cut -c1-16)
 A=$D/libtsn_rt-$h.a
 if [ ! -f "$A" ]; then
-  ( flock 9
+  ( command -v flock > /dev/null && flock 9  # (macOS has no flock: two builds at once both build; the mv's are atomic)
     [ -f "$A" ] && exit 0
     t=$(mktemp -d "$D/b.XXXXXX")
     printf '#include "tsn2.h"\n#include "tsn2_node.h"\n' > "$t/s.c"
@@ -24,7 +27,7 @@ if [ ! -f "$A" ]; then
     # the names src/emit_forge.rs resolves: `x <name>` a static inline helper (called as its tsn2x_ wrapper), `f <name>` an
     # extern function or variable of the runtime unit
     { sed -n 's/^.* tsn2x_[A-Za-z0-9_]*(.*{ \(return \)\{0,1\}\([A-Za-z0-9_]*\)(.*$/x \2/p' "$t/shim.c"
-      nm -g --defined-only "$t/rt.o" | awk '{ print "f " $3 }'; } > "$t/syms"
+      nm -g --defined-only "$t/rt.o" | awk -v us="$US" '$3 != "" { n = $3; if (us != "" && substr(n, 1, 1) == us) n = substr(n, 2); print "f " n }'; } > "$t/syms"
     mv -f "$t/syms" "$A.syms"
     mv -f "$t/lib.a" "$A"; rm -rf "$t" ) 9> "$D/lock-$h"
   rm -f "$D/lock-$h"

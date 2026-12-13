@@ -121,10 +121,10 @@ fn parse(args: &[String], is_run: bool) -> Result<Opts, String> {
     if o.project.is_empty() {
         return Err("missing entry file or tsconfig".into());
     }
-    // Forge's object code is wired up for Linux x86_64 and arm64 (src/emit_forge.rs `object`: ELF; tools/forge/forge-cc.sh):
-    // elsewhere the C backend builds the program
-    if o.forge && cfg!(feature = "forge") && !cfg!(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64"))) {
-        eprintln!("tsn: --backend=forge: not available on this platform yet (Linux x86_64 and arm64 only); using the C backend");
+    // Forge's object code is wired up for Linux x86_64 / arm64 and macOS arm64 (src/emit_forge.rs `triple`;
+    // tools/forge/forge-cc.sh): elsewhere the C backend builds the program
+    if o.forge && cfg!(feature = "forge") && !cfg!(any(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")), all(target_os = "macos", target_arch = "aarch64"))) {
+        eprintln!("tsn: --backend=forge: not available on this platform yet (Linux x86_64 / arm64, macOS arm64 only); using the C backend");
         o.forge = false;
     }
     Ok(o)
