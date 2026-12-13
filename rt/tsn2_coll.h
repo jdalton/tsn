@@ -91,9 +91,9 @@ TSN2_FN int64_t tsn2_coll_at(TsnColl2 *c, TsnV k, uint32_t h) {
   int64_t j = tsn2_coll_slot(c, k, h);
   return j < 0 ? -1 : (int64_t)(uint32_t)c->idx[j] - 1;
 }
-TSN2_FN int64_t tsn2_coll_find(TsnColl2 *c, TsnV k) {
+TSN2_HOT int64_t tsn2_coll_find(TsnColl2 *c, TsnV k) {
   if (!c->icap) return -1;
-  if (tsn2_isstr(k)) {
+  if (__builtin_expect(tsn2_isstr(k), 1)) {
     TsnStr2 *s = tsn2_s(k);
     uint32_t h = s->hash ? s->hash : tsn2_str_hash(s), hc = TSN2_CH(h);
     uint64_t x = c->idx[hc & (c->icap - 1)];
@@ -101,7 +101,15 @@ TSN2_FN int64_t tsn2_coll_find(TsnColl2 *c, TsnV k) {
     if (TSN2_CH((uint32_t)(x >> 32)) == hc && !TSN2_CISTOMB(x)) {
       uint32_t e = (uint32_t)x - 1;
       TsnV q = TSN2_CK(c, e);
-      if (q == k || (tsn2_isstr(q) && tsn2_str_eq(tsn2_s(q), s))) return (int64_t)e;
+      if (__builtin_expect(q == k, 1)) return (int64_t)e;
+      if (tsn2_isstr(q)) {
+        TsnStr2 *qs = tsn2_s(q);
+        if (!(s->interned && qs->interned) && qs->len == s->len) {
+          if (__builtin_expect(qs->kind == TSN2_S1 && s->kind == TSN2_S1, 1)) {
+            if (tsn2_mem_eq(qs->b, s->b, s->len)) return (int64_t)e;
+          } else if (tsn2_str_eq(qs, s)) return (int64_t)e;
+        }
+      }
     }
     return x & TSN2_CPASS ? tsn2_coll_at(c, k, h) : -1;
   }

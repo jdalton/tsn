@@ -64,7 +64,20 @@ TSN2_NATIVE(tsn2_str_fromcharcode) {
   return tsn2_sv(tsn2_sb_done(&b));
 }
 TSN2_NATIVE(tsn2_str_fromcodepoint) {
-  TSN2_UNUSED; TsnSB2 b = {0};
+  TSN2_UNUSED;
+  if (__builtin_expect(argc == 1 && tsn2_isnum(argv[0]), 1)) {
+    double d = tsn2_d(argv[0]);
+    if (__builtin_expect(d >= 0.0 && d <= 0x10FFFF, 1)) {
+      uint32_t cp = (uint32_t)d;
+      if (__builtin_expect((double)cp == d, 1)) {
+        if (__builtin_expect(cp < 0x10000, 1)) return tsn2_sv(tsn2_str_unit((uint16_t)cp));
+        cp -= 0x10000;
+        uint16_t u[2] = { (uint16_t)(0xD800 + (cp >> 10)), (uint16_t)(0xDC00 + (cp & 0x3FF)) };
+        return tsn2_sv(tsn2_str16(u, 2));
+      }
+    }
+  }
+  TsnSB2 b = {0};
   for (int i = 0; i < argc; i++) {
     double d = tsn2_tonum(argv[i]);
     if (d != trunc(d) || d < 0 || d > 0x10FFFF) { char m[64]; TsnStr2 *s = tsn2_tostr_s(argv[i]); char *c = tsn2_str_cstr(s); snprintf(m, sizeof m, "Invalid code point %s", c); tsn2_throw_range(m); free(b.u); return TSN2_UNDEF; }
@@ -85,7 +98,26 @@ TSN2_FN __attribute__((noinline, cold)) TsnV tsn2_strp_slice_slow(TsnV t, int ar
 TSN2_NATIVE(tsn2_strp_slice) {
   TSN2_UNUSED;
   if (__builtin_expect(tsn2_isstr(t), 1)) {
-    TsnStr2 *s = tsn2_s(t); uint32_t n = s->len, a, b;
+    TsnStr2 *s = tsn2_s(t); uint32_t n = s->len;
+    if (__builtin_expect(s->kind == TSN2_S1 && argc >= 1 && tsn2_isnum(argv[0]) && (argc == 1 || argv[1] == TSN2_UNDEF || tsn2_isnum(argv[1])), 1)) {
+      double da = tsn2_d(argv[0]);
+      double db = (argc == 1 || argv[1] == TSN2_UNDEF) ? (double)n : tsn2_d(argv[1]);
+      if (__builtin_expect(da >= 0.0 && db >= 0.0 && da <= (double)n && db <= (double)n, 1)) {
+        uint32_t a = (uint32_t)da, b = (uint32_t)db;
+        if (__builtin_expect((double)a == da && (double)b == db, 1)) {
+          if (a >= b) return tsn2_sv(tsn2_str_empty());
+          uint32_t m = b - a;
+          if (m == 1) return tsn2_sv(tsn2_str_unit((uint8_t)s->b[a]));
+          if (m < TSN2_SLICE_MIN) return tsn2_sv(tsn2_str1_sub(s->b + a, m));
+          if (a == 0 && b == n) return t;
+          TsnStr2 *r = (TsnStr2 *)tsn2_alloc_noinit(TSN2_GK_STR, sizeof(TsnStr2) + 2 * sizeof(TsnStr2 *));
+          r->len = m; r->kind = TSN2_SROPE; r->interned = 0; r->wide = 0; r->pad = TSN2_SLICE; r->hash = 0; r->pad2 = a;
+          tsn2_ropep(r)[0] = tsn2_ropep(r)[1] = s;
+          return tsn2_sv(r);
+        }
+      }
+    }
+    uint32_t a, b;
     if (__builtin_expect(tsn2_relidx_in(TSN2_ARG(0), n, 0, &a) && tsn2_relidx_in(TSN2_ARG(1), n, n, &b), 1))
       return tsn2_sv_sub(s, a, b);
   }
@@ -247,6 +279,32 @@ static inline uint64_t tsn2_case8(uint64_t c, int upper) {
   return (x + (0x80 - lo) * k) & ~(x + (0x80 - lo - 26) * k) & (0x80 * k);
 }
 TSN2_FN TsnV tsn2_case(TsnV t, int upper) {
+  if (__builtin_expect(tsn2_isstr(t), 1)) {
+    TsnStr2 *s = tsn2_s(t);
+    if (__builtin_expect(s->kind == TSN2_S1, 1)) {
+      uint32_t n = s->len;
+      if (!n) return t;
+      if (n <= 8) {
+        uint8_t lo = upper ? 'a' : 'A', hi = 0;
+        bool ch = false;
+        for (uint32_t i = 0; i < n; i++) {
+          uint8_t u = (uint8_t)s->b[i];
+          hi |= u;
+          if ((uint8_t)(u - lo) < 26u) ch = true;
+        }
+        if (__builtin_expect(!(hi & 0x80u), 1)) {
+          if (__builtin_expect(!ch, 1)) return t;
+          if (n == 1) return tsn2_sv(tsn2_str_unit((uint16_t)(s->b[0] ^ 32)));
+          TsnStr2 *r = tsn2_salloc1(n);
+          for (uint32_t i = 0; i < n; i++) {
+            uint8_t u = (uint8_t)s->b[i];
+            r->b[i] = (char)((uint8_t)(u - lo) < 26u ? (u ^ 32) : u);
+          }
+          return tsn2_sv(r);
+        }
+      }
+    }
+  }
   TsnStr2 *s = tsn2_this_str(t, upper ? "toUpperCase" : "toLowerCase"); if (!s) return TSN2_UNDEF;
   if (s->kind == TSN2_S1 && s->len == 1 && (uint8_t)s->b[0] < 0x80) {   // one ASCII character (a loop over a text's characters)
     uint8_t c = (uint8_t)s->b[0], r = upper ? (c >= 'a' && c <= 'z' ? c - 32 : c) : (c >= 'A' && c <= 'Z' ? c + 32 : c);
@@ -282,8 +340,26 @@ TSN2_FN TsnV tsn2_case(TsnV t, int upper) {
   }
   return tsn2_sv(tsn2_sb_done(&b));
 }
-TSN2_NATIVE(tsn2_strp_toupper) { TSN2_UNUSED; return tsn2_case(t, 1); }
-TSN2_NATIVE(tsn2_strp_tolower) { TSN2_UNUSED; return tsn2_case(t, 0); }
+static inline __attribute__((always_inline)) bool tsn2_case_unchanged_s1(TsnV t, int upper) {
+  if (__builtin_expect(tsn2_isstr(t), 1)) {
+    TsnStr2 *s = tsn2_s(t);
+    if (__builtin_expect(s->kind == TSN2_S1, 1)) {
+      uint32_t n = s->len;
+      if (!n) return true;
+      if (__builtin_expect(n <= 8, 1)) {
+        uint64_t c;
+        if (n == 8) { memcpy(&c, s->b, 8); }
+        else if (n >= 4) { uint32_t w0, w1; memcpy(&w0, s->b, 4); memcpy(&w1, s->b + n - 4, 4); c = (uint64_t)w0 | ((uint64_t)w1 << 32); }
+        else if (n >= 2) { uint16_t w0; memcpy(&w0, s->b, 2); c = (uint64_t)w0 | ((uint64_t)(uint8_t)s->b[n - 1] << 16); }
+        else { c = (uint8_t)s->b[0]; }
+        return ((c & 0x8080808080808080ull) | tsn2_case8(c, upper)) == 0;
+      }
+    }
+  }
+  return false;
+}
+TSN2_NATIVE(tsn2_strp_toupper) { TSN2_UNUSED; return __builtin_expect(tsn2_case_unchanged_s1(t, 1), 1) ? t : tsn2_case(t, 1); }
+TSN2_NATIVE(tsn2_strp_tolower) { TSN2_UNUSED; return __builtin_expect(tsn2_case_unchanged_s1(t, 0), 1) ? t : tsn2_case(t, 0); }
 // toLocaleLowerCase / toLocaleUpperCase: the locale only matters for Turkish / Azerbaijani / Lithuanian (special casing):
 // those stop (explicit), every other locale is the plain mapping
 TSN2_FN TsnV tsn2_case_locale(TsnV t, int argc, const TsnV *argv, int upper) {

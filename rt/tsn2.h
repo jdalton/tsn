@@ -458,7 +458,13 @@ static inline __attribute__((always_inline)) bool tsn2_stricteq(TsnV a, TsnV b) 
   if (a == b) return true;   // (not two numbers: the same value)
   if (tsn2_isstr(a) && tsn2_isstr(b)) {
     TsnStr2 *x = tsn2_s(a), *y = tsn2_s(b);
-    if (x->len != y->len || (x->interned && y->interned)) return false;
+    uint32_t n = x->len;
+    if (n != y->len || (x->interned && y->interned)) return false;
+    if (x->hash && y->hash && x->hash != y->hash) return false;
+    if (__builtin_expect(x->kind == TSN2_S1 && y->kind == TSN2_S1, 1)) {
+      if (n <= 16) return tsn2_mem_eq(x->b, y->b, n);
+      if (x->b[0] != y->b[0]) return false;
+    }
   } else if (!(tsn2_isbig(a) && tsn2_isbig(b))) return false;
   return tsn2_stricteq_slow(a, b);
 }

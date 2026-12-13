@@ -5,10 +5,12 @@
 #define TSN2_TWIN __attribute__((noinline))
 #define TSN2_TWIN1 TSN2_TWIN   // (in functions no loop runs only)
 TSN2_FN TSN2_TWIN1 bool tsn2_truthy_o(TsnV v) { return tsn2_truthy(v); }
-// outside loops, in functions a loop may run: objects, true / false / undefined / null inline
+// outside loops, in functions a loop may run: objects, strings, true / false / undefined / null inline
 static inline bool tsn2_truthy_m(TsnV v) {
-  if (TSN2_TOP(v) > TSN2_STR) return true;
-  if (TSN2_TOP(v) == TSN2_SPECIAL) return (uint32_t)v == (uint32_t)TSN2_TRUE;
+  uint64_t top = TSN2_TOP(v);
+  if (top > TSN2_STR) return true;
+  if (top == TSN2_STR) return tsn2_s(v)->len != 0;
+  if (top == TSN2_SPECIAL) return (uint32_t)v == (uint32_t)TSN2_TRUE;
   return tsn2_truthy_o(v);
 }
 TSN2_FN TSN2_TWIN1 TsnV tsn2_add_o(TsnV a, TsnV b) { return tsn2_add(a, b); }
@@ -41,6 +43,29 @@ TSN2_FN TSN2_TWIN1 TsnV tsn2_bitnot_v_o(TsnV v) { return tsn2_bitnot_v(v); }
 TSN2_NSHELP(tsn2p_ns_str, tsn2_isstr)
 TSN2_NSHELP(tsn2p_ns_arr, tsn2_isarr0)
 TSN2_NSHELP(tsn2p_ns_num, tsn2_isnum)
+// OOp::CallNativeS of Array.prototype.push(x) / pop() on a receiver that may be an array (pinned):
+// inline the common plain-array fast path (no indirect call, no stack argv array, no tsn2_arr_reserve call).
+static inline __attribute__((always_inline)) TsnV tsn2p_push1_maybe(TsnV o, TsnStr2 *k, TsnPIC2 **cp, TsnV v) {
+  if (__builtin_expect(tsn2_isobj(o), 1)) {
+    TsnArr2 *a = (TsnArr2 *)tsn2_o(o);
+    if (__builtin_expect(a->hc == tsn2_arr_root && a->len < a->cap, 1)) {
+      tsn2_arr_append(a, v);
+      return tsn2_num(a->len);
+    }
+  }
+  const TsnV a1[1] = { v };
+  return tsn2p_ns_arr_o(tsn2_arr_push, o, k, cp, 1, a1);
+}
+static inline __attribute__((always_inline)) TsnV tsn2p_pop0_maybe(TsnV o, TsnStr2 *k, TsnPIC2 **cp) {
+  if (__builtin_expect(tsn2_isobj(o), 1)) {
+    TsnArr2 *a = (TsnArr2 *)tsn2_o(o);
+    if (__builtin_expect(a->hc == tsn2_arr_root && a->len > 0, 1)) {
+      TsnV v = tsn2_arr_get(a, --a->len);
+      return __builtin_expect(v != TSN2_HOLE, 1) ? v : TSN2_UNDEF;
+    }
+  }
+  return tsn2p_ns_arr_o(tsn2_arr_pop, o, k, cp, 0, NULL);
+}
 #ifdef TSN2_HAVE_REGEX
 TSN2_NSHELP(tsn2p_ns_regexp, tsn2_isregexp0)
 // A site whose regular expression the compiler predicted (src/re_pred.rs; x: its matcher, f8 that one's function for

@@ -1048,14 +1048,54 @@ TSN2_NATIVE(tsn2_arr_includes) {
   return TSN2_FALSE;
 }
 TSN2_NATIVE(tsn2_arr_indexof2) {
+  TSN2_UNUSED;
+  if (__builtin_expect(tsn2_isarr(t) && argc == 1, 1)) {
+    TsnArr2 *a = (TsnArr2 *)tsn2_o(t); uint32_t len = a->len;
+    if (!len) return tsn2_num(-1);
+    TsnV x = argv[0];
+    if (tsn2_isstr(x)) {
+      TsnStr2 *xs = tsn2_s(x);
+      for (uint32_t i = 0; i < len; i++) {
+        TsnV v = tsn2_arr_get(a, i);
+        if (v == x) return tsn2_num((double)i);
+        if (tsn2_isstr(v) && (!xs->interned || !tsn2_s(v)->interned) && tsn2_str_eq(tsn2_s(v), xs)) return tsn2_num((double)i);
+      }
+      return tsn2_num(-1);
+    }
+    for (uint32_t i = 0; i < len; i++) {
+      TsnV v = tsn2_arr_get(a, i);
+      if (v != TSN2_HOLE && tsn2_stricteq(v, x)) return tsn2_num((double)i);
+    }
+    return tsn2_num(-1);
+  }
   if (__builtin_expect(!tsn2_isarr(t), 0) && tsn2_isobj(t) && tsn2_o(t)->hc->kind == TSN2_K_PROXY) return tsn2_arr_generic('n', t, argc, argv);
-  TSN2_UNUSED; TsnArr2 *a = tsn2_this_arr_ro(t); if (!a) return TSN2_UNDEF; TsnV x = TSN2_ARG(0);
+  TsnArr2 *a = tsn2_this_arr_ro(t); if (!a) return TSN2_UNDEF; TsnV x = TSN2_ARG(0);
   for (int64_t i = tsn2_from_index(TSN2_ARG(1), a->len); i < a->len; i++) if (tsn2_arr_get(a, i) != TSN2_HOLE && tsn2_stricteq(tsn2_arr_get(a, i), x)) return tsn2_num((double)i);
   return tsn2_num(-1);
 }
 TSN2_NATIVE(tsn2_arr_lastindexof) {
+  TSN2_UNUSED;
+  if (__builtin_expect(tsn2_isarr(t) && argc == 1, 1)) {
+    TsnArr2 *a = (TsnArr2 *)tsn2_o(t); uint32_t len = a->len;
+    if (!len) return tsn2_num(-1);
+    TsnV x = argv[0];
+    if (tsn2_isstr(x)) {
+      TsnStr2 *xs = tsn2_s(x);
+      for (int64_t i = (int64_t)len - 1; i >= 0; i--) {
+        TsnV v = tsn2_arr_get(a, (uint32_t)i);
+        if (v == x) return tsn2_num((double)i);
+        if (tsn2_isstr(v) && (!xs->interned || !tsn2_s(v)->interned) && tsn2_str_eq(tsn2_s(v), xs)) return tsn2_num((double)i);
+      }
+      return tsn2_num(-1);
+    }
+    for (int64_t i = (int64_t)len - 1; i >= 0; i--) {
+      TsnV v = tsn2_arr_get(a, (uint32_t)i);
+      if (v != TSN2_HOLE && tsn2_stricteq(v, x)) return tsn2_num((double)i);
+    }
+    return tsn2_num(-1);
+  }
   if (__builtin_expect(!tsn2_isarr(t), 0) && tsn2_isobj(t) && tsn2_o(t)->hc->kind == TSN2_K_PROXY) return tsn2_arr_generic('l', t, argc, argv);
-  TSN2_UNUSED; TsnArr2 *a = tsn2_this_arr_ro(t); if (!a) return TSN2_UNDEF; TsnV x = TSN2_ARG(0);
+  TsnArr2 *a = tsn2_this_arr_ro(t); if (!a) return TSN2_UNDEF; TsnV x = TSN2_ARG(0);
   if (!a->len) return tsn2_num(-1);
   double d = argc > 1 ? tsn2_toint_d(tsn2_tonum(argv[1])) : (double)a->len - 1;
   if (d < 0) d += a->len;

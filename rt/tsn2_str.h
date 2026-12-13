@@ -345,27 +345,24 @@ TSN2_FN bool tsn2_str_is(TsnStr2 *s, const char *lit) {
 #define TSN2_SUBCACHE 512
 #endif
 typedef struct { uint64_t w0, w1; TsnStr2 *s; uint32_t len, pad; } TsnSubC2;
-TSN2_VAR TsnSubC2 *tsn2_subcache;
-// Credit gate (as TsnPIC2.xs): +3 on a hit (up to 512), -2 on a miss (40% break-even; 128-miss cold runway); at <= 0, skip
-// 2048 short slices before a 96-miss probe so <40%-hit streams (random IDs, regex captures, URL splitting) pay no hashing or
-// cache-line writes while lexers (htmlparser2, yaml, smol-toml) stay pinned active.
-TSN2_VAR int32_t tsn2_subc_credit TSN2_I(= 256);
-TSN2_VAR uint32_t tsn2_subc_skip;
+typedef struct { TsnSubC2 *tab; int32_t credit; uint32_t skip; } TsnSubCState2;
+TSN2_VAR TsnSubCState2 tsn2_subc TSN2_I(= { NULL, 256, 0 });
 #if TSN2_SUBCACHE
 TSN2_FN __attribute__((noinline, cold)) TsnSubC2 *tsn2_subc_init(void) {
   TsnSubC2 *t = (TsnSubC2 *)calloc(TSN2_SUBCACHE, sizeof(TsnSubC2));
   if (!t) tsn2_oom();
-  return tsn2_subcache = t;
+  return tsn2_subc.tab = t;
 }
+TSN2_FN __attribute__((noinline)) TsnStr2 *tsn2_str1_sub_miss(const char *p, uint32_t n, TsnSubC2 *e, uint64_t w0, uint64_t w1);
 #endif
-static inline TsnStr2 *tsn2_str1_sub(const char *p, uint32_t n) {
+static inline __attribute__((always_inline)) TsnStr2 *tsn2_str1_sub(const char *p, uint32_t n) {
 #if TSN2_SUBCACHE
   if (n >= 2 && n <= 15) {
-    if (__builtin_expect(tsn2_subc_credit <= 0, 0)) {
-      if (__builtin_expect(tsn2_subc_skip != 0, 1)) { tsn2_subc_skip--; return tsn2_str1(p, n); }
-      tsn2_subc_credit = 192;
+    if (__builtin_expect(tsn2_subc.credit <= 0, 0)) {
+      if (__builtin_expect(tsn2_subc.skip != 0, 1)) { tsn2_subc.skip--; return tsn2_str1(p, n); }
+      tsn2_subc.credit = 192;
     }
-    TsnSubC2 *tab = tsn2_subcache;
+    TsnSubC2 *tab = tsn2_subc.tab;
     if (__builtin_expect(!tab, 0)) tab = tsn2_subc_init();
     uint64_t w0, w1;
     if (n >= 8) { memcpy(&w0, p, 8); memcpy(&w1, p + n - 8, 8); }
@@ -373,14 +370,11 @@ static inline TsnStr2 *tsn2_str1_sub(const char *p, uint32_t n) {
     else { uint16_t a0; memcpy(&a0, p, 2); w0 = a0; w1 = (uint8_t)p[n - 1]; }
     uint32_t idx = (uint32_t)((((w0 ^ ((uint64_t)n << 56)) * 0x9e3779b97f4a7c15ull) ^ (w1 * 0xbf58476d1ce4e5b9ull)) >> (64 - __builtin_ctz(TSN2_SUBCACHE))) & (TSN2_SUBCACHE - 1);
     TsnSubC2 *e = &tab[idx];
-    if (e->s && e->len == n && ((e->w0 ^ w0) | (e->w1 ^ w1)) == 0) {
-      if (tsn2_subc_credit < 512) tsn2_subc_credit += 3;
+    if (__builtin_expect(e->s && e->len == n && ((e->w0 ^ w0) | (e->w1 ^ w1)) == 0, 1)) {
+      if (__builtin_expect(tsn2_subc.credit < 512, 0)) tsn2_subc.credit += 3;
       return e->s;
     }
-    TsnStr2 *r = tsn2_str1(p, n);
-    e->w0 = w0; e->w1 = w1; e->len = n; e->s = r;
-    if ((tsn2_subc_credit -= 2) <= 0) tsn2_subc_skip = 2048;
-    return r;
+    return tsn2_str1_sub_miss(p, n, e, w0, w1);
   }
 #endif
   return tsn2_str1(p, n);
@@ -389,7 +383,13 @@ TSN2_FN TsnStr2 *tsn2_str_unit(uint16_t u);
 TSN2_FN TsnStr2 *tsn2_str_empty(void);
 TSN2_FN TsnStr2 *tsn2_str_sub(TsnStr2 *s, uint32_t a, uint32_t b) {
   if (a >= b) return tsn2_str_empty();
-  if (b - a == 1) return tsn2_str_unit(tsn2_cua(s, a));
+  uint32_t n = b - a;
+  if (__builtin_expect(s->kind == TSN2_S1, 1)) {
+    if (n == 1) return tsn2_str_unit((uint8_t)s->b[a]);
+    if (a == 0 && b == s->len) return s;
+    return tsn2_str1_sub(s->b + a, n);
+  }
+  if (n == 1) return tsn2_str_unit(tsn2_cua(s, a));
   uint32_t o;
   if (a || b != s->len) { s = tsn2_flat_at(s, &o); a += o; b += o; }
   TsnStr2 *f = tsn2_flat(s);
@@ -505,6 +505,45 @@ TSN2_FN TsnStr2 *tsn2_stab_find(TsnStr2 *f, uint32_t h) {
 #endif
   return NULL;
 }
+#if TSN2_SUBCACHE
+// On a subcache miss, check if the slice matches an already-interned static constant or runtime interned string
+// (read-only: never inserts into tsn2_itab). Returning the interned singleton avoids heap allocation and turns
+// downstream ===, Map/Set lookups, hasOwn, and o[k] = v into pointer-equality hits.
+TSN2_FN __attribute__((noinline)) TsnStr2 *tsn2_str1_sub_miss(const char *p, uint32_t n, TsnSubC2 *e, uint64_t w0, uint64_t w1) {
+  uint32_t h = tsn2_hash_s1((const uint8_t *)p, n);
+  TsnStr2 *r = NULL;
+  if (&tsn2_stab_mask) {
+    uint32_t m = tsn2_stab_mask; const uint8_t *tg = tsn2_stab_tag; uint8_t t = (uint8_t)(h >> 21);
+#ifdef TSN2_STAB32
+    for (uint32_t j = h & m, x; (x = tsn2_stab32[j]); j = (j + 1) & m) {
+      if ((x & 7) != h >> 29 || (tg && tg[j] != t)) continue;
+      TsnStr2 *s = (TsnStr2 *)(uintptr_t)(x & ~7u);
+      if (s->hash == h && s->len == n && s->kind == TSN2_S1 && tsn2_mem_eq(s->b, p, n)) { r = s; break; }
+    }
+#else
+    for (uint32_t j = h & m; tsn2_stab[j]; j = (j + 1) & m) {
+      if (tg && tg[j] != t) continue;
+      TsnStr2 *s = (TsnStr2 *)tsn2_stab[j];
+      if (s->hash == h && s->len == n && s->kind == TSN2_S1 && tsn2_mem_eq(s->b, p, n)) { r = s; break; }
+    }
+#endif
+  }
+  if (!r && tsn2_icap) {
+    uint32_t m = tsn2_icap - 1;
+    for (uint32_t j = h & m; tsn2_itab[j]; j = (j + 1) & m) {
+      TsnStr2 *s = tsn2_itab[j];
+      if (s->hash == h && s->len == n && s->kind == TSN2_S1 && tsn2_mem_eq(s->b, p, n)) { r = s; break; }
+    }
+  }
+  if (!r) {
+    r = tsn2_str1(p, n);
+    r->hash = h;
+  }
+  e->w0 = w0; e->w1 = w1; e->len = n; e->s = r;
+  if ((tsn2_subc.credit -= 2) <= 0) tsn2_subc.skip = 2048;
+  return r;
+}
+#endif
 // A fresh string used as a key again (smol-toml's peekTable: `k = key[i]`, then hasOwn(t, k), m[k], m[k] = …, t[k]) whose
 // contents were interned before (by another string) finds its interned string each time through both tables. Remembered
 // by the fresh string's address (TSN2_ICACHE slots, direct-mapped) until the next collection: the heap does not move and
@@ -626,7 +665,7 @@ TSN2_FN void tsn2_intern_sweep(bool (*alive)(const void *)) {
   uint32_t dead = 0;
   if (tsn2_icache) memset(tsn2_icache, 0, 2 * TSN2_ICACHE * sizeof(TsnStr2 *));   // fresh strings may be freed now
 #if TSN2_SUBCACHE
-  if (tsn2_subcache) for (uint32_t i = 0; i < TSN2_SUBCACHE; i++) if (tsn2_subcache[i].s && !alive(tsn2_subcache[i].s)) tsn2_subcache[i].s = NULL;
+  if (tsn2_subc.tab) for (uint32_t i = 0; i < TSN2_SUBCACHE; i++) if (tsn2_subc.tab[i].s && !alive(tsn2_subc.tab[i].s)) tsn2_subc.tab[i].s = NULL;
 #endif
   for (uint32_t i = 0; i < tsn2_icap; i++) if (tsn2_itab[i] && !alive(tsn2_itab[i])) { tsn2_itab[i] = NULL; dead++; }
   if (!dead) return;

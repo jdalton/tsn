@@ -53,12 +53,33 @@ TSN2_FN __attribute__((noinline)) TsnV tsn2p_coll_set(TsnV o, TsnStr2 *k, TsnPIC
 static inline int tsn2_ismap0(TsnV o) { return tsn2_isobj(o) && tsn2_o(o)->hc == tsn2_map_root; }
 static inline int tsn2_isset0(TsnV o) { return tsn2_isobj(o) && tsn2_o(o)->hc == tsn2_set_root; }
 static inline int tsn2_iscoll0(TsnV o) { if (!tsn2_isobj(o)) return 0; TsnHC2 *h = tsn2_o(o)->hc; return h == tsn2_map_root || h == tsn2_set_root; }
+// Fast inline 1-probe string lookup for hot Map.get / Set.has sites: handles both hits (pointer-equal) and
+// empty-slot/non-passing misses without calling tsn2_coll_find; anything else falls through to tsn2_coll_find.
+static inline int64_t tsn2_coll_find_s(TsnColl2 *c, TsnV k) {
+  if (__builtin_expect(tsn2_isstr(k), 1)) {
+    TsnStr2 *s = tsn2_s(k);
+    uint32_t h = s->hash, icap = c->icap;
+    if (__builtin_expect(h && icap, 1)) {
+      uint32_t hc = TSN2_CH(h);
+      uint64_t x = c->idx[hc & (icap - 1)];
+      if (!x) return -1;
+      if (TSN2_CH((uint32_t)(x >> 32)) == hc && !TSN2_CISTOMB(x)) {
+        uint32_t e = (uint32_t)x - 1;
+        TsnV q = TSN2_CK(c, e);
+        if (__builtin_expect(q == k, 1)) return (int64_t)e;
+        if (!(s->interned && tsn2_isstr(q) && tsn2_s(q)->interned)) return tsn2_coll_find(c, k);
+      }
+      if (!(x & TSN2_CPASS)) return -1;
+    }
+  }
+  return tsn2_coll_find(c, k);
+}
 static inline TsnV tsn2p_cm_get(TsnV o, TsnStr2 *k, TsnPIC2 **cp, TsnV x) {
-  if (__builtin_expect(tsn2_ismap0(o), 1)) { TsnColl2 *c = (TsnColl2 *)tsn2_o(o); int64_t e = tsn2_coll_find(c, x); return e < 0 ? TSN2_UNDEF : TSN2_CV(c, e); }
+  if (__builtin_expect(tsn2_ismap0(o), 1)) { TsnColl2 *c = (TsnColl2 *)tsn2_o(o); int64_t e = tsn2_coll_find_s(c, x); return e < 0 ? TSN2_UNDEF : TSN2_CV(c, e); }
   return tsn2p_coll_get(o, k, cp, x);
 }
 static inline TsnV tsn2p_cm_has(TsnV o, TsnStr2 *k, TsnPIC2 **cp, TsnV x) {
-  if (__builtin_expect(tsn2_iscoll0(o), 1)) return tsn2_bool(tsn2_coll_find((TsnColl2 *)tsn2_o(o), x) >= 0);
+  if (__builtin_expect(tsn2_iscoll0(o), 1)) return tsn2_bool(tsn2_coll_find_s((TsnColl2 *)tsn2_o(o), x) >= 0);
   return tsn2p_coll_has(o, k, cp, x);
 }
 static inline TsnV tsn2p_cm_del(TsnV o, TsnStr2 *k, TsnPIC2 **cp, TsnV x) {

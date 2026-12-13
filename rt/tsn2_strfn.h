@@ -208,6 +208,34 @@ TSN2_FN __attribute__((noinline)) TsnV tsn2p_callm_sub(TsnV o, TsnStr2 *k, TsnPI
   TsnV x[2] = { a, b };
   return tsn2p_callm_o(o, k, cp, 2, x);
 }
+// OOp::CallNativeS of "slice" with 2 arguments on a receiver that may be a string (String.prototype.slice pinned):
+// avoids tsn2p_ns_str_o indirect call and stack argv array, inlining short 1-byte slices directly.
+TSN2_HOT TsnV tsn2p_slice_maybe(TsnV o, TsnStr2 *k, TsnPIC2 **cp, TsnV va, TsnV vb) {
+  if (__builtin_expect(tsn2_isstr(o), 1)) {
+    TsnStr2 *s = tsn2_s(o); uint32_t n = s->len;
+    if (__builtin_expect(s->kind == TSN2_S1 && tsn2_isnum(va) && tsn2_isnum(vb), 1)) {
+      double da = tsn2_d(va), db = tsn2_d(vb);
+      if (__builtin_expect(da >= 0.0 && db >= 0.0 && da <= (double)n && db <= (double)n, 1)) {
+        uint32_t a = (uint32_t)da, b = (uint32_t)db;
+        if (__builtin_expect((double)a == da && (double)b == db, 1)) {
+          if (a >= b) return tsn2_sv(tsn2_str_empty());
+          uint32_t m = b - a;
+          if (m == 1) return tsn2_sv(tsn2_str_unit((uint8_t)s->b[a]));
+          if (m < TSN2_SLICE_MIN) return tsn2_sv(tsn2_str1_sub(s->b + a, m));
+          if (a == 0 && b == n) return o;
+          TsnStr2 *r = (TsnStr2 *)tsn2_alloc_noinit(TSN2_GK_STR, sizeof(TsnStr2) + 2 * sizeof(TsnStr2 *));
+          r->len = m; r->kind = TSN2_SROPE; r->interned = 0; r->wide = 0; r->pad = TSN2_SLICE; r->hash = 0; r->pad2 = a;
+          tsn2_ropep(r)[0] = tsn2_ropep(r)[1] = s;
+          return tsn2_sv(r);
+        }
+      }
+    }
+    const TsnV a2[2] = { va, vb };
+    return tsn2_strp_slice(NULL, o, 2, a2);
+  }
+  const TsnV a2[2] = { va, vb };
+  return tsn2p_callm_o(o, k, cp, 2, a2);
+}
 // OOp::LoadM of a receiver proven a string: the string entry of the site's cache inline, the rest out of line
 static inline __attribute__((always_inline)) TsnV tsn2p_loadm_s(TsnV o, TsnStr2 *k, TsnPIC2 **cp) {
   TsnPIC2 *c = *cp;

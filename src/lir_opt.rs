@@ -2565,6 +2565,9 @@ pub fn emit(op: &OOp, val: &dyn Fn(LVal) -> String, local: &dyn Fn(u32) -> Strin
         // (charCodeAt on a receiver that may be a string: String.prototype.charCodeAt fixed (pinned), so a string with a number
         // index reads its code unit inline; anything else as tsn2p_callm_cca)
         OOp::CallNativeS(n, f, o, k, args) if *f == "tsn2_strp_charcodeat" && args.len() == 1 => format!("tsn2p_cca_maybe({}, {}, &pic{}, {})", val(*o), kname(*k), site(*n), val(args[0])),
+        OOp::CallNativeS(n, f, o, k, args) if *f == "tsn2_strp_slice" && args.len() == 2 => format!("tsn2p_slice_maybe({}, {}, &pic{}, {}, {})", val(*o), kname(*k), site(*n), val(args[0]), val(args[1])),
+        OOp::CallNativeS(n, f, o, k, args) if *f == "tsn2_arr_push" && args.len() == 1 => format!("tsn2p_push1_maybe({}, {}, &pic{}, {})", val(*o), kname(*k), site(*n), val(args[0])),
+        OOp::CallNativeS(n, f, o, k, args) if *f == "tsn2_arr_pop" && args.is_empty() => format!("tsn2p_pop0_maybe({}, {}, &pic{})", val(*o), kname(*k), site(*n)),
         OOp::CallNativeS(n, f, o, k, args) if f.starts_with("tsn2_collm_") => {
             format!("tsn2p_cm_{}({}, {}, &pic{}, {})", &f[11..], val(*o), kname(*k), site(*n), args.iter().map(|&x| val(x)).collect::<Vec<_>>().join(", "))
         }
