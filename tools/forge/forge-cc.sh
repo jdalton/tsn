@@ -6,6 +6,8 @@
 # configuration (tools/forge/build-rt.sh) and the program's link set (tools/v2-libs.sh). The glue is compiled to GIMPLE
 # (-flto) and optimized at the link in parallel partitions (-flto=<cores>): its gcc time is the C functions Forge does
 # not cover, one unit (yaml: 11.6 -> 5.1 s). TSN_FORGE_LTO=0: plain -O2 object. A glue without such functions: -O0.
+# tools/forge/forge-cc.sh --glue <glue.c> <forge.o> [gcc flags...]: only the glue's object (src/compile.rs runs it while
+# Forge makes its object); a link then takes it while its key (the glue's text, the flags, the archive) still holds.
 set -eu
 # the C compiler: gcc on Linux, the system's clang on macOS; TSN_FORGE_CC: a cross compiler (aarch64-linux-gnu-gcc) for a
 # TSN_FORGE_TRIPLE build
@@ -16,9 +18,9 @@ else
   export CC=${TSN_FORGE_CC:-gcc}; NCPU=$(nproc); GC=-Wl,--gc-sections
 fi
 sha() { if command -v sha1sum > /dev/null; then sha1sum; else shasum -a 1; fi; }
-OUTC=$1; OBJ=$2; EXE=$3; shift 3
+ONLY=0; if [ "$1" = --glue ]; then ONLY=1; shift; fi
+if [ $ONLY = 1 ]; then OUTC=$1; OBJ=$2; EXE=; shift 2; else OUTC=$1; OBJ=$2; EXE=$3; shift 3; fi
 TSN=$(cd "$(dirname "$0")/../.." && pwd); RT=$TSN/rt
-LIBS=$(bash "$TSN/tools/v2-libs.sh" "$OUTC")
 defs=$(grep -E '^#define TSN2_[A-Z0-9_]+ 1$' "$OUTC" | awk '{ print "-D" $2 "=1" }' | LC_ALL=C sort -u | tr '\n' ' ')
 A=$("$TSN/tools/forge/build-rt.sh" $defs)
 G=${OBJ%.o}.glue.o
@@ -49,14 +51,27 @@ if grep -q '^// tsn-forge-glue: cold$' "$OUTC"; then
     [ -f "$PD/glue.h.$X" ] && PCH=(-include "$PD/glue.h")
   fi
 fi
-cc_glue() { $CC $OPT -ffp-contract=off -g1 ${LTO[@]+"${LTO[@]}"} ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -c -o "$G" "$OUTC"; }
-if [ ${#PCH[@]} != 0 ]; then
-  # (gcc only warns of a PCH it cannot use, then reads the headers: an error instead, so it is dropped as clang's is)
-  { cc_glue -Winvalid-pch -Werror=invalid-pch ${1+"$@"} "${PCH[@]}" 2> /dev/null || { rm -f "$PD/glue.h.$X"; cc_glue -w ${1+"$@"}; }; } &
+KEY=$( (cat "$OUTC"; echo "$*"; echo "$A"; echo "$OPT ${LTO[*]:-}") | sha | cut -c1-40)
+cc_glue() { $CC $OPT -ffp-contract=off -g1 ${LTO[@]+"${LTO[@]}"} ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -c -o "$G.$$" "$OUTC"; }
+glue() {
+  if [ ${#PCH[@]} != 0 ]; then
+    # (gcc only warns of a PCH it cannot use, then reads the headers: an error instead, so it is dropped as clang's is)
+    cc_glue -Winvalid-pch -Werror=invalid-pch ${1+"$@"} "${PCH[@]}" 2> /dev/null || { rm -f "$PD/glue.h.$X"; cc_glue -w ${1+"$@"}; }
+  else
+    cc_glue -w ${1+"$@"}
+  fi
+  mv -f "$G.$$" "$G"; echo "$KEY" > "$G.key"
+}
+if [ -f "$G" ] && [ "$(cat "$G.key" 2> /dev/null)" = "$KEY" ]; then
+  [ $ONLY = 1 ] && exit 0
+  GLUE=
 else
-  cc_glue -w ${1+"$@"} &
+  rm -f "$G.key"
+  if [ $ONLY = 1 ]; then glue ${1+"$@"}; exit 0; fi
+  glue ${1+"$@"} &
+  GLUE=$!
 fi
-GLUE=$!
+LIBS=$(bash "$TSN/tools/v2-libs.sh" "$OUTC")
 RXO=()
 if [ -d "$OBJ.rx" ]; then
   C=${TSN_CACHE_DIR:-$HOME/.cache/tsn}/forge-rx; mkdir -p "$C"
@@ -73,7 +88,7 @@ if [ -d "$OBJ.rx" ]; then
     printf '%s\n' "${todo[@]}" | xargs -P "$NCPU" -I{} sh -c 'f=${1%%=*}; o=${1#*=}; shift; $CC -O2 -ffp-contract=off -w "$@" -I "'"$RT"'" -c -o "$o.$$" "$f" && mv "$o.$$" "$o"' _ {} ${1+"$@"}
   fi
 fi
-wait $GLUE
+[ -z "$GLUE" ] || wait $GLUE
 if [ ${#LTO[@]} != 0 ]; then
   if [ "$OS" = Darwin ]; then LTO=(-O2 -ffp-contract=off -g1 -w -flto=thin ${1+"$@"}); else LTO=(-O2 -ffp-contract=off -g1 -w -flto="$NCPU" ${1+"$@"}); fi
 fi
