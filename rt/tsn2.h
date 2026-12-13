@@ -160,12 +160,15 @@ TSN2_FN size_t tsn2_numfmt(double d, char *out) {
   // a few decimals (12.25, 0.5, 3.14): n / 10^k is d for the smallest k <= 6 that works. Then n's digits with k decimals are the
   // shortest form (fewer decimals do not read back; more are more digits) and the only one of that length (10^-k is more than
   // d's spacing below 1e9). The division of two exact doubles is correctly rounded: it is what reading the text back gives.
+  // One test at k = 6 decides it: when some k <= 6 works, n x 10^(6-k) / 10^6 is the same number, so k = 6 works too (d x 10^6
+  // is within 0.13 of that integer below 1e9: the rounding finds it), and k is 6 less its trailing zeros. (One division, not up
+  // to six, for the numbers that have more digits: 0.1 + 0.2, i * 3.14159.)
   if (d < 1e9 && d >= 1e-6) {
-    double p = 10;
-    for (int k = 1; k <= 6; k++, p *= 10) {
-      double r = floor(d * p + 0.5);
-      if (r / p != d) continue;
-      char t[24]; int m = 0; uint64_t u = (uint64_t)r;
+    double r = floor(d * 1e6 + 0.5);
+    if (r / 1e6 == d) {
+      uint64_t u = (uint64_t)r; int k = 6;
+      while (u % 10 == 0) { u /= 10; k--; }   // (k stays >= 1: d is not an integer here)
+      char t[24]; int m = 0;
       for (; u; u /= 10) t[m++] = (char)('0' + u % 10);
       if (m <= k) { out[o++] = '0'; out[o++] = '.'; for (int i = m; i < k; i++) out[o++] = '0'; while (m) out[o++] = t[--m]; return o; }
       while (m > k) out[o++] = t[--m];

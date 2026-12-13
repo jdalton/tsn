@@ -25,6 +25,11 @@ TSN2_FN void tsn2_json_quote(TsnSB2 *b, TsnStr2 *s0) {
   bool one = f->kind == TSN2_S1; const uint8_t *u1 = tsn2_s1p(f) + o; const uint16_t *u2 = tsn2_s2p(f) + o;
   char e[8];
   tsn2_sb_grow(b, (size_t)n + 2);   // (room for the common case: nothing to escape)
+  if (one && !b->wide) {   // the common case: one-byte text with nothing to escape, quotes and all at once
+    uint32_t q = tsn2_json_skip1(u1, 0, n);
+    while (q < n && u1[q] >= 0x20 && u1[q] != '"' && u1[q] != '\\') q++;
+    if (q == n) { uint8_t *d = tsn2_sb_b(b) + b->n; d[0] = '"'; memcpy(d + 1, u1, n); d[n + 1] = '"'; b->n += (size_t)n + 2; return; }
+  }
   tsn2_sb_unit(b, '"');
   for (uint32_t i = 0;;) {
     // the run of units that stand for themselves, at once
@@ -55,17 +60,19 @@ typedef struct {
   TsnObj2 **stack; uint32_t nstack, capstack;
   TsnStr2 **skeys;        // the key each stack entry was reached by (for the circular-structure message)
   TsnStr2 *curkey;        // the key of the value being serialized
-  bool curidx;            // ... an array index
+  bool curidx;            // ... an array index: curi (curkey NULL; its string only when one is needed)
+  uint32_t curi;
   bool *sidx;
+  uint32_t *sidxv;        // (the index of a stack entry reached by one)
 } TsnJson2;
 
 TSN2_FN bool tsn2_json_prop(TsnJson2 *j, TsnSB2 *b, TsnStr2 *key, TsnV holder, TsnV value);
 // V8's message (JsonStringifier::ConstructCircularStructureErrorMessage): the object the circle starts at, the first
 // objects of the circle, `...` when it is long, the last one, then the key that closes it
-TSN2_FN void tsn2_json_ckey(TsnBuf2 *m, TsnStr2 *k, bool idx) {
+TSN2_FN void tsn2_json_ckey(TsnBuf2 *m, TsnStr2 *k, bool idx, uint32_t i) {
+  if (idx) { char t[16]; snprintf(t, sizeof t, "%u", i); tsn2_bputs(m, "index "); tsn2_bputs(m, t); return; }
   char *ks = tsn2_str_cstr(k);
-  if (idx) { tsn2_bputs(m, "index "); tsn2_bputs(m, ks); }
-  else if (!*ks) tsn2_bputs(m, "<anonymous>");
+  if (!*ks) tsn2_bputs(m, "<anonymous>");
   else { tsn2_bputs(m, "property '"); tsn2_bputs(m, ks); tsn2_bputs(m, "'"); }
   free(ks);
 }
@@ -73,7 +80,7 @@ TSN2_FN void tsn2_json_cctor(TsnBuf2 *m, TsnObj2 *o) {
   const char *n = tsn2_ctor_name(o); tsn2_bputs(m, "'"); tsn2_bputs(m, n && *n ? n : "Object"); tsn2_bputs(m, "'");
 }
 TSN2_FN void tsn2_json_cline(TsnJson2 *j, TsnBuf2 *m, uint32_t i) {
-  tsn2_bputs(m, "\n    |     "); tsn2_json_ckey(m, j->skeys[i], j->sidx[i]); tsn2_bputs(m, " -> object with constructor "); tsn2_json_cctor(m, j->stack[i]);
+  tsn2_bputs(m, "\n    |     "); tsn2_json_ckey(m, j->skeys[i], j->sidx[i], j->sidxv[i]); tsn2_bputs(m, " -> object with constructor "); tsn2_json_cctor(m, j->stack[i]);
 }
 TSN2_FN void tsn2_json_circular(TsnJson2 *j, uint32_t start) {
   TsnBuf2 m = {0};
@@ -82,7 +89,7 @@ TSN2_FN void tsn2_json_circular(TsnJson2 *j, uint32_t start) {
   for (uint32_t i = start + 1; i < prefix_end; i++) tsn2_json_cline(j, &m, i);
   if (n > prefix_end + 1) tsn2_bputs(&m, "\n    |     ...");
   for (uint32_t i = n - 1 > prefix_end ? n - 1 : prefix_end; i < n; i++) tsn2_json_cline(j, &m, i);
-  tsn2_bputs(&m, "\n    --- "); tsn2_json_ckey(&m, j->curkey, j->curidx); tsn2_bputs(&m, " closes the circle");
+  tsn2_bputs(&m, "\n    --- "); tsn2_json_ckey(&m, j->curkey, j->curidx, j->curi); tsn2_bputs(&m, " closes the circle");
   tsn2_bput(&m, "", 1);
   tsn2_raise(1 /* TSN2_E_TYPE */, m.p); free(m.p);
 }
@@ -93,8 +100,9 @@ TSN2_FN bool tsn2_json_push(TsnJson2 *j, TsnObj2 *o) {   // false: circular (Typ
     j->stack = (TsnObj2 **)realloc(j->stack, sizeof(TsnObj2 *) * j->capstack);
     j->skeys = (TsnStr2 **)realloc(j->skeys, sizeof(TsnStr2 *) * j->capstack);
     j->sidx = (bool *)realloc(j->sidx, sizeof(bool) * j->capstack);
+    j->sidxv = (uint32_t *)realloc(j->sidxv, sizeof(uint32_t) * j->capstack);
   }
-  j->skeys[j->nstack] = j->curkey; j->sidx[j->nstack] = j->curidx;
+  j->skeys[j->nstack] = j->curkey; j->sidx[j->nstack] = j->curidx; j->sidxv[j->nstack] = j->curi;
   j->stack[j->nstack++] = o;
   return true;
 }
@@ -102,7 +110,7 @@ TSN2_FN void tsn2_json_nl(TsnJson2 *j, TsnSB2 *b) { tsn2_sb_unit(b, '\n'); tsn2_
 TSN2_FN void tsn2_json_ser_obj(TsnJson2 *j, TsnSB2 *b, TsnV v) {
   TsnObj2 *o = tsn2_o(v);
   if (!tsn2_json_push(j, o)) return;
-  TsnStr2 *stepback = j->indent; j->indent = tsn2_str_cat(j->indent, j->gap);
+  TsnStr2 *stepback = j->indent; if (j->pretty) j->indent = tsn2_str_cat(j->indent, j->gap);
   TsnStr2 **keys; uint32_t nk;
   // A plain object in its class's key order (tsn2_plain_order): the keys are its class's, the values its slots while it keeps
   // that class (a toJSON / replacer / getter run in between may change it: then [[Get]]). No key list, no lookups by name.
@@ -117,15 +125,15 @@ TSN2_FN void tsn2_json_ser_obj(TsnJson2 *j, TsnSB2 *b, TsnV v) {
     keys = (TsnStr2 **)malloc(sizeof(TsnStr2 *) * (nk + 1));
     for (uint32_t i = 0; i < nk; i++) keys[i] = tsn2_s(tsn2_arr_get(ka, i));
   }
-  tsn2_sb_unit(b, '{');
+  tsn2_sb_ch(b, '{');
   bool any = false;
   for (uint32_t i = 0; i < nk; i++) {
     if (fh && (tsn2_key_symbol(keys[i]) || tsn2_key_private(keys[i]))) continue;
     size_t mark = b->n;
-    if (any) tsn2_sb_unit(b, ',');
+    if (any) tsn2_sb_ch(b, ',');
     if (j->pretty) tsn2_json_nl(j, b);
     tsn2_json_quote(b, keys[i]);
-    tsn2_sb_unit(b, ':');
+    tsn2_sb_ch(b, ':');
     if (j->pretty) tsn2_sb_unit(b, ' ');
     TsnV pv = fh && o->hc == fh ? *tsn2_slot(o, i) : tsn2_getk(v, fh ? keys[i] : tsn2_intern_str(keys[i]));
     if (tsn2_pend) break;
@@ -134,31 +142,30 @@ TSN2_FN void tsn2_json_ser_obj(TsnJson2 *j, TsnSB2 *b, TsnV v) {
     any = true;
   }
   if (any && j->pretty) { j->indent = stepback; tsn2_json_nl(j, b); }
-  tsn2_sb_unit(b, '}');
+  tsn2_sb_ch(b, '}');
   if (!j->has_plist && !fh) free(keys);
   j->indent = stepback; j->nstack--;
 }
 TSN2_FN bool tsn2_isarray_spec(TsnV v);   // tsn2_proxy.h
 TSN2_FN void tsn2_json_ser_arr(TsnJson2 *j, TsnSB2 *b, TsnV v) {
   if (!tsn2_json_push(j, tsn2_o(v))) return;
-  TsnStr2 *stepback = j->indent; j->indent = tsn2_str_cat(j->indent, j->gap);
-  tsn2_sb_unit(b, '[');
+  TsnStr2 *stepback = j->indent; if (j->pretty) j->indent = tsn2_str_cat(j->indent, j->gap);
+  tsn2_sb_ch(b, '[');
   // (IsArray is true of a Proxy of an array too: its length and elements are read from it)
   bool isa = tsn2_isarr(v);
   double dl = isa ? tsn2_arr(v)->len : tsn2_toint_d(tsn2_tonum(tsn2_getk(v, tsn2_k_length)));
   uint32_t len = tsn2_pend || !(dl > 0) ? 0 : dl > 4294967295.0 ? 4294967295u : (uint32_t)dl;
   for (uint32_t i = 0; i < len; i++) {
-    if (i) tsn2_sb_unit(b, ',');
+    if (i) tsn2_sb_ch(b, ',');
     if (j->pretty) tsn2_json_nl(j, b);
     TsnArr2 *a = tsn2_arr(v);
-    TsnStr2 *ik = tsn2_tostr_s(tsn2_num(i));
     TsnV el = isa ? (i < a->len ? tsn2_el(a, i) : TSN2_UNDEF) : tsn2_get_elem(v, tsn2_num(i));
     if (tsn2_pend) break;
-    j->curkey = ik; j->curidx = true;
-    if (!tsn2_json_prop(j, b, ik, v, el)) { if (tsn2_pend) break; tsn2_sb_cs(b, "null"); }
+    j->curkey = NULL; j->curidx = true; j->curi = i;
+    if (!tsn2_json_prop(j, b, NULL, v, el)) { if (tsn2_pend) break; tsn2_sb_cs(b, "null"); }
   }
   if (len && j->pretty) { j->indent = stepback; tsn2_json_nl(j, b); }
-  tsn2_sb_unit(b, ']');
+  tsn2_sb_ch(b, ']');
   j->indent = stepback; j->nstack--;
 }
 // SerializeJSONProperty with the value already read; false: undefined (nothing written)
@@ -168,10 +175,13 @@ TSN2_FNS bool tsn2_json_prop(TsnJson2 *j, TsnSB2 *b, TsnStr2 *key, TsnV holder, 
   if (tsn2_isobj(value) || tsn2_isbig(value)) {   // (BigInt.prototype.toJSON when there is one)
     TsnV tj = tsn2_getk(value, k_toJSON);
     if (tsn2_pend) return false;
-    if (tsn2_iscallable(tj)) { TsnV a = tsn2_sv(key); value = tsn2_call(tj, value, 1, &a); if (tsn2_pend) return false; }
+    if (tsn2_iscallable(tj)) {
+      if (!key) key = tsn2_tostr_s(tsn2_num(j->curi));   // (an array element: its index as the key)
+      TsnV a = tsn2_sv(key); value = tsn2_call(tj, value, 1, &a); if (tsn2_pend) return false;
+    }
   }
 no_tj:
-  if (j->replacer != TSN2_UNDEF) { TsnV args[2] = { tsn2_sv(key), value }; value = tsn2_call(j->replacer, holder, 2, args); if (tsn2_pend) return false; }
+  if (j->replacer != TSN2_UNDEF) { if (!key) key = tsn2_tostr_s(tsn2_num(j->curi)); TsnV args[2] = { tsn2_sv(key), value }; value = tsn2_call(j->replacer, holder, 2, args); if (tsn2_pend) return false; }
   // Number / String / Boolean / BigInt wrapper objects serialize as their primitive (SerializeJSONProperty step 4)
   if (tsn2_is_primw(value) && !tsn2_issym(tsn2_primw_unwrap(value))) {
     TsnV p = tsn2_primw_unwrap(value);
@@ -191,7 +201,7 @@ no_tj:
       if (x < 0) *--p = '-';
       tsn2_sb_ascii(b, p, (size_t)(e - p)); return true;
     }
-    if (isfinite(d)) tsn2_sb_str(b, tsn2_tostr_s(value)); else tsn2_sb_cs(b, "null");
+    if (isfinite(d)) { char t[40]; size_t n = tsn2_numfmt(d, t); tsn2_sb_ascii(b, t, n); } else tsn2_sb_cs(b, "null");
     return true;
   }
   if (tsn2_isobj(value) && !tsn2_isfn(value)) {
@@ -232,7 +242,7 @@ TSN2_NATIVE(tsn2_json_stringify) {
   TsnSB2 b = {0};
   j.curkey = empty; j.curidx = false;
   bool ok = tsn2_json_prop(&j, &b, empty, tsn2_ov(wrapper), v);
-  free(j.stack); free(j.skeys); free(j.sidx); free(j.plist);
+  free(j.stack); free(j.skeys); free(j.sidx); free(j.sidxv); free(j.plist);
   if (!ok || tsn2_pend) { free(b.u); return TSN2_UNDEF; }
   return tsn2_sv(tsn2_sb_done(&b));
 }
@@ -296,7 +306,9 @@ TSN2_FNS _Noreturn void tsn2_jp_fail(TsnJP2 *p, int kind) {
   tsn2_jp_kind = 3 /* TSN2_E_SYNTAX */;
   longjmp(*p->jb, 1);
 }
-TSN2_FN void tsn2_jp_ws(TsnJP2 *p) { while (p->i < p->n) { uint16_t c = tsn2_cu(p->s, p->i); if (c == ' ' || c == '\t' || c == '\n' || c == '\r') p->i++; else break; } }
+TSN2_FN void tsn2_jp_ws_run(TsnJP2 *p) { while (p->i < p->n) { uint16_t c = tsn2_cu(p->s, p->i); if (c == ' ' || c == '\t' || c == '\n' || c == '\r') p->i++; else break; } }
+// (inline: the common case, compact JSON, has no whitespace at all)
+static inline __attribute__((always_inline)) void tsn2_jp_ws(TsnJP2 *p) { if (p->i < p->n && tsn2_cu(p->s, p->i) > ' ') return; tsn2_jp_ws_run(p); }
 // true / false / null (the first letter matched): a mismatch is reported at the first mismatching character
 TSN2_FN void tsn2_jp_lit(TsnJP2 *p, const char *w) {
   size_t n = strlen(w);
@@ -354,19 +366,30 @@ TSN2_FN TsnStr2 *tsn2_jp_string(TsnJP2 *p) {
   }
   return tsn2_sb_done(&b);
 }
-// A key as the source has it (at p->i, the opening quote) that is the key of the one transition of h, the object's class: the
-// interned key itself, past it (objects of one shape, as JSON lines are, find their keys without a string or the intern table:
-// REPORT-v2str2 §3c). Only a key with no unit the source would have escaped. NULL: none.
-TSN2_FN TsnStr2 *tsn2_jp_seen_key(TsnJP2 *p, TsnHC2 *h) {
-  if (p->s->kind != TSN2_S1 || h->ntr != 1 || h->trcap) return NULL;
-  TsnStr2 *k = h->tr1->keys[h->nkeys];
+// A key as the source has it (at p->i, the opening quote) that is the key of a transition of h, the object's class (the first
+// 8 of them): the interned key itself, past it, and the class the transition goes to in *cls (objects of one shape, as JSON lines
+// are, find their keys without a string or the intern table: REPORT-v2str2 §3c). Only a key with no unit the source would have
+// escaped. NULL: none.
+TSN2_FN TsnStr2 *tsn2_jp_seen_key(TsnJP2 *p, TsnHC2 *h, TsnHC2 **cls) {
+  *cls = NULL;
+  if (p->s->kind != TSN2_S1 || !h->ntr) return NULL;
   const char *u = (const char *)tsn2_s1p(p->s) + p->i + 1;
-  if (k->kind != TSN2_S1 || tsn2_key_symbol(k) || tsn2_key_private(k) || k->len >= p->n - p->i - 1 || u[k->len] != '"' || memcmp(u, k->b, k->len)) return NULL;
-  for (uint32_t j = 0; j < k->len; j++) if ((uint8_t)k->b[j] < 0x20 || k->b[j] == '"' || k->b[j] == '\\') return NULL;
-  p->i += k->len + 2;
-  return k;
+  uint32_t left = p->n - p->i - 1, m = !h->trcap ? 1 : h->ntr < 8 ? h->ntr : 8;
+  for (uint32_t e = 0; e < m; e++) {
+    TsnHC2 *c = h->trcap ? h->tr[e].c : h->tr1;
+    TsnStr2 *k = h->trcap ? h->tr[e].k : c->keys[h->nkeys];
+    uint32_t n = k->len, j = 0;
+    if (k->kind != TSN2_S1 || n >= left || u[n] != '"') continue;
+    // the same bytes, none of them one the source would have escaped (so the source's key has exactly these units)
+    for (; j < n; j++) { uint8_t c = (uint8_t)u[j]; if (c != (uint8_t)k->b[j] || c < 0x20 || c == '"' || c == '\\') break; }
+    if (j < n || tsn2_key_symbol(k) || tsn2_key_private(k)) continue;
+    p->i += k->len + 2;
+    *cls = c;
+    return k;
+  }
+  return NULL;
 }
-TSN2_FN bool tsn2_jp_digit(TsnJP2 *p) { return p->i < p->n && tsn2_cu(p->s, p->i) >= '0' && tsn2_cu(p->s, p->i) <= '9'; }
+static inline __attribute__((always_inline)) bool tsn2_jp_digit(TsnJP2 *p) { return p->i < p->n && tsn2_cu(p->s, p->i) >= '0' && tsn2_cu(p->s, p->i) <= '9'; }
 TSN2_FN TsnV tsn2_jp_value(TsnJP2 *p, int depth) {
   tsn2_jp_ws(p);
   if (p->i >= p->n) tsn2_jp_fail(p, TSN2_JE_TOKEN);
@@ -382,14 +405,22 @@ TSN2_FN TsnV tsn2_jp_value(TsnJP2 *p, int depth) {
     for (bool first = true;; first = false) {
       tsn2_jp_ws(p);
       if (p->i >= p->n || tsn2_cu(p->s, p->i) != '"') tsn2_jp_fail(p, first ? TSN2_JE_PROP_OR_RBRACE : TSN2_JE_DQ_PROP);
-      TsnStr2 *k = tsn2_jp_seen_key(p, o->hc);
+      TsnHC2 *h0 = o->hc;
+      TsnHC2 *c;
+      TsnStr2 *k = tsn2_jp_seen_key(p, h0, &c);
+      // the key of a transition of the class: not a key of the object yet, and the class it goes to is known (a plain data
+      // property in an inline slot: no lookup, no transition search)
+      if (c && (c->nkeys != h0->nkeys + 1 || c->nkeys > c->cap || c->attr || h0->oflags || c->oflags)) c = NULL;
       if (!k) k = tsn2_intern_str(tsn2_jp_string(p));
       tsn2_jp_ws(p);
       if (p->i >= p->n || tsn2_cu(p->s, p->i) != ':') tsn2_jp_fail(p, TSN2_JE_COLON);
       p->i++;
       TsnV v = tsn2_jp_value(p, depth + 1);
-      int at = tsn2_hc_find(o->hc, k);
-      if (at >= 0) { *tsn2_slot(o, (uint32_t)at) = v; tsn2_wb(tsn2_slot(o, (uint32_t)at)); } else tsn2_obj_addkey_p(o, k, v);
+      if (c) { o->s[h0->nkeys] = v; tsn2_wb(&o->s[h0->nkeys]); o->hc = c; }
+      else {
+        int at = tsn2_hc_find(o->hc, k);
+        if (at >= 0) { *tsn2_slot(o, (uint32_t)at) = v; tsn2_wb(tsn2_slot(o, (uint32_t)at)); } else tsn2_obj_addkey_p(o, k, v);
+      }
       tsn2_jp_ws(p);
       if (p->i < p->n && tsn2_cu(p->s, p->i) == ',') { p->i++; continue; }
       if (p->i < p->n && tsn2_cu(p->s, p->i) == '}') { p->i++; return tsn2_ov(o); }

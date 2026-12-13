@@ -190,7 +190,36 @@ static inline uint16_t tsn2_cu(TsnStr2 *f, uint32_t i) { return f->kind == TSN2_
 // code unit i of any string
 static inline uint16_t tsn2_cua(TsnStr2 *s, uint32_t i) { uint32_t o; TsnStr2 *f = tsn2_flat_at(s, &o); return tsn2_cu(f, o + i); }
 
-// ---- concatenation (ropes for longer results) ----
+// ---- concatenation (ropes for longer results; append buffers for a series of short appends) ----
+// An append buffer is a flat one-byte string (pad == TSN2_SBUF) whose first pad2 units are in use; its len is the capacity. The
+// strings made by appending to it are substring nodes at offset 0. Appending to the newest of them (len == pad2) writes the new
+// units into the room after pad2, which no existing string covers, so a loop of `s += x` copies each unit once instead of building
+// a rope of one node per step. The buffer itself becomes visible as a whole string only once it is full (a substring node of all
+// of it), and then nothing writes into it any more.
+#define TSN2_SBUF 5   // (pad of a flat string: 2 is a private name, 3 and 4 symbols: tsn2_obj.h, tsn2_sym.h)
+#define TSN2_APP_MAX 1024   // units: a longer part makes a rope
+TSN2_FN TsnStr2 *tsn2_str_app(TsnStr2 *a, TsnStr2 *b, size_t n) {
+  if (a->kind != TSN2_SROPE || !tsn2_ropep(a)[1] || b->len > TSN2_APP_MAX) return NULL;
+  TsnStr2 *f = tsn2_ropep(a)[0];
+  bool tip = a->pad == TSN2_SLICE && !a->pad2 && f->pad == TSN2_SBUF && f->pad2 == a->len;
+  // otherwise a buffer starts at the second short append in a row (a is a concatenation nobody has read, its right part short)
+  if (!tip && (a->pad == TSN2_SLICE || tsn2_ropep(a)[1]->len > TSN2_APP_MAX)) return NULL;
+  uint32_t o; TsnStr2 *fb = tsn2_flat_at(b, &o);   // (b is short: a rope is flattened)
+  if (!tip || n > f->len) {
+    size_t cap = n + (n >> 1) + 16;   // (at most twice the newest string: tsn2_sl_seen does not copy it out)
+    if (cap > (1u << 29) - 24) cap = (1u << 29) - 24;
+    TsnStr2 *g = tsn2_salloc1(cap);
+    if (tip) memcpy(g->b, f->b, a->len); else tsn2_str_write(a, g->b, false);
+    g->pad = TSN2_SBUF; f = g;
+  }
+  memcpy(f->b + a->len, fb->b + o, b->len);
+  f->pad2 = (uint32_t)n;
+  TsnStr2 *r = (TsnStr2 *)tsn2_alloc_noinit(TSN2_GK_STR, sizeof(TsnStr2) + 2 * sizeof(TsnStr2 *));
+  memset(r, 0, sizeof(TsnStr2));
+  r->len = (uint32_t)n; r->kind = TSN2_SROPE; r->pad = TSN2_SLICE;
+  tsn2_ropep(r)[0] = tsn2_ropep(r)[1] = f;
+  return r;
+}
 TSN2_FN TsnStr2 *tsn2_str_cat(TsnStr2 *a, TsnStr2 *b) {
   if (!a->len) return b;
   if (!b->len) return a;
@@ -205,6 +234,7 @@ TSN2_FN TsnStr2 *tsn2_str_cat(TsnStr2 *a, TsnStr2 *b) {
     return s;
   }
   if (n > (1u << 29) - 24) tsn2_fatal("RangeError: Invalid string length");
+  if (!wide) { TsnStr2 *x = tsn2_str_app(a, b, n); if (x) return x; }
   TsnStr2 *r = (TsnStr2 *)tsn2_alloc_noinit(TSN2_GK_STR, sizeof(TsnStr2) + 2 * sizeof(TsnStr2 *));
   memset(r, 0, sizeof(TsnStr2));
   r->len = (uint32_t)n; r->kind = TSN2_SROPE; r->wide = wide;
@@ -666,6 +696,11 @@ static inline void tsn2_sb_unit(TsnSB2 *b, uint16_t c) {
   tsn2_sb_grow(b, 1);
   if (c > 0xFF) tsn2_sb_widen(b);
   if (b->wide) b->u[b->n++] = c; else tsn2_sb_b(b)[b->n++] = (uint8_t)c;
+}
+// an ASCII unit (JSON punctuation): inline, the room checked once
+static inline __attribute__((always_inline)) void tsn2_sb_ch(TsnSB2 *b, char c) {
+  if (__builtin_expect(b->n >= b->cap, 0)) tsn2_sb_grow(b, 1);
+  if (b->wide) b->u[b->n++] = (uint8_t)c; else tsn2_sb_b(b)[b->n++] = (uint8_t)c;
 }
 TSN2_FN void tsn2_sb_ascii(TsnSB2 *b, const char *p, size_t n) {
   tsn2_sb_grow(b, n);
