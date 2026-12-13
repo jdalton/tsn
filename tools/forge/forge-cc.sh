@@ -24,7 +24,7 @@ A=$("$TSN/tools/forge/build-rt.sh" $defs)
 G=${OBJ%.o}.glue.o
 # (clang: ThinLTO, parallel at the link by itself)
 LTO=(); [ "${TSN_FORGE_LTO:-1}" = 0 ] || { [ "$OS" = Darwin ] && LTO=(-flto=thin) || LTO=(-flto); }
-$CC -O2 -ffp-contract=off -g1 -w "${LTO[@]}" "$@" -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -c -o "$G" "$OUTC" &
+$CC -O2 -ffp-contract=off -g1 -w ${LTO[@]+"${LTO[@]}"} ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -c -o "$G" "$OUTC" &
 GLUE=$!
 RXO=()
 if [ -d "$OBJ.rx" ]; then
@@ -38,11 +38,11 @@ if [ -d "$OBJ.rx" ]; then
     [ -f "$C/$k.o" ] || todo+=("$f=$C/$k.o")
   done
   if [ ${#todo[@]} -gt 0 ]; then
-    printf '%s\n' "${todo[@]}" | xargs -P "$NCPU" -I{} sh -c 'f=${1%%=*}; o=${1#*=}; shift; $CC -O2 -ffp-contract=off -w "$@" -I "'"$RT"'" -c -o "$o.$$" "$f" && mv "$o.$$" "$o"' _ {} "$@"
+    printf '%s\n' "${todo[@]}" | xargs -P "$NCPU" -I{} sh -c 'f=${1%%=*}; o=${1#*=}; shift; $CC -O2 -ffp-contract=off -w "$@" -I "'"$RT"'" -c -o "$o.$$" "$f" && mv "$o.$$" "$o"' _ {} ${1+"$@"}
   fi
 fi
 wait $GLUE
 if [ ${#LTO[@]} != 0 ]; then
-  if [ "$OS" = Darwin ]; then LTO=(-O2 -ffp-contract=off -g1 -w -flto=thin "$@"); else LTO=(-O2 -ffp-contract=off -g1 -w -flto="$NCPU" "$@"); fi
+  if [ "$OS" = Darwin ]; then LTO=(-O2 -ffp-contract=off -g1 -w -flto=thin ${1+"$@"}); else LTO=(-O2 -ffp-contract=off -g1 -w -flto="$NCPU" ${1+"$@"}); fi
 fi
-exec $CC "${LTO[@]}" -o "$EXE" "$G" "$OBJ" "${RXO[@]}" "$A" $LIBS -lm $GC
+exec $CC ${LTO[@]+"${LTO[@]}"} -o "$EXE" "$G" "$OBJ" ${RXO[@]+"${RXO[@]}"} "$A" $LIBS -lm $GC
