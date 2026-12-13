@@ -577,7 +577,17 @@ impl<'a> Lower<'a> {
             return self.eq_inline(b, name, args[0], args[1]);
         }
         let Some(sym) = rt_sym(name).or_else(|| LIBM.contains(&name).then(|| name.to_string())) else { return no(format!("rt:{name}")) };
-        let r = self.call(b, &sym, sig_of(ps, ret), args);
+        let sig = sig_of(ps, ret);
+        if args.len() != sig.params.len() {
+            return no(format!("rt arity:{name}"));
+        }
+        for (idx, (&a, p)) in args.iter().zip(&sig.params).enumerate() {
+            let got = b.func.value_type(a);
+            if got != p.ty {
+                return no(format!("rt type:{name} arg {idx} got {got:?} want {:?}", p.ty));
+            }
+        }
+        let r = self.call(b, &sym, sig, args);
         Ok(r.unwrap_or_else(|| b.iconst(Type::I64, UNDEF)))
     }
     fn undef(&self, b: &mut FunctionBuilder) -> Value {
@@ -1632,27 +1642,40 @@ impl<'a> Lower<'a> {
                 b.switch_to_block(join);
                 self.undef(b)
             }
-            // an element of what is probably a typed array of kind ek (rt/tsn2_bytes.h; the key's type picks the form)
+            // an element of what is probably a typed array of kind ek (rt/tsn2_bytes.h; the key/value types pick the form)
             OOp::TaGet(o, k, ek, n) => {
-                let kd = self.ty(*k) == LTy::F64;
-                let (name, ret) = match (*n, kd) {
-                    (0, false) => ("tsn2p_ta_get_i", 'v'),
-                    (0, true) => ("tsn2p_ta_get_d", 'v'),
-                    (1, false) => ("tsn2p_ta_getn_i", 'd'),
-                    (1, true) => ("tsn2p_ta_getn_d", 'd'),
-                    (2, false) => ("tsn2p_ta_geti32", 'i'),
-                    (3, false) => ("tsn2p_ta_getw", 'v'),
-                    _ => return no("TaGet (double key)"),
+                let kt = self.ty(*k);
+                let (name, ps, ret) = match (*n, kt) {
+                    (0, LTy::I64) => ("tsn2p_ta_get_i", "vvi", 'v'),
+                    (0, LTy::F64) => ("tsn2p_ta_get_d", "vdi", 'v'),
+                    (0, LTy::V) => ("tsn2p_ta_get_v", "vvi", 'v'),
+                    (1, LTy::I64) => ("tsn2p_ta_getn_i", "vvi", 'd'),
+                    (1, LTy::F64) => ("tsn2p_ta_getn_d", "vdi", 'd'),
+                    (2, LTy::I64) => ("tsn2p_ta_geti32", "vvi", 'i'),
+                    (3, LTy::I64) => ("tsn2p_ta_getw", "vvi", 'v'),
+                    _ => return no(format!("TaGet ({n}, {kt:?})")),
                 };
                 let (ov, kv) = (self.v(*o)?, self.v(*k)?);
                 let e = b.iconst(Type::I32, *ek as i64);
-                self.rt(b, name, if kd { "vdi" } else { "vvi" }, ret, &[ov, kv, e])?
+                self.rt(b, name, ps, ret, &[ov, kv, e])?
             }
             OOp::TaSet(o, k, x, ek) => {
-                let kd = self.ty(*k) == LTy::F64;
+                let (kt, xt) = (self.ty(*k), self.ty(*x));
+                let (name, ps) = match (kt, xt) {
+                    (LTy::I64, LTy::F64) => ("tsn2p_ta_set_i", "vvdi"),
+                    (LTy::I64, LTy::I64) => ("tsn2p_ta_set_ii", "vvvi"),
+                    (LTy::I64, LTy::V) => ("tsn2p_ta_set_iv", "vvvi"),
+                    (LTy::F64, LTy::F64) => ("tsn2p_ta_set_d", "vddi"),
+                    (LTy::F64, LTy::I64) => ("tsn2p_ta_set_di", "vdvi"),
+                    (LTy::F64, LTy::V) => ("tsn2p_ta_set_dv", "vdvi"),
+                    (LTy::V, LTy::F64) => ("tsn2p_ta_set_vd", "vvdi"),
+                    (LTy::V, LTy::I64) => ("tsn2p_ta_set_vi", "vvvi"),
+                    (LTy::V, LTy::V) => ("tsn2p_ta_set_vv", "vvvi"),
+                    _ => return no(format!("TaSet ({kt:?}, {xt:?})")),
+                };
                 let (ov, kv, xv) = (self.v(*o)?, self.v(*k)?, self.v(*x)?);
                 let e = b.iconst(Type::I32, *ek as i64);
-                self.rt(b, if kd { "tsn2p_ta_set_d" } else { "tsn2p_ta_set_i" }, if kd { "vddi" } else { "vvdi" }, '_', &[ov, kv, xv, e])?;
+                self.rt(b, name, ps, '_', &[ov, kv, xv, e])?;
                 self.undef(b)
             }
             // a String.prototype method of a proven string with typed arguments (rt/tsn2_strfn.h; lir_opt.rs STR_TYPED)

@@ -212,8 +212,49 @@ function testDataViewSplitLoad(): string {
   return `${a}:${b}:${c}:${d}:${calls}`;
 }
 
+// 6. TypedArray stores/loads with boxed-value, int64, and double keys/values (BitWriter.alignToByte shape)
+class BitFlush {
+  buf = new Uint8Array(16);
+  len = 0;
+  bitBuf = 0;
+  bitCnt = 0;
+  write(val: number, cnt: number): void {
+    this.bitBuf = (this.bitBuf | (val << this.bitCnt)) >>> 0;
+    this.bitCnt += cnt;
+    while (this.bitCnt >= 8) {
+      this.buf[this.len++] = this.bitBuf & 0xff;
+      this.bitBuf >>>= 8;
+      this.bitCnt -= 8;
+    }
+  }
+  align(): void {
+    if (this.bitCnt > 0) {
+      this.buf[this.len++] = this.bitBuf;
+      this.bitBuf = 0;
+      this.bitCnt = 0;
+    }
+  }
+}
+
+function testTaSetVariants(): string {
+  const bw = new BitFlush();
+  bw.write(0x17, 5);
+  bw.align();
+  bw.write(0xab, 8);
+  bw.write(0x5, 3);
+  bw.align();
+  const out = Array.from(bw.buf.subarray(0, bw.len));
+  const u16 = new Uint16Array(4);
+  const idxV: unknown = 2;
+  const valV: unknown = 0x1234;
+  u16[idxV as number] = valV as number;
+  u16[1.0] = 0x5678;
+  return `${out.join(",")}|${u16[idxV as number]}:${u16[1]}`;
+}
+
 console.log(testDeflateLike());
 console.log(testTaggedTaAndByteLen());
 console.log(testTupleAndPoly());
 console.log(testSoundness());
 console.log(testDataViewSplitLoad());
+console.log(testTaSetVariants());
