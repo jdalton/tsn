@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="920" height="466" viewBox="0 0 920 466" role="img">
   <defs>
     <pattern id="grid-http-light" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#E9E3D7" stroke-width="0.6" opacity="0.45" />
-      <circle cx="0" cy="0" r="1" fill="#D4CCB9" opacity="0.7" />
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#E9E3D7" stroke-width="0.5" opacity="0.20" />
+      <circle cx="0" cy="0" r="0.8" fill="#D4CCB9" opacity="0.35" />
     </pattern>
     <linearGradient id="grad-tsn-http-light" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#D97706" />
@@ -25,7 +25,7 @@
       <stop offset="100%" stop-color="#48A999" />
     </linearGradient>
     <radialGradient id="glow-http-light" cx="50%" cy="0%" r="70%">
-      <stop offset="0%" stop-color="#FEC945" stop-opacity="0.14" />
+      <stop offset="0%" stop-color="#FEC945" stop-opacity="0.09" />
       <stop offset="100%" stop-color="#FEC945" stop-opacity="0" />
     </radialGradient>
   </defs>
@@ -33,149 +33,149 @@
     .sans { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif; }
     .mono { font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace; }
   </style>
-  <rect x="0.5" y="0.5" width="919" height="465" rx="4" fill="#FAF8F4" stroke="#E5DFD3" />
-  <rect x="1" y="1" width="918" height="464" rx="3.5" fill="url(#grid-http-light)" />
-  <rect x="1" y="1" width="918" height="220" rx="3.5" fill="url(#glow-http-light)" />
-  <rect x="26" y="20" width="96" height="20" rx="3" fill="#FEF8E6" stroke="#F2CB6B" />
+  <rect x="0.5" y="0.5" width="919" height="465" rx="0" fill="#FAF8F4" stroke="#E5DFD3" />
+  <rect x="1" y="1" width="918" height="464" rx="0" fill="url(#grid-http-light)" />
+  <rect x="1" y="1" width="918" height="220" rx="0" fill="url(#glow-http-light)" />
+  <rect x="26" y="20" width="96" height="20" rx="2" fill="#FEF8E6" stroke="#F2CB6B" />
   <text x="74" y="33.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#A15C07">HTTP + SQLITE</text>
   <text x="132" y="35" class="sans" font-size="18.5" font-weight="700" fill="#141517">Real-World HTTP JSON + SQLite + Valibot API Service</text>
   <text x="26" y="57" class="sans" font-size="12" fill="#52525B">Unmodified TypeScript (node:http + node:sqlite 5,000 rows + valibot) · Byte-identical JSON · hey 10 s sustained, 0 non-200</text>
-  <rect x="26" y="72" width="206" height="76" rx="3" fill="#FFFFFF" stroke="#F2CB6B" />
+  <rect x="26" y="72" width="206" height="76" rx="2" fill="#FFFFFF" stroke="#F2CB6B" />
   <text x="40" y="91" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.6" fill="#78756E">SQLITE LIST (20 ROWS)</text>
   <text x="40" y="120" class="sans" font-size="22.5" font-weight="800" fill="#D97706">40.7k</text>
-  <rect x="178" y="100" width="42" height="19" rx="3" fill="#FEF8E6" stroke="#F2CB6B" />
+  <rect x="178" y="100" width="42" height="19" rx="2" fill="#FEF8E6" stroke="#F2CB6B" />
   <text x="199" y="113" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#A15C07">2.08×</text>
   <text x="40" y="139" class="sans" font-size="10.2" fill="#52525B">req/s vs 19.6k Node · +38% Bun</text>
-  <rect x="246" y="72" width="206" height="76" rx="3" fill="#FFFFFF" stroke="#F2CB6B" />
+  <rect x="246" y="72" width="206" height="76" rx="2" fill="#FFFFFF" stroke="#F2CB6B" />
   <text x="260" y="91" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.6" fill="#78756E">POST VALIDATE (VALIBOT)</text>
   <text x="260" y="120" class="sans" font-size="22.5" font-weight="800" fill="#D97706">79.8k</text>
-  <rect x="398" y="100" width="42" height="19" rx="3" fill="#FEF8E6" stroke="#F2CB6B" />
+  <rect x="398" y="100" width="42" height="19" rx="2" fill="#FEF8E6" stroke="#F2CB6B" />
   <text x="419" y="113" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#A15C07">+32%</text>
   <text x="260" y="139" class="sans" font-size="10.2" fill="#52525B">req/s vs 60.4k Node · +18% Bun</text>
-  <rect x="466" y="72" width="206" height="76" rx="3" fill="#FFFFFF" stroke="#E5DFD3" />
+  <rect x="466" y="72" width="206" height="76" rx="2" fill="#FFFFFF" stroke="#E5DFD3" />
   <text x="480" y="91" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.6" fill="#78756E">COLD START → HTTP 200</text>
   <text x="480" y="120" class="sans" font-size="22.5" font-weight="800" fill="#141517">3.98 ms</text>
-  <rect x="618" y="100" width="42" height="19" rx="3" fill="#FEF8E6" stroke="#F2CB6B" />
+  <rect x="618" y="100" width="42" height="19" rx="2" fill="#FEF8E6" stroke="#F2CB6B" />
   <text x="639" y="113" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#A15C07">48×</text>
   <text x="480" y="139" class="sans" font-size="10.2" fill="#52525B">vs 189 ms Node · ≈ Go 3.95 ms</text>
-  <rect x="686" y="72" width="206" height="76" rx="3" fill="#FFFFFF" stroke="#E5DFD3" />
+  <rect x="686" y="72" width="206" height="76" rx="2" fill="#FFFFFF" stroke="#E5DFD3" />
   <text x="700" y="91" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.6" fill="#78756E">STEADY RSS UNDER LOAD</text>
   <text x="700" y="120" class="sans" font-size="22.5" font-weight="800" fill="#141517">11.5 MiB</text>
-  <rect x="838" y="100" width="42" height="19" rx="3" fill="#FEF8E6" stroke="#F2CB6B" />
+  <rect x="838" y="100" width="42" height="19" rx="2" fill="#FEF8E6" stroke="#F2CB6B" />
   <text x="859" y="113" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#A15C07">17×</text>
   <text x="700" y="139" class="sans" font-size="10.2" fill="#52525B">vs 195 MiB Node · 62 MiB Bun</text>
-  <rect x="26" y="160" width="12" height="10" rx="1.5" fill="url(#grad-tsn-http-light)" />
+  <rect x="26" y="160" width="12" height="10" rx="1" fill="url(#grad-tsn-http-light)" />
   <text x="44" y="169" class="sans" font-size="11.5" font-weight="700" fill="#141517">tsn (native)</text>
-  <rect x="152.4" y="160" width="12" height="10" rx="1.5" fill="url(#grad-bunc-http-light)" />
+  <rect x="152.4" y="160" width="12" height="10" rx="1" fill="url(#grad-bunc-http-light)" />
   <text x="170.4" y="169" class="sans" font-size="11.5" font-weight="400" fill="#52525B">bun --compile</text>
-  <rect x="286.0" y="160" width="12" height="10" rx="1.5" fill="url(#grad-bun-http-light)" />
+  <rect x="286.0" y="160" width="12" height="10" rx="1" fill="url(#grad-bun-http-light)" />
   <text x="304.0" y="169" class="sans" font-size="11.5" font-weight="400" fill="#52525B">Bun 1.4.4</text>
-  <rect x="390.8" y="160" width="12" height="10" rx="1.5" fill="#B5B1A8" />
+  <rect x="390.8" y="160" width="12" height="10" rx="1" fill="#B5B1A8" />
   <text x="408.8" y="169" class="sans" font-size="11.5" font-weight="400" fill="#52525B">Node 24.22.2</text>
-  <rect x="517.2" y="160" width="12" height="10" rx="1.5" fill="url(#grad-go-http-light)" />
+  <rect x="517.2" y="160" width="12" height="10" rx="1" fill="url(#grad-go-http-light)" />
   <text x="535.2" y="169" class="sans" font-size="11.5" font-weight="400" fill="#52525B">Go (cold-start ref)</text>
-  <rect x="26" y="182" width="460" height="264" rx="4" fill="#FFFFFF" stroke="#E5DFD3" />
+  <rect x="26" y="182" width="460" height="264" rx="2" fill="#FFFFFF" stroke="#E5DFD3" />
   <text x="44" y="206" class="sans" font-size="13.5" font-weight="700" fill="#141517">Sustained Throughput (req/s · higher is better)</text>
   <text x="44" y="237" class="sans" font-size="11.8" font-weight="600" fill="#141517">GET /items (c=64)</text>
   <text x="44" y="252" class="mono" font-size="9.8" font-weight="700" fill="#A15C07">2.08× Node · +38% Bun</text>
-  <rect x="180" y="224.0" width="224" height="8" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="180" y="224.0" width="224.0" height="8" rx="1.5" fill="url(#grad-tsn-http-light)" />
+  <rect x="180" y="224.0" width="224" height="8" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="180" y="224.0" width="224.0" height="8" rx="1" fill="url(#grad-tsn-http-light)" />
   <text x="412" y="231.0" class="mono" font-size="10" font-weight="700" fill="#A15C07">40.7k</text>
-  <rect x="180" y="234.5" width="224" height="8" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="180" y="234.5" width="167.9" height="8" rx="1.5" fill="url(#grad-bunc-http-light)" />
+  <rect x="180" y="234.5" width="224" height="8" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="180" y="234.5" width="167.9" height="8" rx="1" fill="url(#grad-bunc-http-light)" />
   <text x="412" y="241.5" class="mono" font-size="10" font-weight="400" fill="#78756E">30.5k</text>
-  <rect x="180" y="245.0" width="224" height="8" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="180" y="245.0" width="161.7" height="8" rx="1.5" fill="url(#grad-bun-http-light)" />
+  <rect x="180" y="245.0" width="224" height="8" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="180" y="245.0" width="161.7" height="8" rx="1" fill="url(#grad-bun-http-light)" />
   <text x="412" y="252.0" class="mono" font-size="10" font-weight="400" fill="#78756E">29.4k</text>
-  <rect x="180" y="255.5" width="224" height="8" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="180" y="255.5" width="107.6" height="8" rx="1.5" fill="#B5B1A8" />
+  <rect x="180" y="255.5" width="224" height="8" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="180" y="255.5" width="107.6" height="8" rx="1" fill="#B5B1A8" />
   <text x="412" y="262.5" class="mono" font-size="10" font-weight="400" fill="#78756E">19.6k</text>
   <text x="44" y="292" class="sans" font-size="11.8" font-weight="600" fill="#141517">GET /items/42 (c=16)</text>
   <text x="44" y="307" class="mono" font-size="9.8" font-weight="700" fill="#A15C07">+23% Node</text>
-  <rect x="180" y="279.0" width="224" height="8" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="180" y="279.0" width="204.8" height="8" rx="1.5" fill="url(#grad-tsn-http-light)" />
+  <rect x="180" y="279.0" width="224" height="8" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="180" y="279.0" width="204.8" height="8" rx="1" fill="url(#grad-tsn-http-light)" />
   <text x="412" y="286.0" class="mono" font-size="10" font-weight="700" fill="#A15C07">70.1k</text>
-  <rect x="180" y="289.5" width="224" height="8" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="180" y="289.5" width="224.0" height="8" rx="1.5" fill="url(#grad-bunc-http-light)" />
+  <rect x="180" y="289.5" width="224" height="8" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="180" y="289.5" width="224.0" height="8" rx="1" fill="url(#grad-bunc-http-light)" />
   <text x="412" y="296.5" class="mono" font-size="10" font-weight="400" fill="#78756E">76.7k</text>
-  <rect x="180" y="300.0" width="224" height="8" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="180" y="300.0" width="218.8" height="8" rx="1.5" fill="url(#grad-bun-http-light)" />
+  <rect x="180" y="300.0" width="224" height="8" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="180" y="300.0" width="218.8" height="8" rx="1" fill="url(#grad-bun-http-light)" />
   <text x="412" y="307.0" class="mono" font-size="10" font-weight="400" fill="#78756E">74.9k</text>
-  <rect x="180" y="310.5" width="224" height="8" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="180" y="310.5" width="166.0" height="8" rx="1.5" fill="#B5B1A8" />
+  <rect x="180" y="310.5" width="224" height="8" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="180" y="310.5" width="166.0" height="8" rx="1" fill="#B5B1A8" />
   <text x="412" y="317.5" class="mono" font-size="10" font-weight="400" fill="#78756E">56.8k</text>
   <text x="44" y="347" class="sans" font-size="11.8" font-weight="600" fill="#141517">POST /validate (c=16)</text>
   <text x="44" y="362" class="mono" font-size="9.8" font-weight="700" fill="#A15C07">+32% Node · +18% Bun</text>
-  <rect x="180" y="334.0" width="224" height="8" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="180" y="334.0" width="224.0" height="8" rx="1.5" fill="url(#grad-tsn-http-light)" />
+  <rect x="180" y="334.0" width="224" height="8" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="180" y="334.0" width="224.0" height="8" rx="1" fill="url(#grad-tsn-http-light)" />
   <text x="412" y="341.0" class="mono" font-size="10" font-weight="700" fill="#A15C07">79.8k</text>
-  <rect x="180" y="344.5" width="224" height="8" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="180" y="344.5" width="191.3" height="8" rx="1.5" fill="url(#grad-bunc-http-light)" />
+  <rect x="180" y="344.5" width="224" height="8" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="180" y="344.5" width="191.3" height="8" rx="1" fill="url(#grad-bunc-http-light)" />
   <text x="412" y="351.5" class="mono" font-size="10" font-weight="400" fill="#78756E">68.1k</text>
-  <rect x="180" y="355.0" width="224" height="8" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="180" y="355.0" width="190.3" height="8" rx="1.5" fill="url(#grad-bun-http-light)" />
+  <rect x="180" y="355.0" width="224" height="8" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="180" y="355.0" width="190.3" height="8" rx="1" fill="url(#grad-bun-http-light)" />
   <text x="412" y="362.0" class="mono" font-size="10" font-weight="400" fill="#78756E">67.8k</text>
-  <rect x="180" y="365.5" width="224" height="8" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="180" y="365.5" width="169.6" height="8" rx="1.5" fill="#B5B1A8" />
+  <rect x="180" y="365.5" width="224" height="8" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="180" y="365.5" width="169.6" height="8" rx="1" fill="#B5B1A8" />
   <text x="412" y="372.5" class="mono" font-size="10" font-weight="400" fill="#78756E">60.4k</text>
   <text x="44" y="402" class="sans" font-size="11.8" font-weight="600" fill="#141517">POST /validate (c=64)</text>
   <text x="44" y="417" class="mono" font-size="9.8" font-weight="700" fill="#A15C07">+24% Node · +14% Bun</text>
-  <rect x="180" y="389.0" width="224" height="8" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="180" y="389.0" width="224.0" height="8" rx="1.5" fill="url(#grad-tsn-http-light)" />
+  <rect x="180" y="389.0" width="224" height="8" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="180" y="389.0" width="224.0" height="8" rx="1" fill="url(#grad-tsn-http-light)" />
   <text x="412" y="396.0" class="mono" font-size="10" font-weight="700" fill="#A15C07">77.5k</text>
-  <rect x="180" y="399.5" width="224" height="8" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="180" y="399.5" width="204.5" height="8" rx="1.5" fill="url(#grad-bunc-http-light)" />
+  <rect x="180" y="399.5" width="224" height="8" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="180" y="399.5" width="204.5" height="8" rx="1" fill="url(#grad-bunc-http-light)" />
   <text x="412" y="406.5" class="mono" font-size="10" font-weight="400" fill="#78756E">70.7k</text>
-  <rect x="180" y="410.0" width="224" height="8" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="180" y="410.0" width="195.7" height="8" rx="1.5" fill="url(#grad-bun-http-light)" />
+  <rect x="180" y="410.0" width="224" height="8" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="180" y="410.0" width="195.7" height="8" rx="1" fill="url(#grad-bun-http-light)" />
   <text x="412" y="417.0" class="mono" font-size="10" font-weight="400" fill="#78756E">67.7k</text>
-  <rect x="180" y="420.5" width="224" height="8" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="180" y="420.5" width="180.6" height="8" rx="1.5" fill="#B5B1A8" />
+  <rect x="180" y="420.5" width="224" height="8" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="180" y="420.5" width="180.6" height="8" rx="1" fill="#B5B1A8" />
   <text x="412" y="427.5" class="mono" font-size="10" font-weight="400" fill="#78756E">62.4k</text>
-  <rect x="502" y="182" width="392" height="264" rx="4" fill="#FFFFFF" stroke="#E5DFD3" />
+  <rect x="502" y="182" width="392" height="264" rx="2" fill="#FFFFFF" stroke="#E5DFD3" />
   <text x="520" y="206" class="sans" font-size="13.5" font-weight="700" fill="#141517">Footprint &amp; Tail Latency (lower is better)</text>
   <text x="520" y="237" class="sans" font-size="11.8" font-weight="600" fill="#141517">Cold Start → 200</text>
   <text x="520" y="252" class="mono" font-size="10" font-weight="700" fill="#A15C07">48× faster (log)</text>
-  <rect x="636" y="224.0" width="172" height="8.0" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="636" y="224.0" width="63.3" height="8.0" rx="1.5" fill="url(#grad-go-http-light)" />
+  <rect x="636" y="224.0" width="172" height="8.0" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="636" y="224.0" width="63.3" height="8.0" rx="1" fill="url(#grad-go-http-light)" />
   <text x="816" y="231.0" class="mono" font-size="9.8" font-weight="400" fill="#78756E">3.95 ms</text>
-  <rect x="636" y="234.5" width="172" height="8.0" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="636" y="234.5" width="63.5" height="8.0" rx="1.5" fill="url(#grad-tsn-http-light)" />
+  <rect x="636" y="234.5" width="172" height="8.0" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="636" y="234.5" width="63.5" height="8.0" rx="1" fill="url(#grad-tsn-http-light)" />
   <text x="816" y="241.5" class="mono" font-size="9.8" font-weight="700" fill="#A15C07">3.98 ms</text>
-  <rect x="636" y="245.0" width="172" height="8.0" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="636" y="245.0" width="105.8" height="8.0" rx="1.5" fill="url(#grad-bunc-http-light)" />
+  <rect x="636" y="245.0" width="172" height="8.0" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="636" y="245.0" width="105.8" height="8.0" rx="1" fill="url(#grad-bunc-http-light)" />
   <text x="816" y="252.0" class="mono" font-size="9.8" font-weight="400" fill="#78756E">18.8 ms</text>
-  <rect x="636" y="255.5" width="172" height="8.0" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="636" y="255.5" width="172.0" height="8.0" rx="1.5" fill="#B5B1A8" />
+  <rect x="636" y="255.5" width="172" height="8.0" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="636" y="255.5" width="172.0" height="8.0" rx="1" fill="#B5B1A8" />
   <text x="816" y="262.5" class="mono" font-size="9.8" font-weight="400" fill="#78756E">189.1 ms</text>
   <text x="520" y="292" class="sans" font-size="11.8" font-weight="600" fill="#141517">Steady RSS (c=64)</text>
   <text x="520" y="307" class="mono" font-size="10" font-weight="700" fill="#A15C07">17× less</text>
-  <rect x="636" y="279.0" width="172" height="9.5" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="636" y="279.0" width="10.2" height="9.5" rx="1.5" fill="url(#grad-tsn-http-light)" />
+  <rect x="636" y="279.0" width="172" height="9.5" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="636" y="279.0" width="10.2" height="9.5" rx="1" fill="url(#grad-tsn-http-light)" />
   <text x="816" y="287.5" class="mono" font-size="9.8" font-weight="700" fill="#A15C07">11.5 MiB</text>
-  <rect x="636" y="292.0" width="172" height="9.5" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="636" y="292.0" width="54.5" height="9.5" rx="1.5" fill="url(#grad-bun-http-light)" />
+  <rect x="636" y="292.0" width="172" height="9.5" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="636" y="292.0" width="54.5" height="9.5" rx="1" fill="url(#grad-bun-http-light)" />
   <text x="816" y="300.5" class="mono" font-size="9.8" font-weight="400" fill="#78756E">61.7 MiB</text>
-  <rect x="636" y="305.0" width="172" height="9.5" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="636" y="305.0" width="172.0" height="9.5" rx="1.5" fill="#B5B1A8" />
+  <rect x="636" y="305.0" width="172" height="9.5" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="636" y="305.0" width="172.0" height="9.5" rx="1" fill="#B5B1A8" />
   <text x="816" y="313.5" class="mono" font-size="9.8" font-weight="400" fill="#78756E">194.8 MiB</text>
   <text x="520" y="347" class="sans" font-size="11.8" font-weight="600" fill="#141517">p99 Latency (c=64)</text>
   <text x="520" y="362" class="mono" font-size="10" font-weight="700" fill="#A15C07">2.1× lower</text>
-  <rect x="636" y="334.0" width="172" height="9.5" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="636" y="334.0" width="83.1" height="9.5" rx="1.5" fill="url(#grad-tsn-http-light)" />
+  <rect x="636" y="334.0" width="172" height="9.5" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="636" y="334.0" width="83.1" height="9.5" rx="1" fill="url(#grad-tsn-http-light)" />
   <text x="816" y="342.5" class="mono" font-size="9.8" font-weight="700" fill="#A15C07">2.90 ms</text>
-  <rect x="636" y="347.0" width="172" height="9.5" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="636" y="347.0" width="169.1" height="9.5" rx="1.5" fill="url(#grad-bun-http-light)" />
+  <rect x="636" y="347.0" width="172" height="9.5" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="636" y="347.0" width="169.1" height="9.5" rx="1" fill="url(#grad-bun-http-light)" />
   <text x="816" y="355.5" class="mono" font-size="9.8" font-weight="400" fill="#78756E">5.90 ms</text>
-  <rect x="636" y="360.0" width="172" height="9.5" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="636" y="360.0" width="172.0" height="9.5" rx="1.5" fill="#B5B1A8" />
+  <rect x="636" y="360.0" width="172" height="9.5" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="636" y="360.0" width="172.0" height="9.5" rx="1" fill="#B5B1A8" />
   <text x="816" y="368.5" class="mono" font-size="9.8" font-weight="400" fill="#78756E">6.00 ms</text>
   <text x="520" y="402" class="sans" font-size="11.8" font-weight="600" fill="#141517">Standalone Size</text>
   <text x="520" y="417" class="mono" font-size="10" font-weight="700" fill="#A15C07">10.3× smaller</text>
-  <rect x="636" y="389.0" width="172" height="11.0" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="636" y="389.0" width="16.7" height="11.0" rx="1.5" fill="url(#grad-tsn-http-light)" />
+  <rect x="636" y="389.0" width="172" height="11.0" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="636" y="389.0" width="16.7" height="11.0" rx="1" fill="url(#grad-tsn-http-light)" />
   <text x="816" y="399.0" class="mono" font-size="9.8" font-weight="700" fill="#A15C07">10.6 MB</text>
-  <rect x="636" y="405.0" width="172" height="11.0" rx="1.5" fill="#EEEAE1" opacity="0.55" />
-  <rect x="636" y="405.0" width="172.0" height="11.0" rx="1.5" fill="url(#grad-bunc-http-light)" />
+  <rect x="636" y="405.0" width="172" height="11.0" rx="1" fill="#EEEAE1" opacity="0.55" />
+  <rect x="636" y="405.0" width="172.0" height="11.0" rx="1" fill="url(#grad-bunc-http-light)" />
   <text x="816" y="415.0" class="mono" font-size="9.8" font-weight="400" fill="#78756E">109.1 MB</text>
 </svg>

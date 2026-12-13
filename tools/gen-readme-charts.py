@@ -176,8 +176,8 @@ def svg_shell(w: int, h: int, th: dict[str, str], pid: str) -> list[str]:
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img">',
         "  <defs>",
         f'    <pattern id="grid-{pid}" width="32" height="32" patternUnits="userSpaceOnUse">',
-        f'      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="{th["grid_line"]}" stroke-width="0.6" opacity="0.45" />',
-        f'      <circle cx="0" cy="0" r="1" fill="{th["grid_dot"]}" opacity="0.7" />',
+        f'      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="{th["grid_line"]}" stroke-width="0.5" opacity="0.20" />',
+        f'      <circle cx="0" cy="0" r="0.8" fill="{th["grid_dot"]}" opacity="0.35" />',
         "    </pattern>",
         f'    <linearGradient id="grad-tsn-{pid}" x1="0" y1="0" x2="1" y2="0">',
         f'      <stop offset="0%" stop-color="{th["accent"]}" />',
@@ -200,7 +200,7 @@ def svg_shell(w: int, h: int, th: dict[str, str], pid: str) -> list[str]:
         f'      <stop offset="100%" stop-color="{th["go2"]}" />',
         "    </linearGradient>",
         f'    <radialGradient id="glow-{pid}" cx="50%" cy="0%" r="70%">',
-        f'      <stop offset="0%" stop-color="{th["accent_glow"]}" stop-opacity="0.14" />',
+        f'      <stop offset="0%" stop-color="{th["accent_glow"]}" stop-opacity="0.09" />',
         f'      <stop offset="100%" stop-color="{th["accent_glow"]}" stop-opacity="0" />',
         "    </radialGradient>",
         "  </defs>",
@@ -208,9 +208,9 @@ def svg_shell(w: int, h: int, th: dict[str, str], pid: str) -> list[str]:
         f"    .sans {{ font-family: {FONT_SANS}; }}",
         f"    .mono {{ font-family: {FONT_MONO}; }}",
         "  </style>",
-        f'  <rect x="0.5" y="0.5" width="{w - 1}" height="{h - 1}" rx="4" fill="{th["bg"]}" stroke="{th["border"]}" />',
-        f'  <rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="3.5" fill="url(#grid-{pid})" />',
-        f'  <rect x="1" y="1" width="{w - 2}" height="{min(220, h - 2)}" rx="3.5" fill="url(#glow-{pid})" />',
+        f'  <rect x="0.5" y="0.5" width="{w - 1}" height="{h - 1}" rx="0" fill="{th["bg"]}" stroke="{th["border"]}" />',
+        f'  <rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="0" fill="url(#grid-{pid})" />',
+        f'  <rect x="1" y="1" width="{w - 2}" height="{min(220, h - 2)}" rx="0" fill="url(#glow-{pid})" />',
     ]
 
 
@@ -229,7 +229,7 @@ def gen_hero_banner(theme_name: str, th: dict[str, str]) -> str:
 
     # Centered T▶ squircle mark + tsn wordmark (centered cleanly around x=460)
     # Squircle badge at x=352..426, y=56..130 (74x74); wordmark at x=446..560
-    out.append(f'  <rect x="352" y="56" width="74" height="74" rx="8" fill="#141517" stroke="{th["border_hi"]}" stroke-width="1.2" />')
+    out.append(f'  <rect x="352" y="56" width="74" height="74" rx="6" fill="#141517" stroke="{th["border_hi"]}" stroke-width="1.2" />')
     out.append('  <g transform="translate(352 56) scale(0.310924)">')
     out.append('    <g transform="translate(119 119) skewX(-10) translate(-119 -119)">')
     out.append('      <path d="M 48 71 H 146 Q 150 71 150 75 V 89 Q 150 93 146 93 H 109 V 164 Q 109 168 105 168 H 91 Q 87 168 87 164 V 93 H 48 Q 44 93 44 89 V 75 Q 44 71 48 71 Z" fill="#FDF9F1" />')
@@ -258,7 +258,7 @@ def gen_hero_banner(theme_name: str, th: dict[str, str]) -> str:
         bf = th["accent_soft"] if hi else th["surface"]
         bs = th["accent_border"] if hi else th["border"]
         tc = th["accent_text"] if hi else th["muted"]
-        out.append(f'  <rect x="{px:.1f}" y="{py}" width="{pw:.1f}" height="24" rx="4" fill="{bf}" stroke="{bs}" />')
+        out.append(f'  <rect x="{px:.1f}" y="{py}" width="{pw:.1f}" height="24" rx="2" fill="{bf}" stroke="{bs}" />')
         out.append(f'  <text x="{px + pw/2:.1f}" y="{py + 15.5}" text-anchor="middle" class="mono" font-size="10.8" font-weight="{"700" if hi else "500"}" fill="{tc}">{esc(txt)}</text>')
         px += pw + 10
 
@@ -283,7 +283,7 @@ def gen_libs_dashboard(theme_name: str, th: dict[str, str]) -> str:
     out = svg_shell(w, h, th, f"libs-{theme_name}")
 
     # Header
-    out.append(f'  <rect x="26" y="20" width="84" height="20" rx="3" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
+    out.append(f'  <rect x="26" y="20" width="84" height="20" rx="2" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
     out.append(f'  <text x="68" y="33.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="{th["accent_text"]}">BENCHMARK</text>')
     out.append(f'  <text x="120" y="35" class="sans" font-size="18.5" font-weight="700" fill="{th["text"]}">41 Real-World npm Libraries — tsn vs Node.js &amp; Bun</text>')
     out.append(f'  <text x="26" y="57" class="sans" font-size="12" fill="{th["muted"]}">28 unchanged upstream npm libraries (verified by libs-pristine), strbench &amp; 12 AGO/perf variants · RTPGO=0 · 0 DIFF · Node 24.22.2 &amp; Bun 1.4.4</text>')
@@ -301,25 +301,25 @@ def gen_libs_dashboard(theme_name: str, th: dict[str, str]) -> str:
     kh = 82
     for i, (eyebrow, big, pill, foot, hi) in enumerate(kpis):
         kx = 26 + i * (kw + kgap)
-        out.append(f'  <rect x="{kx}" y="{ky}" width="{kw}" height="{kh}" rx="3" fill="{th["surface"]}" stroke="{th["accent_border"] if hi else th["border"]}" />')
+        out.append(f'  <rect x="{kx}" y="{ky}" width="{kw}" height="{kh}" rx="2" fill="{th["surface"]}" stroke="{th["accent_border"] if hi else th["border"]}" />')
         out.append(f'  <text x="{kx + 14}" y="{ky + 20}" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.8" fill="{th["subtle"]}">{eyebrow}</text>')
         out.append(f'  <text x="{kx + 14}" y="{ky + 51}" class="sans" font-size="25" font-weight="800" fill="{th["accent"] if hi else th["text"]}">{big}</text>')
         # Small delta badge next to big number
         px = kx + kw - 54
-        out.append(f'  <rect x="{px}" y="{ky + 31}" width="42" height="19" rx="3" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
+        out.append(f'  <rect x="{px}" y="{ky + 31}" width="42" height="19" rx="2" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
         out.append(f'  <text x="{px + 21}" y="{ky + 44}" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="{th["accent_text"]}">{pill}</text>')
         out.append(f'  <text x="{kx + 14}" y="{ky + 71}" class="sans" font-size="10.5" fill="{th["muted"]}">{esc(foot)}</text>')
 
     # Main diverging waterfall panel (all 41 programs sorted fastest -> slowest around 1.00× parity!)
     px, py, pw, ph = 26, 172, 868, 326
-    out.append(f'  <rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="4" fill="{th["surface"]}" stroke="{th["border"]}" />')
+    out.append(f'  <rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="2" fill="{th["surface"]}" stroke="{th["border"]}" />')
     out.append(f'  <text x="{px + 18}" y="{py + 25}" class="sans" font-size="13.5" font-weight="700" fill="{th["text"]}">Per-Program Time Ratio Distribution (tsn / Node, all 41 programs sorted fastest to slowest)</text>')
     out.append(f'  <text x="{px + 18}" y="{py + 42}" class="sans" font-size="11.2" fill="{th["muted"]}">Bars hanging below 1.00× = tsn faster than Node · Bars rising above 1.00× = tsn slower · Dashed baseline = Node 24.22.2 parity</text>')
 
     # Legend top-right inside panel
-    out.append(f'  <rect x="{px + pw - 210}" y="{py + 15}" width="10" height="10" rx="1.5" fill="{th["accent"]}" />')
+    out.append(f'  <rect x="{px + pw - 210}" y="{py + 15}" width="10" height="10" rx="1" fill="{th["accent"]}" />')
     out.append(f'  <text x="{px + pw - 195}" y="{py + 24}" class="sans" font-size="11" fill="{th["text"]}">tsn faster ({wins_node})</text>')
-    out.append(f'  <rect x="{px + pw - 102}" y="{py + 15}" width="10" height="10" rx="1.5" fill="{th["warn"]}" />')
+    out.append(f'  <rect x="{px + pw - 102}" y="{py + 15}" width="10" height="10" rx="1" fill="{th["warn"]}" />')
     out.append(f'  <text x="{px + pw - 87}" y="{py + 24}" class="sans" font-size="11" fill="{th["muted"]}">slower ({slower_node})</text>')
 
     # Chart coordinates: y from 0.25× (bottom) to 1.20× (top)
@@ -383,7 +383,7 @@ def gen_libs_dashboard(theme_name: str, th: dict[str, str]) -> str:
             by = y_val
             bh = max(3.0, y1 - y_val)
             fill = th["warn"]
-        out.append(f'  <rect x="{bx:.1f}" y="{by:.1f}" width="{bw:.1f}" height="{bh:.1f}" rx="1.5" fill="{fill}" />')
+        out.append(f'  <rect x="{bx:.1f}" y="{by:.1f}" width="{bw:.1f}" height="{bh:.1f}" rx="1" fill="{fill}" />')
         name = str(r["name"])
         if name in callout_names:
             label_slots.append((bx + bw / 2, name, ratio))
@@ -411,7 +411,7 @@ def gen_pi_dashboard(theme_name: str, th: dict[str, str]) -> str:
     out = svg_shell(w, h, th, f"pi-{theme_name}")
 
     # Header
-    out.append(f'  <rect x="26" y="20" width="94" height="20" rx="3" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
+    out.append(f'  <rect x="26" y="20" width="94" height="20" rx="2" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
     out.append(f'  <text x="73" y="33.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="{th["accent_text"]}">REAL-WORLD</text>')
     out.append(f'  <text x="130" y="35" class="sans" font-size="18.5" font-weight="700" fill="{th["text"]}">The pi Coding Agent — Compiled Unmodified to Native Binary</text>')
     out.append(f'  <text x="26" y="57" class="sans" font-size="12" fill="{th["muted"]}">pi-mono e9134c2f9 · -O2 split native build (67.8 MB stripped) · Geomean 0.10× time &amp; 0.31× peak RSS vs Node (0.22× time vs Bun)</text>')
@@ -426,11 +426,11 @@ def gen_pi_dashboard(theme_name: str, th: dict[str, str]) -> str:
     kw, kgap, ky, kh = 206, 14, 72, 76
     for i, (eyebrow, big, pill, foot, hi) in enumerate(kpis):
         kx = 26 + i * (kw + kgap)
-        out.append(f'  <rect x="{kx}" y="{ky}" width="{kw}" height="{kh}" rx="3" fill="{th["surface"]}" stroke="{th["accent_border"] if hi else th["border"]}" />')
+        out.append(f'  <rect x="{kx}" y="{ky}" width="{kw}" height="{kh}" rx="2" fill="{th["surface"]}" stroke="{th["accent_border"] if hi else th["border"]}" />')
         out.append(f'  <text x="{kx + 14}" y="{ky + 19}" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.7" fill="{th["subtle"]}">{eyebrow}</text>')
         out.append(f'  <text x="{kx + 14}" y="{ky + 48}" class="sans" font-size="23" font-weight="800" fill="{th["accent"] if hi else th["text"]}">{big}</text>')
         px = kx + kw - 54
-        out.append(f'  <rect x="{px}" y="{ky + 28}" width="42" height="19" rx="3" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
+        out.append(f'  <rect x="{px}" y="{ky + 28}" width="42" height="19" rx="2" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
         out.append(f'  <text x="{px + 21}" y="{ky + 41}" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="{th["accent_text"]}">{pill}</text>')
         out.append(f'  <text x="{kx + 14}" y="{ky + 67}" class="sans" font-size="10.2" fill="{th["muted"]}">{esc(foot)}</text>')
 
@@ -444,12 +444,12 @@ def gen_pi_dashboard(theme_name: str, th: dict[str, str]) -> str:
     ]
     lx = 26
     for lbl, col, bold in items:
-        out.append(f'  <rect x="{lx}" y="{ly - 9}" width="12" height="10" rx="1.5" fill="{col}" />')
+        out.append(f'  <rect x="{lx}" y="{ly - 9}" width="12" height="10" rx="1" fill="{col}" />')
         out.append(f'  <text x="{lx + 18}" y="{ly}" class="sans" font-size="11.5" font-weight="{"700" if bold else "400"}" fill="{th["text"] if bold else th["muted"]}">{esc(lbl)}</text>')
         lx += 18 + len(lbl) * 7.2 + 24
 
     # Left panel: Speed (4 workloads)
-    out.append(f'  <rect x="26" y="182" width="456" height="260" rx="4" fill="{th["surface"]}" stroke="{th["border"]}" />')
+    out.append(f'  <rect x="26" y="182" width="456" height="260" rx="2" fill="{th["surface"]}" stroke="{th["border"]}" />')
     out.append(f'  <text x="44" y="206" class="sans" font-size="13.5" font-weight="700" fill="{th["text"]}">Execution Time (lower is better)</text>')
 
     speed_rows = [
@@ -473,15 +473,15 @@ def gen_pi_dashboard(theme_name: str, th: dict[str, str]) -> str:
         for j, k in enumerate(("tsn", "bunc", "bun", "node")):
             by = y + j * 10.5
             bw = max(4.0, vals[k] / vmax * bar_max)
-            out.append(f'  <rect x="{bar_x}" y="{by:.1f}" width="{bar_max}" height="8" rx="1.5" fill="{th["track"]}" opacity="0.55" />')
-            out.append(f'  <rect x="{bar_x}" y="{by:.1f}" width="{bw:.1f}" height="8" rx="1.5" fill="{fills[k]}" />')
+            out.append(f'  <rect x="{bar_x}" y="{by:.1f}" width="{bar_max}" height="8" rx="1" fill="{th["track"]}" opacity="0.55" />')
+            out.append(f'  <rect x="{bar_x}" y="{by:.1f}" width="{bw:.1f}" height="8" rx="1" fill="{fills[k]}" />')
             vstr = f"{vals[k]:,.0f} {unit}" if vals[k] >= 100 else f"{vals[k]:.1f} {unit}"
             fw = "700" if k == "tsn" else "400"
             fc = th["accent_text"] if k == "tsn" else th["subtle"]
             out.append(f'  <text x="{bar_x + bar_max + 8}" y="{by + 7:.1f}" class="mono" font-size="10" font-weight="{fw}" fill="{fc}">{vstr}</text>')
 
     # Right panel: Memory & Binary Size
-    out.append(f'  <rect x="498" y="182" width="396" height="260" rx="4" fill="{th["surface"]}" stroke="{th["border"]}" />')
+    out.append(f'  <rect x="498" y="182" width="396" height="260" rx="2" fill="{th["surface"]}" stroke="{th["border"]}" />')
     out.append(f'  <text x="516" y="206" class="sans" font-size="13.5" font-weight="700" fill="{th["text"]}">Peak Memory &amp; Standalone Size</text>')
 
     right_rows = [
@@ -500,8 +500,8 @@ def gen_pi_dashboard(theme_name: str, th: dict[str, str]) -> str:
         for j, k in enumerate(order):
             by = y + j * 12
             bw = max(5.0, vals[k] / vmax * rmax)
-            out.append(f'  <rect x="{rx}" y="{by}" width="{rmax}" height="9" rx="1.5" fill="{th["track"]}" opacity="0.55" />')
-            out.append(f'  <rect x="{rx}" y="{by}" width="{bw:.1f}" height="9" rx="1.5" fill="{fills[k]}" />')
+            out.append(f'  <rect x="{rx}" y="{by}" width="{rmax}" height="9" rx="1" fill="{th["track"]}" opacity="0.55" />')
+            out.append(f'  <rect x="{rx}" y="{by}" width="{bw:.1f}" height="9" rx="1" fill="{fills[k]}" />')
             vstr = f"{vals[k]:.1f} {unit}" if vals[k] < 100 else f"{vals[k]:.0f} {unit}"
             fw = "700" if k == "tsn" else "400"
             fc = th["accent_text"] if k == "tsn" else th["subtle"]
@@ -516,7 +516,7 @@ def gen_hello_dashboard(theme_name: str, th: dict[str, str]) -> str:
     w, h = 920, 296
     out = svg_shell(w, h, th, f"hello-{theme_name}")
 
-    out.append(f'  <rect x="26" y="20" width="84" height="20" rx="3" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
+    out.append(f'  <rect x="26" y="20" width="84" height="20" rx="2" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
     out.append(f'  <text x="68" y="33.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="{th["accent_text"]}">FOOTPRINT</text>')
     out.append(f'  <text x="120" y="35" class="sans" font-size="18" font-weight="700" fill="{th["text"]}">Hello World: Start-up, Peak Memory &amp; Standalone Binary</text>')
     out.append(f'  <text x="26" y="56" class="sans" font-size="12" fill="{th["muted"]}">Median of 30 runs on Linux x86_64 · Stripped native executables · Lower is better</text>')
@@ -562,7 +562,7 @@ def gen_hello_dashboard(theme_name: str, th: dict[str, str]) -> str:
     for idx, (title, sub, rows, scale) in enumerate(cards):
         cx = 26 + idx * (card_w + gap)
         cy, ch = 74, 200
-        out.append(f'  <rect x="{cx}" y="{cy}" width="{card_w}" height="{ch}" rx="4" fill="{th["surface"]}" stroke="{th["border"]}" />')
+        out.append(f'  <rect x="{cx}" y="{cy}" width="{card_w}" height="{ch}" rx="2" fill="{th["surface"]}" stroke="{th["border"]}" />')
         out.append(f'  <text x="{cx + 16}" y="{cy + 25}" class="sans" font-size="13.5" font-weight="700" fill="{th["text"]}">{esc(title)}</text>')
         out.append(f'  <text x="{cx + 16}" y="{cy + 42}" class="mono" font-size="10.5" font-weight="700" fill="{th["accent_text"]}">{esc(sub)}</text>')
 
@@ -576,8 +576,8 @@ def gen_hello_dashboard(theme_name: str, th: dict[str, str]) -> str:
             out.append(f'  <text x="{bx - 8}" y="{y + 11}" text-anchor="end" class="sans" font-size="11" font-weight="{"700" if is_tsn else "400"}" fill="{th["text"] if is_tsn else th["muted"]}">{esc(lbl)}</text>')
             frac = (math.log1p(val * 3.0) / math.log1p(vmax * 3.0)) if scale == "log" else (val / vmax)
             bw = max(6.0, frac * bmax)
-            out.append(f'  <rect x="{bx}" y="{y + 2}" width="{bmax}" height="12" rx="1.5" fill="{th["track"]}" opacity="0.6" />')
-            out.append(f'  <rect x="{bx}" y="{y + 2}" width="{bw:.1f}" height="12" rx="1.5" fill="{col}" />')
+            out.append(f'  <rect x="{bx}" y="{y + 2}" width="{bmax}" height="12" rx="1" fill="{th["track"]}" opacity="0.6" />')
+            out.append(f'  <rect x="{bx}" y="{y + 2}" width="{bw:.1f}" height="12" rx="1" fill="{col}" />')
             vtxt = f"{val:.2f} {unit}" if val < 10 else f"{val:.1f} {unit}"
             out.append(f'  <text x="{bx + bmax + 6}" y="{y + 11.5}" class="mono" font-size="10.2" font-weight="{"700" if is_tsn else "400"}" fill="{th["accent_text"] if is_tsn else th["subtle"]}">{vtxt}</text>')
         if scale == "log":
@@ -591,7 +591,7 @@ def gen_arch_diagram(theme_name: str, th: dict[str, str]) -> str:
     w, h = 920, 224
     out = svg_shell(w, h, th, f"arch-{theme_name}")
 
-    out.append(f'  <rect x="26" y="18" width="102" height="20" rx="3" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
+    out.append(f'  <rect x="26" y="18" width="102" height="20" rx="2" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
     out.append(f'  <text x="77" y="31.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="{th["accent_text"]}">ARCHITECTURE</text>')
     out.append(f'  <text x="138" y="33" class="sans" font-size="17" font-weight="700" fill="{th["text"]}">TypeScript-First Native Compilation Pipeline</text>')
     out.append(f'  <text x="26" y="53" class="sans" font-size="12" fill="{th["muted"]}">Whole-program static types &amp; closed-world facts erase dynamic checks and boxing before emitting portable C</text>')
@@ -609,7 +609,7 @@ def gen_arch_diagram(theme_name: str, th: dict[str, str]) -> str:
         fill = th["accent_soft"] if accent else th["surface"]
         stroke = th["accent"] if accent else th["border_hi"]
         sw = "1.6" if accent else "1.1"
-        out.append(f'  <rect x="{x}" y="{sy}" width="{bw}" height="{bh}" rx="4" fill="{fill}" stroke="{stroke}" stroke-width="{sw}" />')
+        out.append(f'  <rect x="{x}" y="{sy}" width="{bw}" height="{bh}" rx="2" fill="{fill}" stroke="{stroke}" stroke-width="{sw}" />')
         out.append(f'  <text x="{x + 12}" y="{sy + 18}" class="mono" font-size="9.5" font-weight="700" fill="{th["accent_text"] if accent else th["subtle"]}">{num}</text>')
         out.append(f'  <text x="{x + bw/2:.1f}" y="{sy + 39}" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="{th["accent_text"] if accent else th["text"]}">{esc(t1)}</text>')
         out.append(f'  <text x="{x + bw/2:.1f}" y="{sy + 58}" text-anchor="middle" class="sans" font-size="11" fill="{th["muted"]}">{esc(t2)}</text>')
@@ -628,7 +628,7 @@ def gen_arch_diagram(theme_name: str, th: dict[str, str]) -> str:
     pw, pgap, py = 208.0, 12.0, 184
     for i, p in enumerate(pills):
         px = 26.0 + i * (pw + pgap)
-        out.append(f'  <rect x="{px:.1f}" y="{py}" width="{pw:.1f}" height="24" rx="4" fill="{th["surface"]}" stroke="{th["border"]}" />')
+        out.append(f'  <rect x="{px:.1f}" y="{py}" width="{pw:.1f}" height="24" rx="2" fill="{th["surface"]}" stroke="{th["border"]}" />')
         out.append(f'  <text x="{px + pw/2:.1f}" y="{py + 15.5}" text-anchor="middle" class="mono" font-size="10" fill="{th["muted"]}">{esc(p)}</text>')
 
     out.append("</svg>")
@@ -717,7 +717,7 @@ def gen_http_dashboard(theme_name: str, th: dict[str, str]) -> str:
     out = svg_shell(w, h, th, f"http-{theme_name}")
 
     # Header
-    out.append(f'  <rect x="26" y="20" width="96" height="20" rx="3" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
+    out.append(f'  <rect x="26" y="20" width="96" height="20" rx="2" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
     out.append(f'  <text x="74" y="33.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="{th["accent_text"]}">HTTP + SQLITE</text>')
     out.append(f'  <text x="132" y="35" class="sans" font-size="18.5" font-weight="700" fill="{th["text"]}">Real-World HTTP JSON + SQLite + Valibot API Service</text>')
     out.append(f'  <text x="26" y="57" class="sans" font-size="12" fill="{th["muted"]}">Unmodified TypeScript (node:http + node:sqlite 5,000 rows + valibot) · Byte-identical JSON · hey 10 s sustained, 0 non-200</text>')
@@ -732,11 +732,11 @@ def gen_http_dashboard(theme_name: str, th: dict[str, str]) -> str:
     kw, kgap, ky, kh = 206, 14, 72, 76
     for i, (eyebrow, big, pill, foot, hi) in enumerate(kpis):
         kx = 26 + i * (kw + kgap)
-        out.append(f'  <rect x="{kx}" y="{ky}" width="{kw}" height="{kh}" rx="3" fill="{th["surface"]}" stroke="{th["accent_border"] if hi else th["border"]}" />')
+        out.append(f'  <rect x="{kx}" y="{ky}" width="{kw}" height="{kh}" rx="2" fill="{th["surface"]}" stroke="{th["accent_border"] if hi else th["border"]}" />')
         out.append(f'  <text x="{kx + 14}" y="{ky + 19}" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.6" fill="{th["subtle"]}">{eyebrow}</text>')
         out.append(f'  <text x="{kx + 14}" y="{ky + 48}" class="sans" font-size="22.5" font-weight="800" fill="{th["accent"] if hi else th["text"]}">{big}</text>')
         px = kx + kw - 54
-        out.append(f'  <rect x="{px}" y="{ky + 28}" width="42" height="19" rx="3" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
+        out.append(f'  <rect x="{px}" y="{ky + 28}" width="42" height="19" rx="2" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
         out.append(f'  <text x="{px + 21}" y="{ky + 41}" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="{th["accent_text"]}">{pill}</text>')
         out.append(f'  <text x="{kx + 14}" y="{ky + 67}" class="sans" font-size="10.2" fill="{th["muted"]}">{esc(foot)}</text>')
 
@@ -751,7 +751,7 @@ def gen_http_dashboard(theme_name: str, th: dict[str, str]) -> str:
     ]
     lx = 26
     for lbl, col, bold in items:
-        out.append(f'  <rect x="{lx}" y="{ly - 9}" width="12" height="10" rx="1.5" fill="{col}" />')
+        out.append(f'  <rect x="{lx}" y="{ly - 9}" width="12" height="10" rx="1" fill="{col}" />')
         out.append(f'  <text x="{lx + 18}" y="{ly}" class="sans" font-size="11.5" font-weight="{"700" if bold else "400"}" fill="{th["text"] if bold else th["muted"]}">{esc(lbl)}</text>')
         lx += 18 + len(lbl) * 7.2 + 22
 
@@ -764,7 +764,7 @@ def gen_http_dashboard(theme_name: str, th: dict[str, str]) -> str:
     }
 
     # Left panel: Sustained Throughput (higher is better)
-    out.append(f'  <rect x="26" y="182" width="460" height="264" rx="4" fill="{th["surface"]}" stroke="{th["border"]}" />')
+    out.append(f'  <rect x="26" y="182" width="460" height="264" rx="2" fill="{th["surface"]}" stroke="{th["border"]}" />')
     out.append(f'  <text x="44" y="206" class="sans" font-size="13.5" font-weight="700" fill="{th["text"]}">Sustained Throughput (req/s · higher is better)</text>')
 
     tput_rows = [
@@ -783,15 +783,15 @@ def gen_http_dashboard(theme_name: str, th: dict[str, str]) -> str:
         for j, k in enumerate(("tsn", "bunc", "bun", "node")):
             by = y + j * 10.5
             bw = max(4.0, vals[k] / vmax * bar_max)
-            out.append(f'  <rect x="{bar_x}" y="{by:.1f}" width="{bar_max}" height="8" rx="1.5" fill="{th["track"]}" opacity="0.55" />')
-            out.append(f'  <rect x="{bar_x}" y="{by:.1f}" width="{bw:.1f}" height="8" rx="1.5" fill="{fills[k]}" />')
+            out.append(f'  <rect x="{bar_x}" y="{by:.1f}" width="{bar_max}" height="8" rx="1" fill="{th["track"]}" opacity="0.55" />')
+            out.append(f'  <rect x="{bar_x}" y="{by:.1f}" width="{bw:.1f}" height="8" rx="1" fill="{fills[k]}" />')
             vstr = f"{vals[k]:.1f}k"
             fw = "700" if k == "tsn" else "400"
             fc = th["accent_text"] if k == "tsn" else th["subtle"]
             out.append(f'  <text x="{bar_x + bar_max + 8}" y="{by + 7:.1f}" class="mono" font-size="10" font-weight="{fw}" fill="{fc}">{vstr}</text>')
 
     # Right panel: Cold Start, Latency, Memory & Binary Size (lower is better)
-    out.append(f'  <rect x="502" y="182" width="392" height="264" rx="4" fill="{th["surface"]}" stroke="{th["border"]}" />')
+    out.append(f'  <rect x="502" y="182" width="392" height="264" rx="2" fill="{th["surface"]}" stroke="{th["border"]}" />')
     out.append(f'  <text x="520" y="206" class="sans" font-size="13.5" font-weight="700" fill="{th["text"]}">Footprint &amp; Tail Latency (lower is better)</text>')
 
     right_rows = [
@@ -812,8 +812,8 @@ def gen_http_dashboard(theme_name: str, th: dict[str, str]) -> str:
             by = y + j * step
             frac = (math.log1p(val * 2.0) / math.log1p(vmax * 2.0)) if scale == "log" else (val / vmax)
             bw = max(5.0, frac * rmax)
-            out.append(f'  <rect x="{rx}" y="{by:.1f}" width="{rmax}" height="{bh:.1f}" rx="1.5" fill="{th["track"]}" opacity="0.55" />')
-            out.append(f'  <rect x="{rx}" y="{by:.1f}" width="{bw:.1f}" height="{bh:.1f}" rx="1.5" fill="{fills[k]}" />')
+            out.append(f'  <rect x="{rx}" y="{by:.1f}" width="{rmax}" height="{bh:.1f}" rx="1" fill="{th["track"]}" opacity="0.55" />')
+            out.append(f'  <rect x="{rx}" y="{by:.1f}" width="{bw:.1f}" height="{bh:.1f}" rx="1" fill="{fills[k]}" />')
             vstr = f"{val:.2f} {unit}" if val < 10 else f"{val:.1f} {unit}"
             fw = "700" if k == "tsn" else "400"
             fc = th["accent_text"] if k == "tsn" else th["subtle"]
@@ -830,7 +830,7 @@ def gen_realworld_dashboard(theme_name: str, th: dict[str, str]) -> str:
     out = svg_shell(w, h, th, f"rw-{theme_name}")
 
     # Header
-    out.append(f'  <rect x="26" y="20" width="124" height="20" rx="3" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
+    out.append(f'  <rect x="26" y="20" width="124" height="20" rx="2" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
     out.append(f'  <text x="88" y="33.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="{th["accent_text"]}">CLIS &amp; PROD DAEMON</text>')
     out.append(f'  <text x="160" y="35" class="sans" font-size="18.5" font-weight="700" fill="{th["text"]}">Unmodified npm CLIs &amp; Production Agent Daemon</text>')
     out.append(f'  <text x="26" y="57" class="sans" font-size="12" fill="{th["muted"]}">Byte-identical output on Prettier, Terser &amp; Markdown docs site (plain -O2, no PGO) · Production ~4,700-file TS daemon</text>')
@@ -845,7 +845,7 @@ def gen_realworld_dashboard(theme_name: str, th: dict[str, str]) -> str:
     ]
     lx = 26
     for lbl, col, bold in items:
-        out.append(f'  <rect x="{lx}" y="{ly - 9}" width="12" height="10" rx="1.5" fill="{col}" />')
+        out.append(f'  <rect x="{lx}" y="{ly - 9}" width="12" height="10" rx="1" fill="{col}" />')
         out.append(f'  <text x="{lx + 18}" y="{ly}" class="sans" font-size="11.5" font-weight="{"700" if bold else "400"}" fill="{th["text"] if bold else th["muted"]}">{esc(lbl)}</text>')
         lx += 18 + len(lbl) * 7.1 + 20
 
@@ -857,7 +857,7 @@ def gen_realworld_dashboard(theme_name: str, th: dict[str, str]) -> str:
     }
 
     # Left panel: Real-world npm CLIs (wall time, lower is better)
-    out.append(f'  <rect x="26" y="96" width="448" height="326" rx="4" fill="{th["surface"]}" stroke="{th["border"]}" />')
+    out.append(f'  <rect x="26" y="96" width="448" height="326" rx="2" fill="{th["surface"]}" stroke="{th["border"]}" />')
     out.append(f'  <text x="44" y="120" class="sans" font-size="13.5" font-weight="700" fill="{th["text"]}">Real-World npm CLIs (wall ms · lower is better)</text>')
     out.append(f'  <text x="44" y="137" class="mono" font-size="10.2" fill="{th["accent_text"]}">Geomean: 0.68× wall · 0.37× CPU · 0.44× RSS vs Node</text>')
 
@@ -878,8 +878,8 @@ def gen_realworld_dashboard(theme_name: str, th: dict[str, str]) -> str:
             by = y + j * 13
             bw = max(5.0, vals[k] / vmax * bmax)
             fcol = fills["warn"] if (k == "tsn" and is_loss) else fills[k]
-            out.append(f'  <rect x="{bx}" y="{by}" width="{bmax}" height="9.5" rx="1.5" fill="{th["track"]}" opacity="0.55" />')
-            out.append(f'  <rect x="{bx}" y="{by}" width="{bw:.1f}" height="9.5" rx="1.5" fill="{fcol}" />')
+            out.append(f'  <rect x="{bx}" y="{by}" width="{bmax}" height="9.5" rx="1" fill="{th["track"]}" opacity="0.55" />')
+            out.append(f'  <rect x="{bx}" y="{by}" width="{bw:.1f}" height="9.5" rx="1" fill="{fcol}" />')
             vstr = f"{vals[k]:,.0f} ms"
             fw = "700" if k == "tsn" else "400"
             fc = (th["warn"] if is_loss else th["accent_text"]) if k == "tsn" else th["subtle"]
@@ -888,7 +888,7 @@ def gen_realworld_dashboard(theme_name: str, th: dict[str, str]) -> str:
     out.append(f'  <text x="44" y="408" class="sans" font-size="9.8" fill="{th["subtle"]}">Terser: Node/Bun use ~2 cores (GC+JIT); tsn is 1-thread (less total CPU &amp; RSS).</text>')
 
     # Right panel: Production TypeScript Agent Daemon (~4,700 files, 188 npm pkgs)
-    out.append(f'  <rect x="490" y="96" width="404" height="326" rx="4" fill="{th["surface"]}" stroke="{th["border"]}" />')
+    out.append(f'  <rect x="490" y="96" width="404" height="326" rx="2" fill="{th["surface"]}" stroke="{th["border"]}" />')
     out.append(f'  <text x="508" y="120" class="sans" font-size="13.5" font-weight="700" fill="{th["text"]}">Production TS Daemon (~4,700 files, 188 pkgs)</text>')
     out.append(f'  <text x="508" y="137" class="mono" font-size="10.2" fill="{th["accent_text"]}">Unmodified source · 0 errors · 170 MB ≈ Node SEA</text>')
 
@@ -909,8 +909,8 @@ def gen_realworld_dashboard(theme_name: str, th: dict[str, str]) -> str:
             by = y + j * 14
             frac = (math.log1p(val * 0.5) / math.log1p(vmax * 0.5)) if scale == "log" else (val / vmax)
             bw = max(5.0, frac * rmax)
-            out.append(f'  <rect x="{rx}" y="{by}" width="{rmax}" height="10" rx="1.5" fill="{th["track"]}" opacity="0.55" />')
-            out.append(f'  <rect x="{rx}" y="{by}" width="{bw:.1f}" height="10" rx="1.5" fill="{fills[k]}" />')
+            out.append(f'  <rect x="{rx}" y="{by}" width="{rmax}" height="10" rx="1" fill="{th["track"]}" opacity="0.55" />')
+            out.append(f'  <rect x="{rx}" y="{by}" width="{bw:.1f}" height="10" rx="1" fill="{fills[k]}" />')
             vstr = f"{val:.1f} {unit}" if val < 100 else f"{val:,.0f} {unit}"
             fw = "700" if k == "tsn" else "400"
             fc = th["accent_text"] if k == "tsn" else th["subtle"]

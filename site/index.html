@@ -25,43 +25,52 @@
     })();
   </script>
   <style>
+    /* =====================================================================
+       tsn Design System — Precision Drafting Grid
+       Tokens: 0px structural frames · 2px controls · 1px hairline borders
+       Zero drop shadows · Restrained signal-amber highlights · tabular-nums
+       ===================================================================== */
     :root, [data-theme="dark"] {
-      --bg: #0C0D10;
-      --surface: #141519;
-      --surface-2: #1B1D24;
-      --border: #242730;
-      --border-hi: #363A47;
-      --grid: rgba(38, 41, 52, 0.55);
-      --text: #FDF9F1;
+      --bg: #0B0C0F;
+      --surface: #121318;
+      --surface-2: #171920;
+      --border: #232630;
+      --border-hi: #343947;
+      --grid: rgba(255, 255, 255, 0.032);
+      --text: #FAF6EE;
       --muted: #A1A09A;
-      --subtle: #71717A;
+      --subtle: #747682;
       --accent: #FEC945;
       --accent-2: #F5A623;
-      --accent-soft: rgba(254, 201, 69, 0.10);
-      --accent-border: rgba(254, 201, 69, 0.34);
+      --accent-soft: rgba(254, 201, 69, 0.09);
+      --accent-border: rgba(254, 201, 69, 0.36);
       --accent-text: #FFD76A;
-      --code-bg: #101116;
-      --glow: rgba(254, 201, 69, 0.11);
-      --nav-bg: rgba(12, 13, 16, 0.82);
+      --code-bg: #0E0F14;
+      --glow: rgba(254, 201, 69, 0.08);
+      --nav-bg: rgba(11, 12, 15, 0.88);
+      --r-frame: 0px;
+      --r-ctl: 2px;
     }
     [data-theme="light"] {
       --bg: #FAF8F4;
       --surface: #FFFFFF;
-      --surface-2: #F3EFE7;
-      --border: #E5DFD3;
-      --border-hi: #CFC7B6;
-      --grid: rgba(212, 204, 185, 0.45);
+      --surface-2: #F4F0E8;
+      --border: #E2DDD2;
+      --border-hi: #C8C0B0;
+      --grid: rgba(20, 21, 23, 0.045);
       --text: #141517;
       --muted: #52525B;
       --subtle: #78756E;
       --accent: #D97706;
-      --accent-2: #F59E0B;
-      --accent-soft: #FEF8E6;
-      --accent-border: #F2CB6B;
-      --accent-text: #A15C07;
+      --accent-2: #B45309;
+      --accent-soft: #FEF7E4;
+      --accent-border: #E8BD5A;
+      --accent-text: #9A5506;
       --code-bg: #141517;
-      --glow: rgba(254, 201, 69, 0.22);
-      --nav-bg: rgba(250, 248, 244, 0.84);
+      --glow: rgba(217, 119, 6, 0.08);
+      --nav-bg: rgba(250, 248, 244, 0.90);
+      --r-frame: 0px;
+      --r-ctl: 2px;
     }
 
     * { box-sizing: border-box; }
@@ -71,17 +80,19 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
       background-color: var(--bg);
       background-image:
-        radial-gradient(ellipse 75% 420px at 50% 0%, var(--glow), transparent 72%),
+        radial-gradient(ellipse 70% 380px at 50% 0%, var(--glow), transparent 72%),
         linear-gradient(to right, var(--grid) 1px, transparent 1px),
         linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
       background-size: 100% 100%, 36px 36px, 36px 36px;
       color: var(--text);
       line-height: 1.6;
+      font-variant-numeric: tabular-nums;
       -webkit-font-smoothing: antialiased;
     }
     a { color: inherit; text-decoration: none; }
     code, pre, .mono {
       font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
     }
 
     .container {
@@ -95,13 +106,13 @@
       position: sticky;
       top: 0;
       z-index: 50;
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       background: var(--nav-bg);
       border-bottom: 1px solid var(--border);
     }
     .nav {
-      height: 62px;
+      height: 58px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -112,50 +123,43 @@
       align-items: center;
       gap: 10px;
       font-weight: 800;
-      font-size: 20px;
+      font-size: 19px;
       letter-spacing: -0.04em;
     }
     .brand img {
-      width: 30px;
-      height: 30px;
-      border-radius: 4px;
+      width: 28px;
+      height: 28px;
+      border-radius: var(--r-ctl);
       border: 1px solid var(--border-hi);
     }
     .brand .n { color: var(--accent); }
-    .brand .org {
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.14em;
-      color: var(--subtle);
-      margin-left: 4px;
-      text-transform: uppercase;
-    }
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 20px;
-      font-size: 13.5px;
+      gap: 22px;
+      font-size: 13px;
+      font-weight: 500;
       color: var(--muted);
     }
     .nav-links a:hover { color: var(--text); }
     .nav-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
     .btn {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 7px 13px;
-      border-radius: 4px;
-      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: var(--r-ctl);
+      font-size: 12.5px;
       font-weight: 600;
       border: 1px solid var(--border-hi);
       background: var(--surface);
       color: var(--text);
       cursor: pointer;
-      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+      transition: border-color 0.14s, background 0.14s;
     }
     .btn:hover { border-color: var(--accent); }
     .btn-primary {
@@ -167,66 +171,67 @@
 
     /* Hero */
     .hero {
-      padding: 68px 0 44px;
+      padding: 64px 0 48px;
       text-align: center;
     }
     .eyebrow {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 5px 13px;
-      border-radius: 3px;
-      font-size: 12px;
+      padding: 4px 11px;
+      border-radius: var(--r-ctl);
+      font-size: 11.5px;
       font-weight: 600;
+      letter-spacing: 0.04em;
       color: var(--accent-text);
       background: var(--accent-soft);
       border: 1px solid var(--accent-border);
       margin-bottom: 22px;
     }
     .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
+      width: 6px;
+      height: 6px;
+      border-radius: 0;
       background: var(--accent);
     }
     h1 {
       margin: 0 auto 18px;
       max-width: 820px;
-      font-size: clamp(36px, 6vw, 60px);
+      font-size: clamp(34px, 5.8vw, 58px);
       font-weight: 800;
-      line-height: 1.07;
+      line-height: 1.06;
       letter-spacing: -0.035em;
     }
     h1 .gold { color: var(--accent); }
     .lead {
       margin: 0 auto 30px;
-      max-width: 680px;
-      font-size: clamp(16px, 2vw, 19px);
+      max-width: 660px;
+      font-size: clamp(15.5px, 1.9vw, 18px);
       color: var(--muted);
     }
 
-    /* Command box */
+    /* Command box — crisp 0px hairline frame, zero muddy shadow */
     .cmd-shell {
-      max-width: 640px;
+      max-width: 660px;
       margin: 0 auto 36px;
       background: var(--surface);
       border: 1px solid var(--border-hi);
-      border-radius: 4px;
+      border-radius: var(--r-frame);
       overflow: hidden;
       text-align: left;
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
     }
     .cmd-tabs {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 8px 12px;
+      padding: 7px 12px;
       background: var(--surface-2);
       border-bottom: 1px solid var(--border);
+      gap: 8px;
     }
     .tabs {
       display: flex;
-      gap: 6px;
+      gap: 4px;
     }
     .tab {
       background: transparent;
@@ -234,31 +239,32 @@
       color: var(--muted);
       font-size: 12px;
       font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 4px;
+      padding: 4px 9px;
+      border-radius: var(--r-ctl);
       cursor: pointer;
     }
+    .tab:hover { color: var(--text); }
     .tab.active {
-      background: var(--accent-soft);
-      border-color: var(--accent-border);
-      color: var(--accent-text);
+      background: var(--surface);
+      border-color: var(--border-hi);
+      color: var(--text);
     }
     .cmd-body {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 15px 16px;
+      padding: 14px 16px;
       font-size: 13.5px;
       overflow-x: auto;
     }
     .cmd-body .prompt { color: var(--accent); user-select: none; margin-right: 8px; }
     .copy-btn {
       flex-shrink: 0;
-      padding: 6px 11px;
+      padding: 5px 10px;
       font-size: 12px;
       font-weight: 600;
-      border-radius: 4px;
+      border-radius: var(--r-ctl);
       border: 1px solid var(--border-hi);
       background: var(--surface-2);
       color: var(--text);
@@ -266,33 +272,43 @@
     }
     .copy-btn:hover { border-color: var(--accent); color: var(--accent-text); }
 
-    /* KPI Strip */
+    /* KPI Strip — unified 1px collapsed hairline bar */
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 14px;
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
       margin-top: 8px;
     }
     .kpi {
       background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 16px 18px;
+      padding: 18px 20px;
       text-align: left;
+      position: relative;
     }
-    .kpi.hi { border-color: var(--accent-border); }
+    .kpi.hi::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--accent);
+    }
     .kpi .k-label {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.09em;
       text-transform: uppercase;
       color: var(--subtle);
     }
     .kpi .k-val {
       font-size: 26px;
       font-weight: 800;
-      letter-spacing: -0.02em;
-      margin: 4px 0 2px;
+      letter-spacing: -0.025em;
+      margin: 5px 0 3px;
+      font-variant-numeric: tabular-nums;
     }
     .kpi.hi .k-val { color: var(--accent); }
     .kpi .k-sub {
@@ -300,12 +316,15 @@
       color: var(--muted);
     }
 
-    /* Sections */
+    /* Sections — crisp editorial chapters */
     section {
-      padding: 46px 0;
+      padding: 52px 0;
+    }
+    section + section {
+      border-top: 1px solid var(--border);
     }
     .sec-head {
-      margin-bottom: 22px;
+      margin-bottom: 24px;
     }
     .sec-eyebrow {
       font-size: 11px;
@@ -313,30 +332,30 @@
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--accent-text);
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
     h2 {
       margin: 0 0 8px;
-      font-size: clamp(24px, 3.2vw, 32px);
+      font-size: clamp(23px, 3vw, 31px);
       font-weight: 800;
       letter-spacing: -0.025em;
     }
     .sec-desc {
       margin: 0;
-      max-width: 740px;
+      max-width: 720px;
       color: var(--muted);
       font-size: 15px;
     }
 
-    /* Chart frames */
+    /* Chart frames — flush 0px SVG + integrated hairline caption bar */
     .chart-stack {
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 24px;
     }
     .chart-card {
-      border-radius: 0;
-      overflow: visible;
+      margin: 0;
+      border-radius: var(--r-frame);
     }
     .chart-card img {
       display: block;
@@ -345,41 +364,55 @@
       border-radius: 0;
     }
     .chart-foot {
-      margin-top: 8px;
-      font-size: 12.5px;
-      color: var(--subtle);
+      margin: 0;
+      padding: 10px 16px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-top: 0;
+      font-size: 12px;
+      color: var(--muted);
       display: flex;
+      align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 8px 16px;
     }
     .chart-foot a {
       color: var(--accent-text);
-      text-decoration: underline;
-      text-underline-offset: 3px;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      text-decoration: none;
+      border-bottom: 1px solid var(--accent-border);
+      padding-bottom: 1px;
+    }
+    .chart-foot a:hover {
+      border-bottom-color: var(--accent);
     }
 
-    /* Two-column cards */
+    /* Unified 1px hairline Bento Grids */
     .grid-2 {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 18px;
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
     }
     .grid-3 {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
     }
     .card {
       background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 22px;
+      padding: 24px;
     }
     .card h3 {
       margin: 0 0 8px;
-      font-size: 16px;
+      font-size: 15.5px;
       font-weight: 700;
+      letter-spacing: -0.01em;
     }
     .card p, .card li {
       font-size: 14px;
@@ -392,31 +425,31 @@
     .card li { margin-bottom: 7px; }
     .card strong { color: var(--text); }
     pre {
-      margin: 12px 0 0;
+      margin: 14px 0 0;
       padding: 14px 16px;
-      border-radius: 4px;
+      border-radius: var(--r-ctl);
       background: var(--code-bg);
-      color: #FDF9F1;
-      font-size: 12.8px;
+      color: #FAF6EE;
+      font-size: 12.5px;
       line-height: 1.55;
       overflow-x: auto;
       border: 1px solid var(--border);
     }
     .kw { color: #FEC945; }
-    .cm { color: #71717A; }
+    .cm { color: #747682; }
 
     .p-num {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
+      letter-spacing: 0.08em;
       color: var(--accent-text);
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
 
     footer {
-      margin-top: 32px;
-      padding: 28px 0 48px;
       border-top: 1px solid var(--border);
-      font-size: 13px;
+      padding: 28px 0 48px;
+      font-size: 12.5px;
       color: var(--subtle);
     }
     .foot-row {
@@ -434,8 +467,13 @@
     .foot-links a:hover { color: var(--text); }
 
     @media (max-width: 820px) {
+      .container { padding: 0 16px; }
+      .hero { padding: 44px 0 36px; }
+      section { padding: 38px 0; }
       .kpi-grid, .grid-2, .grid-3 { grid-template-columns: 1fr; }
       .nav-links { display: none; }
+      .cmd-tabs { flex-wrap: wrap; }
+      .chart-foot { padding: 10px 12px; }
     }
   </style>
 </head>
@@ -510,7 +548,7 @@
 
     <section id="benchmarks">
       <div class="sec-head">
-        <div class="sec-eyebrow mono">Verified Benchmarks</div>
+        <div class="sec-eyebrow mono">01 / Verified Benchmarks</div>
         <h2>Faster than Node and Bun. Go-class footprint.</h2>
         <p class="sec-desc">
           Every chart is generated directly from committed raw benchmark files in the repository.
@@ -563,7 +601,7 @@
 
     <section id="quickstart">
       <div class="sec-head">
-        <div class="sec-eyebrow mono">Quick Start &amp; AI Agents</div>
+        <div class="sec-eyebrow mono">02 / Quick Start &amp; AI Agents</div>
         <h2>Ship native TypeScript in seconds.</h2>
         <p class="sec-desc">Use standard TypeScript, deterministic diagnostics, and a built-in Agent Skill for Claude Code, Codex, Cursor, and Antigravity.</p>
       </div>
@@ -601,11 +639,11 @@ curl -fsSL https://tsn.build/llms.txt</pre>
 
     <section id="philosophy">
       <div class="sec-head">
-        <div class="sec-eyebrow mono">Design Philosophy</div>
+        <div class="sec-eyebrow mono">03 / Design Philosophy</div>
         <h2>Keep TypeScript's ergonomics. Fix runtime cost in the compiler.</h2>
         <p class="sec-desc">
-          Teams rarely rewrite TypeScript apps in Rust or Go because TypeScript lacked expressiveness — both humans and AI move fastest in TypeScript.
-          They rewrite to escape JS VM cold starts, memory overhead, and 100+ MB runtime bundles.
+          Rewriting a TypeScript app in Rust today is easy — and a pointless regression.
+          Both humans and AI move fastest in TypeScript; teams only rewrite to escape JS VM cold starts, memory overhead, and 100+ MB runtime bundles.
           <code>tsn</code> puts Rust inside the compiler so your application code stays in TypeScript.
         </p>
       </div>
@@ -650,7 +688,7 @@ curl -fsSL https://tsn.build/llms.txt</pre>
 
     <section id="roadmap">
       <div class="sec-head">
-        <div class="sec-eyebrow mono">Roadmap &amp; Scope</div>
+        <div class="sec-eyebrow mono">04 / Roadmap &amp; Scope</div>
         <h2>Where tsn is heading next.</h2>
         <p class="sec-desc">Focused on CLIs, developer tooling, AI agents, daemons, and backend services — not browser frontends or WebAssembly in Phase 1.</p>
       </div>
@@ -688,7 +726,7 @@ curl -fsSL https://tsn.build/llms.txt</pre>
 
     <section id="telemetry">
       <div class="sec-head">
-        <div class="sec-eyebrow mono">Privacy &amp; Telemetry</div>
+        <div class="sec-eyebrow mono">05 / Privacy &amp; Telemetry</div>
         <h2>Anonymous compiler-health telemetry. Easy to turn off.</h2>
         <p class="sec-desc">
           To detect compiler bugs early, prioritize unsupported features, and guide automated compiler optimizations,
