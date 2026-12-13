@@ -691,9 +691,22 @@ impl<'a> Loop<'a> {
             }
         };
         let leaf = |v: LVal| self.jleaf(v).is_some();
-        // candidates: everything the indices come from; then without those that do not work out
-        // (and the index of a `charCodeAt` read: StrCharCode, `strcc`)
-        let index: Vec<LVal> = insts().filter_map(|i| access(&i.op).or_else(|| strcc(&i.op))).map(|x| self.canon(x.1)).filter(|k| !matches!(f.tys[*k as usize], LTy::I32 | LTy::I64)).collect();
+        // candidates: everything the indices come from, plus StrCharCode results compared against integers
+        // (so `const c = s.charCodeAt(i); if (c === 60 || c === 38) ...` stays purely integer with no double conversions)
+        let mut index: Vec<LVal> = insts().filter_map(|i| access(&i.op).or_else(|| strcc(&i.op))).map(|x| self.canon(x.1)).filter(|k| !matches!(f.tys[*k as usize], LTy::I32 | LTy::I64)).collect();
+        for i in insts() {
+            if strcc(&i.op).is_some() {
+                let d = i.dst;
+                let cmp_int = insts().any(|u| match &u.op {
+                    LOp::F64Cmp(_, a, b) => (*a == d && (self.int_const(*b).is_some() || self.jleaf(*b).is_some()))
+                        || (*b == d && (self.int_const(*a).is_some() || self.jleaf(*a).is_some())),
+                    _ => false,
+                });
+                if cmp_int {
+                    index.push(d);
+                }
+            }
+        }
         let mut s: FxHashMap<LVal, Vec<LVal>> = FxHashMap::default();
         let mut work: Vec<LVal> = index.iter().copied().filter(|v| !leaf(*v)).collect();
         while let Some(v) = work.pop() {
@@ -745,7 +758,7 @@ impl<'a> Loop<'a> {
             return Default::default();
         }
         let hp = &f.blocks[self.h as usize].params;
-        let cand = |v: LVal| !matches!(self.defs.get(&v), Some(LOp::Opt(OOp::StrCharCode(..)))) && (self.jof(sh, v).is_some() || (self.defs.contains_key(&v) && self.div(v).is_some_and(|(a, _)| self.jof(sh, a).is_some()))) && (!self.inv.contains(&v) || (self.params.contains(&v) && self.canon(v) != v && !hp.contains(&v))) && (self.params.contains(&v) || self.defs.get(&v).is_some_and(|op| access(op).is_none() || self.int_elem(arrs, op)));
+        let cand = |v: LVal| (self.jof(sh, v).is_some() || (self.defs.contains_key(&v) && self.div(v).is_some_and(|(a, _)| self.jof(sh, a).is_some()))) && (!self.inv.contains(&v) || (self.params.contains(&v) && self.canon(v) != v && !hp.contains(&v))) && (self.params.contains(&v) || self.defs.get(&v).is_some_and(|op| access(op).is_none() || self.int_elem(arrs, op)));
         let mut edges: Vec<(LVal, LVal)> = Vec::new(); // (parameter, argument) on the copy's edges
         for &b in &self.set {
             let mut e: Vec<(u32, &Vec<LVal>)> = succ(&f.blocks[b as usize].term);
@@ -758,12 +771,12 @@ impl<'a> Loop<'a> {
         for &b in &self.set {
             work.extend(sw.value(b));
             for i in &f.blocks[b as usize].insts {
-                if (cand(i.dst) && access(&i.op).is_none()) || self.int_cmp(sh, &i.op).is_some() {
+                if (cand(i.dst) && access(&i.op).is_none() && strcc(&i.op).is_none()) || self.int_cmp(sh, &i.op).is_some() {
                     continue;
                 }
                 u.clear();
                 emit_gc::uses(f, &i.op, &mut u);
-                let ix = access(&i.op).map(|x| x.1).filter(|k| sh.contains(&self.canon(*k)) && u.iter().filter(|x| **x as LVal == *k).count() == 1);
+                let ix = access(&i.op).or_else(|| strcc(&i.op)).map(|x| x.1).filter(|k| sh.contains(&self.canon(*k)) && u.iter().filter(|x| **x as LVal == *k).count() == 1);
                 let mut bits = bits::reads(self, sh, &i.op);
                 bits.extend(stored(&i.op).filter(|x| self.int_elem(arrs, &i.op) && self.jof(sh, *x).is_some()));
                 work.extend(u.iter().map(|x| *x as LVal).filter(|x| Some(*x) != ix && !bits.contains(x)));
@@ -1617,7 +1630,7 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
             }) {
                 continue;
             }
-            if sunk.contains(&i.dst) && access(&i.op).is_none() {
+            if sunk.contains(&i.dst) && access(&i.op).is_none() && strcc(&i.op).is_none() {
                 l.shadow_c(o, &sh, fr, i);
                 continue;
             }
@@ -1661,8 +1674,9 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
                     Some(x) => format!("j_ = {x}; {}", cc_read(None, &lab)),
                     None => cc_read(Some(&fr.v(k)), &lab),
                 };
+                let df = if sunk.contains(&i.dst) { String::new() } else { format!(" {} = (double)c_;", fr.v(i.dst)) };
                 let js = if sh.contains(&i.dst) { format!(" J{g}_{} = c_;", i.dst) } else { String::new() };
-                let _ = writeln!(o, "  {{ TsnStr2 *s_ = {}({}); int64_t j_; unsigned c_; {at} {} = (double)c_;{js} }}", s1v(), fr.v(s), fr.v(i.dst));
+                let _ = writeln!(o, "  {{ TsnStr2 *s_ = {}({}); int64_t j_; unsigned c_; {at}{df}{js} }}", s1v(), fr.v(s));
                 continue;
             }
             p.side.insert((b, j));

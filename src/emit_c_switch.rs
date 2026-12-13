@@ -6,8 +6,9 @@ use super::super::lir_opt::OOp;
 use super::*;
 use rustc_hash::FxHashMap;
 
-/// fewer tests than this stay a chain
+/// fewer tests than this stay a chain (3 when all cases are small integers 0..63 sharing one target -> 64-bit bitmask)
 const MIN: usize = 4;
+const MIN_MASK: usize = 3;
 
 pub struct Switches {
     /// block → the value tested, the cases (constant, target, arguments), the block after the last test and its arguments
@@ -44,6 +45,7 @@ impl Switches {
                 LOp::Opt(OOp::StrictEqNum(true, v, x)) => Some((*v, int(*x)?)),
                 LOp::F64Cmp(BinOp::StrictEq, a, b) => match (int(*a), int(*b)) {
                     (None, Some(k)) => Some((*a, k)),
+                    (Some(k), None) => Some((*b, k)),
                     _ => None,
                 },
                 LOp::Opt(OOp::IntCmp(BinOp::StrictEq | BinOp::LooseEq, a, b)) => {
@@ -55,12 +57,26 @@ impl Switches {
             }
         };
         let tests: Vec<Option<(LVal, i64)>> = (0..f.blocks.len() as u32).map(test).collect();
-        if tests.iter().flatten().count() < MIN {
+        if tests.iter().flatten().count() < MIN_MASK {
             return Switches { at };
         }
-        // uses of each value, and by which block
+        // uses of each value by reachable blocks (ignoring dead trampoline blocks left by jump threading)
+        let mut reach = vec![false; f.blocks.len()];
+        let mut stk = vec![0u32];
+        reach[0] = true;
+        while let Some(bi) = stk.pop() {
+            for (s, _) in exc::succs(&f.blocks[bi as usize]) {
+                if !reach[s as usize] {
+                    reach[s as usize] = true;
+                    stk.push(s);
+                }
+            }
+        }
         let mut used_by: FxHashMap<LVal, Vec<u32>> = FxHashMap::default();
         for (bi, b) in f.blocks.iter().enumerate() {
+            if !reach[bi] {
+                continue;
+            }
             let mut u = |v: LVal| used_by.entry(v).or_default().push(bi as u32);
             for i in &b.insts {
                 exc::operands(f, &i.op).into_iter().for_each(&mut u);
@@ -112,7 +128,9 @@ impl Switches {
                 x = *e;
                 seen.push(x);
             };
-            if cases.len() >= MIN {
+            let same_mask = cases.len() >= MIN_MASK
+                && cases.iter().all(|c| c.0 >= 0 && c.0 < 64 && c.1 == cases[0].1 && c.2 == cases[0].2);
+            if cases.len() >= MIN || same_mask {
                 inner.extend(&seen[1..]);
                 at.insert(b, (v, cases, e, ea));
             }
@@ -138,10 +156,20 @@ impl Switches {
         self.at.get(&b).map(|x| x.0)
     }
 
-    /// The branch of block `b` (`has`) as a switch; `edge`: the C of an edge (copies and goto).
+    /// The branch of block `b` (`has`) as a switch (or a single 64-bit bitmask test when all cases share one target and lie in 0..63); `edge`: the C of an edge (copies and goto).
     pub fn term(&self, f: &LFunc, fr: &emit_gc::Frame, b: u32, edge: &dyn Fn(u32, &[LVal]) -> String) -> String {
         let (v, cases, e, ea) = &self.at[&b];
         let x = fr.v(*v).to_string();
+        if cases.iter().all(|c| c.0 >= 0 && c.0 < 64 && c.1 == cases[0].1 && c.2 == cases[0].2) {
+            let mask = cases.iter().fold(0u64, |m, c| m | (1u64 << (c.0 as u32)));
+            let hit = edge(cases[0].1, &cases[0].2);
+            let miss = edge(*e, ea);
+            return match f.tys[*v as usize] {
+                LTy::I32 | LTy::I64 => format!("if ((uint64_t){x} < 64ull && (((1ull << (unsigned){x}) & {mask:#x}ull) != 0)) {{ {hit} }} else {{ {miss} }}"),
+                LTy::V => format!("{{ int32_t k_; if (tsn2p_int32_of(tsn2_d({x}), &k_) && (uint32_t)k_ < 64u && (((1ull << (unsigned)k_) & {mask:#x}ull) != 0)) {{ {hit} }} }} {miss}"),
+                _ => format!("{{ int32_t k_; if (tsn2p_int32_of({x}, &k_) && (uint32_t)k_ < 64u && (((1ull << (unsigned)k_) & {mask:#x}ull) != 0)) {{ {hit} }} }} {miss}"),
+            };
+        }
         let mut s = match f.tys[*v as usize] {
             // an integer already (cases are below 1e9 in magnitude)
             LTy::I32 | LTy::I64 => format!("{{ switch ({x}) {{ "),
