@@ -793,10 +793,32 @@ TSN2_FN __attribute__((noinline)) TsnStr2 *tsn2_index_str_fill(uint32_t i0) {
   return k;
 }
 static inline TsnStr2 *tsn2_index_str(uint32_t i) { const TsnIxKey2 *e = &tsn2_ixkeys[i & 1023]; return e->i1 == (uint64_t)i + 1 ? e->k : tsn2_index_str_fill(i); }
+// The interned key of a small *signed* integer, [-4096, 4095] ("-1", "-17"): the table above holds indices only, so such a key
+// formatted the number, made a string and interned it on every access (a diff's Myers diagonals `d[-k]`: ~40 % of its time).
+// Directly indexed (no hashing, no collisions) and filled once per number; outside the range the general path is unchanged.
+// The table is malloc'd and its strings are permanent interned strings (tsn2_intern: outside the heap, or pinned), so nothing
+// in it is a heap reference: no collection may look at it, and no barrier or invalidation is needed.
+#define TSN2_SKEY_MIN (-4096)
+#define TSN2_SKEY_MAX 4095
+#define TSN2_SKEY_N (TSN2_SKEY_MAX - TSN2_SKEY_MIN + 1)
+TSN2_VAR TsnStr2 **tsn2_skeys;
+TSN2_FN __attribute__((cold, noinline)) TsnStr2 *tsn2_skey_fill(int64_t j) {
+  if (!tsn2_skeys && !(tsn2_skeys = (TsnStr2 **)calloc(TSN2_SKEY_N, sizeof *tsn2_skeys))) tsn2_oom();
+  char b[24]; size_t n = tsn2_numfmt((double)j, b);
+  return tsn2_skeys[j - TSN2_SKEY_MIN] = tsn2_intern(b, n);
+}
+static inline TsnStr2 *tsn2_skey(int64_t j) {
+  TsnStr2 **t = tsn2_skeys, *s = t ? t[j - TSN2_SKEY_MIN] : NULL;
+  return __builtin_expect(s != NULL, 1) ? s : tsn2_skey_fill(j);
+}
 TSN2_FN TsnStr2 *tsn2_key(TsnV k) {
   if (__builtin_expect(tsn2_isstr(k), 1)) { TsnStr2 *s = tsn2_s(k), *r = tsn2_intern_cached(s); return r ? r : tsn2_intern_str(s); }
   if (tsn2_issym(k)) return tsn2_sym(k);
-  if (tsn2_isnum(k)) { double d = tsn2_d(k); if (d >= 0 && d <= 4294967295.0 && d == (uint32_t)d) return tsn2_index_str((uint32_t)d); }
+  if (tsn2_isnum(k)) {
+    double d = tsn2_d(k);
+    if (d >= 0 && d <= 4294967295.0 && d == (uint32_t)d) return tsn2_index_str((uint32_t)d);
+    if (d >= (double)TSN2_SKEY_MIN && d <= (double)TSN2_SKEY_MAX && d == (int64_t)d) return tsn2_skey((int64_t)d);   // (a negative integer: -0 takes 0's key above)
+  }
   return tsn2_intern_str(tsn2_s(tsn2_tostr(k)));
 }
 // o[i], o a plain object, i an index: an ordinary key of its class (or dictionary)
