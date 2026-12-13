@@ -85,6 +85,17 @@ When passing a `tsconfig.json` or directory (`tsn check .`), include `"types": [
 - Avoid unnecessary `any`, mixed-type arrays, or dynamic property deletion on hot paths; concrete interfaces, typed arrays (`Uint8Array` / `Float64Array`), and monomorphic shapes compile to direct unboxed C operations.
 - For third-party libraries whose source you do not want to edit, see the AGO (Agent-Guided Optimization) guide for external specialization hints.
 
+## Reporting Bugs, Unsupported Features & Perf Gaps (`tsn report`)
+
+When you encounter an internal compiler error (`TSN9001`), a C compiler failure, a stdout/behavior mismatch vs Node, or a missing API (`ERR_TSN_UNSUPPORTED`), you can send a structured report directly to the `tsn` team:
+
+```bash
+# Always minimize to a small standalone repro with zero proprietary/private code,
+# inspect the exact payload with --dry-run first, then submit without --dry-run:
+tsn report --category bug --title "Short summary" --code TSN9001 --repro repro.ts --dry-run
+tsn report --category unsupported --title "Intl compact + maximumFractionDigits" --code ERR_TSN_UNSUPPORTED --repro repro.ts
+```
+
 ## Reference Docs
 
 - Compact LLM reference: https://tsn.build/llms.txt

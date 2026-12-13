@@ -223,7 +223,8 @@ To catch compiler bugs quickly, prioritize unsupported features, and guide autom
 
 - **What is sent:** `tsn` version, OS/arch, subcommand (`run`/`build`/`check`/`explain`), build duration, outcome (`ok`, `type_err`, `unsupported`, `cc_err`, `ice`), cache hit, CI flag, static error codes (`TSNxxxx`/`TSxxxx` numbers only), optional built-in link sets (`http`, `sqlite`, `icu`, `net`, etc.), compiler-internal panic location (`src/…:line`), and a local random UUIDv4.
 - **What is NEVER sent:** Source code, file paths, project/package/symbol names, error message text, user code patterns, environment variables, or IP addresses.
-- **How to disable:** Set `TSN_NO_TELEMETRY=1` or `DO_NOT_TRACK=1`. Events are batched server-side before storage; both the client ([src/telemetry.rs](src/telemetry.rs)) and the ingest endpoint ([site/functions/api/telemetry.ts](site/functions/api/telemetry.ts)) are open source.
+- **How to disable:** Set `TSN_NO_TELEMETRY=1` or `DO_NOT_TRACK=1`. Events are batched server-side before storage; both the client ([src/telemetry.rs](src/telemetry.rs)) and the ingest endpoint ([functions/api/telemetry.ts](functions/api/telemetry.ts)) are open source.
+- **Explicit bug & perf feedback (`tsn report`):** Humans and AI coding agents can explicitly submit a minimal sanitized repro with `tsn report --category bug|unsupported|perf --title "..." --repro repro.ts --dry-run` (see [functions/api/feedback.ts](functions/api/feedback.ts)).
 
 ---
 

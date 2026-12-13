@@ -282,3 +282,181 @@ pub fn send(ev: &Event<'_>) {
         .stderr(Stdio::null())
         .spawn();
 }
+
+const DEFAULT_FEEDBACK_ENDPOINT: &str = "https://tsn.build/api/feedback";
+
+fn json_escape(s: &str) -> String {
+    let mut o = String::with_capacity(s.len() + 2);
+    o.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            '\n' => o.push_str("\\n"),
+            '\r' => o.push_str("\\r"),
+            '\t' => o.push_str("\\t"),
+            c if (c as u32) < 0x20 => {
+                let _ = write!(o, "\\u{:04x}", c as u32);
+            }
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
+}
+
+fn cc_version_line() -> String {
+    let cc = std::env::var("CC").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| if cfg!(target_os = "macos") { "clang".into() } else { "gcc".into() });
+    Command::new(&cc)
+        .arg("--version")
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .and_then(|s| s.lines().next().map(|l| l.trim().to_string()))
+        .unwrap_or_default()
+}
+
+/// Explicit, user/agent-initiated bug / unsupported-feature / perf feedback submission:
+///   tsn report --category bug|unsupported|perf --title "..." [--code TSN9001] [--repro file.ts] [--body "..."] [--expected "..."] [--actual "..."] [--dry-run]
+pub fn report_main(args: &[String]) -> i32 {
+    let usage = "usage: tsn report --title <summary> [options]\n\n\
+  --category <bug|unsupported|perf|other>  report category (default: bug)\n\
+  --title <text>                           short summary (required, <= 200 chars)\n\
+  --code <code>                            diagnostic or error code (e.g. TSN9001, ERR_TSN_UNSUPPORTED)\n\
+  --body <text>                            additional details (<= 4000 chars)\n\
+  --repro <file>                           minimal standalone repro file (<= 8 KiB; never include secrets)\n\
+  --expected <text>                        expected output/behavior\n\
+  --actual <text>                          actual output/behavior\n\
+  --dry-run                                print the exact JSON payload to stdout without sending\n\n\
+Submits explicitly to https://tsn.build/api/feedback (never called automatically).";
+
+    if args.is_empty() || args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("{usage}");
+        return if args.is_empty() { 2 } else { 0 };
+    }
+
+    let mut category = String::from("bug");
+    let mut title = String::new();
+    let mut code = String::new();
+    let mut body = String::new();
+    let mut repro_path: Option<String> = None;
+    let mut expected = String::new();
+    let mut actual = String::new();
+    let mut dry_run = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        let next = |i: &mut usize, flag: &str| -> Result<String, i32> {
+            *i += 1;
+            match args.get(*i) {
+                Some(v) => Ok(v.clone()),
+                None => {
+                    eprintln!("tsn report: {flag} requires a value");
+                    Err(2)
+                }
+            }
+        };
+        match a {
+            "--category" | "-c" => match next(&mut i, a) { Ok(v) => category = v, Err(rc) => return rc },
+            "--title" | "-t" => match next(&mut i, a) { Ok(v) => title = v, Err(rc) => return rc },
+            "--code" => match next(&mut i, a) { Ok(v) => code = v, Err(rc) => return rc },
+            "--body" | "-b" => match next(&mut i, a) { Ok(v) => body = v, Err(rc) => return rc },
+            "--repro" | "-r" => match next(&mut i, a) { Ok(v) => repro_path = Some(v), Err(rc) => return rc },
+            "--expected" => match next(&mut i, a) { Ok(v) => expected = v, Err(rc) => return rc },
+            "--actual" => match next(&mut i, a) { Ok(v) => actual = v, Err(rc) => return rc },
+            "--dry-run" => dry_run = true,
+            _ => {
+                eprintln!("tsn report: unknown option {a}\n{usage}");
+                return 2;
+            }
+        }
+        i += 1;
+    }
+
+    if !matches!(category.as_str(), "bug" | "unsupported" | "perf" | "other") {
+        eprintln!("tsn report: --category must be one of: bug, unsupported, perf, other");
+        return 2;
+    }
+    if title.trim().is_empty() {
+        eprintln!("tsn report: --title is required");
+        return 2;
+    }
+    let repro = match repro_path {
+        Some(p) => match std::fs::read_to_string(&p) {
+            Ok(s) => {
+                if s.len() > 8192 {
+                    eprintln!("tsn report: repro file {p} exceeds 8 KiB ({} bytes); please minimize it first", s.len());
+                    return 2;
+                }
+                s
+            }
+            Err(e) => {
+                eprintln!("tsn report: cannot read {p}: {e}");
+                return 2;
+            }
+        },
+        None => String::new(),
+    };
+
+    let cc = cc_version_line();
+    let cid = if enabled() { client_id(true) } else { String::new() };
+    let mut payload = String::with_capacity(512 + repro.len());
+    let _ = write!(
+        payload,
+        "{{\"v\":{},\"os\":{},\"arch\":{},\"category\":{},\"title\":{}",
+        json_escape(env!("CARGO_PKG_VERSION")),
+        json_escape(safe_os()),
+        json_escape(safe_arch()),
+        json_escape(&category),
+        json_escape(title.trim()),
+    );
+    if !code.is_empty() {
+        let _ = write!(payload, ",\"code\":{}", json_escape(code.trim()));
+    }
+    if !body.is_empty() {
+        let _ = write!(payload, ",\"body\":{}", json_escape(body.trim()));
+    }
+    if !repro.is_empty() {
+        let _ = write!(payload, ",\"repro\":{}", json_escape(&repro));
+    }
+    if !expected.is_empty() {
+        let _ = write!(payload, ",\"expected\":{}", json_escape(expected.trim()));
+    }
+    if !actual.is_empty() {
+        let _ = write!(payload, ",\"actual\":{}", json_escape(actual.trim()));
+    }
+    if !cc.is_empty() {
+        let _ = write!(payload, ",\"cc\":{}", json_escape(&cc));
+    }
+    if !cid.is_empty() {
+        let _ = write!(payload, ",\"cid\":{}", json_escape(&cid));
+    }
+    payload.push('}');
+
+    if dry_run {
+        println!("{payload}");
+        return 0;
+    }
+
+    let url = std::env::var("TSN_FEEDBACK_URL").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| DEFAULT_FEEDBACK_ENDPOINT.to_string());
+    match Command::new("curl")
+        .args(["--max-time", "10", "-sS", "-X", "POST", "-H", "Content-Type: application/json", "-d", &payload, &url])
+        .output()
+    {
+        Ok(out) if out.status.success() => {
+            let resp = String::from_utf8_lossy(&out.stdout);
+            println!("{}", resp.trim());
+            0
+        }
+        Ok(out) => {
+            let err = String::from_utf8_lossy(&out.stderr);
+            eprintln!("tsn report: failed to submit report: {}", err.trim());
+            1
+        }
+        Err(e) => {
+            eprintln!("tsn report: cannot run curl: {e}");
+            2
+        }
+    }
+}

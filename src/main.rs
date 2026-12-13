@@ -106,6 +106,7 @@ fn main_inner() {
         println!("       tsn build <entry.ts | tsconfig.json | dir>                              write the C (TSN_OUT, default out.c)");
         println!("       tsn check <entry.ts | tsconfig.json | dir>                              type check and verify compilation");
         println!("       tsn explain [<code> | --list]                                           explain a diagnostic code");
+        println!("       tsn report --title <summary> [options]                                  submit an explicit bug/perf report");
         println!("       tsn --version                                                           print version");
         println!("\nrun `tsn run --help` for driver options; opt out of anonymous telemetry with TSN_NO_TELEMETRY=1 or DO_NOT_TRACK=1");
         std::process::exit(0);
@@ -113,6 +114,10 @@ fn main_inner() {
     // `tsn run <entry>` / `tsn build <entry> -o <exe>`: the one-command driver (driver.rs); runs `tsn build <tsconfig>` as a child
     if args.len() >= 2 && (args[1] == "run" || (args[1] == "build" && args.iter().any(|a| a == "-o"))) {
         std::process::exit(driver::main(&args));
+    }
+    // `tsn report`: explicit user/agent-initiated bug/unsupported/perf report
+    if args.len() >= 2 && args[1] == "report" {
+        std::process::exit(telemetry::report_main(&args[2..]));
     }
     // `tsn explain TSN2001`: the code's docs entry (diag/catalog.rs, docs/unsupported.md)
     if args.len() >= 2 && args[1] == "explain" {
