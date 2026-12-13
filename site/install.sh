@@ -40,8 +40,8 @@ detect_target() {
   arch="$(uname -m)"
   case "$os" in
     Linux)  os_id="linux" ;;
-    Darwin) os_id="darwin" ;;
-    *)      die "unsupported OS: $os" ;;
+    Darwin) die "macOS (kqueue) support is on the roadmap; tsn currently targets Linux x86_64 (try Docker or a Linux VM)." ;;
+    *)      die "unsupported OS: $os (tsn currently targets Linux x86_64)" ;;
   esac
   case "$arch" in
     x86_64|amd64)   arch_id="x86_64" ;;

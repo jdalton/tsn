@@ -470,7 +470,7 @@
             <button class="tab" data-cmd="npx skills add typenoon/tsn">Agent Skill</button>
             <button class="tab" data-cmd="git clone https://github.com/typenoon/tsn && cd tsn && cargo build --release">From Source</button>
           </div>
-          <span class="mono" style="font-size:11px;color:var(--subtle);">Linux · macOS</span>
+          <span class="mono" style="font-size:11px;color:var(--subtle);">Linux x86_64</span>
         </div>
         <div class="cmd-body mono">
           <div><span class="prompt">$</span><span id="cmd-text">curl -fsSL https://tsn.build/install.sh | sh</span></div>
@@ -649,7 +649,7 @@ curl -fsSL https://tsn.build/llms.txt</pre>
           <ul>
             <li><strong>Broader TS &amp; Node parity:</strong> close gaps wherever it fits the static-first philosophy.</li>
             <li><strong>Production dogfooding:</strong> ship in real long-running services and developer CLIs.</li>
-            <li><strong>Automated release pipeline:</strong> prebuilt cross-platform binaries via GitHub Releases.</li>
+            <li><strong>Automated release pipeline &amp; portability:</strong> prebuilt Linux x86_64 binaries via GitHub Releases, with macOS (<code>kqueue</code>) &amp; ARM64 next.</li>
             <li><strong>Library author perf guide:</strong> idiomatic TS patterns that fly under <code>tsn</code> and stay 100% Node/Bun compatible.</li>
           </ul>
         </div>
