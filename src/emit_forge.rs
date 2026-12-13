@@ -3449,6 +3449,8 @@ pub fn glue(c: &str, p: &mut Program) -> String {
         }
     }
     p.fns.retain(|(id, _)| defined.contains(id));
+    // (the units finish in any order: by id, a reproducible object and glue)
+    p.fns.sort_by_key(|(id, _)| *id);
     p.done = p.fns.iter().filter(|(_, l)| !l.rcon || l.fwrap).map(|(id, _)| *id).collect();
     p.rdone = p.fns.iter().filter(|(_, l)| l.rcon).map(|(id, _)| *id).collect();
     p.edone = p.fns.iter().filter(|(_, l)| l.entry).map(|(id, _)| *id).collect();

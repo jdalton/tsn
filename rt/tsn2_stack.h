@@ -186,6 +186,19 @@ TSN2_FN void tsn2_dw_row(uint64_t addr, uint32_t line, uint32_t cu) {
   tsn2_dw.row[tsn2_dw.nrow++] = (TsnRow2){ addr, line, cu };
 }
 // the rows of every compilation unit's line program that belong to a generated source file
+// the file table of the unit being read (grow-only, kept: one table per program): a --backend=forge object is one unit
+// with a file per function (`<fn>.forge`, thousands of them), so no fixed bound
+TSN2_VAR struct { uint32_t *map; const char **path; uint64_t *dir; uint32_t cap; } tsn2_dwf;
+TSN2_FN void tsn2_dw_file(uint32_t *nfile, const char *path, uint64_t dix) {
+  if (*nfile == tsn2_dwf.cap) {
+    uint32_t c = tsn2_dwf.cap ? tsn2_dwf.cap * 2 : 1024;
+    uint32_t *m = (uint32_t *)realloc(tsn2_dwf.map, sizeof(uint32_t) * c); if (!m) tsn2_oom(); tsn2_dwf.map = m;
+    const char **pa = (const char **)realloc(tsn2_dwf.path, sizeof(const char *) * c); if (!pa) tsn2_oom(); tsn2_dwf.path = pa;
+    uint64_t *d = (uint64_t *)realloc(tsn2_dwf.dir, sizeof(uint64_t) * c); if (!d) tsn2_oom(); tsn2_dwf.dir = d;
+    tsn2_dwf.cap = c;
+  }
+  tsn2_dwf.path[*nfile] = path; tsn2_dwf.dir[*nfile] = dix; (*nfile)++;
+}
 TSN2_FN void tsn2_dw_lines(TsnSec2 dl, TsnSec2 str, TsnSec2 lstr) {
   const uint8_t *p = dl.p, *end = dl.p + dl.n;
   uint32_t cuno = 0;
@@ -211,7 +224,10 @@ TSN2_FN void tsn2_dw_lines(TsnSec2 dl, TsnSec2 str, TsnSec2 lstr) {
     const uint8_t *std_len = p; p += op_base - 1;
     // files: the generated source is the unit's primary file (DWARF 5: file 0; before: file 1, as gcc writes it), a .c
     // file (the runtime is headers); fmap: file index → this unit's number (UINT32_MAX: another file)
-    uint32_t fmap[1024]; const char *fpath[1024]; uint64_t fdir[1024]; uint32_t nfile = 0; uint32_t ndir = 0; bool bad = false;
+    uint32_t nfile = 0; uint32_t ndir = 0; bool bad = false;
+#define fmap tsn2_dwf.map
+#define fpath tsn2_dwf.path
+#define fdir tsn2_dwf.dir
     if (ver >= 5) {
       for (int pass = 0; pass < 2 && !bad; pass++) {
         uint8_t nfmt = (uint8_t)tsn2_dw_un(&p, prog, 1);
@@ -228,17 +244,17 @@ TSN2_FN void tsn2_dw_lines(TsnSec2 dl, TsnSec2 str, TsnSec2 lstr) {
           }
           if (bad) break;
           if (pass == 0) ndir++;
-          else if (nfile < 1024) { fpath[nfile] = path; fdir[nfile] = dix; nfile++; }
+          else tsn2_dw_file(&nfile, path, dix);
         }
       }
     } else {
       while (p < prog && *p) p += strlen((const char *)p) + 1;   // include_directories
       p++;
-      fpath[nfile] = NULL; fdir[nfile] = 0; nfile++;   // file numbers start at 1 before DWARF 5
+      tsn2_dw_file(&nfile, NULL, 0);   // file numbers start at 1 before DWARF 5
       while (p < prog && *p) {
         const char *path = (const char *)p; p += strlen(path) + 1;
         uint64_t dix = tsn2_dw_uleb(&p, prog); tsn2_dw_uleb(&p, prog); tsn2_dw_uleb(&p, prog);
-        if (nfile < 1024) { fpath[nfile] = path; fdir[nfile] = dix; nfile++; }
+        tsn2_dw_file(&nfile, path, dix);
       }
     }
     (void)ndir;
@@ -290,6 +306,9 @@ TSN2_FN void tsn2_dw_lines(TsnSec2 dl, TsnSec2 str, TsnSec2 lstr) {
       }
     }
 #undef TSN2_DW_EMIT
+#undef fmap
+#undef fpath
+#undef fdir
     p = cu_end;
   }
 }
