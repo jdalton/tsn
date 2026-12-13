@@ -218,7 +218,27 @@ struct Lower<'a> {
     nullc: Vec<bool>,
     /// an import declared with another signature elsewhere in the program
     sig_clash: Option<String>,
+    /// a generator / async function's resumable body r_<id> (emit_c_exc.rs Machine)
+    gs: Option<Gen>,
 }
+
+/// The resumable body's state: its parameters (frame, resume kind, resume value), the suspensions (Machine::layout),
+/// the values live across a suspension as builder variables (the dispatch enters their resume blocks from the frame, so
+/// their definitions no longer dominate their uses), the live values at each block's entry
+struct Gen {
+    gf: Value,
+    rk: Value,
+    rv: Value,
+    states: Vec<(u32, u32, Vec<(LVal, usize)>)>,
+    vars: FxHashMap<LVal, Variable>,
+    live: Vec<FxHashSet<LVal>>,
+}
+/// offsetof(TsnGFrame2, state / why / s) (rt/tsn2_async.h; glue static asserts)
+const GF_ENV: i32 = 8;
+const GF_THIS: i32 = 16;
+const GF_STATE: i32 = 24;
+const GF_WHY: i32 = 28;
+const GF_S: i32 = 40;
 
 fn sigs() -> &'static Mutex<FxHashMap<String, Signature>> {
     static S: OnceLock<Mutex<FxHashMap<String, Signature>>> = OnceLock::new();
@@ -234,16 +254,21 @@ impl<'a> Lower<'a> {
     fn run(f: &'a LFunc, strs: &'a Strings) -> R<Lowered> {
         precheck(f, strs)?;
         let fr = emit_gc::frame(f);
-        let mut l = Lower { f, strs, fr, m: Module::new(), refs: Default::default(), words: Default::default(), vals: vec![None; f.tys.len()], blocks: vec![], params: vec![], args: None, cells: None, iters: Default::default(), locals: vec![], thunks: vec![], thunked: vec![], hot: false, once: false, nullc: vec![false; f.tys.len()], sig_clash: None };
+        let mut l = Lower { f, strs, fr, m: Module::new(), refs: Default::default(), words: Default::default(), vals: vec![None; f.tys.len()], blocks: vec![], params: vec![], args: None, cells: None, iters: Default::default(), locals: vec![], thunks: vec![], thunked: vec![], hot: false, once: false, nullc: vec![false; f.tys.len()], sig_clash: None, gs: None };
         for i in f.blocks.iter().flat_map(|b| &b.insts) {
             if matches!(i.op, LOp::ConstUndef | LOp::ConstNull) {
                 l.nullc[i.dst as usize] = true;
             }
         }
-        let sig = l.fn_sig(&f.ptys, f.rty);
+        let mach = exc::Machine::new(f);
+        if mach.is_some() && f.rty != LTy::V {
+            return no("generator result");
+        }
+        // (a generator's body: r_<id>(frame, resume kind, resume value); its entry f_<id> stays C, as a receiver contract's)
+        let sig = if mach.is_some() { Signature::new(&[Type::I64, Type::I32, Type::I64], &[Type::I64]) } else { l.fn_sig(&f.ptys, f.rty) };
         // a receiver contract (emit_c.rs rcon_entry): the entry (check, then the clone) stays C, Forge compiles the
         // generic body r_<id> the entry calls after a failed check
-        let name = if f.rcon.is_some() { format!("r_{:016x}", f.id.0) } else { fname(f.id) };
+        let name = if f.rcon.is_some() || mach.is_some() { format!("r_{:016x}", f.id.0) } else { fname(f.id) };
         let id = l.m.declare_func(&name, sig.clone(), Linkage::Hidden);
         let mut func = Function::new(name, sig.clone());
         let nargs = f.blocks.iter().flat_map(|b| &b.insts).map(|i| arg_count(&i.op)).max().unwrap_or(0);
@@ -259,11 +284,40 @@ impl<'a> Lower<'a> {
             let mut b = FunctionBuilder::new(&mut func, &mut ssa);
             let entry = b.create_block();
             b.switch_to_block(entry);
-            let mut ps = vec![b.append_block_param(entry, Type::I64), b.append_block_param(entry, Type::I64), b.append_block_param(entry, Type::I64)];
-            for t in &f.ptys {
-                ps.push(b.append_block_param(entry, ir_ty(*t)));
+            if let Some(m) = &mach {
+                // the frame's entry values: env, this, the parameters after the saved slots (as TsnV)
+                let (gf, rk, rv) = (b.append_block_param(entry, Type::I64), b.append_block_param(entry, Type::I32), b.append_block_param(entry, Type::I64));
+                let (states, nslots) = m.layout();
+                if f.ptys.iter().any(|t| *t != LTy::V) {
+                    return no("generator parameter");
+                }
+                let mut ps = vec![b.load(Type::I64, MemFlags::trusted(), gf, GF_ENV), b.load(Type::I64, MemFlags::trusted(), gf, GF_THIS), b.iconst(Type::I64, UNDEF)];
+                for i in 0..f.nparams as usize {
+                    ps.push(b.load(Type::I64, MemFlags::trusted(), gf, GF_S + 8 * (nslots + i) as i32));
+                }
+                l.params = ps;
+                let mut st = Vec::new();
+                let mut vars = FxHashMap::default();
+                for (r, k, vs) in states {
+                    if vs.iter().any(|v| v.2.is_some()) {
+                        return no("generator iteration record");
+                    }
+                    if !f.blocks[*r as usize].params.is_empty() {
+                        return no("generator resume params");
+                    }
+                    for v in vs {
+                        vars.entry(v.0).or_insert_with(|| b.declare_var(ir_ty(f.tys[v.0 as usize])));
+                    }
+                    st.push((*r, *k, vs.iter().map(|v| (v.0, v.1)).collect()));
+                }
+                l.gs = Some(Gen { gf, rk, rv, states: st, vars, live: exc::live_in(f) });
+            } else {
+                let mut ps = vec![b.append_block_param(entry, Type::I64), b.append_block_param(entry, Type::I64), b.append_block_param(entry, Type::I64)];
+                for t in &f.ptys {
+                    ps.push(b.append_block_param(entry, ir_ty(*t)));
+                }
+                l.params = ps;
             }
-            l.params = ps;
             // locals start zeroed (C leaves them indeterminate; nothing reads one before a store)
             for t in &f.locals {
                 let ty = ir_ty(*t);
@@ -281,7 +335,46 @@ impl<'a> Lower<'a> {
                 l.blocks.push(nb);
             }
             let first = l.blocks[0];
-            b.jump(first, &[]);
+            match l.gs.take() {
+                None => b.jump(first, &[]),
+                Some(g) => {
+                    // why = 0; dispatch on the resume point: 0 the start, k the restore of suspension k's values
+                    let z = b.iconst(Type::I32, 0);
+                    b.store(MemFlags::trusted(), z, g.gf, GF_WHY);
+                    let state = b.load(Type::I32, MemFlags::trusted(), g.gf, GF_STATE);
+                    let mut cases = vec![(0u64, first)];
+                    let mut restores = Vec::new();
+                    for (r, k, _) in &g.states {
+                        let rb = b.create_block();
+                        cases.push((*k as u64, rb));
+                        restores.push((rb, *r, *k));
+                    }
+                    let bad = b.create_block();
+                    b.switch(state, &cases, bad);
+                    b.switch_to_block(bad);
+                    b.trap(1);
+                    for (rb, r, k) in restores {
+                        b.switch_to_block(rb);
+                        let vs = &g.states.iter().find(|s| s.1 == k).unwrap().2;
+                        for &(v, i) in vs {
+                            let t = f.tys[v as usize];
+                            let off = GF_S + 8 * i as i32;
+                            let x = match t {
+                                LTy::F64 => b.load(Type::F64, MemFlags::trusted(), g.gf, off),
+                                LTy::I32 | LTy::I64 => {
+                                    let d = b.load(Type::F64, MemFlags::trusted(), g.gf, off);
+                                    b.unary(UnaryOp::FToSSat, ir_ty(t), d)
+                                }
+                                LTy::Bool => b.load(Type::I8, MemFlags::trusted(), g.gf, off),
+                                LTy::V | LTy::Cell => b.load(Type::I64, MemFlags::trusted(), g.gf, off),
+                            };
+                            b.def_var(g.vars[&v], x);
+                        }
+                        b.jump(l.blocks[r as usize], &[]);
+                    }
+                    l.gs = Some(g);
+                }
+            }
             // (reverse postorder: a value's definition is lowered before its uses in the blocks it dominates)
             let order = rpo(f);
             let mut reached = vec![false; f.blocks.len()];
@@ -298,6 +391,19 @@ impl<'a> Lower<'a> {
                 let blk = &f.blocks[bi];
                 b.switch_to_block(l.blocks[bi]);
                 l.hot = cold.hot(bi);
+                // (a resumable body: the values live across a suspension, from their variables)
+                if let Some(g) = &l.gs {
+                    for &p in &blk.params {
+                        if let Some(&var) = g.vars.get(&p) {
+                            b.def_var(var, l.vals[p as usize].unwrap());
+                        }
+                    }
+                    let mut lv: Vec<LVal> = g.live[bi].iter().copied().filter(|v| g.vars.contains_key(v) && !blk.params.contains(v)).collect();
+                    lv.sort();
+                    for v in lv {
+                        l.vals[v as usize] = Some(b.use_var(g.vars[&v]));
+                    }
+                }
                 for i0 in &blk.insts {
                     // (the instruction as emit_c emits it in this block: emit_c_cold.rs)
                     let ic = cold.inst(i0, bi);
@@ -316,6 +422,9 @@ impl<'a> Lower<'a> {
                         return no(format!("ty:{}", op_name(&i.op)));
                     }
                     l.vals[i.dst as usize] = Some(v);
+                    if let Some(var) = l.gs.as_ref().and_then(|g| g.vars.get(&i.dst)) {
+                        b.def_var(*var, v);
+                    }
                     l.check(&mut b, i)?;
                     // Error.stack: the instructions of this one stand for its location k (line k + 1 of `<fn>.forge`;
                     // rt/tsn2_stack.h reads such rows as indices into the function's position table)
@@ -339,7 +448,7 @@ impl<'a> Lower<'a> {
             return no(format!("sig:{n}"));
         }
         l.m.define_func(id, func);
-        let entry = f.rcon.is_none() && entry_on() && l.entry(id, &sig)?;
+        let entry = f.rcon.is_none() && mach.is_none() && entry_on() && l.entry(id, &sig)?;
         l.m.decls.debug = Some(Box::new(forge_ir::DebugInfo {
             producer: "tsn".into(),
             name: format!("{}.forge", fname(f.id)),
@@ -348,7 +457,7 @@ impl<'a> Lower<'a> {
             funcs: vec![forge_ir::DebugFunc { func: id, name: f.name.clone(), linkage_name: fname(f.id), file: 0, line: 1 }],
         }));
         forge_ir::verify::verify_module(&l.m).map_err(|e| format!("verify: {e}"))?;
-        Ok(Lowered { module: l.m, thunks: l.thunks, thunked: l.thunked, rcon: f.rcon.is_some(), entry, refs: l.refs, words: l.words })
+        Ok(Lowered { module: l.m, thunks: l.thunks, thunked: l.thunked, rcon: f.rcon.is_some() || mach.is_some(), entry, refs: l.refs, words: l.words })
     }
 
     /// The [[Call]] entry e_<id> (emit_c.rs `entry`, the plain case: every parameter a TsnV, no rest parameter, not a class):
@@ -1146,7 +1255,12 @@ impl<'a> Lower<'a> {
             }
             LOp::CatchValue => self.rt(b, "tsn2_catch", "", 'v', &[])?,
             LOp::EvalMods(_) | LOp::RegExpLit(..) => self.thunk_lop(b, i)?,
-            LOp::ResumeKind | LOp::ResumeVal | LOp::DelegateIter(_) | LOp::DelegateStep(..) => return no("generator op"),
+            LOp::ResumeKind => {
+                let rk = self.gs.as_ref().ok_or("resume kind outside a resumable body")?.rk;
+                b.unary(UnaryOp::SToF, Type::F64, rk)
+            }
+            LOp::ResumeVal => self.gs.as_ref().ok_or("resume value outside a resumable body")?.rv,
+            LOp::DelegateIter(_) | LOp::DelegateStep(..) => return no("generator delegation"),
             LOp::Opt(o) => self.opt(b, o, i.dst)?,
         })
     }
@@ -2393,7 +2507,32 @@ impl<'a> Lower<'a> {
                     e => self.leave(b, e)?,
                 }
             }
-            LTerm::Yield(..) | LTerm::Await(..) => return no("suspension"),
+            LTerm::Yield(v, r) | LTerm::Await(v, r) => {
+                // save the values live at the resume block, the resume point, why; return the operand
+                let x = self.v(*v)?;
+                let g = self.gs.as_ref().ok_or("suspension outside a resumable body")?;
+                let (gf, k, vs) = match g.states.iter().find(|s| s.0 == *r) {
+                    Some(s) => (g.gf, s.1, s.2.clone()),
+                    None => return no("suspension state"),
+                };
+                for (y, i) in vs {
+                    let yv = self.v(y)?;
+                    let off = GF_S + 8 * i as i32;
+                    let w = match self.f.tys[y as usize] {
+                        LTy::I32 | LTy::I64 => self.i2d(b, yv),
+                        // (a bool as a whole word: the collector takes a slot's word for what was last stored there)
+                        LTy::Bool => b.unary(UnaryOp::Uext, Type::I64, yv),
+                        _ => yv,
+                    };
+                    b.store(MemFlags::trusted(), w, gf, off);
+                }
+                let ks = b.iconst(Type::I32, k as i64);
+                b.store(MemFlags::trusted(), ks, gf, GF_STATE);
+                let why = b.iconst(Type::I32, if matches!(t, LTerm::Await(..)) { 2 } else { 1 });
+                b.store(MemFlags::trusted(), why, gf, GF_WHY);
+                let x = self.box_as(b, self.ty(*v), x)?;
+                b.ret(&[x]);
+            }
         }
         Ok(())
     }
@@ -2543,7 +2682,7 @@ fn getm_proto() -> bool {
 
 /// What this lowering does not cover at all (whole-function fallback before any work).
 fn precheck(f: &LFunc, _strs: &Strings) -> R<()> {
-    if exc::Machine::new(f).is_some() {
+    if exc::Machine::new(f).is_some() && std::env::var("TSN_FORGE_GEN").is_ok_and(|v| v == "0") {
         return no("generator/async");
     }
     if f.hint.is_some() {
@@ -2655,7 +2794,7 @@ pub fn glue(c: &str, p: &mut Program) -> String {
             continue;
         }
         // the generic body of a receiver-contract function: its prototype extern (hidden), its definition dropped
-        if let Some(rest) = line.strip_prefix("static __attribute__((cold, noinline)) ")
+        if let Some(rest) = line.strip_prefix("static __attribute__((cold, noinline)) ").or_else(|| line.strip_prefix("static ").filter(|r| r.starts_with("TsnV r_")))
             && let Some(at) = rest.find(" r_")
             && let Ok(id) = u64::from_str_radix(&rest[at + 3..(at + 19).min(rest.len())], 16)
             && p.rdone.contains(&id)
@@ -2664,6 +2803,12 @@ pub fn glue(c: &str, p: &mut Program) -> String {
             let head = rest.split("//").next().unwrap_or(rest);
             if head.trim_end().ends_with('{') {
                 skip = true;
+                // (a resumable body has no prototype before its entry: this definition's place takes one)
+                if line.starts_with("static TsnV r_") {
+                    o.push_str("extern __attribute__((visibility(\"hidden\"))) ");
+                    o.push_str(head.trim_end().trim_end_matches('{').trim_end());
+                    o.push_str(";\n");
+                }
                 continue;
             }
             o.push_str("extern __attribute__((visibility(\"hidden\"))) ");
@@ -2703,7 +2848,7 @@ pub fn glue(c: &str, p: &mut Program) -> String {
         o.push_str(line);
     }
     o.push_str("\n// ---- --backend=forge glue (src/emit_forge.rs) ----\n#include <stddef.h>\n");
-    o.push_str("_Static_assert(offsetof(TsnPT2, d) == 32, \"emit_forge.rs PT_D\");\n_Static_assert(sizeof(TsnIter2) == 40, \"emit_forge.rs ITER_SIZE\");\n_Static_assert(offsetof(TsnArr2, len) == 16, \"emit_forge.rs ARR_LEN\");\n_Static_assert(offsetof(TsnObj2, s) == 8, \"emit_forge.rs OBJ_S\");\n_Static_assert(offsetof(TsnFn2, env) == 64, \"emit_forge.rs FN_ENV\");\n_Static_assert(offsetof(TsnArr2, el) == 24 && offsetof(TsnPICE2, p) == 8 && offsetof(TsnPICE2, ep) == 16 && offsetof(TsnPICE2, off) == 24 && offsetof(TsnHC2, kind) == 8 && TSN2_K_ARRAY == 2, \"emit_forge.rs PICE / ARR_EL / HC_KIND\");\n#ifdef TSN2_EK\n#error \"emit_forge.rs arr_geti_inline: no elements kinds\"\n#endif\n");
+    o.push_str("_Static_assert(offsetof(TsnPT2, d) == 32, \"emit_forge.rs PT_D\");\n_Static_assert(sizeof(TsnIter2) == 40, \"emit_forge.rs ITER_SIZE\");\n_Static_assert(offsetof(TsnArr2, len) == 16, \"emit_forge.rs ARR_LEN\");\n_Static_assert(offsetof(TsnObj2, s) == 8, \"emit_forge.rs OBJ_S\");\n_Static_assert(offsetof(TsnFn2, env) == 64, \"emit_forge.rs FN_ENV\");\n_Static_assert(offsetof(TsnGFrame2, env) == 8 && offsetof(TsnGFrame2, this_) == 16 && offsetof(TsnGFrame2, state) == 24 && offsetof(TsnGFrame2, why) == 28 && offsetof(TsnGFrame2, s) == 40 && sizeof(TsnSlot2) == 8, \"emit_forge.rs GF_*\");\n_Static_assert(offsetof(TsnArr2, el) == 24 && offsetof(TsnPICE2, p) == 8 && offsetof(TsnPICE2, ep) == 16 && offsetof(TsnPICE2, off) == 24 && offsetof(TsnHC2, kind) == 8 && TSN2_K_ARRAY == 2, \"emit_forge.rs PICE / ARR_EL / HC_KIND\");\n#ifdef TSN2_EK\n#error \"emit_forge.rs arr_geti_inline: no elements kinds\"\n#endif\n");
     let mut refs: Vec<&String> = p.refs.iter().collect();
     refs.sort();
     let mut bases: FxHashSet<&str> = FxHashSet::default();
