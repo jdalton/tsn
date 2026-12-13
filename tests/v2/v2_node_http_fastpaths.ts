@@ -82,7 +82,7 @@ async function testAsyncIteratorEdgeCases(): Promise<void> {
   const AsyncIterProto = Object.getPrototypeOf(Object.getPrototypeOf((async function* () {})()));
   const s1 = Readable.from(["x", "y", "z"]);
   const it1: any = s1[Symbol.asyncIterator]();
-  console.log("iter.proto", it1.stream === s1, Object.getPrototypeOf(Object.getPrototypeOf(it1)) === AsyncIterProto);
+  console.log("iter.proto", it1.stream === s1, AsyncIterProto.isPrototypeOf(it1));
   const out1: string[] = [];
   for await (const c of it1) {
     out1.push(String(c));

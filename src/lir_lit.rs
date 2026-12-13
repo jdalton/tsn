@@ -241,6 +241,7 @@ pub fn emit(t: &Tree, sname: &dyn Fn(&str) -> String) -> String {
     let (mut vals, mut nodes) = (String::new(), String::new());
     let mut shapes: Vec<String> = Vec::new();
     let mut gens: Vec<(String, usize)> = Vec::new();
+    let mut strs: Vec<String> = Vec::new();
     for n in &t.nodes {
         let k = match &n.kind {
             LitKind::Obj(sh) => {
@@ -262,7 +263,14 @@ pub fn emit(t: &Tree, sname: &dyn Fn(&str) -> String) -> String {
         for v in &n.vals {
             let e = match v {
                 LitVal::Num(x) => format!("0x{:x}ull", if x.is_nan() { 0x7FF8000000000000u64 } else { x.to_bits() }),
-                LitVal::Str(x) => format!("TSN2_LIT_STR({})", ks(x)),
+                LitVal::Str(x) => {
+                    let sym = ks(x);
+                    let idx = strs.iter().position(|s| *s == sym).unwrap_or_else(|| {
+                        strs.push(sym);
+                        strs.len() - 1
+                    });
+                    format!("TSN2_LIT_STR({idx})")
+                }
                 LitVal::Bool(b) => (if *b { "TSN2_TRUE" } else { "TSN2_FALSE" }).into(),
                 LitVal::Undef => "TSN2_UNDEF".into(),
                 LitVal::Null => "TSN2_NULL".into(),
@@ -273,6 +281,10 @@ pub fn emit(t: &Tree, sname: &dyn Fn(&str) -> String) -> String {
     }
     let mut o = String::from("({ ");
     let _ = write!(o, "static const TsnV lv_[] = {{ {vals}0 }}; static const TsnLitNode2 ln_[] = {{ {nodes}}}; ");
+    if !strs.is_empty() {
+        let sl: Vec<String> = strs.iter().map(|s| format!("(TsnStr2 *)&{s}")).collect();
+        let _ = write!(o, "static TsnStr2 *const ls_[] = {{ {} }}; ", sl.join(", "));
+    }
     for (i, (kl, n)) in gens.iter().enumerate() {
         let _ = write!(o, "static TsnStr2 *const lk{i}_[] = {{ {kl}{}0 }}; ", if *n > 0 { ", " } else { "" });
     }
@@ -280,7 +292,8 @@ pub fn emit(t: &Tree, sname: &dyn Fn(&str) -> String) -> String {
         let g: Vec<String> = (0..gens.len()).map(|i| format!("lk{i}_")).collect();
         let _ = write!(o, "static TsnStr2 *const *const lg_[] = {{ {} }}; ", g.join(", "));
     }
+    let ls = if strs.is_empty() { "NULL" } else { "ls_" };
     let hc = if shapes.is_empty() { "NULL".to_string() } else { format!("(TsnHC2 *const[]){{{}}}", shapes.join(", ")) };
-    let _ = write!(o, "tsn2_lit_tree({}, ln_, lv_, {hc}, {}); }})", t.nodes.len(), if gens.is_empty() { "NULL" } else { "lg_" });
+    let _ = write!(o, "tsn2_lit_tree({}, ln_, lv_, {ls}, {hc}, {}); }})", t.nodes.len(), if gens.is_empty() { "NULL" } else { "lg_" });
     o
 }
