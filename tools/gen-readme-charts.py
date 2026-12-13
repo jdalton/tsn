@@ -223,14 +223,15 @@ def gen_hero_banner(theme_name: str, th: dict[str, str]) -> str:
     for cx, cy in ((220, 44), (700, 44), (220, 180), (700, 180)):
         out.append(f'  <path d="M {cx-4} {cy} L {cx+4} {cy} M {cx} {cy-4} L {cx} {cy+4}" stroke="{th["border_hi"]}" stroke-width="1" opacity="0.6" />')
 
-    # Centered Type Noon mark + tsn wordmark
-    # Mark centered at x=344, y=94
-    out.append(f'  <circle cx="344" cy="100" r="32" fill="{th["text"]}" />')
-    # Negative-space architectural T inside disc
-    out.append(f'  <rect x="326" y="88" width="36" height="7" rx="1.5" fill="{th["bg"]}" />')
-    out.append(f'  <rect x="340.5" y="88" width="7" height="29" rx="1.5" fill="{th["bg"]}" />')
-    # 12 o'clock zenith sun dot
-    out.append(f'  <circle cx="344" cy="56" r="6.5" fill="{th["accent"]}" />')
+    # Centered Type Noon T▶ squircle mark + tsn wordmark
+    # Squircle badge at x=300..374, y=56..130 (74x74)
+    out.append(f'  <rect x="300" y="56" width="74" height="74" rx="18" fill="#141517" stroke="{th["border_hi"]}" stroke-width="1.2" />')
+    out.append('  <g transform="translate(300 56) scale(0.310924)">')
+    out.append('    <g transform="translate(119 119) skewX(-10) translate(-119 -119)">')
+    out.append('      <path d="M 48 71 H 146 Q 150 71 150 75 V 89 Q 150 93 146 93 H 109 V 164 Q 109 168 105 168 H 91 Q 87 168 87 164 V 93 H 48 Q 44 93 44 89 V 75 Q 44 71 48 71 Z" fill="#FDF9F1" />')
+    out.append('      <path d="M 150 100.5 C 150 96.2 154.6 93.6 158.3 95.8 L 194.2 117.3 C 197.8 119.5 197.8 124.7 194.2 126.9 L 158.3 148.4 C 154.6 150.6 150 148.0 150 143.7 Z" fill="#FEC945" />')
+    out.append('    </g>')
+    out.append('  </g>')
 
     # Wordmark: ts (text) + n (accent)
     out.append(f'  <text x="394" y="114" class="sans" font-size="64" font-weight="800" letter-spacing="-2.5" fill="{th["text"]}">ts<tspan fill="{th["accent"]}">n</tspan></text>')
