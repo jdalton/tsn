@@ -437,8 +437,24 @@ pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -> 
 fn forge_out(c: String) -> Result<String, String> {
     let mut p = emit_c::forge::program().lock().unwrap();
     let glue = emit_c::forge::glue(&c, &mut p);
-    let obj = emit_c::forge::object(&mut p)?;
     let path = std::env::var_os("TSN_FORGE_OBJ").ok_or("--backend=forge: TSN_FORGE_OBJ not set")?;
+    // TSN_FORGE_EARLY=<tools/forge/forge-cc.sh> (src/driver.rs): the glue (as TSN_OUT, the same text main.rs writes again)
+    // compiled while Forge makes its object; the link then finds it compiled (forge-cc.sh --glue: keyed by its text)
+    let early = match (std::env::var_os("TSN_FORGE_EARLY"), std::env::var_os("TSN_OUT")) {
+        (Some(sh), Some(out)) if std::fs::write(&out, &glue).is_ok() => {
+            let flags = std::env::var("TSN_FORGE_EARLY_FLAGS").unwrap_or_default();
+            std::process::Command::new("bash").arg(sh).arg("--glue").arg(out).arg(&path).args(flags.split('\n').filter(|f| !f.is_empty())).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().ok()
+        }
+        _ => None,
+    };
+    let obj = emit_c::forge::object(&mut p);
+    if obj.is_err()
+        && let Some(mut ch) = early
+    {
+        let _ = ch.wait();
+        return obj.map(|_| String::new());
+    }
+    let obj = obj?;
     std::fs::write(&path, obj).map_err(|e| format!("cannot write the forge object: {e}"))?;
     // the regular expression matchers' units (<obj>.rx/<name>.c; tools/forge/forge-cc.sh compiles them, cached)
     let mut rxd = std::path::PathBuf::from(&path).into_os_string();
@@ -452,6 +468,10 @@ fn forge_out(c: String) -> Result<String, String> {
         }
     }
     emit_c::forge::report(&p);
+    // (a glue that did not compile here compiles again at the link, which says why)
+    if let Some(mut ch) = early {
+        let _ = ch.wait();
+    }
     Ok(glue)
 }
 

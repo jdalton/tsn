@@ -486,6 +486,8 @@ fn build(o: &Opts, c: &Ctx) -> Result<Built, BuildErr> {
         };
         if forge {
             cmd.env("TSN_BACKEND", "forge").env("TSN_FORGE_OBJ", &forge_obj).env("TSN_FORGE_RTSYMS", format!("{a}.syms"));
+            // (the child compiles the glue while Forge makes its object: src/compile.rs forge_out)
+            cmd.env("TSN_FORGE_EARLY", c.home.join("tools/forge/forge-cc.sh")).env("TSN_FORGE_EARLY_FLAGS", o.cc_flags.join("\n"));
         }
     }
     cmd.arg("build")
