@@ -177,6 +177,10 @@ Four engineering principles — plus one cultural one — follow from this thesi
 ### Long-Term Horizon
 - **A `tsn` superset language:** Much like Hack evolved alongside PHP — preserving compatibility while introducing stronger static guarantees and systems-level constructs — explore a future superset of `tsn` under Type Noon that goes beyond what JavaScript's dynamic heritage allows.
 
+### Scope & Phase-1 Non-Goals
+- **Target workloads:** CLI tools, developer tooling, AI agents, daemons, backend services, and container/edge binaries — anywhere shipping a standalone JavaScript VM carries real startup, memory, and footprint cost.
+- **Not a Phase-1 goal (browser frontend & WebAssembly):** Browsers already ship a built-in JavaScript engine, so compiling frontend code to native or targeting WebAssembly has far less leverage early on and is intentionally out of scope for Phase 1.
+
 ---
 
 ## Documentation
