@@ -25,20 +25,39 @@ G=${OBJ%.o}.glue.o
 # (clang: ThinLTO, parallel at the link by itself)
 LTO=(); [ "${TSN_FORGE_LTO:-1}" = 0 ] || { [ "$OS" = Darwin ] && LTO=(-flto=thin) || LTO=(-flto); }
 # (a glue whose code only runs once, src/emit_forge.rs `glue` "tsn-forge-glue: cold": -O0, no LTO, a plain link)
-OPT=-O2; if grep -q '^// tsn-forge-glue: cold$' "$OUTC"; then OPT=-O0; LTO=(); fi
-$CC $OPT -ffp-contract=off -g1 -w ${LTO[@]+"${LTO[@]}"} ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -c -o "$G" "$OUTC" &
+# Its runtime headers come precompiled (most of its compile time, 0.29 -> 0.13 s for marked): the glue's lines up to its last
+# runtime #include, built once per those lines, the archive (the runtime's text and compiler), and the flags, in the cache;
+# the glue's own #includes are then no-ops (include guards). TSN_FORGE_PCH=0: none.
+OPT=-O2; PCH=()
+if grep -q '^// tsn-forge-glue: cold$' "$OUTC"; then
+  OPT=-O0; LTO=()
+  if [ "${TSN_FORGE_PCH:-1}" != 0 ] && grep -q '^#include "tsn2_node.h"$' "$OUTC"; then
+    if [ "$OS" = Darwin ]; then X=pch; else X=gch; fi
+    hd=$(awk '{ print } /^#include "tsn2_node.h"$/ { exit }' "$OUTC")
+    PD=${TSN_FORGE_RTCACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/tsn/forge-rt}/pch-$( (echo "$hd"; basename "$A"; echo "$*"; $CC --version | head -1) | sha | cut -c1-16)
+    if [ ! -f "$PD/glue.h.$X" ]; then
+      ( mkdir -p "$PD" && t=$(mktemp -d "$PD/b.XXXXXX") && echo "$hd" > "$t/glue.h" &&
+        if $CC $OPT -ffp-contract=off -g1 -w ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -x c-header -c -o "$t/glue.h.$X" "$t/glue.h"; then
+          mv -f "$t/glue.h" "$PD/glue.h" && mv -f "$t/glue.h.$X" "$PD/glue.h.$X"
+        fi; rm -rf "$t" ) || true
+    fi
+    [ -f "$PD/glue.h.$X" ] && PCH=(-include "$PD/glue.h")
+  fi
+fi
+$CC $OPT -ffp-contract=off -g1 -w ${LTO[@]+"${LTO[@]}"} ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" ${PCH[@]+"${PCH[@]}"} -c -o "$G" "$OUTC" &
 GLUE=$!
 RXO=()
 if [ -d "$OBJ.rx" ]; then
   C=${TSN_CACHE_DIR:-$HOME/.cache/tsn}/forge-rx; mkdir -p "$C"
-  # the key: the unit, the header it includes, the compiler and the flags
-  salt=$( ($CC --version | head -1; echo "$*"; cat "$RT/tsn2_rxm.h") | sha | cut -c1-40)
+  # the key: the header the units include, the compiler and the flags (salt), then the unit (all hashed by one process: a
+  # process per unit was 0.2 s of a 0.37 s link for marked's 255)
+  salt=$( ($CC --version | head -1; echo "$*"; cat "$RT/tsn2_rxm.h") | sha | cut -c1-20)
   todo=()
-  for f in "$OBJ.rx"/*.c; do
-    k=$( (echo "$salt"; cat "$f") | sha | cut -c1-40)
+  while read -r h f; do
+    k=$salt${h:0:20}
     RXO+=("$C/$k.o")
     [ -f "$C/$k.o" ] || todo+=("$f=$C/$k.o")
-  done
+  done < <(if command -v sha1sum > /dev/null; then sha1sum "$OBJ.rx"/*.c; else shasum -a 1 "$OBJ.rx"/*.c; fi)
   if [ ${#todo[@]} -gt 0 ]; then
     printf '%s\n' "${todo[@]}" | xargs -P "$NCPU" -I{} sh -c 'f=${1%%=*}; o=${1#*=}; shift; $CC -O2 -ffp-contract=off -w "$@" -I "'"$RT"'" -c -o "$o.$$" "$f" && mv "$o.$$" "$o"' _ {} ${1+"$@"}
   fi
