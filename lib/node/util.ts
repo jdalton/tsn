@@ -1,13 +1,13 @@
 // node:util for v2. format / inspect are the runtime's console formatting and inspector (w-v2lib's rt/tsn2_inspect.h);
-// stripVTControlCharacters, styleText, getSystemErrorName / Message, toUSVString, deprecate are ported from v1
-// (lib/node/util.ts). Not here yet (`v2: … not supported yet`): the inspect options this inspector lacks (maxArrayLength /
-// maxStringLength other than the default, sorted, getters, numericSeparator, compact: true), parseArgs.
-import { env, pid as processPid, emitWarning, getStdio, platform as processPlatform } from "./process.ts";
+// stripVTControlCharacters, styleText, getSystemErrorName / Message, toUSVString, deprecate, parseArgs are ported from v1/Node.
+// Not here yet (`v2: … not supported yet`): the inspect options this inspector lacks (maxArrayLength /
+// maxStringLength other than the default, sorted, getters, numericSeparator, compact: true).
+import { env, pid as processPid, emitWarning, getStdio, platform as processPlatform, argv as processArgv } from "./process.ts";
 import { TextEncoder, TextDecoder } from "./internal/bytes.ts";
 import { deepEq } from "./internal/deep.ts";
 import * as typesNs from "./util/types.ts";
-import { codedError, codedTypeError, codedRangeError, invalidArgType, describeReceived } from "./internal/errors.ts";
-import { validateFunction } from "./internal/validators.ts";
+import { codedError, codedTypeError, codedRangeError, invalidArgType, invalidArgValue, invalidArgInstance, describeReceived } from "./internal/errors.ts";
+import { validateFunction, validateBoolean, validateObject } from "./internal/validators.ts";
 
 declare function __tsn2_unsupported(what: string): never;
 declare function __tsn2_fn_rename(f: unknown, name: string): void;
@@ -394,8 +394,305 @@ export function callbackify(original: unknown): AnyFn {
 export function isDeepStrictEqual(a: unknown, b: unknown): boolean {
   return deepEq(a, b, true);
 }
-export function parseArgs(config?: unknown): never {
-  return __tsn2_unsupported("util.parseArgs");
+// ---- parseArgs (lib/internal/util/parse_args/parse_args.js) ----
+export interface ParseArgsOptionConfig {
+  type: "string" | "boolean";
+  multiple?: boolean;
+  short?: string;
+  default?: string | boolean | string[] | boolean[];
+}
+
+export interface ParseArgsConfig {
+  args?: string[];
+  options?: Record<string, ParseArgsOptionConfig>;
+  strict?: boolean;
+  allowPositionals?: boolean;
+  allowNegative?: boolean;
+  tokens?: boolean;
+}
+
+export type ParseArgsToken =
+  | { kind: "option"; name: string; rawName: string; index: number; value?: string; inlineValue?: boolean }
+  | { kind: "positional"; index: number; value: string }
+  | { kind: "option-terminator"; index: number };
+
+export interface ParseArgsResult {
+  values: Record<string, string | boolean | (string | boolean)[] | undefined>;
+  positionals: string[];
+  tokens?: ParseArgsToken[];
+}
+
+function optionDisplay(longOption: string, opt: ParseArgsOptionConfig | undefined): string {
+  return opt !== undefined && opt.short !== undefined ? `-${opt.short}, --${longOption}` : `--${longOption}`;
+}
+
+function parseArgsStoreValue(
+  values: Record<string, unknown>,
+  longOption: string,
+  value: string | boolean,
+  multiple: boolean,
+): void {
+  if (multiple) {
+    let arr = values[longOption] as unknown[] | undefined;
+    if (!Array.isArray(arr)) {
+      arr = [];
+      values[longOption] = arr;
+    }
+    arr.push(value);
+  } else {
+    values[longOption] = value;
+  }
+}
+
+export function parseArgs(config?: ParseArgsConfig): ParseArgsResult {
+  let cfg: ParseArgsConfig;
+  if (config === undefined) {
+    cfg = {};
+  } else {
+    validateObject(config, "config");
+    cfg = config;
+  }
+
+  let args: string[];
+  if (cfg.args === undefined) {
+    args = processArgv.slice(2);
+  } else {
+    if (!Array.isArray(cfg.args)) throw invalidArgInstance("args", "Array", cfg.args);
+    args = cfg.args;
+  }
+
+  const strict = cfg.strict === undefined ? true : cfg.strict;
+  validateBoolean(strict, "strict");
+
+  const allowPositionals = cfg.allowPositionals === undefined ? !strict : cfg.allowPositionals;
+  validateBoolean(allowPositionals, "allowPositionals");
+
+  const returnTokens = cfg.tokens === undefined ? false : cfg.tokens;
+  validateBoolean(returnTokens, "tokens");
+
+  const allowNegative = cfg.allowNegative === undefined ? false : cfg.allowNegative;
+  validateBoolean(allowNegative, "allowNegative");
+
+  const options: Record<string, ParseArgsOptionConfig> = Object.create(null);
+  const shortToLong: Record<string, string> = Object.create(null);
+  const optionNames: string[] = [];
+
+  if (cfg.options !== undefined) {
+    validateObject(cfg.options, "options");
+    const keys = Object.keys(cfg.options);
+    for (let i = 0; i < keys.length; i++) {
+      const longOption = keys[i];
+      const opt = (cfg.options as Record<string, unknown>)[longOption];
+      validateObject(opt, `options.${longOption}`);
+      const o = opt as ParseArgsOptionConfig;
+      if (o.type !== "string" && o.type !== "boolean") {
+        throw codedTypeError(
+          "ERR_INVALID_ARG_TYPE",
+          `The "options.${longOption}.type" property must be ('string|boolean'). ${describeReceived(o.type)}`,
+        );
+      }
+      if (o.short !== undefined) {
+        if (typeof o.short !== "string") throw invalidArgType(`options.${longOption}.short`, "string", o.short);
+        if (o.short.length !== 1) throw invalidArgValue(`options.${longOption}.short`, o.short, "must be a single character");
+        shortToLong[o.short] = longOption;
+      }
+      if (o.multiple !== undefined) {
+        validateBoolean(o.multiple, `options.${longOption}.multiple`);
+      }
+      if (o.default !== undefined) {
+        if (o.multiple) {
+          if (!Array.isArray(o.default)) {
+            throw invalidArgInstance(`options.${longOption}.default`, "Array", o.default);
+          }
+          for (let j = 0; j < o.default.length; j++) {
+            const elem = (o.default as unknown[])[j];
+            if (typeof elem !== o.type) {
+              throw invalidArgType(`options.${longOption}.default[${j}]`, o.type, elem);
+            }
+          }
+        } else if (typeof o.default !== o.type) {
+          throw invalidArgType(`options.${longOption}.default`, o.type, o.default);
+        }
+      }
+      options[longOption] = o;
+      optionNames.push(longOption);
+    }
+  }
+
+  const values: Record<string, unknown> = Object.create(null);
+  const positionals: string[] = [];
+  const tokens: ParseArgsToken[] = [];
+
+  const checkPositionalAllowed = (val: unknown): void => {
+    if (!allowPositionals) {
+      throw codedTypeError(
+        "ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL",
+        `Unexpected argument '${String(val)}'. This command does not take positional arguments`,
+      );
+    }
+  };
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+
+    // Non-string elements or non-option strings (including lone "-") are positionals
+    if (typeof arg !== "string" || arg.length < 2 || arg.charCodeAt(0) !== 45) {
+      checkPositionalAllowed(arg);
+      positionals.push(arg);
+      if (returnTokens) tokens.push({ kind: "positional", index: i, value: arg });
+      continue;
+    }
+
+    // Option terminator "--"
+    if (arg === "--") {
+      if (returnTokens) tokens.push({ kind: "option-terminator", index: i });
+      for (let j = i + 1; j < args.length; j++) {
+        const rest = args[j];
+        checkPositionalAllowed(rest);
+        positionals.push(rest);
+        if (returnTokens) tokens.push({ kind: "positional", index: j, value: rest });
+      }
+      break;
+    }
+
+    // Long option: "--..."
+    if (arg.charCodeAt(1) === 45) {
+      const eq = arg.indexOf("=");
+      const hasInline = eq !== -1;
+      const rawName = hasInline ? arg.slice(0, eq) : arg;
+      const inlineVal = hasInline ? arg.slice(eq + 1) : undefined;
+      let longOption = rawName.slice(2);
+      let negated = false;
+
+      if (allowNegative && longOption.startsWith("no-") && longOption.length > 3) {
+        const posName = longOption.slice(3);
+        const posOpt = options[posName];
+        if ((posOpt !== undefined && posOpt.type === "boolean") || (!strict && posOpt === undefined)) {
+          longOption = posName;
+          negated = true;
+        }
+      }
+
+      const opt = options[longOption];
+      if (opt === undefined) {
+        if (strict) {
+          throw codedTypeError("ERR_PARSE_ARGS_UNKNOWN_OPTION", `Unknown option '${rawName}'`);
+        }
+        if (hasInline) {
+          parseArgsStoreValue(values, longOption, inlineVal!, false);
+          if (returnTokens) tokens.push({ kind: "option", name: longOption, rawName, index: i, value: inlineVal, inlineValue: true });
+        } else {
+          parseArgsStoreValue(values, longOption, !negated, false);
+          if (returnTokens) tokens.push({ kind: "option", name: longOption, rawName, index: i });
+        }
+        continue;
+      }
+
+      const multiple = opt.multiple === true;
+      if (opt.type === "boolean") {
+        if (hasInline) {
+          if (strict) {
+            throw codedTypeError("ERR_PARSE_ARGS_INVALID_OPTION_VALUE", `Option '${optionDisplay(longOption, opt)}' does not take an argument`);
+          }
+          parseArgsStoreValue(values, longOption, inlineVal!, multiple);
+          if (returnTokens) tokens.push({ kind: "option", name: longOption, rawName, index: i, value: inlineVal, inlineValue: true });
+        } else {
+          parseArgsStoreValue(values, longOption, !negated, multiple);
+          if (returnTokens) tokens.push({ kind: "option", name: longOption, rawName, index: i });
+        }
+      } else {
+        // opt.type === "string"
+        if (hasInline) {
+          parseArgsStoreValue(values, longOption, inlineVal!, multiple);
+          if (returnTokens) tokens.push({ kind: "option", name: longOption, rawName, index: i, value: inlineVal, inlineValue: true });
+        } else if (i + 1 < args.length) {
+          const next = args[i + 1];
+          if (strict && typeof next === "string" && next.length > 1 && next.charCodeAt(0) === 45) {
+            throw codedTypeError(
+              "ERR_PARSE_ARGS_INVALID_OPTION_VALUE",
+              `Option '${rawName}' argument is ambiguous.\nDid you forget to specify the option argument for '${rawName}'?\nTo specify an option argument starting with a dash use '--${longOption}=-XYZ'.`,
+            );
+          }
+          i++;
+          parseArgsStoreValue(values, longOption, next, multiple);
+          if (returnTokens) tokens.push({ kind: "option", name: longOption, rawName, index: i - 1, value: next, inlineValue: false });
+        } else {
+          if (strict) {
+            throw codedTypeError("ERR_PARSE_ARGS_INVALID_OPTION_VALUE", `Option '${optionDisplay(longOption, opt)} <value>' argument missing`);
+          }
+          parseArgsStoreValue(values, longOption, true, multiple);
+          if (returnTokens) tokens.push({ kind: "option", name: longOption, rawName, index: i });
+        }
+      }
+      continue;
+    }
+
+    // Short option or short-option cluster: "-x", "-xyz", "-fvalue"
+    const idx = i;
+    for (let k = 1; k < arg.length; k++) {
+      const ch = arg.charAt(k);
+      const rawName = "-" + ch;
+      const longOption = shortToLong[ch];
+      const opt = longOption !== undefined ? options[longOption] : undefined;
+
+      if (opt === undefined) {
+        if (strict) {
+          throw codedTypeError("ERR_PARSE_ARGS_UNKNOWN_OPTION", `Unknown option '${rawName}'`);
+        }
+        parseArgsStoreValue(values, ch, true, false);
+        if (returnTokens) tokens.push({ kind: "option", name: ch, rawName, index: idx });
+        continue;
+      }
+
+      const multiple = opt.multiple === true;
+      if (opt.type === "boolean") {
+        parseArgsStoreValue(values, longOption, true, multiple);
+        if (returnTokens) tokens.push({ kind: "option", name: longOption, rawName, index: idx });
+      } else {
+        // opt.type === "string"
+        if (k + 1 < arg.length) {
+          const val = arg.slice(k + 1);
+          parseArgsStoreValue(values, longOption, val, multiple);
+          if (returnTokens) tokens.push({ kind: "option", name: longOption, rawName, index: idx, value: val, inlineValue: true });
+          break;
+        } else if (i + 1 < args.length) {
+          const next = args[i + 1];
+          if (strict && typeof next === "string" && next.length > 1 && next.charCodeAt(0) === 45) {
+            throw codedTypeError(
+              "ERR_PARSE_ARGS_INVALID_OPTION_VALUE",
+              `Option '${rawName}' argument is ambiguous.\nDid you forget to specify the option argument for '${rawName}'?\nTo specify an option argument starting with a dash use '--${longOption}=-XYZ' or '${rawName}-XYZ'.`,
+            );
+          }
+          i++;
+          parseArgsStoreValue(values, longOption, next, multiple);
+          if (returnTokens) tokens.push({ kind: "option", name: longOption, rawName, index: idx, value: next, inlineValue: false });
+          break;
+        } else {
+          if (strict) {
+            throw codedTypeError("ERR_PARSE_ARGS_INVALID_OPTION_VALUE", `Option '${optionDisplay(longOption, opt)} <value>' argument missing`);
+          }
+          parseArgsStoreValue(values, longOption, true, multiple);
+          if (returnTokens) tokens.push({ kind: "option", name: longOption, rawName, index: idx });
+          break;
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < optionNames.length; i++) {
+    const longOption = optionNames[i];
+    const opt = options[longOption];
+    if (opt.default !== undefined && values[longOption] === undefined) {
+      values[longOption] = opt.default;
+    }
+  }
+
+  const out: ParseArgsResult = {
+    values: values as Record<string, string | boolean | (string | boolean)[] | undefined>,
+    positionals,
+  };
+  if (returnTokens) out.tokens = tokens;
+  return out;
 }
 
 export { TextEncoder, TextDecoder };
