@@ -393,11 +393,33 @@ TSN2_FN TsnV tsn2_proxy_call(TsnObj2 *p, TsnV this_, int argc, const TsnV *argv)
 TSN2_FN TsnV tsn2_proxy_construct(TsnObj2 *p, int argc, const TsnV *argv, TsnV nt);
 TSN2_FN TsnV tsn2_proxy_getproto(TsnObj2 *p);
 TSN2_FN void tsn2_proxy_delete_strict(TsnObj2 *p, TsnStr2 *k);
+// the proxy internal methods as the rest of the runtime reaches them: set by tsn2_proxy_grp (tsn2_proxy.h), which the
+// program's main calls only when it may make a proxy (src/emit_c.rs group_inits), so no proxy exists while they are unset
+typedef struct {
+  TsnV (*get)(TsnObj2 *p, TsnStr2 *k, TsnV recv);
+  bool (*set)(TsnObj2 *p, TsnStr2 *k, TsnV v, TsnV recv);
+  void (*set_strict)(TsnObj2 *p, TsnStr2 *k, TsnV v, TsnV recv);
+  bool (*has)(TsnObj2 *p, TsnStr2 *k);
+  TsnV (*call)(TsnObj2 *p, TsnV this_, int argc, const TsnV *argv);
+  TsnV (*construct)(TsnObj2 *p, int argc, const TsnV *argv, TsnV nt);
+  TsnV (*getproto)(TsnObj2 *p);
+  bool (*del)(TsnObj2 *p, TsnStr2 *k);
+  void (*delete_strict)(TsnObj2 *p, TsnStr2 *k);
+  TsnV (*own_keys_x)(TsnObj2 *p, bool syms);
+  int (*own_prop_enum)(TsnObj2 *p, TsnStr2 *k);
+  TsnV (*enum_own)(TsnV v, int kind);
+  bool (*isext)(TsnObj2 *p);
+  bool (*setproto)(TsnObj2 *p, TsnV proto);
+  bool (*prevent_ext)(TsnObj2 *p);
+  TsnV (*test_integ)(TsnV o, int level);
+  TsnV (*integ_target)(TsnV v, bool test);
+} TsnPxHooks2;
+TSN2_VAR TsnPxHooks2 tsn2_pxh;
 TSN2_FN bool tsn2_iscallable(TsnV v);
 // one [[GetPrototypeOf]] step for chain walks that must see proxies (instanceof)
 TSN2_FN TsnObj2 *tsn2_proto_step(TsnObj2 *q) {
   if (q->hc->kind != TSN2_K_PROXY) return q->hc->proto;
-  TsnV r = tsn2_proxy_getproto(q);
+  TsnV r = tsn2_pxh.getproto(q);
   return r == TSN2_NULL ? NULL : tsn2_o(r);
 }
 static inline TsnAcc2 *tsn2_acc(TsnV slot) { return (TsnAcc2 *)tsn2_o(slot); }
@@ -431,7 +453,7 @@ TSN2_FN void tsn2_acc_set(TsnV slot, TsnV recv, TsnStr2 *k, TsnV v) {
 // [[Get]] on the prototype chain from q, with the original receiver (getters see it as this). May collect.
 TSN2_FN TsnV tsn2_get_proto(TsnObj2 *q, TsnStr2 *k, TsnV recv) {
   for (; q; q = q->hc->proto) {
-    if (q->hc->kind == TSN2_K_PROXY) return tsn2_proxy_get(q, k, recv);
+    if (q->hc->kind == TSN2_K_PROXY) return tsn2_pxh.get(q, k, recv);
     if (q->hc->kind == TSN2_K_FUNC && k == tsn2_k_prototype) { TsnV qv = tsn2_ov(q); tsn2_fn_lazy(qv); q = tsn2_o(qv); }
     if (q->hc->kind == TSN2_K_ARRAY) {   // an array as a prototype: its elements and length are inherited
       TsnArr2 *a = (TsnArr2 *)q;
@@ -463,7 +485,7 @@ TSN2_FN TsnV tsn2_get_uncached(TsnV o, TsnStr2 *k, TsnIC2 *ic) {
   if (tsn2_isobj(o)) {
     TsnObj2 *p = tsn2_o(o);
     if (p->hc->kind == TSN2_K_MODNS) return tsn2_modns_get(o, k);
-    if (p->hc->kind == TSN2_K_PROXY) return tsn2_proxy_get(p, k, o);
+    if (p->hc->kind == TSN2_K_PROXY) return tsn2_pxh.get(p, k, o);
     if (p->hc->kind == TSN2_K_BYTES) { TsnV r; int64_t i = tsn2_index_key(k); if (i >= 0 && tsn2_bytes_get(p, i, &r)) return r; }
     if (p->hc->kind == TSN2_K_ARRAY) {
       TsnArr2 *a = (TsnArr2 *)p;
@@ -549,7 +571,7 @@ TSN2_FN void tsn2_set_slow(TsnV o, TsnStr2 *k, TsnV v, TsnIC2 *ic) {
     if (!sealed && j >= 0 && !tsn2_hc_attr(p->hc, (uint32_t)j)) { TsnV *s = tsn2_dict_slot(p, p->hc->cap, (uint32_t)j); *s = v; tsn2_wb(s); return; }
   } else if (!sealed && tsn2_setc_hit(o, k, v, ic)) return;
   if (p->hc->kind == TSN2_K_MODNS) { tsn2_modns_set(o, k); return; }
-  if (p->hc->kind == TSN2_K_PROXY) { tsn2_proxy_set_strict(p, k, v, o); return; }
+  if (p->hc->kind == TSN2_K_PROXY) { tsn2_pxh.set_strict(p, k, v, o); return; }
   if (p->hc->kind == TSN2_K_BYTES) { int64_t i = tsn2_index_key(k); if (i >= 0 && tsn2_bytes_set(o, i, v)) return; }
   if (p->hc->kind == TSN2_K_ARRAY) {
     int64_t i = tsn2_index_key(k);
@@ -592,7 +614,7 @@ TSN2_FN void tsn2_set_slow(TsnV o, TsnStr2 *k, TsnV v, TsnIC2 *ic) {
   bool fixed = !(h->oflags & (TSN2_HC_NOEXT | TSN2_HC_PROTO)) && !tsn2_key_private(k);   // (tsn2_setcache.h)
   for (TsnObj2 *q = p->hc->proto; q; q = q->hc->proto) {
     fixed &= (q->hc->oflags & TSN2_HC_PROTO) != 0;
-    if (q->hc->kind == TSN2_K_PROXY) { tsn2_proxy_set_strict(q, k, v, o); return; }
+    if (q->hc->kind == TSN2_K_PROXY) { tsn2_pxh.set_strict(q, k, v, o); return; }
     if (q->hc->kind == TSN2_K_FUNC && k == tsn2_k_prototype) { TsnV qv = tsn2_ov(q); tsn2_fn_lazy(qv); q = tsn2_o(qv); }
     int j = tsn2_hc_find(q->hc, k);
     if (j < 0) continue;
@@ -721,7 +743,7 @@ TSN2_FN void tsn2_not_fn(TsnV f) { char *s = tsn2_str_cstr(tsn2_s(tsn2_isobj(f) 
 // gave the fast path a full frame (4 saved registers, 48 B of stack) before its tail jump; now it is a check and the jump (mitt calls
 // every handler through here: tsn2_call was 11% of it; REPORT-v2v1 2.7)
 TSN2_FN __attribute__((noinline, cold)) TsnV tsn2_call_nf(TsnV f, TsnV this_, int argc, const TsnV *argv) {
-  if (tsn2_isobj(f) && tsn2_o(f)->hc->kind == TSN2_K_PROXY) return tsn2_proxy_call(tsn2_o(f), this_, argc, argv);
+  if (tsn2_isobj(f) && tsn2_o(f)->hc->kind == TSN2_K_PROXY) return tsn2_pxh.call(tsn2_o(f), this_, argc, argv);
   tsn2_not_callable(f, " is not a function"); return TSN2_UNDEF;
 }
 TSN2_FN TsnV tsn2_call(TsnV f, TsnV this_, int argc, const TsnV *argv) {

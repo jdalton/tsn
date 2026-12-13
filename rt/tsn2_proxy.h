@@ -73,7 +73,7 @@ TSN2_FN TsnV tsn2_proxy_get(TsnObj2 *o, TsnStr2 *k, TsnV recv) {
 }
 // target.[[Get]](k, receiver) for any object
 TSN2_FN TsnV tsn2_get_recv(TsnObj2 *q, TsnStr2 *k, TsnV recv) {
-  if (q->hc->kind == TSN2_K_PROXY) return tsn2_proxy_get(q, k, recv);
+  if (q->hc->kind == TSN2_K_PROXY) return tsn2_pxh.get(q, k, recv);
   if (recv == tsn2_ov(q)) { TsnIC2 ic = {0}; return tsn2_get_slow(recv, k, &ic); }
   if (q->hc->kind == TSN2_K_ARRAY) {
     TsnArr2 *a = (TsnArr2 *)q;
@@ -135,7 +135,7 @@ TSN2_FN bool tsn2_put_on_receiver(TsnV recv, TsnStr2 *k, TsnV v) {
 // OrdinarySet(q, k, v, receiver) with proxies on the chain; false where strict mode throws
 TSN2_FN bool tsn2_oset(TsnObj2 *q, TsnStr2 *k, TsnV v, TsnV recv) {
   for (; q; q = q->hc->proto) {
-    if (q->hc->kind == TSN2_K_PROXY) return tsn2_proxy_set(q, k, v, recv);
+    if (q->hc->kind == TSN2_K_PROXY) return tsn2_pxh.set(q, k, v, recv);
     if (q->hc->kind == TSN2_K_ARRAY) {
       TsnArr2 *a = (TsnArr2 *)q;
       int64_t i = tsn2_index_key(k);
@@ -197,7 +197,7 @@ TSN2_FN TsnV tsn2_proxy_getproto(TsnObj2 *o) {
 }
 TSN2_FN TsnV tsn2_getproto_of(TsnV v) {
   TsnObj2 *o = tsn2_o(v);
-  if (o->hc->kind == TSN2_K_PROXY) return tsn2_proxy_getproto(o);
+  if (o->hc->kind == TSN2_K_PROXY) return tsn2_pxh.getproto(o);
   // a generator function: %GeneratorFunction.prototype% / %AsyncGeneratorFunction.prototype%, whose `prototype` is the
   // generators' prototype (whatwg-url takes %AsyncIteratorPrototype% from there). The function objects themselves keep
   // Function.prototype as their class's prototype: only this reflective read tells them apart.
@@ -272,7 +272,7 @@ TSN2_FN TsnV tsn2_proxy_own_keys(TsnObj2 *o) { return tsn2_proxy_own_keys_x(o, f
 TSN2_FN TsnV tsn2_own_keys(TsnV v) {
   TsnObj2 *o = tsn2_o(v);
   if (o->hc->kind == TSN2_K_MODNS) return tsn2_modns_own_keys(o);
-  return o->hc->kind == TSN2_K_PROXY ? tsn2_proxy_own_keys(o) : tsn2_ord_own_keys(o);
+  return o->hc->kind == TSN2_K_PROXY ? tsn2_pxh.own_keys_x(o, false) : tsn2_ord_own_keys(o);
 }
 // A proxy's [[GetOwnProperty]] through its getOwnPropertyDescriptor trap (ECMA-262 10.5.5): undefined, or the trap's
 // descriptor completed (ToPropertyDescriptor, CompletePropertyDescriptor) as a new object. The invariants against the
@@ -298,17 +298,19 @@ TSN2_FN TsnV tsn2_proxy_trap_desc(TsnProxy2 *p, TsnV trap, TsnStr2 *k) {
   return tsn2_ov(r);
 }
 // [[GetOwnProperty]] reduced to what the callers need: 0 absent, 1 present non-enumerable, 2 present enumerable
+TSN2_FN int tsn2_own_prop_enum(TsnV v, TsnStr2 *k);
+TSN2_FN int tsn2_proxy_own_prop_enum(TsnObj2 *o, TsnStr2 *k) {
+  TsnProxy2 *p = (TsnProxy2 *)o;
+  TsnV trap = tsn2_proxy_trap(p, "getOwnPropertyDescriptor");
+  if (tsn2_pend) return 0;
+  if (trap == TSN2_UNDEF) return tsn2_own_prop_enum(p->target, k);
+  TsnV d = tsn2_proxy_trap_desc(p, trap, k);
+  if (tsn2_pend || !tsn2_isobj(d)) return 0;
+  return tsn2_truthy(tsn2_getc(d, "enumerable")) ? 2 : 1;
+}
 TSN2_FN int tsn2_own_prop_enum(TsnV v, TsnStr2 *k) {
   TsnObj2 *o = tsn2_o(v);
-  if (o->hc->kind == TSN2_K_PROXY) {
-    TsnProxy2 *p = (TsnProxy2 *)o;
-    TsnV trap = tsn2_proxy_trap(p, "getOwnPropertyDescriptor");
-    if (tsn2_pend) return 0;
-    if (trap == TSN2_UNDEF) return tsn2_own_prop_enum(p->target, k);
-    TsnV d = tsn2_proxy_trap_desc(p, trap, k);
-    if (tsn2_pend || !tsn2_isobj(d)) return 0;
-    return tsn2_truthy(tsn2_getc(d, "enumerable")) ? 2 : 1;
-  }
+  if (o->hc->kind == TSN2_K_PROXY) return tsn2_pxh.own_prop_enum(o, k);
   if (o->hc->kind == TSN2_K_MODNS) return tsn2_modns_has(v, k) ? 2 : 0;
   if (o->hc->kind == TSN2_K_ARRAY) {
     TsnArr2 *a = (TsnArr2 *)o;
@@ -352,7 +354,7 @@ TSN2_FN bool tsn2_proxy_delete(TsnObj2 *o, TsnStr2 *k) {
 // [[Delete]] for any object: false where strict mode throws
 TSN2_FN bool tsn2_delete_b(TsnV v, TsnStr2 *k) {
   TsnObj2 *o = tsn2_o(v);
-  if (o->hc->kind == TSN2_K_PROXY) return tsn2_proxy_delete(o, k);
+  if (o->hc->kind == TSN2_K_PROXY) return tsn2_pxh.del(o, k);
   if (o->hc->kind == TSN2_K_MODNS) return !tsn2_modns_has(v, k);
   if (o->hc->kind == TSN2_K_ARRAY && k == tsn2_k_length) return false;
   if (o->hc->kind == TSN2_K_ARRAY && (o->hc->oflags & TSN2_HC_INTEG)) {   // a non-configurable element
@@ -618,12 +620,19 @@ TSN2_NATIVE(tsn2_object_getproto) {
   return tsn2_ov(tsn2_boolean_proto);
 }
 
-TSN2_FN TSN2_RCOLD void tsn2_proxy_init(void) {
-  tsn2_proxy_hc = tsn2_hc_newroot(1, TSN2_K_PROXY, NULL);
-  tsn2_proxy_hc_fn = tsn2_hc_newroot(1, TSN2_K_PROXY, NULL);
+TSN2_FN TsnV tsn2_proxy_test_integ(TsnV o, int level);   // tsn2_integ_lib.h
+TSN2_FN TsnV tsn2_proxy_integ_target(TsnV v, bool test);
+// the Proxy group (src/emit_c.rs group_inits): the constructor, and the hooks the rest of the runtime reaches proxies by
+TSN2_FN TSN2_RCOLD void tsn2_proxy_grp(void) {
+  tsn2_pxh = (TsnPxHooks2){ tsn2_proxy_get, tsn2_proxy_set, tsn2_proxy_set_strict, tsn2_proxy_has, tsn2_proxy_call, tsn2_proxy_construct,
+    tsn2_proxy_getproto, tsn2_proxy_delete, tsn2_proxy_delete_strict, tsn2_proxy_own_keys_x, tsn2_proxy_own_prop_enum, tsn2_proxy_enum_own,
+    tsn2_proxy_isext, tsn2_proxy_setproto, tsn2_proxy_prevent_ext, tsn2_proxy_test_integ, tsn2_proxy_integ_target };
   TsnV pc = tsn2_native_ctor("Proxy", tsn2_proxy_callf, tsn2_proxy_ctor);
   tsn2_defn(tsn2_o(pc), "revocable", tsn2_proxy_revocable);
   tsn2_defv(tsn2_global, "Proxy", pc, TSN2_A_NOENUM);
+}
+// the Reflect group
+TSN2_FN TSN2_RCOLD void tsn2_reflect_grp(void) {
   TsnObj2 *r = tsn2_new_plain(16);
   tsn2_defn(r, "apply", tsn2_reflect_apply);
   tsn2_defn(r, "construct", tsn2_reflect_construct);
@@ -639,6 +648,12 @@ TSN2_FN TSN2_RCOLD void tsn2_proxy_init(void) {
   tsn2_defn(r, "set", tsn2_reflect_set);
   tsn2_defn(r, "setPrototypeOf", tsn2_reflect_unsup);
   tsn2_defv(tsn2_global, "Reflect", tsn2_ov(r), TSN2_A_NOENUM);
+}
+TSN2_FN TSN2_RCOLD void tsn2_proxy_init(void) {
+  tsn2_proxy_hc = tsn2_hc_newroot(1, TSN2_K_PROXY, NULL);
+  tsn2_proxy_hc_fn = tsn2_hc_newroot(1, TSN2_K_PROXY, NULL);
+  if (tsn2_grp_proxy) tsn2_grp_proxy();
+  if (tsn2_grp_reflect) tsn2_grp_reflect();
   TsnIC2 ic = {0};
   TsnObj2 *oc = tsn2_o(tsn2_get(tsn2_ov(tsn2_global), tsn2_iname("Object"), &ic));
   tsn2_defn(oc, "getPrototypeOf", tsn2_object_getproto);

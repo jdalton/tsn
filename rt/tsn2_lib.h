@@ -191,7 +191,7 @@ TSN2_FN TsnV tsn2_enum_own(TsnV v, int kind) {
     }
     return r;
   }
-  if (o->hc->kind == TSN2_K_PROXY) return tsn2_proxy_enum_own(v, kind);
+  if (o->hc->kind == TSN2_K_PROXY) return tsn2_pxh.enum_own(v, kind);
   if (o->hc->kind == TSN2_K_MODNS) return tsn2_modns_enum_own(v, kind);
   if (o->hc->kind == TSN2_K_BYTES) {   // a typed array's elements are own enumerable properties
     int64_t len = tsn2_bytes_len(o);
@@ -1466,6 +1466,35 @@ TSN2_VAR void (*tsn2_grp_json)(void);
 TSN2_VAR void (*tsn2_grp_normalize)(void);
 TSN2_FN void tsn2_json_init(void);
 TSN2_FN void tsn2_normalize_init(void);
+TSN2_VAR void (*tsn2_grp_math)(void);
+TSN2_VAR void (*tsn2_grp_coll)(void);
+TSN2_VAR void (*tsn2_grp_case)(void);
+TSN2_VAR void (*tsn2_grp_proxy)(void);
+TSN2_VAR void (*tsn2_grp_reflect)(void);
+TSN2_FN void tsn2_coll_grp(void);
+TSN2_FN void tsn2_case_grp(void);
+TSN2_FN void tsn2_proxy_grp(void);
+TSN2_FN void tsn2_reflect_grp(void);
+// the Math group (src/emit_c.rs group_inits)
+TSN2_FN TSN2_RCOLD void tsn2_math_grp(void) {
+  TsnObj2 *m = tsn2_ns("Math");
+  tsn2_defv(m, "E", tsn2_num(2.718281828459045), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
+  tsn2_defv(m, "LN10", tsn2_num(2.302585092994046), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
+  tsn2_defv(m, "LN2", tsn2_num(0.6931471805599453), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
+  tsn2_defv(m, "LOG10E", tsn2_num(0.4342944819032518), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
+  tsn2_defv(m, "LOG2E", tsn2_num(1.4426950408889634), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
+  tsn2_defv(m, "PI", tsn2_num(3.141592653589793), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
+  tsn2_defv(m, "SQRT1_2", tsn2_num(0.7071067811865476), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
+  tsn2_defv(m, "SQRT2", tsn2_num(1.4142135623730951), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
+#define TSN2_DEFM(nm) tsn2_defn(m, #nm, tsn2_math_##nm)
+  TSN2_DEFM(abs); TSN2_DEFM(floor); TSN2_DEFM(ceil); TSN2_DEFM(trunc); TSN2_DEFM(sign); TSN2_DEFM(sqrt); TSN2_DEFM(cbrt);
+  TSN2_DEFM(sin); TSN2_DEFM(cos); TSN2_DEFM(tan); TSN2_DEFM(asin); TSN2_DEFM(acos); TSN2_DEFM(atan); TSN2_DEFM(atan2);
+  TSN2_DEFM(sinh); TSN2_DEFM(cosh); TSN2_DEFM(tanh); TSN2_DEFM(asinh); TSN2_DEFM(acosh); TSN2_DEFM(atanh);
+  TSN2_DEFM(exp); TSN2_DEFM(expm1); TSN2_DEFM(log); TSN2_DEFM(log2); TSN2_DEFM(log10); TSN2_DEFM(log1p);
+  TSN2_DEFM(fround); TSN2_DEFM(clz32); TSN2_DEFM(round); TSN2_DEFM(random); TSN2_DEFM(pow); TSN2_DEFM(imul);
+  TSN2_DEFM(hypot); TSN2_DEFM(max); TSN2_DEFM(min);
+#undef TSN2_DEFM
+}
 TSN2_FN void tsn2_init_protos(void) {
   tsn2_k_prototype = tsn2_iname("prototype"); tsn2_k_constructor = tsn2_iname("constructor");
   tsn2_k_name = tsn2_iname("name"); tsn2_k_length = tsn2_iname("length"); tsn2_k_arguments = tsn2_iname("arguments"); tsn2_k_caller = tsn2_iname("caller");
@@ -1571,23 +1600,7 @@ TSN2_FN void tsn2_init_protos(void) {
   tsn2_defv(tsn2_global, "undefined", TSN2_UNDEF, TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
   tsn2_defv(tsn2_global, "globalThis", tsn2_ov(tsn2_global), TSN2_A_NOENUM);
 
-  TsnObj2 *m = tsn2_ns("Math");
-  tsn2_defv(m, "E", tsn2_num(2.718281828459045), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
-  tsn2_defv(m, "LN10", tsn2_num(2.302585092994046), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
-  tsn2_defv(m, "LN2", tsn2_num(0.6931471805599453), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
-  tsn2_defv(m, "LOG10E", tsn2_num(0.4342944819032518), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
-  tsn2_defv(m, "LOG2E", tsn2_num(1.4426950408889634), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
-  tsn2_defv(m, "PI", tsn2_num(3.141592653589793), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
-  tsn2_defv(m, "SQRT1_2", tsn2_num(0.7071067811865476), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
-  tsn2_defv(m, "SQRT2", tsn2_num(1.4142135623730951), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
-#define TSN2_DEFM(nm) tsn2_defn(m, #nm, tsn2_math_##nm)
-  TSN2_DEFM(abs); TSN2_DEFM(floor); TSN2_DEFM(ceil); TSN2_DEFM(trunc); TSN2_DEFM(sign); TSN2_DEFM(sqrt); TSN2_DEFM(cbrt);
-  TSN2_DEFM(sin); TSN2_DEFM(cos); TSN2_DEFM(tan); TSN2_DEFM(asin); TSN2_DEFM(acos); TSN2_DEFM(atan); TSN2_DEFM(atan2);
-  TSN2_DEFM(sinh); TSN2_DEFM(cosh); TSN2_DEFM(tanh); TSN2_DEFM(asinh); TSN2_DEFM(acosh); TSN2_DEFM(atanh);
-  TSN2_DEFM(exp); TSN2_DEFM(expm1); TSN2_DEFM(log); TSN2_DEFM(log2); TSN2_DEFM(log10); TSN2_DEFM(log1p);
-  TSN2_DEFM(fround); TSN2_DEFM(clz32); TSN2_DEFM(round); TSN2_DEFM(random); TSN2_DEFM(pow); TSN2_DEFM(imul);
-  TSN2_DEFM(hypot); TSN2_DEFM(max); TSN2_DEFM(min);
-#undef TSN2_DEFM
+  if (tsn2_grp_math) tsn2_grp_math();
 
   tsn2_string_ctor_init();
   if (tsn2_grp_json) tsn2_grp_json();

@@ -966,7 +966,7 @@ TSN2_FN TSN2_RCOLD void tsn2_lib2_init(void) {
   TsnObj2 *oc = tsn2_o(tsn2_getc(tsn2_ov(tsn2_global), "Object"));
   tsn2_defn_over(oc, "is", tsn2_object_is);
   tsn2_defn(oc, "groupBy", tsn2_object_groupby);
-  tsn2_defn(tsn2_o(tsn2_getc(tsn2_ov(tsn2_global), "Map")), "groupBy", tsn2_map_groupby);
+  if (tsn2_grp_coll) tsn2_defn(tsn2_o(tsn2_getc(tsn2_ov(tsn2_global), "Map")), "groupBy", tsn2_map_groupby);
   tsn2_finreg_proto = tsn2_new_plain(4);
   tsn2_defn_over(tsn2_finreg_proto, "register", tsn2_finregp_register);
   tsn2_defn_over(tsn2_finreg_proto, "unregister", tsn2_finregp_unregister);
@@ -997,7 +997,7 @@ TSN2_FN TSN2_RCOLD void tsn2_lib2_init(void) {
   tsn2_defn_over(oc, "getOwnPropertyDescriptors", tsn2_object_gopds);
   tsn2_defn_over(oc, "getOwnPropertyNames", tsn2_object_gopn);
   TsnV rf = tsn2_getc(tsn2_ov(tsn2_global), "Reflect");
-  tsn2_def_own(rf, tsn2_iname("defineProperty"), tsn2_closure(tsn2_reflect_defprop, "defineProperty", 0, NULL), TSN2_A_NOENUM);
+  if (tsn2_isobj(rf)) tsn2_def_own(rf, tsn2_iname("defineProperty"), tsn2_closure(tsn2_reflect_defprop, "defineProperty", 0, NULL), TSN2_A_NOENUM);
 
   TsnObj2 *ap = tsn2_array_proto;
   if (tsn2_grp_normalize) tsn2_grp_normalize();
@@ -1016,8 +1016,10 @@ TSN2_FN TSN2_RCOLD void tsn2_lib2_init(void) {
 
   // @@iterator of the built-in iterables / iterators (for user code that calls it or spreads through the protocol)
   tsn2_def_own(tsn2_ov(ap), tsn2_k_symiter, tsn2_getc(tsn2_ov(ap), "values"), TSN2_A_NOENUM);
-  tsn2_def_own(tsn2_ov(tsn2_map_proto), tsn2_k_symiter, tsn2_getc(tsn2_ov(tsn2_map_proto), "entries"), TSN2_A_NOENUM);
-  tsn2_def_own(tsn2_ov(tsn2_set_proto), tsn2_k_symiter, tsn2_getc(tsn2_ov(tsn2_set_proto), "values"), TSN2_A_NOENUM);
+  if (tsn2_grp_coll) {
+    tsn2_def_own(tsn2_ov(tsn2_map_proto), tsn2_k_symiter, tsn2_getc(tsn2_ov(tsn2_map_proto), "entries"), TSN2_A_NOENUM);
+    tsn2_def_own(tsn2_ov(tsn2_set_proto), tsn2_k_symiter, tsn2_getc(tsn2_ov(tsn2_set_proto), "values"), TSN2_A_NOENUM);
+  }
   tsn2_def_own(tsn2_ov(tsn2_arriter_proto), tsn2_k_symiter, tsn2_closure(tsn2_return_this, "[Symbol.iterator]", 0, NULL), TSN2_A_NOENUM);
   tsn2_iterator_proto_init(tsn2_arriter_proto);
 

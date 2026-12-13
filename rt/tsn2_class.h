@@ -23,7 +23,7 @@ TSN2_FN void tsn2_fn_lazy(TsnV fv) {
 
 // [[Construct]](f, args, newTarget); `text` is the callee's source text for the TypeError
 TSN2_FN TsnV tsn2_construct(TsnV f, int argc, const TsnV *argv, TsnV nt, TsnStr2 *text) {
-  if (tsn2_isobj(f) && tsn2_o(f)->hc->kind == TSN2_K_PROXY) return tsn2_proxy_construct(tsn2_o(f), argc, argv, nt);
+  if (tsn2_isobj(f) && tsn2_o(f)->hc->kind == TSN2_K_PROXY) return tsn2_pxh.construct(tsn2_o(f), argc, argv, nt);
   if (!tsn2_isfn(f) || !((TsnFn2 *)tsn2_o(f))->construct) { tsn2_throw_type_r("%s is not a constructor", tsn2_str_cstr(text)); return TSN2_UNDEF; }
   TsnFn2 *fn = (TsnFn2 *)tsn2_o(f);
   return fn->construct(fn, argc, argv, nt);
@@ -196,7 +196,7 @@ TSN2_FN bool tsn2_has(TsnV o, TsnV kv) {
              k != tsn2_k_stack && !(k->len == 4 && !memcmp(k->b, "size", 4)))))
     return e->what != TSN2_GC_ABSENT;
   for (TsnObj2 *q = tsn2_o(o); q; q = q->hc->proto) {
-    if (q->hc->kind == TSN2_K_PROXY) return tsn2_proxy_has(q, k);
+    if (q->hc->kind == TSN2_K_PROXY) return tsn2_pxh.has(q, k);
     if (q->hc->kind == TSN2_K_BYTES) { int r = tsn2_bytes_has(q, k); if (r >= 0) return r; }   // typed array elements
     if (q->hc->kind == TSN2_K_ARRAY) {
       TsnArr2 *a = (TsnArr2 *)q;

@@ -524,6 +524,12 @@ TSN2_NATIVE(tsn2_strp_localecompare) {
   return tsn2_num(r);
 }
 
+// the case-mapping group (src/emit_c.rs group_inits): the methods that need the Unicode case tables
+TSN2_FN TSN2_RCOLD void tsn2_case_grp(void) {
+  TsnObj2 *p = tsn2_string_proto;
+  tsn2_defn(p, "toUpperCase", tsn2_strp_toupper); tsn2_defn(p, "toLowerCase", tsn2_strp_tolower);
+  tsn2_defn(p, "toLocaleUpperCase", tsn2_strp_tolocaleupper); tsn2_defn(p, "toLocaleLowerCase", tsn2_strp_tolocalelower);
+}
 TSN2_FN TsnObj2 *tsn2_string_ctor_init(void) {
   TsnObj2 *p = tsn2_string_proto;
 #define TSN2_DEFS(nm, fn) tsn2_defn(p, nm, fn)
@@ -537,8 +543,7 @@ TSN2_FN TsnObj2 *tsn2_string_ctor_init(void) {
   tsn2_defv(p, "trimLeft", tsn2_getk(tsn2_ov(p), tsn2_iname("trimStart")), TSN2_A_NOENUM);
   tsn2_defv(p, "trimRight", tsn2_getk(tsn2_ov(p), tsn2_iname("trimEnd")), TSN2_A_NOENUM);
   TSN2_DEFS("repeat", tsn2_strp_repeat); TSN2_DEFS("padStart", tsn2_strp_padstart); TSN2_DEFS("padEnd", tsn2_strp_padend);
-  TSN2_DEFS("toUpperCase", tsn2_strp_toupper); TSN2_DEFS("toLowerCase", tsn2_strp_tolower);
-  TSN2_DEFS("toLocaleUpperCase", tsn2_strp_tolocaleupper); TSN2_DEFS("toLocaleLowerCase", tsn2_strp_tolocalelower);
+  if (tsn2_grp_case) tsn2_grp_case();   // toUpperCase / toLowerCase / toLocaleUpperCase / toLocaleLowerCase
   TSN2_DEFS("split", tsn2_strp_split); TSN2_DEFS("replace", tsn2_strp_replace); TSN2_DEFS("replaceAll", tsn2_strp_replaceall);
   TSN2_DEFS("localeCompare", tsn2_strp_localecompare);
   if (tsn2_grp_regexp) tsn2_grp_regexp(0);   // match / matchAll / search

@@ -163,8 +163,10 @@ TSN2_FN TSN2_RCOLD void tsn2_args_init(void) {
   tsn2_obj_addkey_ap(tsn2_array_proto, tsn2_iname("values"), tsn2_args_iterfn, TSN2_A_NOENUM);
   tsn2_obj_addkey_ap(tsn2_array_proto, tsn2_k_symiter, tsn2_args_iterfn, TSN2_A_NOENUM);
   tsn2_obj_addkey_ap(tsn2_string_proto, tsn2_k_symiter, tsn2_closure(tsn2_strp_iterator, "[Symbol.iterator]", 0, NULL), TSN2_A_NOENUM);
-  tsn2_obj_addkey_ap(tsn2_map_proto, tsn2_k_symiter, tsn2_getk(tsn2_ov(tsn2_map_proto), tsn2_iname("entries")), TSN2_A_NOENUM);
-  tsn2_obj_addkey_ap(tsn2_set_proto, tsn2_k_symiter, tsn2_getk(tsn2_ov(tsn2_set_proto), tsn2_iname("values")), TSN2_A_NOENUM);
+  if (tsn2_grp_coll) {
+    tsn2_obj_addkey_ap(tsn2_map_proto, tsn2_k_symiter, tsn2_getk(tsn2_ov(tsn2_map_proto), tsn2_iname("entries")), TSN2_A_NOENUM);
+    tsn2_obj_addkey_ap(tsn2_set_proto, tsn2_k_symiter, tsn2_getk(tsn2_ov(tsn2_set_proto), tsn2_iname("values")), TSN2_A_NOENUM);
+  }
   TsnV thr = tsn2_closure(tsn2_args_throw, "", 0, NULL);
   tsn2_args_callee = tsn2_acc_new(thr, thr); tsn2_gc_root(&tsn2_args_callee);
 }

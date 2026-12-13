@@ -112,7 +112,7 @@ TSN2_FN bool tsn2_proxy_isext(TsnObj2 *p);
 TSN2_FN bool tsn2_setproto(TsnV ov, TsnV pv) {
   tsn2_ctr_note(ov, 1);
   TsnObj2 *o = tsn2_o(ov), *p = pv == TSN2_NULL ? NULL : tsn2_o(pv);
-  if (o->hc->kind == TSN2_K_PROXY) return tsn2_proxy_setproto(o, pv);
+  if (o->hc->kind == TSN2_K_PROXY) return tsn2_pxh.setproto(o, pv);
   if (o->hc->proto == p) return true;
   if (o->hc->oflags & TSN2_HC_NOEXT || o->hc->kind == TSN2_K_MODNS) return false;
   for (TsnObj2 *q = p; q; q = q->hc->proto) {
@@ -126,7 +126,7 @@ TSN2_FN bool tsn2_setproto(TsnV ov, TsnV pv) {
   return true;
 }
 TSN2_FN bool tsn2_is_extensible_o(TsnObj2 *o) {
-  if (o->hc->kind == TSN2_K_PROXY) return tsn2_proxy_isext(o);
+  if (o->hc->kind == TSN2_K_PROXY) return tsn2_pxh.isext(o);
   return !(o->hc->oflags & TSN2_HC_NOEXT) && o->hc->kind != TSN2_K_MODNS;
 }
 // level 0: preventExtensions, 1: seal, 2: freeze. A function keeps `name` / `length` outside its keys (tsn2_fnlen.h) and
@@ -141,7 +141,7 @@ TSN2_FN bool tsn2_integrity(TsnV ov, int level) {
   TsnObj2 *o = tsn2_o(ov);
   if (o->hc->kind == TSN2_K_PROXY) {
     if (level) { tsn2_unsup("Object.seal / Object.freeze of a Proxy"); return false; }
-    return tsn2_proxy_prevent_ext(o);
+    return tsn2_pxh.prevent_ext(o);
   }
   if (o->hc->kind == TSN2_K_MODNS) {   // never extensible; exports are writable, enumerable, non-configurable
     TsnArr2 *ks = tsn2_modns_keys_arr(o);
