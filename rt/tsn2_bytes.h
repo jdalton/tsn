@@ -887,6 +887,27 @@ static inline __attribute__((always_inline)) TsnV tsn2p_dv_get(TsnV v, TsnV offv
 }
 // (outside loops: the call; src/emit_c_cold.rs)
 static inline __attribute__((always_inline)) TsnV tsn2p_dv_get_o(TsnV v, TsnV offv, TsnV ekv, TsnV le) { return __tsn2_dv_get(v, offv, ekv, le); }
+// OOp::DvGet (a DataView read: get<Kind>(off[, le])) as one call, for code without a C compiler (src/emit_forge.rs): what
+// lir_opt.rs `emit` writes inline, with the offset a number value and the little-endian flag the argument's value (le_c
+// there is tsn2_truthy of it: undefined / false when the call has none). nm: the result type of the read
+#define TSN2P_DVGET(nm, rty, rd, conv) \
+  TSN2_FN TSN2_TWIN rty tsn2p_dvget_##nm(TsnV o, TsnV off, uint32_t ek, TsnV le, int argc, TsnStr2 *k, TsnPIC2 **cp) { \
+    uint32_t es = ek == 0 || ek == 1 ? 1 : ek == 3 || ek == 4 ? 2 : ek >= 5 && ek <= 7 ? 4 : 8; \
+    if (__builtin_expect(tsn2_isdv0(o), 1)) { \
+      TsnTA2 *t_ = tsn2_ta(o); int64_t j_; bool le_ = tsn2_truthy(le); (void)le_; \
+      if (__builtin_expect(tsn2_isnum(off) && tsn2p_index_of(tsn2_d(off), &j_) && t_->len >= es && (uint64_t)j_ <= t_->len - es, 1)) return rd; \
+      return conv(__tsn2_dv_get(o, off, tsn2_num(ek), le)); \
+    } \
+    return conv(tsn2p_callm(o, k, cp, argc, (const TsnV[]){ off, le })); \
+  }
+#define TSN2P_DVC_I32(x) tsn2_toi32(tsn2_tonum(x))
+#define TSN2P_DVC_I64(x) ((int64_t)tsn2_tonum(x))
+#define TSN2P_DVC_D(x) tsn2_tonum(x)
+#define TSN2P_DVC_V(x) (x)
+TSN2P_DVGET(i32, int32_t, tsn2p_dvli32(tsn2_ta_ptr(t_), j_, ek, le_), TSN2P_DVC_I32)
+TSN2P_DVGET(i64, int64_t, tsn2p_dvli(tsn2_ta_ptr(t_), j_, ek, le_), TSN2P_DVC_I64)
+TSN2P_DVGET(d, double, tsn2p_dvld(tsn2_ta_ptr(t_), j_, ek, le_), TSN2P_DVC_D)
+TSN2P_DVGET(v, TsnV, tsn2_numr(tsn2p_dvld(tsn2_ta_ptr(t_), j_, ek, le_)), TSN2P_DVC_V)
 TSN2_FN TsnV __tsn2_dv_set(TsnV v, TsnV offv, TsnV ekv, TsnV value, TsnV le) {
   if (!tsn2_is_bytes(v)) return tsn2_ta_need(v);
   uint32_t ek = (uint32_t)tsn2_tonum(ekv); size_t es = tsn2_ek_size[ek], off;

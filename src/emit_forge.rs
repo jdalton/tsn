@@ -2238,6 +2238,35 @@ impl<'a> Lower<'a> {
                 b.load(ir_ty(dty), MemFlags::trusted(), a, 0)
             }
             OOp::LitTree(t) => self.lit_tree(b, t)?,
+            // a DataView read (lir_opt.rs `emit`) as one call of its out-of-line form (rt/tsn2_bytes.h tsn2p_dvget_*)
+            OOp::DvGet { site, o, off, off_ty, ek, le, le_val, key, ret } if self.ty(*o) == LTy::V && self.ty(*off) == *off_ty && le_val.is_none_or(|v| self.ty(v) == LTy::V) && *ret == dty => {
+                let ov = self.v(*o)?;
+                let x = self.v(*off)?;
+                let offb = self.box_as(b, *off_ty, x)?;
+                let (lev, argc) = match (*le, *le_val) {
+                    (Some(0), _) => (FALSE, 1),
+                    (Some(1), _) => (FALSE, 2),
+                    (Some(2), _) => (TRUE, 2),
+                    (Some(3), _) => (UNDEF, 2),
+                    (_, Some(_)) => (0, 2),
+                    _ => (FALSE, 1),
+                };
+                let lev = match (*le, *le_val) {
+                    (None | Some(4..), Some(v)) => self.v(v)?,
+                    _ => b.iconst(Type::I64, lev),
+                };
+                let ekv = b.iconst(Type::I32, *ek as i64);
+                let argc = b.iconst(Type::I32, argc);
+                let kp = self.key(b, *key);
+                let pic = self.ic(b, "pic", *site);
+                let (nm, r) = match ret {
+                    LTy::I32 => ("tsn2p_dvget_i32", 'i'),
+                    LTy::I64 => ("tsn2p_dvget_i64", 'v'),
+                    LTy::F64 => ("tsn2p_dvget_d", 'd'),
+                    _ => ("tsn2p_dvget_v", 'v'),
+                };
+                self.rt(b, nm, "vvivipp", r, &[ov, offb, ekv, lev, argc, kp, pic])?
+            }
             // `new C(...)` of a class whose instances have a predicted layout (lir_opt.rs `emit`): the instance from the
             // class's cache, then the constructor's body on it; a callee that is no object: the generic construct (throws)
             OOp::NewInst { d, ctor, keys, args, ret, text, kinds, stk: None, guard, .. } => {
@@ -2947,6 +2976,29 @@ impl<'a> Lower<'a> {
         if t == "$0" && xs.len() == 1 && self.ty(xs[0]) == dty {
             return Ok(Some(self.v(xs[0])?));
         }
+        // int32 arithmetic (lir_opt.rs: IPred::WAdd, Math.imul, Math.clz32)
+        if matches!(t, "tsn2p_wadd($0, $1)" | "tsn2p_wsub($0, $1)") && xs.len() == 2 && xs.iter().all(|&x| self.ty(x) == LTy::I64) && dty == LTy::I32 {
+            // (rt/tsn2_bytes.h: an operand TSN2P_W, the wrap marker, gives 0; else the low 32 bits)
+            let (x, y) = (self.v(xs[0])?, self.v(xs[1])?);
+            let r = if t.contains("wadd") { b.iadd(x, y) } else { b.isub(x, y) };
+            let r = b.unary(UnaryOp::Trunc, Type::I32, r);
+            let wx = b.icmp_imm(IntCC::Eq, x, 1 << 40);
+            let wy = b.icmp_imm(IntCC::Eq, y, 1 << 40);
+            let w = b.bor(wx, wy);
+            let z = b.iconst(Type::I32, 0);
+            return Ok(Some(b.select(w, z, r)));
+        }
+        if t == "(int32_t)((uint32_t)$0 * (uint32_t)$1)" && xs.len() == 2 && xs.iter().all(|&x| self.ty(x) == LTy::I32) && dty == LTy::I32 {
+            let (x, y) = (self.v(xs[0])?, self.v(xs[1])?);
+            return Ok(Some(b.imul(x, y)));
+        }
+        if t == "($0 ? __builtin_clz((uint32_t)$0) : 32)" && xs.len() == 1 && self.ty(xs[0]) == LTy::I32 && dty == LTy::I32 {
+            let x = self.v(xs[0])?;
+            let c = b.unary(UnaryOp::Clz, Type::I32, x);
+            let z = b.icmp_imm(IntCC::Eq, x, 0);
+            let k = b.iconst(Type::I32, 32);
+            return Ok(Some(b.select(z, k, c)));
+        }
         // integer constants and the integer forms of Math.abs / min / max (lir_opt.rs)
         if let Some(c) = t.strip_prefix("INT32_C(").and_then(|x| x.strip_suffix(')')).and_then(|x| x.parse::<i32>().ok())
             && xs.is_empty()
@@ -2996,6 +3048,7 @@ impl<'a> Lower<'a> {
             ("tsn2p_rxc_get", "vvi", 'v'),
             ("tsn2p_strelem_in", "vdv", 'b'),
             ("tsn2p_strelem_is", "vdi", 'b'),
+            ("tsn2_keys_count", "v", 'v'),
         ];
         let Some(&(_, ps, ret)) = SIGS.iter().find(|x| x.0 == name) else { return Ok(None) };
         let mut av = Vec::new();
