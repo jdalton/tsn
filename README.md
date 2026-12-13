@@ -128,7 +128,13 @@ Run or compile to a standalone binary:
 tsn run hello.ts              # compile, link, cache, and run
 tsn build hello.ts -o hello   # emit a standalone native executable
 ./hello
+tsn build --release hello.ts -o hello   # slower to build, optimized by the C compiler
 ```
+
+By default `tsn run` and `tsn build` use the [Forge](https://github.com/0xtlt/forge) backend on Linux x86_64 / arm64
+and macOS arm64: most functions are compiled straight to machine code in-process, so builds are several times faster.
+`--release` (or `--backend c`) generates C for every function and lets the C compiler optimize it, for the fastest
+executable. Other platforms always use the C backend.
 
 Inspect diagnostics, auto-fixes, or generated C:
 

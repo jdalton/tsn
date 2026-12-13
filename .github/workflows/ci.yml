@@ -146,5 +146,12 @@ jobs:
           ls -lh dist/tsn-${{ matrix.target }}.tar.gz
           rm -rf /tmp/rel-verify && mkdir -p /tmp/rel-verify
           tar -xzf dist/tsn-${{ matrix.target }}.tar.gz -C /tmp/rel-verify
-          /tmp/rel-verify/tsn-ci-smoke-*/bin/tsn build /tmp/hello.ts -o /tmp/rel-verify/hello
+          # the default backend (Forge) from the archive alone: an empty cache, the prebuilt runtime archive
+          HOME=/tmp/rel-verify/home /tmp/rel-verify/tsn-ci-smoke-*/bin/tsn build -v /tmp/hello.ts -o /tmp/rel-verify/hello 2> /tmp/rel-verify/build.log
+          cat /tmp/rel-verify/build.log
+          grep -q 'linking (forge backend)' /tmp/rel-verify/build.log
           test "$(/tmp/rel-verify/hello)" = "fib(20) = 6765"
+          # --release: the C backend
+          HOME=/tmp/rel-verify/home /tmp/rel-verify/tsn-ci-smoke-*/bin/tsn build -v --release /tmp/hello.ts -o /tmp/rel-verify/hello-c 2> /tmp/rel-verify/build-c.log
+          grep -q 'linking (C backend)' /tmp/rel-verify/build-c.log
+          test "$(/tmp/rel-verify/hello-c)" = "fib(20) = 6765"

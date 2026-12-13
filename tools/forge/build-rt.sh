@@ -11,7 +11,13 @@ TSN=$(cd "$(dirname "$0")/../.." && pwd); RT=$TSN/rt
 defs=$(printf '%s\n' "$@" | LC_ALL=C sort -u | tr '\n' ' ')
 D=${TSN_FORGE_RTCACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/tsn/forge-rt}
 mkdir -p "$D"
-h=$( (cd "$RT" && find . -type f ! -name '*.gcda' ! -path './prof/*' | LC_ALL=C sort | while read -r f; do echo "$f"; cat "$f"; done; cat "$TSN/tools/forge/gen_shim.py" "$TSN/tools/forge/build-rt.sh"; $CC --version | head -1; echo "$defs") | hsh | cut -c1-16)
+# the key: the runtime's text, the generator, this script, the configuration (hs) and the compiler (h)
+hs=$( (cd "$RT" && find . -type f ! -name '*.gcda' ! -path './prof/*' | LC_ALL=C sort | while read -r f; do echo "$f"; cat "$f"; done; cat "$TSN/tools/forge/gen_shim.py" "$TSN/tools/forge/build-rt.sh"; echo "$defs") | hsh | cut -c1-16)
+# a release ships the archive of the default configuration (tools/package-release.sh: <tsn>/forge-rt/): any C compiler
+# of the platform links it, so no compiler (nor python3, for the generator) is needed for it here
+P=$TSN/forge-rt/libtsn_rt-$hs.a
+if [ -z "${TSN_FORGE_CC:-}" ] && [ -f "$P" ] && [ -f "$P.syms" ]; then echo "$P"; exit 0; fi
+h=$( (echo "$hs"; $CC --version | head -1) | hsh | cut -c1-16)
 A=$D/libtsn_rt-$h.a
 if [ ! -f "$A" ]; then
   ( command -v flock > /dev/null && flock 9  # (macOS has no flock: two builds at once both build; the mv's are atomic)
@@ -31,5 +37,9 @@ if [ ! -f "$A" ]; then
     mv -f "$t/syms" "$A.syms"
     mv -f "$t/lib.a" "$A"; rm -rf "$t" ) 9> "$D/lock-$h"
   rm -f "$D/lock-$h"
+fi
+# tools/package-release.sh: keep it as the release's prebuilt archive (TSN_FORGE_PREBUILT=<tsn>/forge-rt)
+if [ -n "${TSN_FORGE_PREBUILT:-}" ]; then
+  mkdir -p "$TSN_FORGE_PREBUILT"; cp "$A" "$TSN_FORGE_PREBUILT/libtsn_rt-$hs.a"; cp "$A.syms" "$TSN_FORGE_PREBUILT/libtsn_rt-$hs.a.syms"
 fi
 echo "$A"

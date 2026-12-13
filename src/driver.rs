@@ -63,16 +63,24 @@ struct Opts {
     verbose: bool,
     /// diagnostic options handed to the compiler (`--format`, `--max-errors`, `--color`)
     diag_args: Vec<String>,
-    /// `--backend=forge`: the functions Forge covers compiled by Forge (src/emit_forge.rs), the rest as C (feature `forge`)
+    /// the Forge backend: the functions Forge covers compiled by Forge (src/emit_forge.rs), the rest as C (feature `forge`).
+    /// The default where Forge is wired up (`FORGE_PLATFORM`), except for `--release`; `--backend c|forge` chooses.
     forge: bool,
+    /// `--backend` given: a Forge failure is an error, not a fallback to C
+    forge_explicit: bool,
     project: String,
     prog_args: Vec<String>,
 }
 
-const USAGE: &str = "usage: tsn run [--watch] [--no-cache] [--cc-flag F]... [--backend c|forge] [--format json] [--max-errors N] [-v] <entry.ts | tsconfig.json | dir> [--] [args...]\n       tsn build [--no-cache] [--cc-flag F]... [--backend c|forge] [-v] <entry.ts | tsconfig.json | dir> -o <executable>";
+const USAGE: &str = "usage: tsn run [--watch] [--no-cache] [--release] [--cc-flag F]... [--backend c|forge] [--format json] [--max-errors N] [-v] <entry.ts | tsconfig.json | dir> [--] [args...]\n       tsn build [--no-cache] [--release] [--cc-flag F]... [--backend c|forge] [-v] <entry.ts | tsconfig.json | dir> -o <executable>\n  (default backend: forge, fast to build, where available; --release: the C backend, optimized by the C compiler)";
+
+/// Forge's object code is wired up for Linux x86_64 / arm64 and macOS arm64 (src/emit_forge.rs `triple`;
+/// tools/forge/forge-cc.sh); elsewhere the C backend builds the program
+const FORGE_PLATFORM: bool = cfg!(feature = "forge") && cfg!(any(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")), all(target_os = "macos", target_arch = "aarch64")));
 
 fn parse(args: &[String], is_run: bool) -> Result<Opts, String> {
-    let mut o = Opts { cache: true, watch: false, out: None, cc_flags: vec![], verbose: false, diag_args: vec![], forge: false, project: String::new(), prog_args: vec![] };
+    let mut o = Opts { cache: true, watch: false, out: None, cc_flags: vec![], verbose: false, diag_args: vec![], forge: false, forge_explicit: false, project: String::new(), prog_args: vec![] };
+    let (mut backend, mut release) = (None, false);
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -88,13 +96,14 @@ fn parse(args: &[String], is_run: bool) -> Result<Opts, String> {
             "--watch" | "-w" if is_run => o.watch = true,
             "--no-cache" => o.cache = false,
             "-v" | "--verbose" => o.verbose = true,
-            "--backend=c" => o.forge = false,
-            "--backend=forge" => o.forge = true,
+            "--release" => release = true,
+            "--backend=c" => backend = Some(false),
+            "--backend=forge" => backend = Some(true),
             "--backend" => {
                 i += 1;
                 match args.get(i).map(String::as_str) {
-                    Some("c") => o.forge = false,
-                    Some("forge") => o.forge = true,
+                    Some("c") => backend = Some(false),
+                    Some("forge") => backend = Some(true),
                     _ => return Err("--backend needs c or forge".into()),
                 }
             }
@@ -121,9 +130,12 @@ fn parse(args: &[String], is_run: bool) -> Result<Opts, String> {
     if o.project.is_empty() {
         return Err("missing entry file or tsconfig".into());
     }
-    // Forge's object code is wired up for Linux x86_64 / arm64 and macOS arm64 (src/emit_forge.rs `triple`;
-    // tools/forge/forge-cc.sh): elsewhere the C backend builds the program
-    if o.forge && cfg!(feature = "forge") && !cfg!(any(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")), all(target_os = "macos", target_arch = "aarch64"))) {
+    if release && backend == Some(true) {
+        return Err("--release builds with the C backend (leave out --backend forge)".into());
+    }
+    o.forge_explicit = backend.is_some();
+    o.forge = backend.unwrap_or(!release && FORGE_PLATFORM);
+    if o.forge && cfg!(feature = "forge") && !FORGE_PLATFORM {
         eprintln!("tsn: --backend=forge: not available on this platform yet (Linux x86_64 / arm64, macOS arm64 only); using the C backend");
         o.forge = false;
     }
@@ -427,7 +439,8 @@ fn build(o: &Opts, c: &Ctx) -> Result<Built, BuildErr> {
     }
     let mut cmd = Command::new(&exe);
     let forge_obj = tmp.join("out.o");
-    if o.forge {
+    let mut forge = o.forge;
+    if forge {
         if !cfg!(feature = "forge") {
             eprintln!("tsn: --backend=forge: this tsn was built without the Forge backend (cargo feature `forge`)");
             return cleanup(2, vec![], "other_err".into(), vec![], None);
@@ -437,12 +450,20 @@ fn build(o: &Opts, c: &Ctx) -> Result<Built, BuildErr> {
         let a = Command::new("bash").arg(c.home.join("tools/forge/build-rt.sh")).args(["-DTSN2_CTR=1", "-DTSN2_GETM_PROTO=1"]).output();
         let a = match a {
             Ok(a) if a.status.success() => String::from_utf8_lossy(&a.stdout).trim().to_string(),
+            _ if !o.forge_explicit => {
+                // (the default backend: the program still builds, with C)
+                eprintln!("tsn: the Forge backend is not usable here (tools/forge/build-rt.sh failed); building with the C backend");
+                forge = false;
+                String::new()
+            }
             _ => {
                 eprintln!("tsn: --backend=forge: cannot build the runtime archive (tools/forge/build-rt.sh)");
                 return cleanup(2, vec![], "other_err".into(), vec![], None);
             }
         };
-        cmd.env("TSN_BACKEND", "forge").env("TSN_FORGE_OBJ", &forge_obj).env("TSN_FORGE_RTSYMS", format!("{a}.syms"));
+        if forge {
+            cmd.env("TSN_BACKEND", "forge").env("TSN_FORGE_OBJ", &forge_obj).env("TSN_FORGE_RTSYMS", format!("{a}.syms"));
+        }
     }
     cmd.arg("build")
         .args(&o.diag_args)
@@ -475,12 +496,12 @@ fn build(o: &Opts, c: &Ctx) -> Result<Built, BuildErr> {
     // tools/v2-rtpgo-cc.sh compiles the program with the prebuilt profile-optimized runtime unit of its configuration when a
     // profile is shipped for it (rt/prof/, the object cached under ~/.cache/tsn/rtpgo), else as one file with the runtime's headers.
     if o.verbose {
-        eprintln!("tsn: linking (v2 runtime)");
+        eprintln!("tsn: linking ({} backend)", if forge { "forge" } else { "C" });
     } else if tty_prog {
         eprint!("\r\x1b[K\x1b[2m[tsn] linking native binary...\x1b[0m");
         let _ = std::io::stderr().flush();
     }
-    let st = if o.forge {
+    let st = if forge {
         // the glue unit + Forge's object + the runtime archive (tools/forge/forge-cc.sh)
         Command::new("bash").arg(c.home.join("tools/forge/forge-cc.sh")).arg(&out_c).arg(&forge_obj).arg(&prog).args(&o.cc_flags).status()
     } else {
@@ -492,6 +513,13 @@ fn build(o: &Opts, c: &Ctx) -> Result<Built, BuildErr> {
     }
     match st {
         Ok(s) if s.success() => {}
+        Ok(_) if forge && !o.forge_explicit => {
+            // the default backend: the program still builds, with C (e.g. no prebuilt runtime archive for its
+            // configuration and no python3 to make one)
+            eprintln!("tsn: the Forge backend could not link the program (tools/forge/forge-cc.sh); building with the C backend");
+            let _ = std::fs::remove_dir_all(&tmp);
+            return build(&Opts { forge: false, forge_explicit: true, ..o.clone() }, c);
+        }
         Ok(_) => {
             eprintln!("tsn: the C compiler failed on the generated code (a tsn bug: please report it with the program); generated C kept at {}", out_c.display());
             return Err(BuildErr { code: 2, deps, outcome: "cc_err".into(), diags: vec![], ice_loc: None });

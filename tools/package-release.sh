@@ -24,10 +24,9 @@ trap 'rm -rf "$STAGE"' EXIT
 PKG="$STAGE/tsn-${VER}-${TARGET}"
 mkdir -p "$PKG/bin" "$PKG/tools" "$PKG/icu/target/release" "$PKG/net/target/release"
 
-if [ ! -x "$ROOT/target/release/tsn" ]; then
-  echo "[package-release] Building tsn (--release) ..."
-  (cd "$ROOT" && cargo build --release)
-fi
+# (with the Forge backend, the default of `tsn build` / `tsn run`; a no-op when it is built)
+echo "[package-release] Building tsn (--release --features forge) ..."
+(cd "$ROOT" && cargo build --release --features forge)
 if [ ! -f "$ROOT/icu/target/release/libtsn_icu.a" ]; then
   echo "[package-release] Building icu (--release) ..."
   (cd "$ROOT/icu" && cargo build --release)
@@ -45,6 +44,11 @@ fi
 cp -a "$ROOT/rt" "$PKG/rt"
 cp -a "$ROOT/lib" "$PKG/lib"
 cp "$ROOT/tools/v2-rtpgo-cc.sh" "$ROOT/tools/v2-libs.sh" "$PKG/tools/"
+# the Forge backend's scripts, and the runtime archive of the default configuration prebuilt (tools/forge/build-rt.sh
+# finds it by the runtime's text: no C compile of the runtime and no python3 on the user's machine)
+mkdir -p "$PKG/tools/forge"
+cp "$ROOT/tools/forge/build-rt.sh" "$ROOT/tools/forge/forge-cc.sh" "$ROOT/tools/forge/gen_shim.py" "$PKG/tools/forge/"
+TSN_FORGE_PREBUILT="$PKG/forge-rt" bash "$ROOT/tools/forge/build-rt.sh" -DTSN2_CTR=1 -DTSN2_GETM_PROTO=1 > /dev/null
 [ -f "$ROOT/tools/v2-pcloc.py" ] && cp "$ROOT/tools/v2-pcloc.py" "$PKG/tools/" || true
 [ -f "$ROOT/tools/v2-pack.py" ] && cp "$ROOT/tools/v2-pack.py" "$PKG/tools/" || true
 cp "$ROOT/icu/target/release/libtsn_icu.a" "$PKG/icu/target/release/"

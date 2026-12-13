@@ -54,7 +54,7 @@ jobs:
 
       - name: Build release binaries
         run: |
-          cargo build --release
+          cargo build --release --features forge
           (cd icu && cargo build --release)
           (cd net && cargo build --release)
 
