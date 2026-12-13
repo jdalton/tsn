@@ -1,0 +1,176 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="462" viewBox="0 0 920 462" role="img">
+  <defs>
+    <pattern id="grid-pi-light" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#E9E3D7" stroke-width="0.6" opacity="0.45" />
+      <circle cx="0" cy="0" r="1" fill="#D4CCB9" opacity="0.7" />
+    </pattern>
+    <linearGradient id="grad-tsn-pi-light" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#D97706" />
+      <stop offset="100%" stop-color="#F5B82E" />
+    </linearGradient>
+    <linearGradient id="grad-tsn-v-pi-light" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F5B82E" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+    <linearGradient id="grad-bun-pi-light" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#64748B" />
+      <stop offset="100%" stop-color="#8192A8" />
+    </linearGradient>
+    <linearGradient id="grad-bunc-pi-light" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#475569" />
+      <stop offset="100%" stop-color="#64748B" />
+    </linearGradient>
+    <linearGradient id="grad-go-pi-light" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2A8C7D" />
+      <stop offset="100%" stop-color="#48A999" />
+    </linearGradient>
+    <radialGradient id="glow-pi-light" cx="50%" cy="0%" r="70%">
+      <stop offset="0%" stop-color="#FEC945" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#FEC945" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <style>
+    .sans { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace; }
+  </style>
+  <rect x="0.5" y="0.5" width="919" height="461" rx="14" fill="#FAF8F4" stroke="#E5DFD3" />
+  <rect x="1" y="1" width="918" height="460" rx="13.5" fill="url(#grid-pi-light)" />
+  <rect x="1" y="1" width="918" height="220" rx="13.5" fill="url(#glow-pi-light)" />
+  <rect x="26" y="20" width="94" height="20" rx="10" fill="#FEF8E6" stroke="#F2CB6B" />
+  <text x="73" y="33.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#A15C07">REAL-WORLD</text>
+  <text x="130" y="35" class="sans" font-size="18.5" font-weight="700" fill="#141517">The pi Coding Agent — Compiled Unmodified to Native Binary</text>
+  <text x="26" y="57" class="sans" font-size="12" fill="#52525B">pi-mono e9134c2f9 · -O2 split native build (67.8 MB stripped) · Geomean 0.10× time &amp; 0.31× peak RSS vs Node (0.22× time vs Bun)</text>
+  <rect x="26" y="72" width="206" height="76" rx="10" fill="#FFFFFF" stroke="#F2CB6B" />
+  <text x="40" y="91" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.7" fill="#78756E">STARTUP (--version)</text>
+  <text x="40" y="120" class="sans" font-size="23" font-weight="800" fill="#D97706">20.4 ms</text>
+  <rect x="178" y="100" width="42" height="19" rx="9.5" fill="#FEF8E6" stroke="#F2CB6B" />
+  <text x="199" y="113" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#A15C07">38×</text>
+  <text x="40" y="139" class="sans" font-size="10.2" fill="#52525B">vs 784 ms Node · 220 ms Bun</text>
+  <rect x="246" y="72" width="206" height="76" rx="10" fill="#FFFFFF" stroke="#F2CB6B" />
+  <text x="260" y="91" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.7" fill="#78756E">40-CASE E2E CPU</text>
+  <text x="260" y="120" class="sans" font-size="23" font-weight="800" fill="#D97706">3.88 s</text>
+  <rect x="398" y="100" width="42" height="19" rx="9.5" fill="#FEF8E6" stroke="#F2CB6B" />
+  <text x="419" y="113" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#A15C07">15.2×</text>
+  <text x="260" y="139" class="sans" font-size="10.2" fill="#52525B">vs 58.9 s Node · 30.9 s Bun</text>
+  <rect x="466" y="72" width="206" height="76" rx="10" fill="#FFFFFF" stroke="#E5DFD3" />
+  <text x="480" y="91" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.7" fill="#78756E">PEAK MEMORY (GEOMEAN)</text>
+  <text x="480" y="120" class="sans" font-size="23" font-weight="800" fill="#141517">0.31×</text>
+  <rect x="618" y="100" width="42" height="19" rx="9.5" fill="#FEF8E6" stroke="#F2CB6B" />
+  <text x="639" y="113" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#A15C07">-69%</text>
+  <text x="480" y="139" class="sans" font-size="10.2" fill="#52525B">37.4 MiB vs 166 MiB Node</text>
+  <rect x="686" y="72" width="206" height="76" rx="10" fill="#FFFFFF" stroke="#E5DFD3" />
+  <text x="700" y="91" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.7" fill="#78756E">E2E OUTPUT PARITY</text>
+  <text x="700" y="120" class="sans" font-size="23" font-weight="800" fill="#141517">40 / 40</text>
+  <rect x="838" y="100" width="42" height="19" rx="9.5" fill="#FEF8E6" stroke="#F2CB6B" />
+  <text x="859" y="113" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#A15C07">100%</text>
+  <text x="700" y="139" class="sans" font-size="10.2" fill="#52525B">Bun 29/40 · bun --compile 27/40</text>
+  <rect x="26" y="160" width="12" height="10" rx="2.5" fill="url(#grad-tsn-pi-light)" />
+  <text x="44" y="169" class="sans" font-size="11.5" font-weight="700" fill="#141517">tsn (native)</text>
+  <rect x="154.4" y="160" width="12" height="10" rx="2.5" fill="url(#grad-bunc-pi-light)" />
+  <text x="172.4" y="169" class="sans" font-size="11.5" font-weight="400" fill="#52525B">bun --compile</text>
+  <rect x="290.0" y="160" width="12" height="10" rx="2.5" fill="url(#grad-bun-pi-light)" />
+  <text x="308.0" y="169" class="sans" font-size="11.5" font-weight="400" fill="#52525B">Bun 1.4.4</text>
+  <rect x="396.8" y="160" width="12" height="10" rx="2.5" fill="#B5B1A8" />
+  <text x="414.8" y="169" class="sans" font-size="11.5" font-weight="400" fill="#52525B">Node 24.22.2</text>
+  <rect x="26" y="182" width="456" height="260" rx="12" fill="#FFFFFF" stroke="#E5DFD3" />
+  <text x="44" y="206" class="sans" font-size="13.5" font-weight="700" fill="#141517">Execution Time (lower is better)</text>
+  <text x="44" y="237" class="sans" font-size="12" font-weight="600" fill="#141517">--version (wall)</text>
+  <text x="44" y="252" class="mono" font-size="10.5" font-weight="700" fill="#A15C07">38× faster</text>
+  <rect x="162" y="224.0" width="224" height="8" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="162" y="224.0" width="5.8" height="8" rx="2.5" fill="url(#grad-tsn-pi-light)" />
+  <text x="394" y="231.0" class="mono" font-size="10" font-weight="700" fill="#A15C07">20.4 ms</text>
+  <rect x="162" y="234.5" width="224" height="8" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="162" y="234.5" width="65.2" height="8" rx="2.5" fill="url(#grad-bunc-pi-light)" />
+  <text x="394" y="241.5" class="mono" font-size="10" font-weight="400" fill="#78756E">228 ms</text>
+  <rect x="162" y="245.0" width="224" height="8" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="162" y="245.0" width="62.9" height="8" rx="2.5" fill="url(#grad-bun-pi-light)" />
+  <text x="394" y="252.0" class="mono" font-size="10" font-weight="400" fill="#78756E">220 ms</text>
+  <rect x="162" y="255.5" width="224" height="8" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="162" y="255.5" width="224.0" height="8" rx="2.5" fill="#B5B1A8" />
+  <text x="394" y="262.5" class="mono" font-size="10" font-weight="400" fill="#78756E">784 ms</text>
+  <text x="44" y="291" class="sans" font-size="12" font-weight="600" fill="#141517">print mode (wall)</text>
+  <text x="44" y="306" class="mono" font-size="10.5" font-weight="700" fill="#A15C07">11.6× faster</text>
+  <rect x="162" y="278.0" width="224" height="8" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="162" y="278.0" width="19.3" height="8" rx="2.5" fill="url(#grad-tsn-pi-light)" />
+  <text x="394" y="285.0" class="mono" font-size="10" font-weight="700" fill="#A15C07">81.1 ms</text>
+  <rect x="162" y="288.5" width="224" height="8" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="162" y="288.5" width="70.8" height="8" rx="2.5" fill="url(#grad-bunc-pi-light)" />
+  <text x="394" y="295.5" class="mono" font-size="10" font-weight="400" fill="#78756E">297 ms</text>
+  <rect x="162" y="299.0" width="224" height="8" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="162" y="299.0" width="81.5" height="8" rx="2.5" fill="url(#grad-bun-pi-light)" />
+  <text x="394" y="306.0" class="mono" font-size="10" font-weight="400" fill="#78756E">342 ms</text>
+  <rect x="162" y="309.5" width="224" height="8" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="162" y="309.5" width="224.0" height="8" rx="2.5" fill="#B5B1A8" />
+  <text x="394" y="316.5" class="mono" font-size="10" font-weight="400" fill="#78756E">940 ms</text>
+  <text x="44" y="345" class="sans" font-size="12" font-weight="600" fill="#141517">TUI session (CPU)</text>
+  <text x="44" y="360" class="mono" font-size="10.5" font-weight="700" fill="#A15C07">12.6× faster</text>
+  <rect x="162" y="332.0" width="224" height="8" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="162" y="332.0" width="17.8" height="8" rx="2.5" fill="url(#grad-tsn-pi-light)" />
+  <text x="394" y="339.0" class="mono" font-size="10" font-weight="700" fill="#A15C07">120 ms</text>
+  <rect x="162" y="342.5" width="224" height="8" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="162" y="342.5" width="84.7" height="8" rx="2.5" fill="url(#grad-bunc-pi-light)" />
+  <text x="394" y="349.5" class="mono" font-size="10" font-weight="400" fill="#78756E">572 ms</text>
+  <rect x="162" y="353.0" width="224" height="8" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="162" y="353.0" width="133.8" height="8" rx="2.5" fill="url(#grad-bun-pi-light)" />
+  <text x="394" y="360.0" class="mono" font-size="10" font-weight="400" fill="#78756E">904 ms</text>
+  <rect x="162" y="363.5" width="224" height="8" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="162" y="363.5" width="224.0" height="8" rx="2.5" fill="#B5B1A8" />
+  <text x="394" y="370.5" class="mono" font-size="10" font-weight="400" fill="#78756E">1,513 ms</text>
+  <text x="44" y="399" class="sans" font-size="12" font-weight="600" fill="#141517">40-case e2e (CPU)</text>
+  <text x="44" y="414" class="mono" font-size="10.5" font-weight="700" fill="#A15C07">15.2× faster</text>
+  <rect x="162" y="386.0" width="224" height="8" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="162" y="386.0" width="14.8" height="8" rx="2.5" fill="url(#grad-tsn-pi-light)" />
+  <text x="394" y="393.0" class="mono" font-size="10" font-weight="700" fill="#A15C07">3,883 ms</text>
+  <rect x="162" y="396.5" width="224" height="8" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="162" y="396.5" width="69.5" height="8" rx="2.5" fill="url(#grad-bunc-pi-light)" />
+  <text x="394" y="403.5" class="mono" font-size="10" font-weight="400" fill="#78756E">18,291 ms</text>
+  <rect x="162" y="407.0" width="224" height="8" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="162" y="407.0" width="117.5" height="8" rx="2.5" fill="url(#grad-bun-pi-light)" />
+  <text x="394" y="414.0" class="mono" font-size="10" font-weight="400" fill="#78756E">30,910 ms</text>
+  <rect x="162" y="417.5" width="224" height="8" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="162" y="417.5" width="224.0" height="8" rx="2.5" fill="#B5B1A8" />
+  <text x="394" y="424.5" class="mono" font-size="10" font-weight="400" fill="#78756E">58,913 ms</text>
+  <rect x="498" y="182" width="396" height="260" rx="12" fill="#FFFFFF" stroke="#E5DFD3" />
+  <text x="516" y="206" class="sans" font-size="13.5" font-weight="700" fill="#141517">Peak Memory &amp; Standalone Size</text>
+  <text x="516" y="237" class="sans" font-size="12" font-weight="600" fill="#141517">--version RSS</text>
+  <text x="516" y="252" class="mono" font-size="10.5" font-weight="700" fill="#A15C07">4.4× less</text>
+  <rect x="626" y="224" width="176" height="9" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="626" y="224" width="39.7" height="9" rx="2.5" fill="url(#grad-tsn-pi-light)" />
+  <text x="810" y="232" class="mono" font-size="10" font-weight="700" fill="#A15C07">37.4 MiB</text>
+  <rect x="626" y="236" width="176" height="9" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="626" y="236" width="92.8" height="9" rx="2.5" fill="url(#grad-bunc-pi-light)" />
+  <text x="810" y="244" class="mono" font-size="10" font-weight="400" fill="#78756E">87.4 MiB</text>
+  <rect x="626" y="248" width="176" height="9" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="626" y="248" width="176.0" height="9" rx="2.5" fill="#B5B1A8" />
+  <text x="810" y="256" class="mono" font-size="10" font-weight="400" fill="#78756E">166 MiB</text>
+  <text x="516" y="291" class="sans" font-size="12" font-weight="600" fill="#141517">TUI Peak RSS</text>
+  <text x="516" y="306" class="mono" font-size="10.5" font-weight="700" fill="#A15C07">3.0× less</text>
+  <rect x="626" y="278" width="176" height="9" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="626" y="278" width="57.8" height="9" rx="2.5" fill="url(#grad-tsn-pi-light)" />
+  <text x="810" y="286" class="mono" font-size="10" font-weight="700" fill="#A15C07">63.8 MiB</text>
+  <rect x="626" y="290" width="176" height="9" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="626" y="290" width="90.6" height="9" rx="2.5" fill="url(#grad-bunc-pi-light)" />
+  <text x="810" y="298" class="mono" font-size="10" font-weight="400" fill="#78756E">100 MiB</text>
+  <rect x="626" y="302" width="176" height="9" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="626" y="302" width="176.0" height="9" rx="2.5" fill="#B5B1A8" />
+  <text x="810" y="310" class="mono" font-size="10" font-weight="400" fill="#78756E">194 MiB</text>
+  <text x="516" y="345" class="sans" font-size="12" font-weight="600" fill="#141517">e2e 40 Max RSS</text>
+  <text x="516" y="360" class="mono" font-size="10.5" font-weight="700" fill="#A15C07">2.7× less</text>
+  <rect x="626" y="332" width="176" height="9" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="626" y="332" width="65.7" height="9" rx="2.5" fill="url(#grad-tsn-pi-light)" />
+  <text x="810" y="340" class="mono" font-size="10" font-weight="700" fill="#A15C07">78.6 MiB</text>
+  <rect x="626" y="344" width="176" height="9" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="626" y="344" width="88.0" height="9" rx="2.5" fill="url(#grad-bunc-pi-light)" />
+  <text x="810" y="352" class="mono" font-size="10" font-weight="400" fill="#78756E">105 MiB</text>
+  <rect x="626" y="356" width="176" height="9" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="626" y="356" width="176.0" height="9" rx="2.5" fill="#B5B1A8" />
+  <text x="810" y="364" class="mono" font-size="10" font-weight="400" fill="#78756E">211 MiB</text>
+  <text x="516" y="399" class="sans" font-size="12" font-weight="600" fill="#141517">Executable Size</text>
+  <text x="516" y="414" class="mono" font-size="10.5" font-weight="700" fill="#A15C07">1.8× smaller</text>
+  <rect x="626" y="386" width="176" height="9" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="626" y="386" width="98.2" height="9" rx="2.5" fill="url(#grad-tsn-pi-light)" />
+  <text x="810" y="394" class="mono" font-size="10" font-weight="700" fill="#A15C07">67.8 MB</text>
+  <rect x="626" y="398" width="176" height="9" rx="2.5" fill="#EEEAE1" opacity="0.55" />
+  <rect x="626" y="398" width="176.0" height="9" rx="2.5" fill="url(#grad-bunc-pi-light)" />
+  <text x="810" y="406" class="mono" font-size="10" font-weight="400" fill="#78756E">122 MB</text>
+</svg>

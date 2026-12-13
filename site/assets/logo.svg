@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 238 238" role="img" aria-label="Type Noon">
+  <rect width="238" height="238" fill="#141517" />
+  <g transform="translate(119 119) skewX(-10) translate(-119 -119)">
+    <!-- Rounded architectural T -->
+    <path d="M 48 71 H 146 Q 150 71 150 75 V 89 Q 150 93 146 93 H 109 V 164 Q 109 168 105 168 H 91 Q 87 168 87 164 V 93 H 48 Q 44 93 44 89 V 75 Q 44 71 48 71 Z" fill="#FDF9F1" />
+    <!-- Rounded play / compile triangle -->
+    <path d="M 150 100.5 C 150 96.2 154.6 93.6 158.3 95.8 L 194.2 117.3 C 197.8 119.5 197.8 124.7 194.2 126.9 L 158.3 148.4 C 154.6 150.6 150 148.0 150 143.7 Z" fill="#FEC945" />
+  </g>
+</svg>

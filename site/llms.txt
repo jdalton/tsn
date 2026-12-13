@@ -1,0 +1,49 @@
+# tsn
+
+> tsn compiles TypeScript programs to native executables (TypeScript → C → machine code). A program that tsn compiles aims for
+> byte-identical behavior with Node; documented deviations and unsupported constructs carry stable flags and diagnostic codes.
+
+## Commands
+
+- `tsn run <entry.ts | tsconfig.json | dir> [--] [args...]`: compile, link and run. Cached by content (sources + tsn version + options);
+  an unchanged program starts at once. `--watch` reruns on change.
+- `tsn build <entry> -o <exe>`: write an executable. `tsn build <tsconfig>` alone writes the C (`TSN_OUT`, default `out.c`).
+- `tsn check <entry>`: type check + full compiler pipeline without writing C or invoking `gcc`. Exit 0 = ok, 1 = diagnostics,
+  2 = internal error.
+- `tsn explain <code>`: what a code means, why, and how to rewrite it, with a before/after example. `tsn explain --list`: all codes.
+- Diagnostics options (`build`, `check`, `run`): `--format json`, `--max-errors N` (default 200, 0 = all), `--color always|never`.
+
+An entry `.ts` file uses the nearest `tsconfig.json` above it (else `strict` / `esnext` / `nodenext`); `node_modules/@types` above the
+project are discovered automatically. Output is plain text without progress indicators; colors only on a terminal (`NO_COLOR` is honored).
+
+## Diagnostics
+
+Every error is reported at once (deduplicated, sorted by file/line/column, capped by `--max-errors`) as
+`error[CODE]: message`, a `--> file:line:col` line and a code frame, then `= reason`, `= help`, `= fix` and `= see: tsn explain CODE`.
+`--format json` prints one JSON document on stdout, byte-identical for identical input:
+
+    {"version":1,"diagnostics":[{"code":"TSN2021","severity":"error","file":"main.ts","line":4,"col":3,
+      "end":{"line":4,"col":21},"message":"…","reason":"…","help":"…","docs":"docs/unsupported.md#tsn2021",
+      "fix":[{"file":"main.ts","line":4,"col":3,"end":{"line":4,"col":21},"text":"if (…) … = await …"}]}],
+     "errors":1,"warnings":0,"omitted":0}
+
+Lines and columns are 1-based; columns count UTF-16 code units (like `tsc` and LSP). `fix` is `null` or a list of text edits that
+replace `[line:col, end)` with `text`; edits are only given where the rewrite is exact. `severity` is `error`, `warning` or `note`.
+
+## Codes
+
+- `TS<n>`: TypeScript type errors (pass `"noCheck": true` or `TSN_NO_TYPECHECK=1` to build despite third-party type errors).
+- `TSN1xxx`: deliberate closed-world design decisions (`eval`, dynamic `import()` of unknown paths, `with`, …).
+- `TSN2xxx`: valid TypeScript tsn does not support yet: rewrite the construct (each code's entry says how) or run on Node.
+- `TSN3xxx`: project / input errors. `TSN9xxx`: compiler bugs (please report them).
+Full list with rewrites: `docs/unsupported.md` (one `## CODE — title` section per code; also `tsn explain`).
+
+## Closed-world rules, in short
+
+- Every module must be resolvable at compile time; `eval` is refused (`TSN1003`) and `new Function` with runtime strings throws an unsupported error at run time so library feature probes take their fallback path.
+- Built-in prototypes, constructors and built-in globals (except `process` and `console`) are sealed at run time unless patched visibly at top level or built with `TSN_V2_OPT=-seal`.
+- Static modules whose top level only defines things are evaluated at build time (`TSN_V2_MODULE_INIT=strict` restores exact Node cycle TDZ order).
+
+## Runtime errors
+
+Uncaught exceptions print `Uncaught <Name>: <message>` followed by Node-style TypeScript frames `    at fn (file.ts:line:col)`.

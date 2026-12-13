@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>tsn — Compile Real TypeScript to Native Executables | Type Noon</title>
+  <meta name="description" content="A modern, richly typed Go-class ahead-of-time compiler for real TypeScript. 0.69× Node, 0.85× Bun, 0.94 MB standalone binaries, 1 ms startup." />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta property="og:title" content="tsn — TypeScript Compiled to Native Executables" />
+  <meta property="og:description" content="Write expressive TypeScript. Ship small, instant-start Go-class native binaries — faster than Node and Bun." />
+  <meta property="og:url" content="https://tsn.build" />
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem("tsn-theme");
+        const pref = saved || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.dataset.theme = pref;
+      } catch {}
+    })();
+  </script>
+  <style>
+    :root, [data-theme="dark"] {
+      --bg: #0C0D10;
+      --surface: #141519;
+      --surface-2: #1B1D24;
+      --border: #242730;
+      --border-hi: #363A47;
+      --grid: rgba(38, 41, 52, 0.55);
+      --text: #FDF9F1;
+      --muted: #A1A09A;
+      --subtle: #71717A;
+      --accent: #FEC945;
+      --accent-2: #F5A623;
+      --accent-soft: rgba(254, 201, 69, 0.10);
+      --accent-border: rgba(254, 201, 69, 0.34);
+      --accent-text: #FFD76A;
+      --code-bg: #101116;
+      --glow: rgba(254, 201, 69, 0.11);
+      --nav-bg: rgba(12, 13, 16, 0.82);
+    }
+    [data-theme="light"] {
+      --bg: #FAF8F4;
+      --surface: #FFFFFF;
+      --surface-2: #F3EFE7;
+      --border: #E5DFD3;
+      --border-hi: #CFC7B6;
+      --grid: rgba(212, 204, 185, 0.45);
+      --text: #141517;
+      --muted: #52525B;
+      --subtle: #78756E;
+      --accent: #D97706;
+      --accent-2: #F59E0B;
+      --accent-soft: #FEF8E6;
+      --accent-border: #F2CB6B;
+      --accent-text: #A15C07;
+      --code-bg: #141517;
+      --glow: rgba(254, 201, 69, 0.22);
+      --nav-bg: rgba(250, 248, 244, 0.84);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 75% 420px at 50% 0%, var(--glow), transparent 72%),
+        linear-gradient(to right, var(--grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    code, pre, .mono {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Navbar */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: var(--nav-bg);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 20px;
+      letter-spacing: -0.04em;
+    }
+    .brand img {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--border-hi);
+    }
+    .brand .n { color: var(--accent); }
+    .brand .org {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: var(--subtle);
+      margin-left: 4px;
+      text-transform: uppercase;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .nav-links a:hover { color: var(--text); }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--border-hi);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #141517;
+    }
+    .btn-primary:hover { background: var(--accent-2); border-color: var(--accent-2); }
+
+    /* Hero */
+    .hero {
+      padding: 68px 0 44px;
+      text-align: center;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-text);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      margin-bottom: 22px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    h1 {
+      margin: 0 auto 18px;
+      max-width: 820px;
+      font-size: clamp(36px, 6vw, 60px);
+      font-weight: 800;
+      line-height: 1.07;
+      letter-spacing: -0.035em;
+    }
+    h1 .gold { color: var(--accent); }
+    .lead {
+      margin: 0 auto 30px;
+      max-width: 680px;
+      font-size: clamp(16px, 2vw, 19px);
+      color: var(--muted);
+    }
+
+    /* Command box */
+    .cmd-shell {
+      max-width: 640px;
+      margin: 0 auto 36px;
+      background: var(--surface);
+      border: 1px solid var(--border-hi);
+      border-radius: 14px;
+      overflow: hidden;
+      text-align: left;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
+    }
+    .cmd-tabs {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+    }
+    .tab {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-text);
+    }
+    .cmd-body {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 15px 16px;
+      font-size: 13.5px;
+      overflow-x: auto;
+    }
+    .cmd-body .prompt { color: var(--accent); user-select: none; margin-right: 8px; }
+    .copy-btn {
+      flex-shrink: 0;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 7px;
+      border: 1px solid var(--border-hi);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .copy-btn:hover { border-color: var(--accent); color: var(--accent-text); }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-top: 8px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      text-align: left;
+    }
+    .kpi.hi { border-color: var(--accent-border); }
+    .kpi .k-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--subtle);
+    }
+    .kpi .k-val {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 4px 0 2px;
+    }
+    .kpi.hi .k-val { color: var(--accent); }
+    .kpi .k-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Sections */
+    section {
+      padding: 46px 0;
+    }
+    .sec-head {
+      margin-bottom: 22px;
+    }
+    .sec-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent-text);
+      margin-bottom: 6px;
+    }
+    h2 {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 3.2vw, 32px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+    }
+    .sec-desc {
+      margin: 0;
+      max-width: 740px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    /* Chart frames */
+    .chart-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .chart-card {
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .chart-card img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 14px;
+    }
+    .chart-foot {
+      margin-top: 8px;
+      font-size: 12.5px;
+      color: var(--subtle);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chart-foot a {
+      color: var(--accent-text);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* Two-column cards */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .card p, .card li {
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .card ul {
+      margin: 10px 0 0;
+      padding-left: 18px;
+    }
+    .card li { margin-bottom: 7px; }
+    .card strong { color: var(--text); }
+    pre {
+      margin: 12px 0 0;
+      padding: 14px 16px;
+      border-radius: 10px;
+      background: var(--code-bg);
+      color: #FDF9F1;
+      font-size: 12.8px;
+      line-height: 1.55;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+    }
+    .kw { color: #FEC945; }
+    .cm { color: #71717A; }
+
+    .p-num {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-text);
+      margin-bottom: 6px;
+    }
+
+    footer {
+      margin-top: 32px;
+      padding: 28px 0 48px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--subtle);
+    }
+    .foot-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .foot-links {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+    .foot-links a:hover { color: var(--text); }
+
+    @media (max-width: 820px) {
+      .kpi-grid, .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <img src="/favicon.svg" alt="Type Noon" />
+        <span>ts<span class="n">n</span></span>
+        <span class="org mono">Type Noon</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#quickstart">Quick Start</a>
+        <a href="#philosophy">Philosophy</a>
+        <a href="#roadmap">Roadmap</a>
+        <a href="/llms.txt">llms.txt</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="btn" id="theme-toggle" type="button" aria-label="Toggle color theme">Theme</button>
+        <a class="btn btn-primary" href="https://github.com/typenoon/tsn" target="_blank" rel="noreferrer">GitHub ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="eyebrow mono"><span class="dot"></span> TypeScript-first ahead-of-time native compiler</div>
+      <h1>Compile real TypeScript to <span class="gold">native executables</span>.</h1>
+      <p class="lead">
+        The operational sweet spot of a modern, richly typed Go — written in TypeScript.
+        Keep TypeScript's ergonomics and npm ecosystem, ship small Go-class binaries, and run faster than Node and Bun.
+      </p>
+
+      <div class="cmd-shell">
+        <div class="cmd-tabs">
+          <div class="tabs">
+            <button class="tab active" data-cmd="curl -fsSL https://tsn.build/install.sh | sh">Install CLI</button>
+            <button class="tab" data-cmd="npx skills add typenoon/tsn">Agent Skill</button>
+            <button class="tab" data-cmd="git clone https://github.com/typenoon/tsn && cd tsn && cargo build --release">From Source</button>
+          </div>
+          <span class="mono" style="font-size:11px;color:var(--subtle);">Linux · macOS</span>
+        </div>
+        <div class="cmd-body mono">
+          <div><span class="prompt">$</span><span id="cmd-text">curl -fsSL https://tsn.build/install.sh | sh</span></div>
+          <button class="copy-btn" id="copy-btn" type="button">Copy</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi hi">
+          <div class="k-label mono">41 Real npm Libs</div>
+          <div class="k-val">0.69× Node</div>
+          <div class="k-sub">0.85× Bun · 36/41 faster · 0 DIFF</div>
+        </div>
+        <div class="kpi hi">
+          <div class="k-label mono">pi Coding Agent</div>
+          <div class="k-val">38× Startup</div>
+          <div class="k-sub">20.4 ms · 0.31× RSS · 40/40 e2e</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label mono">Hello World Binary</div>
+          <div class="k-val">0.94 MB</div>
+          <div class="k-sub">116× smaller than bun --compile</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label mono">Cold Start Latency</div>
+          <div class="k-val">1.05 ms</div>
+          <div class="k-sub">42× faster than Node · 5.2 MiB RSS</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="benchmarks">
+      <div class="sec-head">
+        <div class="sec-eyebrow mono">Verified Benchmarks</div>
+        <h2>Faster than Node and Bun. Go-class footprint.</h2>
+        <p class="sec-desc">
+          Every chart is generated directly from committed raw benchmark files in the repository.
+          All compiled programs are verified byte-identical to Node 24.22.2 on stdout, with no pre-trained PGO profile (<code>RTPGO=0</code>).
+        </p>
+      </div>
+
+      <div class="chart-stack">
+        <div class="chart-card">
+          <img data-svg="bench-libs" src="/assets/bench-libs-dark.svg" alt="41 real-world npm libraries: tsn vs Node and Bun" />
+          <div class="chart-foot">
+            <span>28 unchanged upstream libraries alone: 0.68× Node (25/28 faster), 0.84× Bun (24/28 faster).</span>
+            <a href="https://github.com/typenoon/tsn/blob/main/bench/results/libtable-2026-12-13.txt" target="_blank" rel="noreferrer">Raw table (libtable-2026-12-13.txt) ↗</a>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <img data-svg="bench-pi" src="/assets/bench-pi-dark.svg" alt="pi coding agent benchmark: tsn vs Bun vs Node" />
+          <div class="chart-foot">
+            <span>Unmodified pi-mono e9134c2f9 (-O2 split, 67.8 MB stripped vs 121.5 MB bun --compile).</span>
+            <a href="https://github.com/typenoon/tsn/blob/main/bench/results/pitable-2026-12-13.txt" target="_blank" rel="noreferrer">Raw table (pitable-2026-12-13.txt) ↗</a>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <img data-svg="bench-hello" src="/assets/bench-hello-dark.svg" alt="Hello World startup, memory, and executable size" />
+          <div class="chart-foot">
+            <span>Across 40 library executables: 0.46× peak RSS vs Node, 0.58× vs Bun, 0.03× binary size vs bun --compile.</span>
+            <a href="https://github.com/typenoon/tsn/blob/main/bench/results/sizetable-2026-12-09.txt" target="_blank" rel="noreferrer">Raw table (sizetable-2026-12-09.txt) ↗</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="quickstart">
+      <div class="sec-head">
+        <div class="sec-eyebrow mono">Quick Start &amp; AI Agents</div>
+        <h2>Ship native TypeScript in seconds.</h2>
+        <p class="sec-desc">Use standard TypeScript, deterministic diagnostics, and a built-in Agent Skill for Claude Code, Codex, Cursor, and Antigravity.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Compile &amp; Run</h3>
+          <p><code>tsn run</code> compiles, links, and caches by content hash; <code>tsn build -o</code> emits a standalone binary.</p>
+          <pre><span class="cm"># Run with automatic content cache</span>
+<span class="kw">tsn</span> run hello.ts
+
+<span class="cm"># Emit a standalone native executable</span>
+<span class="kw">tsn</span> build hello.ts -o hello &amp;&amp; ./hello
+
+<span class="cm"># Type-check + static pipeline without invoking gcc</span>
+<span class="kw">tsn</span> check hello.ts
+<span class="kw">tsn</span> explain TSN1003</pre>
+        </div>
+
+        <div class="card">
+          <h3>Built for AI Coding Agents</h3>
+          <p>Install the <a href="/SKILL.md" style="color:var(--accent-text);text-decoration:underline;">Agent Skill</a> or point your agent at <a href="/llms.txt" style="color:var(--accent-text);text-decoration:underline;">/llms.txt</a> for automated checking, rewrites, and AGO optimization.</p>
+          <pre><span class="cm"># Add the tsn skill to your coding agent</span>
+<span class="kw">npx</span> skills add typenoon/tsn
+
+<span class="cm"># Deterministic JSON diagnostics with exact fix edits</span>
+<span class="kw">tsn</span> check --format json src/index.ts
+
+<span class="cm"># Direct raw skill &amp; LLM docs endpoints</span>
+curl -fsSL https://tsn.build/SKILL.md
+curl -fsSL https://tsn.build/llms.txt</pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="philosophy">
+      <div class="sec-head">
+        <div class="sec-eyebrow mono">Design Philosophy</div>
+        <h2>Keep TypeScript's ergonomics. Fix runtime cost in the compiler.</h2>
+        <p class="sec-desc">
+          Teams rarely rewrite TypeScript apps in Rust or Go because TypeScript lacked expressiveness — both humans and AI move fastest in TypeScript.
+          They rewrite to escape JS VM cold starts, memory overhead, and 100+ MB runtime bundles.
+          <code>tsn</code> puts Rust inside the compiler so your application code stays in TypeScript.
+        </p>
+      </div>
+
+      <div class="chart-card" style="margin-bottom:20px;">
+        <img data-svg="architecture" src="/assets/architecture-dark.svg" alt="tsn TypeScript-first native compilation pipeline" />
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="p-num mono">01 · TYPESCRIPT FIRST</div>
+          <h3>Types as compiler input</h3>
+          <p>Built directly on <code>tsrs</code> (Rust TS7 checker). Instead of erasing types before running, static types drive specialization, unboxing, and compile-time module evaluation.</p>
+        </div>
+        <div class="card">
+          <div class="p-num mono">02 · CLOSED WORLD</div>
+          <h3>Whole-program facts</h3>
+          <p>Seeing the entire dependency graph at build time unlocks devirtualization, dead-code elimination, and sealed built-in prototypes while keeping real npm packages working.</p>
+        </div>
+        <div class="card">
+          <div class="p-num mono">03 · ONE OBJECT MODEL</div>
+          <h3>Unboxed on hot paths</h3>
+          <p>Uniform hidden-class objects with entry contracts at dynamic boundaries and direct unboxed scalar/struct operations wherever static proofs hold.</p>
+        </div>
+        <div class="card">
+          <div class="p-num mono">04 · PAY-AS-YOU-GO</div>
+          <h3>Small native runtime</h3>
+          <p>Precise-heap generational mark-region GC. Optional subsystems (<code>Intl</code>, TLS, HTTP, SQLite) are linked only when your program actually imports them.</p>
+        </div>
+        <div class="card">
+          <div class="p-num mono">05 · MOVE FAST</div>
+          <h3>Built to iterate in days</h3>
+          <p>Driven by real production codebases, automated gates, and AI-assisted compiler engineering — landing compatibility and performance wins in days, not years.</p>
+        </div>
+        <div class="card">
+          <div class="p-num mono">06 · NO LOCK-IN</div>
+          <h3>Faithful to TypeScript</h3>
+          <p><code>tsn</code> itself never diverges from standard TypeScript. Your codebase continues to work cleanly with standard TypeScript tooling, Node, and Bun.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="roadmap">
+      <div class="sec-head">
+        <div class="sec-eyebrow mono">Roadmap &amp; Scope</div>
+        <h2>Where tsn is heading next.</h2>
+        <p class="sec-desc">Focused on CLIs, developer tooling, AI agents, daemons, and backend services — not browser frontends or WebAssembly in Phase 1.</p>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <h3>Compiler &amp; Runtime</h3>
+          <ul>
+            <li><strong>Agent-Guided Optimization (AGO):</strong> external specialization hints without editing upstream deps.</li>
+            <li><strong>Self-hosting:</strong> start bootstrapping parts of the toolchain in <code>tsn</code> itself.</li>
+            <li><strong>Dedicated native backend:</strong> move beyond C codegen for faster builds and tighter GC control.</li>
+            <li><strong>Lightweight de-dynamicizing JIT:</strong> small targeted tier for residual dynamic sites.</li>
+            <li><strong>Ergonomic multithreading:</strong> safe multi-core concurrency models for native TS services.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Ecosystem &amp; Production</h3>
+          <ul>
+            <li><strong>Broader TS &amp; Node parity:</strong> close gaps wherever it fits the static-first philosophy.</li>
+            <li><strong>Production dogfooding:</strong> ship in real long-running services and developer CLIs.</li>
+            <li><strong>Automated release pipeline:</strong> prebuilt cross-platform binaries via GitHub Releases.</li>
+            <li><strong>Library author perf guide:</strong> idiomatic TS patterns that fly under <code>tsn</code> and stay 100% Node/Bun compatible.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Long-Term &amp; Non-Goals</h3>
+          <ul>
+            <li><strong>No TypeScript fork:</strong> <code>tsn</code> stays strictly aligned with standard TypeScript.</li>
+            <li><strong>Future superset layer:</strong> like Hack alongside PHP, Type Noon may explore a separate superset layered on top of <code>tsn</code>.</li>
+            <li><strong>Phase-1 Non-Goals:</strong> browser frontend UI and WebAssembly — environments with a built-in JS engine already exist.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container foot-row">
+      <div><strong>tsn</strong> by <a href="https://typenoon.dev" style="color:var(--text);">Type Noon</a> · Dual-licensed under MIT OR Apache-2.0</div>
+      <div class="foot-links mono">
+        <a href="https://github.com/typenoon/tsn">GitHub</a>
+        <a href="https://github.com/typenoon/tsrs">tsrs</a>
+        <a href="/install.sh">install.sh</a>
+        <a href="/SKILL.md">SKILL.md</a>
+        <a href="/llms.txt">llms.txt</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const root = document.documentElement;
+    const toggle = document.getElementById("theme-toggle");
+
+    function applyTheme(t) {
+      root.dataset.theme = t;
+      toggle.textContent = t === "dark" ? "☀ Light" : "☾ Dark";
+      document.querySelectorAll("img[data-svg]").forEach((img) => {
+        img.src = `/assets/${img.dataset.svg}-${t}.svg`;
+      });
+      try { localStorage.setItem("tsn-theme", t); } catch {}
+    }
+
+    applyTheme(root.dataset.theme === "light" ? "light" : "dark");
+    toggle.addEventListener("click", () => {
+      applyTheme(root.dataset.theme === "dark" ? "light" : "dark");
+    });
+
+    const cmdText = document.getElementById("cmd-text");
+    const copyBtn = document.getElementById("copy-btn");
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        cmdText.textContent = btn.dataset.cmd;
+        copyBtn.textContent = "Copy";
+      });
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(cmdText.textContent);
+        copyBtn.textContent = "Copied!";
+        setTimeout(() => (copyBtn.textContent = "Copy"), 1600);
+      } catch {
+        copyBtn.textContent = "Select & Copy";
+      }
+    });
+  </script>
+</body>
+</html>
