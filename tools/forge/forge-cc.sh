@@ -35,16 +35,27 @@ if grep -q '^// tsn-forge-glue: cold$' "$OUTC"; then
     if [ "$OS" = Darwin ]; then X=pch; else X=gch; fi
     hd=$(awk '{ print } /^#include "tsn2_node.h"$/ { exit }' "$OUTC")
     PD=${TSN_FORGE_RTCACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/tsn/forge-rt}/pch-$( (echo "$hd"; basename "$A"; echo "$*"; $CC --version | head -1) | sha | cut -c1-16)
+    # (built from its final path: clang's .pch records the header's path, and checks it and the runtime headers' times —
+    # a header touched since fails the compile, which then goes again without the PCH and drops it)
     if [ ! -f "$PD/glue.h.$X" ]; then
-      ( mkdir -p "$PD" && t=$(mktemp -d "$PD/b.XXXXXX") && echo "$hd" > "$t/glue.h" &&
-        if $CC $OPT -ffp-contract=off -g1 -w ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -x c-header -c -o "$t/glue.h.$X" "$t/glue.h"; then
-          mv -f "$t/glue.h" "$PD/glue.h" && mv -f "$t/glue.h.$X" "$PD/glue.h.$X"
-        fi; rm -rf "$t" ) || true
+      ( mkdir -p "$PD" &&
+        if [ ! -f "$PD/glue.h" ]; then echo "$hd" > "$PD/glue.h.$$" && { ln "$PD/glue.h.$$" "$PD/glue.h" 2> /dev/null || true; }; rm -f "$PD/glue.h.$$"; fi &&
+        if $CC $OPT -ffp-contract=off -g1 -w ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -x c-header -c -o "$PD/glue.h.$X.$$" "$PD/glue.h"; then
+          mv -f "$PD/glue.h.$X.$$" "$PD/glue.h.$X"
+        else
+          rm -f "$PD/glue.h.$X.$$"
+        fi ) || true
     fi
     [ -f "$PD/glue.h.$X" ] && PCH=(-include "$PD/glue.h")
   fi
 fi
-$CC $OPT -ffp-contract=off -g1 -w ${LTO[@]+"${LTO[@]}"} ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" ${PCH[@]+"${PCH[@]}"} -c -o "$G" "$OUTC" &
+cc_glue() { $CC $OPT -ffp-contract=off -g1 ${LTO[@]+"${LTO[@]}"} ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -c -o "$G" "$OUTC"; }
+if [ ${#PCH[@]} != 0 ]; then
+  # (gcc only warns of a PCH it cannot use, then reads the headers: an error instead, so it is dropped as clang's is)
+  { cc_glue -Winvalid-pch -Werror=invalid-pch ${1+"$@"} "${PCH[@]}" 2> /dev/null || { rm -f "$PD/glue.h.$X"; cc_glue -w ${1+"$@"}; }; } &
+else
+  cc_glue -w ${1+"$@"} &
+fi
 GLUE=$!
 RXO=()
 if [ -d "$OBJ.rx" ]; then
