@@ -225,6 +225,19 @@ fn json_str(s: &str) -> String {
     o
 }
 
+/// The type root holding the Node type definitions bundled with this installation (`<tsn home>/types/node_modules/@types`,
+/// put there by tools/package-release.sh; not in git), if it has `@types/node`. `home`: the installation (tsn_home()).
+fn bundled_types_root_at(home: &Path) -> Option<PathBuf> {
+    let d = home.join("types/node_modules/@types");
+    d.join("node/index.d.ts").is_file().then_some(d)
+}
+
+/// Whether the generated tsconfig takes the bundled Node types: only when the project configures no type roots and no `types`
+/// of its own, and nothing above the entry already provides `node` (its own `node_modules/@types/node` always wins).
+fn want_bundled_node(own_roots: bool, own_types: bool, types: &[String]) -> bool {
+    !own_roots && !own_types && !types.iter().any(|t| t == "\"node\"")
+}
+
 /// The tsconfig to compile: a tsconfig file or directory as given; for an entry `.ts` file a generated one in the cache
 /// (extending the nearest tsconfig.json above the entry, else the default options). Returns its absolute path.
 pub fn project_config(arg: &str) -> Result<PathBuf, String> {
@@ -279,6 +292,16 @@ pub fn project_config(arg: &str) -> Result<PathBuf, String> {
     }
     let own_roots = base.as_ref().is_some_and(|b| std::fs::read_to_string(b).unwrap_or_default().contains("\"typeRoots\""));
     let own_types = base.as_ref().is_some_and(|b| std::fs::read_to_string(b).unwrap_or_default().contains("\"types\""));
+    // A fresh directory (no package.json, no node_modules) has no `node_modules/@types/node`: the release ships one under
+    // <tsn home>/types so that `node:fs`, `process`, `Buffer` & co. type-check with no setup at all. Appended last, so a
+    // project's own @types/node (found by the scan above: "node" is then in `types`) always wins; a project with only e.g.
+    // @types/jest gets both.
+    if want_bundled_node(own_roots, own_types, &types)
+        && let Some(r) = tsn_home().and_then(|h| bundled_types_root_at(&h))
+    {
+        roots.push(json_str(&r.to_string_lossy()));
+        types.push(json_str("node"));
+    }
     let mut type_roots = if own_roots || roots.is_empty() { String::new() } else { format!(", \"typeRoots\": [{}]", roots.join(", ")) };
     if !own_types && !own_roots && !types.is_empty() {
         type_roots.push_str(&format!(", \"types\": [{}]", types.join(", ")));
@@ -784,4 +807,46 @@ pub fn write_depfile(names: impl Iterator<Item = String>) {
     v.dedup();
     let text: String = v.iter().map(|n| format!("{n}\n")).collect();
     let _ = std::fs::write(path, text);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn quoted(names: &[&str]) -> Vec<String> {
+        names.iter().map(|n| format!("\"{n}\"")).collect()
+    }
+
+    #[test]
+    fn bundled_node_types_used_only_without_the_project_s_own() {
+        // a fresh directory: no type roots, nothing to include
+        assert!(want_bundled_node(false, false, &[]));
+        // the project's own @types/node (with or without other packages): found by the scan, so "node" is there already
+        assert!(!want_bundled_node(false, false, &quoted(&["node"])));
+        assert!(!want_bundled_node(false, false, &quoted(&["jest", "node"])));
+        // @types/jest but no @types/node: both, the bundled one last
+        assert!(want_bundled_node(false, false, &quoted(&["jest"])));
+        // the tsconfig decides: it sets typeRoots or types itself
+        assert!(!want_bundled_node(true, false, &quoted(&["jest"])));
+        assert!(!want_bundled_node(false, true, &quoted(&["jest"])));
+        assert!(!want_bundled_node(true, true, &[]));
+    }
+
+    #[test]
+    fn bundled_types_root_looked_up_in_the_installation() {
+        let home = std::env::temp_dir().join(format!("tsn-driver-test-{}-{:?}", std::process::id(), std::thread::current().id()));
+        let _ = std::fs::remove_dir_all(&home);
+        // before tools/package-release.sh put them there (a source tree: the bundled types are not in git)
+        assert_eq!(bundled_types_root_at(&home), None);
+        assert_eq!(bundled_types_root_at(&home.join("nope")), None);
+        let root = home.join("types/node_modules/@types");
+        let dir = root.join("node");
+        std::fs::create_dir_all(&dir).unwrap();
+        // a directory but not the package tsc would read
+        assert_eq!(bundled_types_root_at(&home), None);
+        std::fs::write(dir.join("index.d.ts"), "declare var process: { argv: string[] };\n").unwrap();
+        // the type root (@types), not the package: a typeRoots entry's children are the packages
+        assert_eq!(bundled_types_root_at(&home), Some(root.clone()));
+        let _ = std::fs::remove_dir_all(&home);
+    }
 }

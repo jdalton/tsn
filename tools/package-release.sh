@@ -54,6 +54,44 @@ TSN_FORGE_PREBUILT="$PKG/forge-rt" bash "$ROOT/tools/forge/build-rt.sh" -DTSN2_C
 cp "$ROOT/icu/target/release/libtsn_icu.a" "$PKG/icu/target/release/"
 cp "$ROOT/net/target/release/libtsn_net.a" "$PKG/net/target/release/"
 cp "$ROOT/LICENSE-MIT" "$ROOT/LICENSE-APACHE" "$ROOT/THIRD_PARTY_NOTICES.md" "$ROOT/README.md" "$PKG/"
+# Node's type definitions, for `tsn run app.ts` in a fresh directory (no node_modules, no tsconfig.json): src/driver.rs adds
+# <tsn home>/types/node_modules/@types/node to the generated tsconfig when the program brings no @types/node of its own (its own
+# always wins). They are bundled here rather than vendored in git; skip with TSN_NO_BUNDLED_TYPES=1.
+NODE_TYPES_VERSION="${TSN_NODE_TYPES_VERSION:-22}"
+if [ "${TSN_NO_BUNDLED_TYPES:-0}" != "1" ]; then
+  TYPES_NM="$PKG/types/node_modules"
+  mkdir -p "$TYPES_NM/@types"
+  TYPES_SRC=""
+  LOCAL="$ROOT/node_modules"
+  if [ -d "$LOCAL/@types/node" ]; then
+    # a checkout that already has the pinned major installed (`npm i`): copy it, no network needed
+    local_major="$(sed -n 's/^ *"version": *"\([0-9]*\)\..*/\1/p' "$LOCAL/@types/node/package.json" 2>/dev/null | head -1)"
+    [ "$local_major" = "$NODE_TYPES_VERSION" ] && TYPES_SRC="$LOCAL"
+  fi
+  if [ -z "$TYPES_SRC" ] && command -v npm >/dev/null 2>&1; then
+    echo "[package-release] Installing @types/node@$NODE_TYPES_VERSION ..."
+    (cd "$STAGE" && npm install --no-save --ignore-scripts --no-audit --no-fund --no-package-lock \
+      --prefix "$STAGE/npm-types" "@types/node@$NODE_TYPES_VERSION" > /dev/null) || true
+    [ -d "$STAGE/npm-types/node_modules/@types/node" ] && TYPES_SRC="$STAGE/npm-types/node_modules"
+  fi
+  # no npm, and the checkout has another major: better than no Node types at all (the version is printed below)
+  if [ -z "$TYPES_SRC" ] && [ -d "$LOCAL/@types/node" ]; then TYPES_SRC="$LOCAL"; fi
+  if [ -n "$TYPES_SRC" ]; then
+    cp -a "$TYPES_SRC/@types/node" "$TYPES_NM/@types/node"
+    # @types/node's declarations import "undici-types" (web fetch): a sibling of @types/ in node_modules, as npm installs it
+    if [ -d "$TYPES_SRC/undici-types" ]; then cp -a "$TYPES_SRC/undici-types" "$TYPES_NM/undici-types"; fi
+    # the READMEs and source maps are not needed by the compiler; the LICENSE files stay
+    rm -f "$TYPES_NM/@types/node/README.md" "$TYPES_NM/undici-types/README.md"
+    find "$TYPES_NM" -name '*.map' -delete
+    echo "[package-release] Bundled @types/node $(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$TYPES_NM/@types/node/package.json" | head -1) in types/"
+  else
+    echo "[package-release] WARNING: no @types/node: neither $ROOT/node_modules/@types/node nor npm is available, so the release cannot type-check node's built-in modules in a fresh directory (set TSN_NO_BUNDLED_TYPES=1 to silence this)" >&2
+  fi
+  # both are MIT: the notices the tarball ships have to say so
+  for p in "@types/node" "undici-types"; do
+    grep -q "$p" "$ROOT/THIRD_PARTY_NOTICES.md" || { echo "[package-release] THIRD_PARTY_NOTICES.md does not mention $p" >&2; exit 1; }
+  done
+fi
 printf '%s\n' "$VER" > "$PKG/VERSION"
 
 tar -czf "$OUT" -C "$STAGE" "tsn-${VER}-${TARGET}"

@@ -637,7 +637,10 @@ mod tests {
                 super::super::emit_c::srcpos::SrcLine { url: "".into(), line: 0, text: hir::LineText::new("") },
             ],
             text: "x;\n".into(),
+            entry_text: "TsnV e_1(TsnFn2 *self, int argc, const TsnV *argv, TsnV nt_) { return tsn_v_undef; }\n".into(),
             assumed: crate::lir_verify::Assumed { calls: vec![(hir::DeclId(5), vec![LTy::I64, LTy::V], LTy::F64)], mods: vec![(hir::DeclId(9), LTy::I32)] },
+            mod_seqs: vec![],
+            fnsyms: vec![],
         };
         assert_eq!(decode(&encode(&u)), Some(u));
     }

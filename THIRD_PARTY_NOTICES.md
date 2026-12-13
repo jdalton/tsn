@@ -113,3 +113,65 @@ Built from Rust crates declared in `net/Cargo.toml`:
 ### 3.2 Benchmark & PGO Training Workloads (`bench/`)
 
 - Third-party npm packages under `bench/train/node_modules` are used solely as benchmark and runtime-PGO training inputs and are verified to carry permissive licenses only (`python3 bench/train/licenses.py --check`; full inventory in `bench/train/LICENSES.md`).
+
+---
+
+## 4. Bundled TypeScript Type Definitions (`types/`, prebuilt releases only)
+
+A prebuilt release (`tools/package-release.sh`) carries Node's type declarations so that `tsn run app.ts` / `tsn build app.ts`
+type-check `node:fs`, `process`, `Buffer` & co. in a directory with no `package.json`, no `tsconfig.json` and no
+`node_modules`. They are not part of the repository (not vendored in git); a release without them (or with
+`TSN_NO_BUNDLED_TYPES=1`) simply has no Node types of its own and a project's own `node_modules/@types/node` is used instead.
+
+### 4.1 `@types/node` (`types/node_modules/@types/node`)
+
+- **Upstream:** DefinitelyTyped (`https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node`)
+- **License:** MIT (`types/node_modules/@types/node/LICENSE`)
+- **Copyright:** Copyright (c) Microsoft Corporation. Type definitions for Node.js, copyright Joyent, Inc. and other Node
+  contributors.
+
+```text
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
+### 4.2 `undici-types` (`types/node_modules/undici-types`)
+
+- **Upstream:** `https://github.com/nodejs/undici` (the `undici-types` package, a dependency of `@types/node`)
+- **License:** MIT (`types/node_modules/undici-types/LICENSE`)
+- **Copyright:** Copyright (c) Matteo Collina and Undici contributors.
+
+```text
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```

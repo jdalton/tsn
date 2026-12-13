@@ -36,3 +36,4 @@ bench/size/results/*/p/
 mergeq/
 mergeq-dry/
 builtinfuzz-out/
+/node_modules/

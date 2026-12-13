@@ -44,6 +44,12 @@ jobs:
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Install Node
+        # npm, so that tools/package-release.sh can bundle @types/node (the prebuilt release's zero-config Node types)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Cache Cargo builds
         uses: Swatinem/rust-cache@v2
         with:
@@ -67,6 +73,21 @@ jobs:
       - name: Package archive
         run: |
           tools/package-release.sh "${{ steps.ver.outputs.tag }}" "dist/tsn-${{ matrix.target }}.tar.gz"
+
+      - name: Verify the archive's bundled Node types
+        # a fresh directory with no package.json, tsconfig.json or node_modules: node's built-in modules must type-check
+        run: |
+          D="$(mktemp -d)"; mkdir -p "$D/home" "$D/app"
+          tar -xzf "dist/tsn-${{ matrix.target }}.tar.gz" -C "$D"
+          test -f "$D"/tsn-*/types/node_modules/@types/node/index.d.ts
+          cat > "$D/app/app.ts" <<'TS'
+          import * as fs from "node:fs";
+          import * as path from "node:path";
+          import { pathToFileURL } from "node:url";
+          console.log(path.basename("/tmp/x"), fs.existsSync("/tmp"), pathToFileURL("/tmp/x").href, Buffer.from("hi").toString(), process.argv.length > 0);
+          TS
+          HOME="$D/home" "$D"/tsn-*/bin/tsn run "$D/app/app.ts"
+          rm -rf "$D"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
