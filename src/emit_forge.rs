@@ -96,6 +96,8 @@ pub struct Program {
     pub rdone: FxHashSet<u64>,
     /// functions whose [[Call]] entry e_<id> Forge compiled (`Lower::entry`)
     pub edone: FxHashSet<u64>,
+    /// the regular expression matchers taken out of the glue (`glue`): (name, C unit), compiled apart (`rx_units`)
+    pub rx: Vec<(String, String)>,
     /// glue statics named through fx_ aliases
     pub refs: FxHashSet<String>,
     /// fxw_<id> words needed
@@ -2604,8 +2606,48 @@ pub fn glue(c: &str, p: &mut Program) -> String {
             elems.insert(&line[8..8 + 3 + name.len()], (base, j));
         }
     }
+    // the matchers' tables (regex_c.rs: rxt_ / rxl_ / rxr_ <bits>, one line each)
+    let rx_on = rx_on();
+    let mut rxtab: FxHashMap<&str, &str> = FxHashMap::default();
+    if rx_on {
+        for line in c.lines() {
+            if let Some(rest) = line.strip_prefix("static const ")
+                && let Some((_, r)) = rest.split_once(' ')
+                && r.starts_with("rx")
+                && r.as_bytes().get(3) == Some(&b'_')
+                && let Some(name) = r.split('[').next()
+            {
+                rxtab.insert(name, line);
+            }
+        }
+    }
+    p.rx.clear();
+    let mut rx: Option<(String, String, i32)> = None;
     let mut skip = false;
     for line in c.split_inclusive('\n') {
+        // a matcher's definition (to its closing brace): its unit, an extern prototype in its place
+        if let Some((_, t, depth)) = rx.as_mut() {
+            t.push_str(line);
+            *depth += brace_delta(line);
+            if *depth <= 0 {
+                let (name, text, _) = rx.take().unwrap();
+                p.rx.push((name, rx_unit(&text, &rxtab)));
+            }
+            continue;
+        }
+        if rx_on
+            && let Some(rest) = line.strip_prefix("static int rx")
+            && (rest.starts_with("8_") || rest.starts_with("16_"))
+            && line.trim_end().ends_with('{')
+            && let Some(name) = line["static int ".len()..].split('(').next()
+        {
+            let head = &line[..line.rfind('{').unwrap()];
+            o.push_str("extern __attribute__((visibility(\"hidden\"))) int ");
+            o.push_str(head["static int ".len()..].trim_end());
+            o.push_str(";\n");
+            rx = Some((name.to_string(), line.to_string(), brace_delta(line)));
+            continue;
+        }
         if skip {
             if line == "}\n" {
                 skip = false;
@@ -2704,6 +2746,61 @@ pub fn glue(c: &str, p: &mut Program) -> String {
         }
     }
     p.ld_extra = ld;
+    o
+}
+
+/// `{` minus `}` on a line of C, not counting those in string / character literals and comments
+fn brace_delta(line: &str) -> i32 {
+    let (mut d, mut q, mut esc) = (0, 0u8, false);
+    let b = line.as_bytes();
+    for (i, &c) in b.iter().enumerate() {
+        if q != 0 {
+            if esc {
+                esc = false;
+            } else if c == b'\\' {
+                esc = true;
+            } else if c == q {
+                q = 0;
+            }
+            continue;
+        }
+        match c {
+            b'"' | b'\'' => q = c,
+            b'/' if b.get(i + 1) == Some(&b'/') => break,
+            b'{' => d += 1,
+            b'}' => d -= 1,
+            _ => {}
+        }
+    }
+    d
+}
+
+/// Regular expression matchers apart (TSN_FORGE_RX=0: in the glue)
+fn rx_on() -> bool {
+    std::env::var("TSN_FORGE_RX").map_or(true, |v| v != "0")
+}
+
+/// A matcher's own C unit: the pure helpers (rt/tsn2_rxm.h), the runtime's stack of resumable iterations, the tables it
+/// names, its definition (hidden). A unit depends on nothing but its text and that header: tools/forge/forge-cc.sh compiles
+/// the units in parallel, cached by content (the glue's gcc time was mostly the matchers: marked 3.6 of 5.6 s).
+fn rx_unit(def: &str, tabs: &FxHashMap<&str, &str>) -> String {
+    let mut o = String::from("#include <stdint.h>\n#include <stdbool.h>\n#include <string.h>\n#define TSN2_FN static inline\nextern int *tsn2_rx_stk; extern int tsn2_rx_cap;\nint *tsn2_rx_grow(int need, int *cap);\nbool tsn2_rx_ieq8(const uint8_t *a, const uint8_t *b, int n, int u);\nbool tsn2_rx_ieq16(const uint16_t *a, const uint16_t *b, int n, int u);\n#include \"tsn2_rxm.h\"\n");
+    let mut used: Vec<&str> = Vec::new();
+    for (i, _) in def.match_indices("rx") {
+        let w = &def[i..];
+        let end = w.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(w.len());
+        let name = &w[..end];
+        if (i == 0 || !def.as_bytes()[i - 1].is_ascii_alphanumeric() && def.as_bytes()[i - 1] != b'_') && tabs.contains_key(name) && !used.contains(&name) {
+            used.push(name);
+        }
+    }
+    used.sort();
+    for u in used {
+        o.push_str(tabs[u]);
+        o.push('\n');
+    }
+    o.push_str("__attribute__((visibility(\"hidden\"))) ");
+    o.push_str(def.strip_prefix("static ").unwrap_or(def));
     o
 }
 

@@ -45,17 +45,7 @@ TSN2_FN __attribute__((noinline)) int *tsn2_rx_grow(int need, int *cap) {
   tsn2_rx_stk = p; *cap = tsn2_rx_cap = n;
   return p;
 }
-// \w
-#define TSN2_RX_W8 1,1,1,1,1,1,1,1
-static const uint8_t tsn2_rx_w[256] = {
-  ['0'] = 1,1,1,1,1,1,1,1,1,1, ['A'] = TSN2_RX_W8, TSN2_RX_W8, TSN2_RX_W8, 1,1, ['_'] = 1, ['a'] = TSN2_RX_W8, TSN2_RX_W8, TSN2_RX_W8, 1,1,
-};
-// c is in one of the n sorted ranges
-TSN2_FN bool tsn2_rx_in(const uint16_t *r, int n, unsigned c) {
-  int a = 0, b = n;
-  while (a < b) { int m = (a + b) / 2; if (c > r[2 * m + 1]) a = m + 1; else b = m; }
-  return a < n && c >= r[2 * a];
-}
+#include "tsn2_rxm.h"
 // equal ignoring case
 TSN2_FN bool tsn2_rx_ieq8(const uint8_t *a, const uint8_t *b, int n, int u) {
   for (int i = 0; i < n; i++) if (a[i] != b[i] && lre_canonicalize(a[i], u) != lre_canonicalize(b[i], u)) return false;
@@ -64,15 +54,5 @@ TSN2_FN bool tsn2_rx_ieq8(const uint8_t *a, const uint8_t *b, int n, int u) {
 TSN2_FN bool tsn2_rx_ieq16(const uint16_t *a, const uint16_t *b, int n, int u) {
   for (int i = 0; i < n; i++) if (a[i] != b[i] && lre_canonicalize(a[i], u) != lre_canonicalize(b[i], u)) return false;
   return true;
-}
-// the first position from p on where the n bytes of t are, or -1
-TSN2_FN int tsn2_rx_find8(const uint8_t *s, int p, int len, const char *t, int n) {
-  for (; p <= len - n; p++) {
-    const uint8_t *q = (const uint8_t *)memchr(s + p, (uint8_t)t[0], (size_t)(len - n + 1 - p));
-    if (!q) return -1;
-    p = (int)(q - s);
-    if (!memcmp(q + 1, t + 1, (size_t)(n - 1))) return p;
-  }
-  return -1;
 }
 #endif

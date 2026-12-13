@@ -443,6 +443,17 @@ fn forge_out(c: String) -> Result<String, String> {
     let mut ld = std::path::PathBuf::from(&path).into_os_string();
     ld.push(".ld");
     std::fs::write(&ld, emit_c::forge::ldscript(&p)).map_err(|e| format!("cannot write the forge linker script: {e}"))?;
+    // the regular expression matchers' units (<obj>.rx/<name>.c; tools/forge/forge-cc.sh compiles them, cached)
+    let mut rxd = std::path::PathBuf::from(&path).into_os_string();
+    rxd.push(".rx");
+    let rxd = std::path::PathBuf::from(rxd);
+    let _ = std::fs::remove_dir_all(&rxd);
+    if !p.rx.is_empty() {
+        std::fs::create_dir_all(&rxd).map_err(|e| format!("cannot create {}: {e}", rxd.display()))?;
+        for (name, text) in &p.rx {
+            std::fs::write(rxd.join(format!("{name}.c")), text).map_err(|e| format!("cannot write a matcher unit: {e}"))?;
+        }
+    }
     emit_c::forge::report(&p);
     Ok(glue)
 }
