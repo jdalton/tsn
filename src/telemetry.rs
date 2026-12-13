@@ -5,7 +5,7 @@
 //! and internal compiler ICE file:line). Never collects source code, file paths,
 //! package names, symbol names, error message text, or user code patterns.
 //!
-//! Opt out: set `TSN_NO_TELEMETRY=1` or `DO_NOT_TRACK=1` (also auto-disabled in CI).
+//! Opt out: set `TSN_NO_TELEMETRY=1` or `DO_NOT_TRACK=1` (CI runs are tagged in `ci`, not auto-disabled).
 //! Zero external crates, zero blocking latency (detached fire-and-forget POST).
 
 use std::fmt::Write as _;
