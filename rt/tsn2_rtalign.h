@@ -151,7 +151,10 @@ TSN2_RTA(tsn2_bputs) TSN2_RTA(tsn2_brk) TSN2_RTA(tsn2_bs_addsub) TSN2_RTA(tsn2_b
 TSN2_RTA(tsn2_bs_from_double) TSN2_RTA(tsn2_bs_from_tc) TSN2_RTA(tsn2_bs_mul) TSN2_RTA(tsn2_bs_neg) TSN2_RTA(tsn2_bs_not)
 TSN2_RTA(tsn2_bs_pow) TSN2_RTA(tsn2_bs_shift) TSN2_RTA(tsn2_bs_shl) TSN2_RTA(tsn2_bs_small) TSN2_RTA(tsn2_bstr)
 TSN2_RTA(tsn2_bt_capture) TSN2_RTA(tsn2_bt_format) TSN2_RTA(tsn2_bt_frame) TSN2_RTA(tsn2_bt_frames) TSN2_RTA(tsn2_bt_limit)
-TSN2_RTA(tsn2_bt_prepare_set) TSN2_RTA(tsn2_bt_prepared) TSN2_RTA(tsn2_bt_sites) TSN2_RTA(tsn2_bt_step) TSN2_RTA(tsn2_bucket_take)
+TSN2_RTA(tsn2_bt_prepare_set) TSN2_RTA(tsn2_bt_prepared) TSN2_RTA(tsn2_bt_sites) TSN2_RTA(tsn2_bucket_take)
+#ifndef TSN2_FP
+TSN2_RTA(tsn2_bt_step)
+#endif
 TSN2_RTA(tsn2_builtin_ctor_name) TSN2_RTA(tsn2_builtin_tag) TSN2_RTA(tsn2_bv) TSN2_RTA(tsn2_bwp) TSN2_RTA(tsn2_bxor_v)
 TSN2_RTA(tsn2_bxor_v_o) TSN2_RTA(tsn2_bytes_elem_get) TSN2_RTA(tsn2_bytes_elem_set) TSN2_RTA(tsn2_bytes_err) TSN2_RTA(tsn2_bytes_get)
 TSN2_RTA(tsn2_bytes_has) TSN2_RTA(tsn2_bytes_hex) TSN2_RTA(tsn2_bytes_incompat) TSN2_RTA(tsn2_bytes_inspect) TSN2_RTA(tsn2_bytes_len)

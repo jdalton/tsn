@@ -166,7 +166,7 @@ impl Switches {
             let miss = edge(*e, ea);
             return match f.tys[*v as usize] {
                 LTy::I32 | LTy::I64 => format!("if ((uint64_t){x} < 64ull && (((1ull << (unsigned){x}) & {mask:#x}ull) != 0)) {{ {hit} }} else {{ {miss} }}"),
-                LTy::V => format!("{{ int32_t k_; if (tsn2p_int32_of(tsn2_d({x}), &k_) && (uint32_t)k_ < 64u && (((1ull << (unsigned)k_) & {mask:#x}ull) != 0)) {{ {hit} }} }} {miss}"),
+                LTy::V => format!("{{ int32_t k_; if (tsn2_isnum({x}) && tsn2p_int32_of(tsn2_d({x}), &k_) && (uint32_t)k_ < 64u && (((1ull << (unsigned)k_) & {mask:#x}ull) != 0)) {{ {hit} }} }} {miss}"),
                 _ => format!("{{ int32_t k_; if (tsn2p_int32_of({x}, &k_) && (uint32_t)k_ < 64u && (((1ull << (unsigned)k_) & {mask:#x}ull) != 0)) {{ {hit} }} }} {miss}"),
             };
         }

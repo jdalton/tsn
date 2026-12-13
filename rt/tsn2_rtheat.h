@@ -162,7 +162,10 @@ TSN2_RTH(tsn2_bs_divmod, COLD) TSN2_RTH(tsn2_bs_from_double, HOT) TSN2_RTH(tsn2_
 TSN2_RTH(tsn2_bs_neg, WARM) TSN2_RTH(tsn2_bs_not, WARM) TSN2_RTH(tsn2_bs_pow, WARM) TSN2_RTH(tsn2_bs_shift, HOT)
 TSN2_RTH(tsn2_bs_shl, WARM) TSN2_RTH(tsn2_bs_small, HOT) TSN2_RTH(tsn2_bstr, COLD) TSN2_RTH(tsn2_bt_capture, HOT)
 TSN2_RTH(tsn2_bt_format, WARM) TSN2_RTH(tsn2_bt_frame, WARM) TSN2_RTH(tsn2_bt_frames, HOT) TSN2_RTH(tsn2_bt_limit, HOT)
-TSN2_RTH(tsn2_bt_prepare_set, WARM) TSN2_RTH(tsn2_bt_prepared, COLD) TSN2_RTH(tsn2_bt_sites, COLD) TSN2_RTH(tsn2_bt_step, HOT)
+TSN2_RTH(tsn2_bt_prepare_set, WARM) TSN2_RTH(tsn2_bt_prepared, COLD) TSN2_RTH(tsn2_bt_sites, COLD)
+#ifndef TSN2_FP
+TSN2_RTH(tsn2_bt_step, HOT)
+#endif
 TSN2_RTH(tsn2_bucket_take, WARM) TSN2_RTH(tsn2_builtin_ctor_name, COLD) TSN2_RTH(tsn2_builtin_tag, HOT) TSN2_RTH(tsn2_bxor_v_o, HOT)
 TSN2_RTH(tsn2_bytes_elem_get, WARM) TSN2_RTH(tsn2_bytes_elem_set, HOT) TSN2_RTH(tsn2_bytes_err, COLD) TSN2_RTH(tsn2_bytes_get, HOT)
 TSN2_RTH(tsn2_bytes_has, HOT) TSN2_RTH(tsn2_bytes_hex, COLD) TSN2_RTH(tsn2_bytes_incompat, COLD) TSN2_RTH(tsn2_bytes_inspect, COLD)

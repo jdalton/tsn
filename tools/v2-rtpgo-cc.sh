@@ -51,7 +51,7 @@ if [ "$ONEFILE" = 1 ]; then
   [ -n "${V2_RTPGO_SAY:-}" ] && echo none > "$V2_RTPGO_SAY"
   # (V2_RTPGO=0 — the build without anything from the training, the contract column — leaves out TSN2_RTHEAT)
   H=-DTSN2_RTHEAT; [ "${V2_RTPGO:-1}" = 0 ] && H=
-  exec gcc -O2 -ffp-contract=off -fno-omit-frame-pointer -DTSN2_FP -w $H "$@" -I "$RT" -o "$EXE" "$OUTC" $LIBS -lm
+  exec gcc -O2 -ffp-contract=off -w $H "$@" -I "$RT" -o "$EXE" "$OUTC" $LIBS -lm
 fi
 D=${V2_RTCACHE:-}
 for c in "${TSN_EXE_CACHE:+$TSN_EXE_CACHE/rtpgo}" "${TSN_CACHE_DIR:+$TSN_CACHE_DIR/rtpgo}" "${XDG_CACHE_HOME:+$XDG_CACHE_HOME/tsn/rtpgo}" "${HOME:+$HOME/.cache/tsn/rtpgo}" "$PWD/rtcache"; do
@@ -77,13 +77,13 @@ if [ ! -f "$o" ]; then
       # (compiled as v2/tsn2_rt.c -> rt.o next to rt.gcda, as the training compiles it: gcc keys the profile of a static function by
       # the file name as written and the output's name)
       cp "$P" "$t/rt.gcda"
-      (cd "$t" && gcc -O2 -ffp-contract=off -fno-omit-frame-pointer -DTSN2_FP -g1 $RTF -w $defs -DTSN2_MULTI -DTSN2_RT_IMPL -I v2 -ffunction-sections -fdata-sections -fprofile-use -fprofile-correction \
+      (cd "$t" && gcc -O2 -ffp-contract=off -g1 $RTF -w $defs -DTSN2_MULTI -DTSN2_RT_IMPL -I v2 -ffunction-sections -fdata-sections -fprofile-use -fprofile-correction \
           -Wno-missing-profile -Wno-error=coverage-mismatch -c v2/tsn2_rt.c -o rt.o) || { rm -rf "$t"; exit 1; }
     else
-      (cd "$t" && gcc -O2 -ffp-contract=off -fno-omit-frame-pointer -DTSN2_FP -g1 $RTF -w $defs -DTSN2_MULTI -DTSN2_RT_IMPL -I v2 -ffunction-sections -fdata-sections -c v2/tsn2_rt.c -o rt.o) || { rm -rf "$t"; exit 1; }
+      (cd "$t" && gcc -O2 -ffp-contract=off -g1 $RTF -w $defs -DTSN2_MULTI -DTSN2_RT_IMPL -I v2 -ffunction-sections -fdata-sections -c v2/tsn2_rt.c -o rt.o) || { rm -rf "$t"; exit 1; }
     fi
     mv -f "$t/rt.o" "$o"; rm -rf "$t" ) 9> "$D/rt-$h.lock" || exit 1
   rm -f "$D/rt-$h.lock"
 fi
 [ -n "${V2_RTPGO_SAY:-}" ] && echo "$([ -f "$P" ] && echo "$P" || echo none)" > "$V2_RTPGO_SAY"
-exec gcc -O2 -ffp-contract=off -fno-omit-frame-pointer -DTSN2_FP -w "$@" -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -o "$EXE" "$OUTC" "$o" $LIBS -lm -Wl,--gc-sections
+exec gcc -O2 -ffp-contract=off -w "$@" -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -o "$EXE" "$OUTC" "$o" $LIBS -lm -Wl,--gc-sections
