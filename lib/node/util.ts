@@ -1,5 +1,6 @@
 // node:util for v2. format / inspect are the runtime's console formatting and inspector (w-v2lib's rt/tsn2_inspect.h);
-// stripVTControlCharacters, styleText, getSystemErrorName / Message, toUSVString, deprecate, parseArgs are ported from v1/Node.
+// stripVTControlCharacters, styleText (options.stream included), getSystemErrorName / Message, toUSVString, deprecate,
+// parseArgs, aborted and MIMEType / MIMEParams (internal/mime.ts) are ported from v1/Node.
 // Not here yet (`v2: … not supported yet`): the inspect options this inspector lacks (maxArrayLength /
 // maxStringLength other than the default, sorted, getters, numericSeparator, compact: true).
 import { env, pid as processPid, emitWarning, getStdio, platform as processPlatform, argv as processArgv } from "./process.ts";
@@ -7,7 +8,9 @@ import { TextEncoder, TextDecoder } from "./internal/bytes.ts";
 import { deepEq } from "./internal/deep.ts";
 import * as typesNs from "./util/types.ts";
 import { codedError, codedTypeError, codedRangeError, invalidArgType, invalidArgValue, invalidArgInstance, describeReceived } from "./internal/errors.ts";
-import { validateFunction, validateBoolean, validateObject } from "./internal/validators.ts";
+import { validateFunction, validateBoolean, validateObject, validateString } from "./internal/validators.ts";
+import { MIMEType, MIMEParams } from "./internal/mime.ts";
+import { AbortSignal } from "./internal/event_target.ts";
 
 declare function __tsn2_unsupported(what: string): never;
 declare function __tsn2_fn_rename(f: unknown, name: string): void;
@@ -53,55 +56,155 @@ export function stripVTControlCharacters(str: string): string {
   return str.replace(ANSI, "");
 }
 
-const COLOR_NAMES: string[] = [
-  "reset", "bold", "dim", "italic", "underline", "blink", "inverse", "hidden", "strikethrough", "doubleunderline", "black", "red", "green", "yellow",
-  "blue", "magenta", "cyan", "white", "bgBlack", "bgRed", "bgGreen", "bgYellow", "bgBlue", "bgMagenta", "bgCyan", "bgWhite", "framed", "overlined", "gray",
-  "redBright", "greenBright", "yellowBright", "blueBright", "magentaBright", "cyanBright", "whiteBright", "bgGray", "bgRedBright", "bgGreenBright",
-  "bgYellowBright", "bgBlueBright", "bgMagentaBright", "bgCyanBright", "bgWhiteBright",
-];
-const COLOR_CODES: number[][] = [
-  [0, 0], [1, 22], [2, 22], [3, 23], [4, 24], [5, 25], [7, 27], [8, 28], [9, 29], [21, 24], [30, 39], [31, 39], [32, 39], [33, 39],
-  [34, 39], [35, 39], [36, 39], [37, 39], [40, 49], [41, 49], [42, 49], [43, 49], [44, 49], [45, 49], [46, 49], [47, 49], [51, 54], [53, 55], [90, 39],
-  [91, 39], [92, 39], [93, 39], [94, 39], [95, 39], [96, 39], [97, 39], [100, 49], [101, 49], [102, 49],
-  [103, 49], [104, 49], [105, 49], [106, 49], [107, 49],
-];
-const ALIASES: string[] = ["grey", "blackBright", "bgGrey", "bgBlackBright", "faint", "crossedout", "strikeThrough", "crossedOut", "conceal", "swapColors", "swapcolors", "doubleUnderline"];
-const ALIAS_OF: string[] = ["gray", "gray", "bgGray", "bgGray", "dim", "strikethrough", "strikethrough", "strikethrough", "hidden", "inverse", "inverse", "doubleunderline"];
+// The style table is Node's own: util.inspect.colors, the [open, close] code pairs per name (with the aliases Node has too,
+// which the runtime defines as non-enumerable own properties). styleText reads the names, the codes and the validation
+// message from it, so they cannot drift from the inspector's.
+const kEscape = "\u001b[";
+const kEscapeEnd = "m";
+// Codes for dim (2) and bold (1): these share close code 22
+const kDimCode = 2;
+const kBoldCode = 1;
+// Close sequence for 24-bit foreground colors (reset to default foreground)
+const kHexCloseSeq = kEscape + "39" + kEscapeEnd;
 
-function colorCode(name: string): number[] {
-  let n = name;
-  const ai = ALIASES.indexOf(n);
-  if (ai >= 0) n = ALIAS_OF[ai];
-  const i = COLOR_NAMES.indexOf(n);
-  if (i >= 0) return COLOR_CODES[i];
-  if (name.length > 0 && name.charAt(0) === "#") __tsn2_unsupported("util.styleText with a hex color");
-  const all = COLOR_NAMES.concat(ALIASES).map((x) => "'" + x + "'").join(", ");
-  const shown = name.indexOf("'") === -1 ? "'" + name + "'" : JSON.stringify(name);
-  throw codedTypeError("ERR_INVALID_ARG_VALUE", "The argument 'format' must be one of: " + all + ". Received " + shown);
+interface ColorStyle {
+  openSeq: string;
+  closeSeq: string;
+  keepClose: boolean;
 }
 
-// Node's shouldColorize(process.stdout): FORCE_COLOR → getColorDepth() > 2, else a terminal with getColorDepth() > 2
-function shouldColorize(): boolean {
-  return __tsn2_should_colorize(1);
+// Node's codesToStyle: dim and bold keep their close code in the text they wrap (a nested bold must not reset to plain)
+function codesToStyle(codes: number[]): ColorStyle {
+  const openNum = codes[0];
+  return {
+    openSeq: kEscape + String(openNum) + kEscapeEnd,
+    closeSeq: kEscape + String(codes[1]) + kEscapeEnd,
+    keepClose: openNum === kDimCode || openNum === kBoldCode,
+  };
 }
 
+// Matches #RGB or #RRGGBB
+const hexColorRegExp = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+// A hex color as its three RGB components (Node's hexToRgb: #RGB is expanded to #RRGGBB)
+function hexToRgb(hex: string): number[] {
+  const hexStr = hex.length === 4
+    ? hex.charAt(1) + hex.charAt(1) + hex.charAt(2) + hex.charAt(2) + hex.charAt(3) + hex.charAt(3)
+    : hex.slice(1);
+  const rgb: number[] = [];
+  for (let i = 0; i < 6; i += 2) rgb.push(parseInt(hexStr.slice(i, i + 2), 16));
+  return rgb;
+}
+
+// Node's replaceCloseCode: a close code inside the text would end the style early, so every occurrence is replaced by the
+// open code again (dim and bold keep the close code they share with the other one).
+function replaceCloseCode(str: string, closeSeq: string, openSeq: string, keepClose: boolean): string {
+  const closeLen = closeSeq.length;
+  let index = str.indexOf(closeSeq);
+  if (index === -1) return str;
+  let result = "";
+  let lastIndex = 0;
+  const replacement = keepClose ? closeSeq + openSeq : openSeq;
+  while (index !== -1) {
+    const afterClose = index + closeLen;
+    if (afterClose < str.length) {
+      result += str.slice(lastIndex, index) + replacement;
+      lastIndex = afterClose;
+    } else {
+      break;
+    }
+    index = str.indexOf(closeSeq, lastIndex);
+  }
+  return result + str.slice(lastIndex);
+}
+
+// Node's internal/streams/utils.js predicates, by duck typing (exactly the tests Node makes: they are copied here because
+// Node keeps them in its small internal/streams/utils.js, while this lib's streams implementation is one big module)
+function isNodeStream(obj: any): boolean {
+  return !!(obj && (obj._readableState || obj._writableState ||
+    (typeof obj.write === "function" && typeof obj.on === "function") ||
+    (typeof obj.pipe === "function" && typeof obj.on === "function")));
+}
+function isReadableStream(obj: any): boolean {
+  return !!(obj && !isNodeStream(obj) && typeof obj.pipeThrough === "function" &&
+    typeof obj.getReader === "function" && typeof obj.cancel === "function");
+}
+function isWritableStream(obj: any): boolean {
+  return !!(obj && !isNodeStream(obj) && typeof obj.getWriter === "function" && typeof obj.abort === "function");
+}
+
+// Node's shouldColorize(stream) (internal/util/colors.js): FORCE_COLOR decides alone, through getColorDepth() (which is the
+// runtime's colorization decision for a descriptor, __tsn2_should_colorize); otherwise the stream's isTTY decides, and its
+// own getColorDepth when it has one.
+function shouldColorize(stream: any): boolean {
+  if (env.FORCE_COLOR !== undefined) return __tsn2_should_colorize(1);
+  return !!(stream && stream.isTTY && (typeof stream.getColorDepth === "function" ? stream.getColorDepth() > 2 : true));
+}
+
+// util.styleText(format, text[, options]): the text wrapped in the ANSI sequences of `format` (a name, several names, a
+// hex color, or "none"), or the text as it is when the stream it would be written to is not a color terminal.
+// options.validateStream: false skips that check; options.stream names the stream (process.stdout by default).
 export function styleText(format: string | string[], text: string, options?: { validateStream?: boolean; stream?: unknown }): string {
-  if (typeof text !== "string") throw invalidArgType("text", "string", text);
-  let validate = true;
-  if (options !== undefined) {
-    if (options.stream !== undefined) __tsn2_unsupported("util.styleText with the stream option");
-    validate = options.validateStream !== false;
+  const opts: any = options;
+  let validateStream = true;
+  if (opts !== undefined && opts !== null && opts.validateStream !== undefined && opts.validateStream !== null) {
+    validateStream = opts.validateStream;
   }
-  const formats = typeof format === "string" ? [format] : format;
-  let left = "";
-  let right = "";
-  for (const f of formats) {
-    const c = colorCode(f);
-    left += "\u001b[" + String(c[0]) + "m";
-    right = "\u001b[" + String(c[1]) + "m" + right;
+  validateString(text, "text");
+  if (options !== undefined) validateObject(options, "options");
+  validateBoolean(validateStream, "options.validateStream");
+
+  let skipColorize = false;
+  if (validateStream) {
+    const given: any = opts === undefined || opts === null ? undefined : opts.stream;
+    const chosen: boolean = given !== undefined && given !== null;
+    const stream: any = chosen ? given : getStdio(1);   // process.stdout: a stream of this program's own in Node
+    if (chosen && !isReadableStream(stream) && !isWritableStream(stream) && !isNodeStream(stream)) {
+      throw codedTypeError("ERR_INVALID_ARG_TYPE",
+        'The "stream" argument must be an instance of ReadableStream, WritableStream, or Stream. ' + describeReceived(stream));
+    }
+    skipColorize = !shouldColorize(stream);
   }
-  if (validate && !shouldColorize()) return text;
-  return left + text + right;
+
+  const colorsTable: any = inspect.colors;
+  const formatArray: unknown[] = Array.isArray(format) ? (format as unknown[]) : [format];
+  let openCodes = "";
+  let closeCodes = "";
+  let processedText = text;
+
+  for (const key of formatArray) {
+    if (key === "none") continue;
+
+    if (typeof key === "string" && key.charCodeAt(0) === 35 /* # */) {
+      if (!hexColorRegExp.test(key)) {
+        throw codedTypeError("ERR_INVALID_ARG_VALUE", "The argument 'format' must be a valid hex color (#RGB or #RRGGBB). Received " + inspect(key));
+      }
+      if (skipColorize) continue;
+      const rgb = hexToRgb(key);
+      const hexOpenSeq = kEscape + "38;2;" + String(rgb[0]) + ";" + String(rgb[1]) + ";" + String(rgb[2]) + kEscapeEnd;
+      openCodes += hexOpenSeq;
+      closeCodes = kHexCloseSeq + closeCodes;
+      processedText = replaceCloseCode(processedText, kHexCloseSeq, hexOpenSeq, false);
+      continue;
+    }
+
+    const codes = colorsTable[key as any];
+    if (!codes) {
+      // Node's validateOneOf(key, 'format', ObjectGetOwnPropertyNames(inspect.colors)): ERR_INVALID_ARG_VALUE with the
+      // names quoted, and the received value inspected (inspect is what Node's message uses)
+      const allowed: string[] = [];
+      for (const name of Object.getOwnPropertyNames(inspect.colors)) allowed.push("'" + name + "'");
+      throw codedTypeError("ERR_INVALID_ARG_VALUE", "The argument 'format' must be one of: " + allowed.join(", ") + ". Received " + inspect(key));
+    }
+    const style = codesToStyle(codes as number[]);
+    openCodes += style.openSeq;
+    closeCodes = style.closeSeq + closeCodes;
+    processedText = replaceCloseCode(processedText, style.closeSeq, style.openSeq, style.keepClose);
+  }
+
+  if (skipColorize) return text;
+
+  return openCodes + processedText + closeCodes;
 }
 
 // ---- system errors, USV strings ----
@@ -391,6 +494,20 @@ export function callbackify(original: unknown): AnyFn {
   __tsn2_fn_rename(callbackified, orig.name + "Callbackified");
   return callbackified;
 }
+// ---- util.aborted (Node's internal/abort_controller.js) ----
+// Resolves when `signal` aborts (with the abort event, as Node's does), immediately when it already is aborted; a signal
+// that is not an AbortSignal rejects with Node's webidl message, a resource that is not an object with the usual one.
+export async function aborted(signal: AbortSignal, resource: object): Promise<unknown> {
+  if (!(signal instanceof AbortSignal)) throw codedTypeError("ERR_INVALID_ARG_TYPE", "signal is not of type AbortSignal.");
+  if (resource === null || typeof resource !== "object") throw invalidArgType("resource", "object", resource);
+  // Node returns PromiseResolve() here: the extra adoption is what a caller sees in the microtask order
+  if (signal.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    // the listener is a weak handler of `resource` in Node (kWeakHandler): it does not keep it alive
+    signal.addEventListener("abort", resolve, { once: true });
+  });
+}
+
 export function isDeepStrictEqual(a: unknown, b: unknown): boolean {
   return deepEq(a, b, true);
 }
@@ -695,12 +812,13 @@ export function parseArgs(config?: ParseArgsConfig): ParseArgsResult {
   return out;
 }
 
-export { TextEncoder, TextDecoder };
+export { TextEncoder, TextDecoder, MIMEType, MIMEParams };
 export const types = typesNs;
 
 export default {
   format: format, formatWithOptions: formatWithOptions, inspect: inspect, stripVTControlCharacters: stripVTControlCharacters,
   styleText: styleText, getSystemErrorName: getSystemErrorName, getSystemErrorMessage: getSystemErrorMessage, getSystemErrorMap: getSystemErrorMap,
   toUSVString: toUSVString, inherits: inherits, deprecate: deprecate, debuglog: debuglog, debug: debuglog, promisify: promisify, callbackify: callbackify,
+  aborted: aborted, MIMEType: MIMEType, MIMEParams: MIMEParams,
   isDeepStrictEqual: isDeepStrictEqual, parseArgs: parseArgs, TextEncoder: TextEncoder, TextDecoder: TextDecoder, types: types,
 };
