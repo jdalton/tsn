@@ -9,6 +9,7 @@
 
 typedef struct TsnErr2 { struct TsnHC2 *hc; TsnV s0; TsnV stack; bool frames; const struct TsnLoc2 *loc; void *bt; } TsnErr2;  // loc: creation site (tsn2_exc.h); bt: recorded frames (tsn2_stack.h)
 TSN2_FN void *tsn2_bt_capture(uintptr_t skip);
+TSN2_FN void *tsn2_bt_capture_lim(TsnV lim, uintptr_t skip);
 TSN2_FN void *tsn2_bt_capture_n(uint32_t cap);
 TSN2_FN void tsn2_bt_format(void *bt, TsnBuf2 *b, const struct TsnLoc2 *top);
 TSN2_FN bool tsn2_bt_prepare_set(void);
@@ -56,7 +57,7 @@ TSN2_FN TsnV tsn2_err_make(TsnObj2 *proto, int argc, const TsnV *argv) {
   e->frames = !(tsn2_isnum(lim) && tsn2_toint_d(tsn2_d(lim)) <= 0);
   e->stack = TSN2_UNDEF;   // V8 formats the stack on first access (the header uses name / message as they are then)
   e->bt = NULL;
-  if (e->frames) { void *bt = tsn2_bt_capture(0); e = (TsnErr2 *)tsn2_o(ev); e->bt = bt; tsn2_wb(&e->bt); }
+  if (e->frames) { void *bt = tsn2_bt_capture_lim(lim, 0); e = (TsnErr2 *)tsn2_o(ev); e->bt = bt; tsn2_wb(&e->bt); }
 #ifdef TSN2_PCLOC
   else if ((uintptr_t)e->loc <= 2) { void *bt = tsn2_bt_capture_n(12); e = (TsnErr2 *)tsn2_o(ev); e->bt = bt; tsn2_wb(&e->bt); }
 #endif

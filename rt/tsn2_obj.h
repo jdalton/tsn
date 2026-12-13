@@ -711,7 +711,11 @@ TSN2_FN TsnV tsn2_funcobj(TsnFn2 **slot, TsnCode2 code, TsnCtor2 ctor, uint32_t 
   if (!*slot) *slot = (TsnFn2 *)tsn2_o(tsn2_closure_u(code, ctor, w, name, 0, NULL));
   return tsn2_ov((TsnObj2 *)*slot);
 }
-static inline bool tsn2_isfn(TsnV v) { return tsn2_isobj(v) && tsn2_o(v)->hc->kind == TSN2_K_FUNC; }
+static inline bool tsn2_isfn(TsnV v) {
+  if (!tsn2_isobj(v)) return false;
+  TsnHC2 *h = tsn2_o(v)->hc;
+  return __builtin_expect(h == tsn2_fn_root, 1) || h->kind == TSN2_K_FUNC;
+}
 TSN2_FN void tsn2_not_fn(TsnV f) { char *s = tsn2_str_cstr(tsn2_s(tsn2_isobj(f) ? tsn2_cs("object") : tsn2_tostr(f))); tsn2_throw_type("%s is not a function", s); }
 // tsn2_call's path for a value that is no function object (a Proxy, or not callable: TypeError) is out of line and cold: inlined, gcc
 // gave the fast path a full frame (4 saved registers, 48 B of stack) before its tail jump; now it is a check and the jump (mitt calls
@@ -727,7 +731,11 @@ TSN2_FN TsnV tsn2_call(TsnV f, TsnV this_, int argc, const TsnV *argv) {
 }
 
 // computed keys: an integer number on an array is an element; otherwise ToPropertyKey (symbols come later) and the generic path
-static inline bool tsn2_isarr(TsnV v) { return tsn2_isobj(v) && tsn2_o(v)->hc->kind == TSN2_K_ARRAY; }
+static inline bool tsn2_isarr(TsnV v) {
+  if (!tsn2_isobj(v)) return false;
+  TsnHC2 *h = tsn2_o(v)->hc;
+  return __builtin_expect(h == tsn2_arr_root, 1) || h->kind == TSN2_K_ARRAY;
+}
 // Has no key of class h the form of an array index ("0", "17")? Cached in h->order (16: none, 32: some; a class's keys are
 // fixed) except for a dictionary, whose keys change.
 TSN2_FN bool tsn2_hc_noindex(TsnHC2 *h) {
@@ -943,10 +951,15 @@ TSN2_FN __attribute__((noinline)) void tsn2_arr_set_past(TsnV o, uint32_t i, Tsn
 // element store of a value that is not a heap pointer (no barrier)
 TSN2_FN void tsn2_set_elem(TsnV o, TsnV k, TsnV v) {
   TSN2_ACCN(11);
-  if (__builtin_expect(tsn2_isstr(k) && tsn2_isobj(o), 1) && tsn2_o(o)->hc->kind == TSN2_K_PLAIN && !(tsn2_o(o)->hc->oflags & TSN2_HC_GBUILTIN)) {
-    TsnStr2 *s = tsn2_s(k), *key = tsn2_intern_cached(s);
-    if (!key) key = tsn2_intern_str(s);
-    TsnIC2 ic = {0}; tsn2_set_slow(o, key, v, &ic); return;
+  if (__builtin_expect(tsn2_isstr(k) && tsn2_isobj(o), 1)) {
+    TsnObj2 *p = tsn2_o(o); TsnHC2 *h = p->hc;
+    if (__builtin_expect(h->kind == TSN2_K_PLAIN && !(h->oflags & TSN2_HC_GBUILTIN), 1)) {
+      TsnStr2 *s = tsn2_s(k);
+      TsnStr2 *key = __builtin_expect(s->interned != 0, 1) ? s : tsn2_intern_cached(s);
+      if (__builtin_expect(!key, 0)) key = tsn2_intern_str(s);
+      if (__builtin_expect(!(h->oflags & (TSN2_HC_DICT | TSN2_HC_SEALMASK)) && tsn2_setc_hit(o, key, v, NULL), 1)) return;
+      TsnIC2 ic = {0}; tsn2_set_slow(o, key, v, &ic); return;
+    }
   }
   if (tsn2_isnum(k) && tsn2_isarr(o)) {
     double d = tsn2_d(k); TsnArr2 *a = (TsnArr2 *)tsn2_o(o);
@@ -963,12 +976,8 @@ TSN2_FN void tsn2_set_elem(TsnV o, TsnV k, TsnV v) {
   if (tsn2_pend) return;
   TsnIC2 ic = {0}; tsn2_set_slow(o, key, v, &ic);
 }
-// element store of any value: the store is followed by the card barrier
+// element store of any value: tsn2_set_elem already handles card barriers for heap values and array puts
 TSN2_FN void tsn2_set_elem_wb(TsnV o, TsnV k, TsnV v) {
-  if (tsn2_isnum(k) && tsn2_isarr(o)) {
-    double d = tsn2_d(k); TsnArr2 *a = (TsnArr2 *)tsn2_o(o);
-    if (d >= 0 && d < a->len && d == (uint32_t)d && !(a->hc->oflags & TSN2_HC_INTEG)) { tsn2_arr_put(a, (uint32_t)d, v); return; }
-  }
   tsn2_set_elem(o, k, v);
 }
 // o.k(...) when o.k is f, not a function object: a callable proxy, else a TypeError (the call site names the expression)
@@ -1011,6 +1020,13 @@ TSN2_FN TsnV tsn2_arr_generic(int which, TsnV t, int argc, const TsnV *argv);   
 #define TSN2_ARR_GENERIC(t) (!tsn2_isarr(t) || (tsn2_o(t)->hc->oflags & TSN2_HC_EATTR))
 TSN2_FN TsnV tsn2_arr_push(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) {
   (void)f;
+  if (__builtin_expect(argc == 1 && tsn2_isobj(t), 1)) {
+    TsnArr2 *a = (TsnArr2 *)tsn2_o(t);
+    if (__builtin_expect(a->hc == tsn2_arr_root && a->len < a->cap, 1)) {
+      tsn2_arr_append(a, argv[0]);
+      return tsn2_num(a->len);
+    }
+  }
   if (__builtin_expect(TSN2_ARR_GENERIC(t), 0) && tsn2_isobj(t) && tsn2_o(t)->hc->kind != TSN2_K_FUNC) return tsn2_arr_generic('p', t, argc, argv);
   if (!tsn2_this_arr(t)) return TSN2_UNDEF; uint32_t n = TSN2_ARR(t)->len;
   if (tsn2_arr_wcheck(TSN2_ARR(t), 'p', 0, 0, (uint32_t)argc)) return TSN2_UNDEF;
@@ -1021,6 +1037,14 @@ TSN2_FN TsnV tsn2_arr_push(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv)
 }
 TSN2_FN TsnV tsn2_arr_pop(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) {
   (void)f; (void)argc; (void)argv;
+  if (__builtin_expect(tsn2_isobj(t), 1)) {
+    TsnArr2 *a = (TsnArr2 *)tsn2_o(t);
+    if (__builtin_expect(a->hc == tsn2_arr_root, 1)) {
+      if (!a->len) return TSN2_UNDEF;
+      TsnV v = tsn2_arr_get(a, --a->len);
+      return __builtin_expect(v != TSN2_HOLE, 1) ? v : TSN2_UNDEF;
+    }
+  }
   if (__builtin_expect(TSN2_ARR_GENERIC(t), 0) && tsn2_isobj(t) && tsn2_o(t)->hc->kind != TSN2_K_FUNC) return tsn2_arr_generic('o', t, argc, argv);
   TsnArr2 *a = tsn2_this_arr(t); if (!a) return TSN2_UNDEF;
   if (tsn2_arr_wcheck(a, 'o', 0, 0, 0)) return TSN2_UNDEF;
@@ -1109,7 +1133,7 @@ TSN2_FN void tsn2_defn(TsnObj2 *o, const char *name, TsnCode2 code) {
 static inline bool tsn2_isarr0(TsnV v) {
   if (!tsn2_isobj(v)) return false;
   const TsnHC2 *h = tsn2_o(v)->hc;
-  return h->kind == TSN2_K_ARRAY && h->proto == tsn2_array_proto && h->nkeys == 0;
+  return __builtin_expect(h == tsn2_arr_root, 1) || (h->kind == TSN2_K_ARRAY && h->proto == tsn2_array_proto && h->nkeys == 0);
 }
 TSN2_FN void tsn2_init_array_proto(void) {
   tsn2_defn(tsn2_array_proto, "push", tsn2_arr_push);

@@ -577,10 +577,10 @@ TSN2_NATIVE(tsn2_object_hasown) {
     TsnObj2 *o = tsn2_o(argv[0]);
     TsnHC2 *h = o->hc;
     if (__builtin_expect(h->kind == TSN2_K_PLAIN, 1)) {
-      TsnStr2 *s = tsn2_s(argv[1]);
-      TsnStr2 *k = tsn2_intern_cached(s);
-      if (!k) k = tsn2_intern_str(s);
       if (h->nkeys == 0) return TSN2_FALSE;
+      TsnStr2 *s = tsn2_s(argv[1]);
+      TsnStr2 *k = __builtin_expect(s->interned != 0, 1) ? s : tsn2_intern_cached(s);
+      if (__builtin_expect(!k, 0)) k = tsn2_intern_str(s);
       int j = __builtin_expect((h->oflags & TSN2_HC_DICT) == 0, 1) ? tsn2_hc_find(h, k) : tsn2_dict_find(h, k);
       if (j < 0) return TSN2_FALSE;
       if (__builtin_expect(!(h->oflags & TSN2_HC_DICT) && !(tsn2_hc_attr(h, (uint32_t)j) & TSN2_A_ACC), 1)) {

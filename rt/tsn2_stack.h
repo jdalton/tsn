@@ -63,12 +63,14 @@ TSN2_FN _Unwind_Reason_Code tsn2_bt_step(struct _Unwind_Context *ctx, void *arg)
   return _URC_NO_REASON;
 }
 #endif
-TSN2_FN uint32_t tsn2_bt_limit(void) {
-  TsnV lim = tsn2_getc(tsn2_error_ctor_v, "stackTraceLimit");
+TSN2_FN uint32_t tsn2_bt_limit_v(TsnV lim) {
   if (!tsn2_isnum(lim)) return 0;
   double d = tsn2_d(lim);
   if (!(d > 0)) return 0;
   return d >= 200 ? 200 : (uint32_t)d;
+}
+TSN2_FN uint32_t tsn2_bt_limit(void) {
+  return tsn2_bt_limit_v(tsn2_getc(tsn2_error_ctor_v, "stackTraceLimit"));
 }
 // the frames of the current native stack (NULL when Error.stackTraceLimit is not a positive number); skip: the code of
 // captureStackTrace's function argument (its frame and those above it are dropped)
@@ -98,11 +100,14 @@ TSN2_FN void *tsn2_bt_capture_raw(uint32_t limit, uint32_t cap, uintptr_t skip) 
   memcpy(bt->pc, buf, sizeof(uintptr_t) * w.n);
   return bt;
 }
-TSN2_FN void *tsn2_bt_capture(uintptr_t skip) {
-  uint32_t limit = tsn2_bt_limit();
+TSN2_FN void *tsn2_bt_capture_lim(TsnV lim, uintptr_t skip) {
+  uint32_t limit = tsn2_bt_limit_v(lim);
   if (!limit) return NULL;
   uint32_t cap = limit * 4 + 32;
   return tsn2_bt_capture_raw(limit, cap, skip);
+}
+TSN2_FN void *tsn2_bt_capture(uintptr_t skip) {
+  return tsn2_bt_capture_lim(tsn2_getc(tsn2_error_ctor_v, "stackTraceLimit"), skip);
 }
 TSN2_FN void *tsn2_bt_capture_n(uint32_t cap) {
   return tsn2_bt_capture_raw(0, cap, 0);

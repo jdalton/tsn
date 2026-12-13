@@ -23,7 +23,7 @@ static inline bool tsn2_setc_hit(TsnV o, TsnStr2 *k, TsnV v, TsnIC2 *ic) {
   if (!e->c) {
     // (a kinded slot, tsn2_kind.h: the store tests the value every time, so no inline cache — the entry saves the key search)
     if (__builtin_expect(tsn2_kind_slot(h, e->i), 0)) { tsn2_kind_w(p, e->i, v); TsnV *s = tsn2_slot(p, e->i); *s = v; if (tsn2_isheapv(v)) tsn2_wb(s); return true; }
-    tsn2_ic_fill(ic, h, e->i);
+    if (ic) tsn2_ic_fill(ic, h, e->i);
     TsnV *s = tsn2_slot(p, e->i); *s = v; if (tsn2_isheapv(v)) tsn2_wb(s);
     return true;
   }
@@ -31,7 +31,7 @@ static inline bool tsn2_setc_hit(TsnV o, TsnStr2 *k, TsnV v, TsnIC2 *ic) {
   if (e->c->nkeys <= e->c->cap) {
     TsnV *s = &p->s[h->nkeys]; *s = v; if (tsn2_isheapv(v)) tsn2_wb(s); p->hc = e->c;
 #if TSN2_SET_ADDIC
-    if (!ic->hc || ((uintptr_t)ic->hc & 1)) tsn2_ic_add_fill(ic, h, e->c);   // (a store entry stays)
+    if (ic && (!ic->hc || ((uintptr_t)ic->hc & 1))) tsn2_ic_add_fill(ic, h, e->c);   // (a store entry stays)
 #endif
   }
   else tsn2_obj_add_ovf(o, e->c, v);

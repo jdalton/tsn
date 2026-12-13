@@ -117,16 +117,41 @@ TSN2_FN bool tsn2_hasinst_plain(TsnObj2 *fo) {
   }
   return false;
 }
+// Tiny cache for OrdinaryHasInstance prototype chain walks: (v->hc, p, proto_epoch) -> bool.
+// Valid because hidden classes are immortal, every object on a non-proxy chain is marked PROTO, and any prototype
+// mutation bumps tsn2_proto_epoch. Raw pointers are only compared, never dereferenced.
+typedef struct { const TsnHC2 *vhc; const TsnObj2 *p; uint64_t ep; uint8_t res; } TsnInstC2;
+TSN2_VAR TsnInstC2 tsn2_instc[64];
 TSN2_FN bool tsn2_instanceof(TsnV v, TsnV f) {
   if (!tsn2_isobj(f)) { tsn2_throw_type_r("%s", "Right-hand side of 'instanceof' is not an object"); return false; }
   TsnObj2 *fo = tsn2_o(f);
   TsnFnPC2 *c = tsn2_fnpc_at(fo->hc);
-  if (c->hc == fo->hc && c->ep == tsn2_proto_epoch && ((TsnFn2 *)fo)->code != tsn2_bound_call) {   // OrdinaryHasInstance, its slot
+  if (__builtin_expect(c->hc == fo->hc && c->ep == tsn2_proto_epoch && ((TsnFn2 *)fo)->code != tsn2_bound_call, 1)) {   // OrdinaryHasInstance, its slot
     if (!tsn2_isobj(v)) return false;
     TsnV pv = *tsn2_slot(fo, (uint32_t)c->pj);
-    if (tsn2_isobj(pv)) {
-      TsnObj2 *p = tsn2_o(pv);
-      for (TsnObj2 *q = tsn2_proto_step(tsn2_o(v)); q; q = tsn2_proto_step(q)) if (q == p) return true;
+    if (__builtin_expect(tsn2_isobj(pv), 1)) {
+      TsnObj2 *vo = tsn2_o(v), *p = tsn2_o(pv);
+      TsnHC2 *vhc = vo->hc;
+      if (__builtin_expect(vhc->kind != TSN2_K_PROXY, 1)) {
+        TsnObj2 *q = vhc->proto;
+        if (q == p) return true;
+        if (!q) return false;
+        TsnInstC2 *ic = &tsn2_instc[(((uintptr_t)vhc >> 5) * 31 ^ ((uintptr_t)p >> 4)) & 63];
+        if (__builtin_expect(ic->vhc == vhc && ic->p == p && ic->ep == tsn2_proto_epoch, 1)) return ic->res != 0;
+        bool has_proxy = false, found = false;
+        for (; q; q = q->hc->proto) {
+          if (__builtin_expect(q->hc->kind == TSN2_K_PROXY, 0)) {
+            has_proxy = true;
+            for (; q; q = tsn2_proto_step(q)) if (q == p) return true;
+            return false;
+          }
+          if (!(q->hc->oflags & TSN2_HC_PROTO)) tsn2_mark_proto(q);
+          if (q == p) { found = true; break; }
+        }
+        if (!has_proxy) { ic->vhc = vhc; ic->p = p; ic->ep = tsn2_proto_epoch; ic->res = found ? 1 : 0; }
+        return found;
+      }
+      for (TsnObj2 *q = tsn2_proto_step(vo); q; q = tsn2_proto_step(q)) if (q == p) return true;
       return false;
     }
   }
@@ -401,9 +426,9 @@ TSN2_FNS TsnV tsn2_def_field(TsnV o, TsnV key, TsnV v) {
     TsnDfC2 *e = tsn2_dfc_at(h, tsn2_s(key));
     if (e->h == h && e->k == tsn2_s(key)) {
       TSN2_ACCN(6);
-      tsn2_fn_setname(v, tsn2_s(key), "");
+      if (tsn2_isfn(v)) tsn2_fn_setname(v, tsn2_s(key), "");
       uint32_t i = h->nkeys;
-      p->s[i] = v; tsn2_wb(&p->s[i]); p->hc = e->c;
+      p->s[i] = v; if (tsn2_isheapv(v)) tsn2_wb(&p->s[i]); p->hc = e->c;
       return TSN2_UNDEF;
     }
   }

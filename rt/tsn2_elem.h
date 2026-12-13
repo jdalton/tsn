@@ -86,7 +86,11 @@ static inline __attribute__((always_inline)) TsnV tsn2p_get_elem_si(TsnV o, TsnV
   TsnPIC2 *p = c->pic;
   if (__builtin_expect(p && tsn2_isobj(o) && tsn2_issym(k) && c->key == tsn2_sym(k), 1)) {
     TsnObj2 *q = tsn2_o(o);
-    if (__builtin_expect(q->hc == p->e[0].hc && p->e[0].off > 0, 1)) return *(TsnV *)(void *)((char *)q + p->e[0].off);
+    if (__builtin_expect(q->hc == p->e[0].hc, 1)) {
+      int32_t off = p->e[0].off;
+      if (off > 0) return *(TsnV *)(void *)((char *)q + off);
+      if (off == 0 && p->e[0].ep == tsn2_proto_epoch) return *p->e[0].p;
+    }
   }
   return tsn2p_get_elem_s(o, k, c);
 }
