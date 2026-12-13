@@ -1,8 +1,8 @@
 #!/usr/bin/env sh
-# One-line installer for tsn (https://github.com/typenoon/tsn)
+# One-line installer for tsn (https://tsn.build · https://github.com/typenoon/tsn)
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/typenoon/tsn/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/typenoon/tsn/main/install.sh | sh -s -- --from-source
+#   curl -fsSL https://tsn.build/install.sh | sh
+#   curl -fsSL https://tsn.build/install.sh | sh -s -- --from-source
 #
 # Environment overrides:
 #   TSN_INSTALL_DIR   Installation root (default: $HOME/.tsn)

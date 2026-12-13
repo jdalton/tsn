@@ -69,7 +69,7 @@ Every chart below is generated directly (`tools/gen-readme-charts.py`) from the 
 ### One-line install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/typenoon/tsn/main/install.sh | sh
+curl -fsSL https://tsn.build/install.sh | sh
 ```
 
 The installer fetches a prebuilt archive when available for your platform, or falls back to building from source (`git`, Rust `edition = "2024"`, and `gcc`) into `~/.tsn` and placing the `tsn` launcher in `~/.local/bin`.
