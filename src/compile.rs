@@ -432,7 +432,7 @@ pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -> 
     Ok(c)
 }
 
-/// --backend=forge: the Forge object ($TSN_FORGE_OBJ) and its linker script (.ld next to it); returns the glue C.
+/// --backend=forge: the Forge object ($TSN_FORGE_OBJ); returns the glue C.
 #[cfg(feature = "forge")]
 fn forge_out(c: String) -> Result<String, String> {
     let mut p = emit_c::forge::program().lock().unwrap();
@@ -440,9 +440,6 @@ fn forge_out(c: String) -> Result<String, String> {
     let obj = emit_c::forge::object(&mut p)?;
     let path = std::env::var_os("TSN_FORGE_OBJ").ok_or("--backend=forge: TSN_FORGE_OBJ not set")?;
     std::fs::write(&path, obj).map_err(|e| format!("cannot write the forge object: {e}"))?;
-    let mut ld = std::path::PathBuf::from(&path).into_os_string();
-    ld.push(".ld");
-    std::fs::write(&ld, emit_c::forge::ldscript(&p)).map_err(|e| format!("cannot write the forge linker script: {e}"))?;
     // the regular expression matchers' units (<obj>.rx/<name>.c; tools/forge/forge-cc.sh compiles them, cached)
     let mut rxd = std::path::PathBuf::from(&path).into_os_string();
     rxd.push(".rx");

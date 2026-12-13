@@ -1,7 +1,7 @@
 #!/bin/bash
 # tools/forge/forge-cc.sh <glue.c> <forge.o> <exe> [gcc flags...] — link a --backend=forge program: the glue unit (the
 # program's C without the functions Forge compiled, src/emit_forge.rs `glue`) compiled as one unit of a multi-unit program,
-# Forge's object and its linker script (<forge.o>.ld), the regular expression matchers' units (<forge.o>.rx/*.c, compiled
+# Forge's object, the regular expression matchers' units (<forge.o>.rx/*.c, compiled
 # in parallel with the glue, each cached by content in $TSN_CACHE_DIR/forge-rx), the runtime archive of the program's
 # configuration (tools/forge/build-rt.sh) and the program's link set (tools/v2-libs.sh). The glue is compiled to GIMPLE
 # (-flto) and optimized at the link in parallel partitions (-flto=<cores>): its gcc time is the C functions Forge does
@@ -34,4 +34,4 @@ if [ -d "$OBJ.rx" ]; then
 fi
 wait $GLUE
 [ ${#LTO[@]} = 0 ] || LTO=(-O2 -ffp-contract=off -g1 -w -flto="$(nproc)" "$@")
-exec $CC "${LTO[@]}" -o "$EXE" "$G" "$OBJ" "$OBJ.ld" "${RXO[@]}" "$A" $LIBS -lm -Wl,--gc-sections
+exec $CC "${LTO[@]}" -o "$EXE" "$G" "$OBJ" "${RXO[@]}" "$A" $LIBS -lm -Wl,--gc-sections

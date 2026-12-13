@@ -3,9 +3,11 @@
 //! in the program's glue unit, which also keeps everything `link` makes (constants, inline caches, shapes, tables, entries,
 //! `main`). The two meet through the C ABI:
 //!   - Forge-compiled `f_<id>` are defined in the object; the glue declares them `extern` (`strip`).
-//!   - the glue's file-scope statics Forge code names (`ic…`, `ks_…`, `g_…`, `P_…`, `ct_…`, other `f_`/`e_`) get a hidden
-//!     alias `fx_<name>` (GCC `alias` of a static in the same unit), appended by `glue_tail`; constants that are only C
-//!     expressions (`TSN2_FNWORD(cap_, ln_)`) get a hidden variable `fxw_<id>`.
+//!   - Forge code names the glue's file-scope definitions by their own names (`ic…`, `ks_…`, `g_…`, `P_…`, `ct_…`, other
+//!     `f_`/`e_`): the glue makes the ones it names hidden globals instead of `static` (`glue`; the program's functions
+//!     all, through TSN2_UFN). An element of a function's cache array (`pic<site>`, a C macro) is the array plus an offset
+//!     (`object`). No symbol aliases, no linker script: the same on ELF and Mach-O. Constants that are only C expressions
+//!     (`TSN2_FNWORD(cap_, ln_)`) get a hidden variable `fxw_<id>`.
 //!   - the runtime's `static inline` helpers are called through their extern wrappers `tsn2x_*` (tools/forge/gen_shim.py,
 //!     in libtsn_rt.a with the runtime unit); its other functions directly.
 //! Layout assumptions about C structures are `_Static_assert`ed in the glue.
@@ -98,12 +100,13 @@ pub struct Program {
     pub edone: FxHashSet<u64>,
     /// the regular expression matchers taken out of the glue (`glue`): (name, C unit), compiled apart (`rx_units`)
     pub rx: Vec<(String, String)>,
-    /// glue statics named through fx_ aliases
+    /// the glue definitions Forge code names
     pub refs: FxHashSet<String>,
     /// fxw_<id> words needed
     pub words: FxHashSet<u64>,
     /// linker-script lines `glue` adds (names the C defines as array elements)
-    ld_extra: String,
+    /// `pic<site>` -> (its cache array `pics_<id>`, element index): `glue` reads them from the C, `object` resolves them
+    elems: FxHashMap<String, (String, usize)>,
     /// coverage: (functions, instructions) lowered / total; reasons of fallbacks
     pub stats: Stats,
 }
@@ -531,10 +534,10 @@ impl<'a> Lower<'a> {
         self.f.tys[x as usize]
     }
 
-    /// the address of a glue static (through its fx_ alias), plus `off`
+    /// the address of a glue definition, plus `off`
     fn glue_addr(&mut self, b: &mut FunctionBuilder, name: &str, off: i32) -> Value {
         self.refs.insert(name.to_string());
-        let d = self.m.declare_data(&format!("fx_{name}"), Linkage::Import, DataKind::Writable);
+        let d = self.m.declare_data(name, Linkage::Import, DataKind::Writable);
         b.symbol_addr(Symbol::Data(d), off)
     }
     fn import_fn(&mut self, name: &str, sig: Signature) -> FuncId {
@@ -1047,10 +1050,10 @@ impl<'a> Lower<'a> {
                 for a in args {
                     av.push(self.v(*a)?);
                 }
-                // a C function of the glue (static there): through its alias; a Forge one: directly (merged)
+                // a C function of the glue, or a Forge one (merged)
                 let name = fname(*d);
                 self.refs.insert(name.clone());
-                self.call(b, &format!("fx_{name}"), sig, &av).unwrap()
+                self.call(b, &name, sig, &av).unwrap()
             }
             LOp::ConsoleLog(xs) => {
                 let n = b.iconst(Type::I32, xs.len() as i64);
@@ -1433,7 +1436,7 @@ impl<'a> Lower<'a> {
         let sig = self.fn_sig(ptys, rty);
         let name = fname(d);
         self.refs.insert(name.clone());
-        self.call(b, &format!("fx_{name}"), sig, av).unwrap()
+        self.call(b, &name, sig, av).unwrap()
     }
 
     /// `name(args...)` returning `ret` (None: void, the value is undefined), arguments in their representations
@@ -1727,7 +1730,7 @@ impl<'a> Lower<'a> {
                 let sig = self.fn_sig(&ptys, dty);
                 let name = fname(*d);
                 self.refs.insert(name.clone());
-                self.call(b, &format!("fx_{name}"), sig, &av).unwrap()
+                self.call(b, &name, sig, &av).unwrap()
             }
             // a runtime variable read (`tsn2_gp_<name>`: a pinned global, pins.rs)
             OOp::Raw(t, xs, _) if xs.is_empty() && t.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_') && rtsyms().ext.contains(t.as_str()) => {
@@ -2800,6 +2803,14 @@ pub fn glue(c: &str, p: &mut Program) -> String {
             elems.insert(&line[8..8 + 3 + name.len()], (base, j));
         }
     }
+    // the glue definitions Forge code names (an element: its array): hidden globals, not `static` (`hide`)
+    let mut need: FxHashSet<&str> = FxHashSet::default();
+    for r in &p.refs {
+        if r.starts_with("fxw_") || r.starts_with("f_") || r.starts_with("e_") {
+            continue; // a word: the tail defines it; a function: TSN2_UFN (below), or Forge's own
+        }
+        need.insert(elems.get(r.as_str()).map_or(r.as_str(), |(base, _)| *base));
+    }
     // the matchers' tables (regex_c.rs: rxt_ / rxl_ / rxr_ <bits>, one line each)
     let rx_on = rx_on();
     let mut rxtab: FxHashMap<&str, &str> = FxHashMap::default();
@@ -2900,41 +2911,29 @@ pub fn glue(c: &str, p: &mut Program) -> String {
             o.push_str(rest);
             continue;
         }
+        // the program's functions: hidden globals (Forge code calls the ones the glue keeps)
+        if line == "#define TSN2_UFN static\n" {
+            o.push_str("#define TSN2_UFN __attribute__((visibility(\"hidden\")))\n");
+            continue;
+        }
+        if line.starts_with("static ") || line.contains("; static ") {
+            hide_line(&mut o, line, &need);
+            continue;
+        }
         o.push_str(line);
     }
     o.push_str("\n// ---- --backend=forge glue (src/emit_forge.rs) ----\n#include <stddef.h>\n");
     o.push_str("_Static_assert(offsetof(TsnPT2, d) == 32, \"emit_forge.rs PT_D\");\n_Static_assert(sizeof(TsnIter2) == 40, \"emit_forge.rs ITER_SIZE\");\n_Static_assert(offsetof(TsnArr2, len) == 16, \"emit_forge.rs ARR_LEN\");\n_Static_assert(offsetof(TsnObj2, s) == 8, \"emit_forge.rs OBJ_S\");\n_Static_assert(offsetof(TsnFn2, env) == 64, \"emit_forge.rs FN_ENV\");\n_Static_assert(offsetof(TsnStr2, len) == 0 && offsetof(TsnStr2, interned) == 5 && offsetof(TsnHC2, kind) == 8 && TSN2_K_FUNC == 1 && TSN2_K_PROXY == 8, \"emit_forge.rs stricteq / tyobj\");\n_Static_assert(offsetof(TsnGFrame2, env) == 8 && offsetof(TsnGFrame2, this_) == 16 && offsetof(TsnGFrame2, state) == 24 && offsetof(TsnGFrame2, why) == 28 && offsetof(TsnGFrame2, s) == 40 && sizeof(TsnSlot2) == 8, \"emit_forge.rs GF_*\");\n_Static_assert(offsetof(TsnArr2, el) == 24 && offsetof(TsnPICE2, p) == 8 && offsetof(TsnPICE2, ep) == 16 && offsetof(TsnPICE2, off) == 24 && offsetof(TsnHC2, kind) == 8 && TSN2_K_ARRAY == 2, \"emit_forge.rs PICE / ARR_EL / HC_KIND\");\n#ifdef TSN2_EK\n#error \"emit_forge.rs arr_geti_inline: no elements kinds\"\n#endif\n");
-    let mut refs: Vec<&String> = p.refs.iter().collect();
-    refs.sort();
-    let mut bases: FxHashSet<&str> = FxHashSet::default();
-    let mut ld = String::new();
-    for r in refs {
-        if r.starts_with("fxw_") {
-            continue;
-        }
-        if let Some(id) = r.strip_prefix("f_").and_then(|h| u64::from_str_radix(h, 16).ok())
-            && p.done.contains(&id)
-        {
-            continue; // Forge's own: `ldscript`
-        }
-        if let Some(id) = r.strip_prefix("e_").and_then(|h| u64::from_str_radix(h, 16).ok())
-            && p.edone.contains(&id)
-        {
-            continue;
-        }
-        if let Some((base, j)) = elems.get(r.as_str()) {
-            if bases.insert(*base) {
-                let _ = std::fmt::Write::write_fmt(&mut o, format_args!("extern __typeof__({base}) fx_{base} __attribute__((alias(\"{base}\"), visibility(\"hidden\")));\n_Static_assert(sizeof {base}[0] == {PIC_SIZE}, \"emit_forge.rs PIC_SIZE\");\n"));
-            }
-            ld.push_str(&format!("fx_{r} = fx_{base} + {};\n", j * PIC_SIZE));
-            continue;
-        }
-        let _ = std::fmt::Write::write_fmt(&mut o, format_args!("extern __typeof__({r}) fx_{r} __attribute__((alias(\"{r}\"), visibility(\"hidden\")));\n"));
+    let mut bases: Vec<&str> = elems.values().map(|(base, _)| *base).filter(|b| need.contains(b)).collect();
+    bases.sort();
+    bases.dedup();
+    for base in bases {
+        let _ = std::fmt::Write::write_fmt(&mut o, format_args!("_Static_assert(sizeof {base}[0] == {PIC_SIZE}, \"emit_forge.rs PIC_SIZE\");\n"));
     }
     let mut words: Vec<&u64> = p.words.iter().collect();
     words.sort();
     for w in words {
-        let _ = std::fmt::Write::write_fmt(&mut o, format_args!("__attribute__((visibility(\"hidden\"))) const uint32_t fx_fxw_{w:016x} = TSN2_FNWORD(cap_{w:016x}, ln_{w:016x});\n"));
+        let _ = std::fmt::Write::write_fmt(&mut o, format_args!("__attribute__((visibility(\"hidden\"))) const uint32_t fxw_{w:016x} = TSN2_FNWORD(cap_{w:016x}, ln_{w:016x});\n"));
     }
     if prof_on() {
         o.push_str(&prof_glue());
@@ -2945,8 +2944,27 @@ pub fn glue(c: &str, p: &mut Program) -> String {
             o.push_str(t);
         }
     }
-    p.ld_extra = ld;
+    p.elems = elems.into_iter().map(|(k, (base, j))| (k.to_string(), (base.to_string(), j))).collect();
     o
+}
+
+/// A line of file-scope declarations (`static …;` at its start or after `; `, several on one line): the `static` of those
+/// that declare one of `need` (an identifier before the initializer / body / end) becomes hidden visibility
+fn hide_line(o: &mut String, line: &str, need: &FxHashSet<&str>) {
+    let mut at = 0;
+    while let Some(k) = line[at..].find("static ").map(|k| at + k) {
+        let starts = k == 0 || line[..k].ends_with("; ");
+        let rest = &line[k + "static ".len()..];
+        let head = &rest[..rest.find(['=', ';', '{']).unwrap_or(rest.len())];
+        if starts && head.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).any(|w| need.contains(w)) {
+            o.push_str(&line[at..k]);
+            o.push_str("__attribute__((visibility(\"hidden\"))) ");
+        } else {
+            o.push_str(&line[at..k + "static ".len()]);
+        }
+        at = k + "static ".len();
+    }
+    o.push_str(&line[at..]);
 }
 
 /// `{` minus `}` on a line of C, not counting those in string / character literals and comments
@@ -3004,34 +3022,40 @@ fn rx_unit(def: &str, tabs: &FxHashMap<&str, &str>) -> String {
     o
 }
 
-/// Linker script assignments: fx_f_<id> of the functions Forge compiled (their definitions are in the object, so a
-/// C alias cannot name them)
-pub fn ldscript(p: &Program) -> String {
-    let mut ids: Vec<u64> = p.refs.iter().filter_map(|r| r.strip_prefix("f_").and_then(|h| u64::from_str_radix(h, 16).ok())).filter(|id| p.done.contains(id)).collect();
-    ids.sort();
-    let mut o: String = ids.iter().map(|id| format!("fx_f_{id:016x} = f_{id:016x};\n")).collect();
-    let mut eids: Vec<u64> = p.refs.iter().filter_map(|r| r.strip_prefix("e_").and_then(|h| u64::from_str_radix(h, 16).ok())).filter(|id| p.edone.contains(id)).collect();
-    eids.sort();
-    o.extend(eids.iter().map(|id| format!("fx_e_{id:016x} = e_{id:016x};\n")));
-    o.push_str(&p.ld_extra);
-    o
+/// A cache element `pic<site>` (a C macro of the glue: `pics_<id>[j]`) is its array's address plus j elements.
+fn elems_to_arrays(m: &mut Module, elems: &FxHashMap<String, (String, usize)>) {
+    let mut map: FxHashMap<forge_ir::DataId, (forge_ir::DataId, i32)> = FxHashMap::default();
+    let names: Vec<(forge_ir::DataId, String)> = m.decls.datas.iter().enumerate().map(|(i, d)| (forge_ir::DataId(i as u32), d.name.clone())).collect();
+    for (id, name) in names {
+        if let Some((base, j)) = elems.get(&name) {
+            let b = m.declare_data(base, Linkage::Import, DataKind::Writable);
+            map.insert(id, (b, (j * PIC_SIZE) as i32));
+        }
+    }
+    if map.is_empty() {
+        return;
+    }
+    for f in m.bodies.iter_mut().flatten() {
+        for i in f.insts.iter_mut() {
+            if let forge_ir::InstData::SymbolAddr { sym: Symbol::Data(d), offset } = i
+                && let Some((b, off)) = map.get(d)
+            {
+                *d = *b;
+                *offset += off;
+            }
+        }
+    }
 }
 
 /// Merge the lowered functions and compile them to one object.
 pub fn object(p: &mut Program) -> Result<Vec<u8>, String> {
-    // a call of a function Forge compiled names it directly (not its fx_ alias in the glue): one module after the merge,
-    // where Forge's inliner sees the callee (TSN_FORGE_DIRECT=0: through the alias)
-    let direct = std::env::var("TSN_FORGE_DIRECT").map_or(true, |v| v != "0");
-    let done = p.done.clone();
+    // (a call of a function Forge compiled names it as any other: one module after the merge, where Forge's inliner sees
+    // the callee)
+    let elems = std::mem::take(&mut p.elems);
     let mods: Vec<Module> = std::mem::take(&mut p.fns)
         .into_iter()
         .map(|(_, mut l)| {
-            if direct {
-                let names: Vec<String> = l.module.decls.funcs.iter().filter(|d| d.linkage == Linkage::Import).filter_map(|d| d.name.strip_prefix("fx_").filter(|f| f.strip_prefix("f_").and_then(|h| u64::from_str_radix(h, 16).ok()).is_some_and(|id| done.contains(&id))).map(str::to_string)).collect();
-                for f in names {
-                    l.module.decls.redirect_import(&format!("fx_{f}"), &f);
-                }
-            }
+            elems_to_arrays(&mut l.module, &elems);
             l.module
         })
         .collect();
