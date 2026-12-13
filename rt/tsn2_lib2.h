@@ -875,6 +875,7 @@ TSN2_NATIVE(tsn2_strp_normalize) {
   free(dst);
   return tsn2_sv(tsn2_sb_done(&b));
 }
+TSN2_FN void tsn2_normalize_init(void) { tsn2_defn_over(tsn2_string_proto, "normalize", tsn2_strp_normalize); }
 #endif
 
 // ---- FinalizationRegistry: register / unregister with the spec's checks. Cleanup callbacks never run: the spec allows
@@ -999,9 +1000,7 @@ TSN2_FN TSN2_RCOLD void tsn2_lib2_init(void) {
   tsn2_def_own(rf, tsn2_iname("defineProperty"), tsn2_closure(tsn2_reflect_defprop, "defineProperty", 0, NULL), TSN2_A_NOENUM);
 
   TsnObj2 *ap = tsn2_array_proto;
-#ifdef TSN2_HAVE_REGEX
-  tsn2_defn_over(tsn2_string_proto, "normalize", tsn2_strp_normalize);
-#endif
+  if (tsn2_grp_normalize) tsn2_grp_normalize();
   tsn2_defn_over(ap, "copyWithin", tsn2_arr_copywithin);
   tsn2_defn_over(ap, "toReversed", tsn2_arr_toreversed);
   tsn2_defn_over(ap, "toSorted", tsn2_arr_tosorted);

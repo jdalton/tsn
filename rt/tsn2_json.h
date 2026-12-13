@@ -537,6 +537,8 @@ TSN2_NATIVE(tsn2_json_parse) {
 // like v1's), so no such object exists in a compiled program and the function is (v) => false — Node 24 has the function,
 // and openai's client reads it as a value to choose a code path.
 TSN2_NATIVE(tsn2_json_israwjson) { TSN2_UNUSED; return TSN2_FALSE; }
+TSN2_FN TsnV tsn2_json_object(void);
+TSN2_FN void tsn2_json_init(void) { tsn2_defv(tsn2_global, "JSON", tsn2_json_object(), TSN2_A_NOENUM); }
 TSN2_FN TsnV tsn2_json_object(void) {
   TsnObj2 *o = tsn2_new_plain(4);
   tsn2_defn(o, "stringify", tsn2_json_stringify);

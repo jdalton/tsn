@@ -415,6 +415,7 @@ pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -> 
     let esm = mods.iter().find(|m| m.path == entry.file_name()).is_some_and(|m| m.esm);
     // TSN_V2_SPLIT=<dir>: the program as one C file per module in <dir> + its Makefile (emit_c_split.rs); the
     // returned text (TSN_OUT) is its main.c
+    emit_c::DYN_GLOBAL.store(all.iter().any(|f| dyn_global(f.text())), std::sync::atomic::Ordering::Relaxed);
     let c = match std::env::var_os("TSN_V2_SPLIT").filter(|d| !d.is_empty()) {
         Some(dir) => write_split(std::path::Path::new(&dir), &units, &module_vars, &inits, esm, &owner, &mods, opts, &img, &calls, &all)?,
         None => wasm::append(lir_opt::prelude(opts, emit_c::link(&units, &module_vars, &inits, esm, &emit_c::fnsrc::Table::new(&mods), &img)), &all)?,
@@ -430,6 +431,81 @@ pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -> 
         return Err(r.lines().next().unwrap_or("").to_string());
     }
     Ok(c)
+}
+
+/// The source may reach the global object other than by a fixed name (emit_c.rs group_inits: every built-in group is
+/// installed then): `globalThis` / `global` as a value (`g[k]`, `Object.keys(globalThis)`, `const g = globalThis`) other
+/// than `X.name`, `(X as any).name`, `typeof X` and `Object.defineProperty(X, …)`; `eval(…)`; `Function(…)`. A scan of
+/// the text (comments and quoted strings skipped): it errs on the side of installing.
+fn dyn_global(t: &str) -> bool {
+    let b = t.as_bytes();
+    let ident = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c == b'$';
+    let skip_ws = |mut i: usize| {
+        while i < b.len() && b[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        i
+    };
+    let mut i = 0;
+    while i < b.len() {
+        let c = b[i];
+        if c == b'/' && b.get(i + 1) == Some(&b'/') {
+            while i < b.len() && b[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if c == b'/' && b.get(i + 1) == Some(&b'*') {
+            i = t[i + 2..].find("*/").map_or(b.len(), |e| i + 2 + e + 2);
+            continue;
+        }
+        if c == b'"' || c == b'\'' {
+            i += 1;
+            while i < b.len() && b[i] != c && b[i] != b'\n' {
+                i += if b[i] == b'\\' { 2 } else { 1 };
+            }
+            i += 1;
+            continue;
+        }
+        if !ident(c) || (i > 0 && ident(b[i - 1])) {
+            i += 1;
+            continue;
+        }
+        let s = i;
+        while i < b.len() && ident(b[i]) {
+            i += 1;
+        }
+        let w = &t[s..i];
+        let before = t[..s].trim_end();
+        if before.ends_with('.') && !before.ends_with("...") {
+            continue; // a property name
+        }
+        let next = skip_ws(i);
+        let nc = b.get(next).copied().unwrap_or(0);
+        match w {
+            "eval" | "Function" if nc == b'(' => return true,
+            "globalThis" | "global" => {
+                if nc == b':' && w == "global" {
+                    continue; // an object literal's key
+                }
+                if before.ends_with("typeof") || before.ends_with("defineProperty(") {
+                    continue;
+                }
+                if nc == b'.' && b.get(next + 1).is_some_and(|&c| ident(c)) {
+                    continue;
+                }
+                if before.ends_with('(') && t[next..].starts_with("as any)") {
+                    let j = skip_ws(next + "as any)".len());
+                    if b.get(j) == Some(&b'.') {
+                        continue;
+                    }
+                }
+                return true;
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 /// --backend=forge: the Forge object ($TSN_FORGE_OBJ); returns the glue C.

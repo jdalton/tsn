@@ -382,14 +382,12 @@ TSN2_NATIVE(tsn2_strp_tolocaleupper) { TSN2_UNUSED; return tsn2_case_locale(t, a
 // ---- split / replace (string patterns; RegExp is a later lane) ----
 TSN2_NATIVE(tsn2_strp_split) {
   TSN2_UNUSED; TsnStr2 *s = tsn2_this_stra(t, "split"); if (!s) return TSN2_UNDEF; TsnV sepv = TSN2_ARG(0);   // (a substring node: its parts are parts of its string)
-#ifdef TSN2_HAVE_REGEX
   if (tsn2_isobj(sepv)) {
-    TsnV r; if (__builtin_expect(tsn2_re_proto_call(t, s, sepv, true, TSN2_ARG(1), &r), 0)) return r;   // (not a RegExp as made)
-    if (tsn2_isregexp(sepv)) return tsn2_regexp_str_split(tsn2_sv(s), sepv, TSN2_ARG(1));
+    // (RegExp's: tsn2_rxh, set when the program has RegExp — src/emit_c.rs group_inits)
+    if (!tsn2_rxh.split) return tsn2_unsup("String.prototype.split with an object separator (RegExp / Symbol.split)");
+    TsnV r; if (__builtin_expect(tsn2_rxh.proto_call(t, s, sepv, true, TSN2_ARG(1), &r), 0)) return r;   // (not a RegExp as made)
+    if (tsn2_isregexp(sepv)) return tsn2_rxh.split(tsn2_sv(s), sepv, TSN2_ARG(1));
   }
-#else
-  if (tsn2_isobj(sepv)) return tsn2_unsup("String.prototype.split with an object separator (RegExp / Symbol.split)");
-#endif
   uint32_t lim = TSN2_ARG(1) == TSN2_UNDEF ? 0xFFFFFFFFu : tsn2_touint32(tsn2_tonum(TSN2_ARG(1)));
   TsnV r = tsn2_new_arr(0, NULL);
   if (lim == 0) return r;
@@ -434,9 +432,7 @@ TSN2_FN void tsn2_subst(TsnSB2 *b, TsnStr2 *s, uint32_t pos, TsnStr2 *matched, T
 }
 TSN2_FN TsnV tsn2_replace(TsnV t, int argc, const TsnV *argv, bool all) {
   TsnStr2 *s = tsn2_this_str(t, all ? "replaceAll" : "replace"); if (!s) return TSN2_UNDEF; TsnV pv = TSN2_ARG(0), rv = TSN2_ARG(1);
-#ifdef TSN2_HAVE_REGEX
-  if (tsn2_isregexp(pv)) return tsn2_regexp_str_replace(tsn2_sv(s), pv, rv, all);
-#endif
+  if (tsn2_rxh.replace && tsn2_isregexp(pv)) return tsn2_rxh.replace(tsn2_sv(s), pv, rv, all);
   if (tsn2_isobj(pv)) return tsn2_unsup("String.prototype.replace with an object pattern (RegExp / Symbol.replace)");
   TsnStr2 *pat = tsn2_flat(tsn2_tostr_s(pv));
   bool fn = tsn2_isfn(rv);
@@ -545,9 +541,7 @@ TSN2_FN TsnObj2 *tsn2_string_ctor_init(void) {
   TSN2_DEFS("toLocaleUpperCase", tsn2_strp_tolocaleupper); TSN2_DEFS("toLocaleLowerCase", tsn2_strp_tolocalelower);
   TSN2_DEFS("split", tsn2_strp_split); TSN2_DEFS("replace", tsn2_strp_replace); TSN2_DEFS("replaceAll", tsn2_strp_replaceall);
   TSN2_DEFS("localeCompare", tsn2_strp_localecompare);
-#ifdef TSN2_HAVE_REGEX
-  TSN2_DEFS("match", tsn2_strp_match); TSN2_DEFS("matchAll", tsn2_strp_matchall); TSN2_DEFS("search", tsn2_strp_search);
-#endif
+  if (tsn2_grp_regexp) tsn2_grp_regexp(0);   // match / matchAll / search
 #undef TSN2_DEFS
   TsnV c = tsn2_native_ctor("String", tsn2_str_call, tsn2_wrapper_ctor);
   tsn2_defn(tsn2_o(c), "fromCharCode", tsn2_str_fromcharcode);

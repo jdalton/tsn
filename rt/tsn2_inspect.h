@@ -427,14 +427,12 @@ TSN2_FN void tsn2_fmt_raw(TsnICtx2 *c, TsnSB2 *res, TsnObj2 *o, int rt) {
   TsnArr2 *arr = kind == TSN2_K_ARRAY ? (TsnArr2 *)o : NULL;
   int which = 0;   // 1 array, 2 set, 3 map
   if (kind == TSN2_K_ABUF || kind == TSN2_K_BYTES) { tsn2_bytes_inspect(c, res, o, rt, nk); goto done; }
-#ifdef TSN2_HAVE_REGEX
-  if (kind == 14 /* TSN2_K_REGEXP */) {   // Node: /source/flags
+  if (kind == 14 /* TSN2_K_REGEXP */ && tsn2_rxh.inspect) {   // Node: /source/flags
     if (nk) { tsn2_unsup("inspecting a RegExp with own properties"); return; }
-    if (c->colors) { TsnSB2 t = {0}; tsn2_regexp_inspect(&t, o); tsn2_styl(c, res, "regexp", &t); free(t.u); }
-    else tsn2_regexp_inspect(res, o);
+    if (c->colors) { TsnSB2 t = {0}; tsn2_rxh.inspect(&t, o); tsn2_styl(c, res, "regexp", &t); free(t.u); }
+    else tsn2_rxh.inspect(res, o);
     goto done;
   }
-#endif
 #ifdef TSN2_K_DATE
   if (kind == TSN2_K_DATE) {   // Node: the ISO string (or Invalid Date), no braces
     if (nk) { tsn2_unsup("inspecting a Date with own properties"); return; }

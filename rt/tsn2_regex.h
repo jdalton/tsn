@@ -1518,6 +1518,18 @@ TSN2_FNS void tsn2_regexp_init(void) {
   tsn2_defv(tsn2_global, "RegExp", c, TSN2_A_NOENUM);
   tsn2_obj_addkey_ap(tsn2_o(c), tsn2_k_symspecies, tsn2_acc_new(tsn2_closure(tsn2_species_get, "get [Symbol.species]", 0, NULL), TSN2_UNDEF), TSN2_A_ACC | TSN2_A_NOENUM);
 }
+// the RegExp group (rt/tsn2_lib.h tsn2_grp_regexp): String.prototype's methods that make RegExps (phase 0, in their place
+// among String.prototype's), then RegExp itself (1); the hooks the rest of the runtime calls
+TSN2_NATIVE(tsn2_strp_match); TSN2_NATIVE(tsn2_strp_matchall); TSN2_NATIVE(tsn2_strp_search);
+TSN2_FNS void tsn2_regexp_grp(int phase) {
+  if (phase == 0) {
+    tsn2_rxh = (TsnRxHooks2){ tsn2_re_proto_call, tsn2_regexp_str_split, tsn2_regexp_str_replace, tsn2_regexp_kind_get, tsn2_regexp_inspect };
+    tsn2_defn(tsn2_string_proto, "match", tsn2_strp_match); tsn2_defn(tsn2_string_proto, "matchAll", tsn2_strp_matchall);
+    tsn2_defn(tsn2_string_proto, "search", tsn2_strp_search);
+  } else {
+    tsn2_regexp_init();
+  }
+}
 // the code (TsnReCode2) is a TSN2_GK_CONS block (pattern, source, bytecode, names)
 TSN2_FN void tsn2_re_trace(void *p) { tsn2_visit_inline((TsnObj2 *)p, 1); tsn2_visit_p((void **)(void *)&((TsnRegExp2 *)p)->code); }
 TSN2_GC_KIND(TSN2_K_REGEXP, tsn2_re_trace)
