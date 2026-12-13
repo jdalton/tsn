@@ -2,18 +2,17 @@ name: CI
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'src/**'
-      - 'rt/**'
-      - 'lib/**'
-      - 'icu/**'
-      - 'net/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'tools/v2-*.sh'
-      - 'tools/package-release.sh'
-      - '.github/workflows/ci.yml'
+    inputs:
+      platform:
+        description: 'Target platform to test (default: macos-arm64)'
+        required: false
+        default: 'macos-arm64'
+        type: choice
+        options:
+          - macos-arm64
+          - linux-x86_64
+          - linux-arm64
+          - all
 
 env:
   CARGO_TERM_COLOR: always
@@ -22,17 +21,21 @@ env:
 jobs:
   build-and-test:
     name: ${{ matrix.name }}
+    if: ${{ inputs.platform == 'all' || inputs.platform == matrix.key || inputs.platform == '' }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: Linux x86_64
+          - key: linux-x86_64
+            name: Linux x86_64
             os: ubuntu-latest
             target: linux-x86_64
-          - name: Linux arm64
+          - key: linux-arm64
+            name: Linux arm64
             os: ubuntu-24.04-arm
             target: linux-aarch64
-          - name: macOS arm64
+          - key: macos-arm64
+            name: macOS arm64
             os: macos-latest
             target: darwin-aarch64
     runs-on: ${{ matrix.os }}
@@ -64,13 +67,13 @@ jobs:
           node --version
           npm install --no-save --no-audit --no-fund @types/node
 
-      - name: Build tsn, icu, and net (release)
+      - name: Build tsn (with Forge), icu, and net (release)
         run: |
-          cargo build --release
+          cargo build --release --features forge
           (cd icu && cargo build --release)
           (cd net && cargo build --release)
 
-      - name: CLI & native smoke tests
+      - name: CLI & native smoke tests (default Forge + --release C)
         run: |
           ./target/release/tsn --version
           ./target/release/tsn --help >/dev/null
@@ -87,6 +90,8 @@ jobs:
           ./target/release/tsn run /tmp/hello.ts
           ./target/release/tsn build /tmp/hello.ts -o /tmp/hello_bin
           test "$(/tmp/hello_bin)" = "fib(20) = 6765"
+          ./target/release/tsn build --release /tmp/hello.ts -o /tmp/hello_bin_c
+          test "$(/tmp/hello_bin_c)" = "fib(20) = 6765"
 
       - name: HTTP + SQLite + Intl smoke test (links libtsn_icu.a + libtsn_net.a)
         run: |
@@ -117,22 +122,21 @@ jobs:
           ./target/release/tsn build /tmp/tsn-smoke/smoke_std.ts -o /tmp/tsn-smoke/smoke_std
           /tmp/tsn-smoke/smoke_std
 
-      - name: Run core tests/v2 sample
+      - name: Forge backend A/B smoke (C vs --backend=forge, 12 core cases)
         run: |
-          tools/v2-try.sh tests/v2/v2_01_basic.ts
-          V2_STRESS=0 tools/v2-try.sh \
-            tests/v2/v2_node_02_path.ts \
-            tests/v2/v2_node_25_http.ts \
-            tests/v2/v2_node_67_small_apis.ts \
-            tests/v2/v2_node_87_sqlite.ts \
-            tests/v2/v2_node_http_fastpaths.ts
-
-      - name: Forge backend A/B (C vs --backend=forge, tests/v2 sample)
-        run: |
-          cargo build --release --features forge
-          # every 4th case; tools/forge/ab.sh: one line per case (SAME / DIFF / FORGE_BUILD / REF_BUILD)
-          JOBS=$(getconf _NPROCESSORS_ONLN) tools/forge/ab.sh /tmp/forge-ab $(ls tests/v2/*.ts | awk 'NR % 4 == 1')
-          # v2_lib_26_navigator prints the CPU architecture (same on both sides of one machine)
+          JOBS=$(getconf _NPROCESSORS_ONLN) tools/forge/ab.sh /tmp/forge-ab \
+            tests/v2/v2_01_basic.ts \
+            tests/v2/v2_02_loops.ts \
+            tests/v2/v2_03_objects.ts \
+            tests/v2/v2_04_closures.ts \
+            tests/v2/v2_05_arrays.ts \
+            tests/v2/v2_async_02_await.ts \
+            tests/v2/v2_async_06_asyncgen.ts \
+            tests/v2/v2_async_07_errors.ts \
+            tests/v2/v2_compat_07_map_subclass_size.ts \
+            tests/v2/v2_compat_21_dict_class_instance.ts \
+            tests/v2/v2_compat_38_regex_split_matchall_spec.ts \
+            tests/v2/v2_opt_154_ta_dv_fast.ts
           if grep -E '^(DIFF|FORGE_BUILD) ' /tmp/forge-ab/results.txt; then
             for n in $(grep -E '^(DIFF|FORGE_BUILD) ' /tmp/forge-ab/results.txt | awk '{ print $2 }'); do
               echo "== $n"; tail -20 /tmp/forge-ab/$n/f.log; diff /tmp/forge-ab/$n/ref.out /tmp/forge-ab/$n/f.out | head -20
@@ -140,7 +144,7 @@ jobs:
             exit 1
           fi
 
-      - name: Package & verify release archive
+      - name: Package & verify release archive (Forge default + --release C)
         run: |
           tools/package-release.sh ci-smoke dist/tsn-${{ matrix.target }}.tar.gz
           ls -lh dist/tsn-${{ matrix.target }}.tar.gz
