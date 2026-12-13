@@ -382,9 +382,9 @@ TSN2_NATIVE(tsn2_strp_tolocaleupper) { TSN2_UNUSED; return tsn2_case_locale(t, a
 // ---- split / replace (string patterns; RegExp is a later lane) ----
 TSN2_NATIVE(tsn2_strp_split) {
   TSN2_UNUSED; TsnStr2 *s = tsn2_this_stra(t, "split"); if (!s) return TSN2_UNDEF; TsnV sepv = TSN2_ARG(0);   // (a substring node: its parts are parts of its string)
-  if (tsn2_isobj(sepv)) {
-    // (RegExp's: tsn2_rxh, set when the program has RegExp — src/emit_c.rs group_inits)
-    if (!tsn2_rxh.split) return tsn2_unsup("String.prototype.split with an object separator (RegExp / Symbol.split)");
+  if (tsn2_isobj(sepv) && tsn2_rxh.split) {
+    // (RegExp's: tsn2_rxh, set when the program has RegExp or Symbol.split — src/emit_c.rs group_inits;
+    //  a plain object with no RegExp/Symbol.split falls through to ToString below)
     TsnV r; if (__builtin_expect(tsn2_rxh.proto_call(t, s, sepv, true, TSN2_ARG(1), &r), 0)) return r;   // (not a RegExp as made)
     if (tsn2_isregexp(sepv)) return tsn2_rxh.split(tsn2_sv(s), sepv, TSN2_ARG(1));
   }
