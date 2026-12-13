@@ -205,6 +205,11 @@ struct Lower<'a> {
     locals: Vec<Variable>,
     thunks: Vec<String>,
     thunked: Vec<String>,
+    /// emit_c_cold.rs: which blocks a loop runs (the hot variants of some operations), run-once functions
+    hot: bool,
+    once: bool,
+    /// values that are the constant undefined / null (`x == null`: a nullish test, as gcc folds tsn2_looseeq)
+    nullc: Vec<bool>,
     /// an import declared with another signature elsewhere in the program
     sig_clash: Option<String>,
 }
@@ -223,7 +228,12 @@ impl<'a> Lower<'a> {
     fn run(f: &'a LFunc, strs: &'a Strings) -> R<Lowered> {
         precheck(f, strs)?;
         let fr = emit_gc::frame(f);
-        let mut l = Lower { f, strs, fr, m: Module::new(), refs: Default::default(), words: Default::default(), vals: vec![None; f.tys.len()], blocks: vec![], params: vec![], args: None, cells: None, iters: Default::default(), locals: vec![], thunks: vec![], thunked: vec![], sig_clash: None };
+        let mut l = Lower { f, strs, fr, m: Module::new(), refs: Default::default(), words: Default::default(), vals: vec![None; f.tys.len()], blocks: vec![], params: vec![], args: None, cells: None, iters: Default::default(), locals: vec![], thunks: vec![], thunked: vec![], hot: false, once: false, nullc: vec![false; f.tys.len()], sig_clash: None };
+        for i in f.blocks.iter().flat_map(|b| &b.insts) {
+            if matches!(i.op, LOp::ConstUndef | LOp::ConstNull) {
+                l.nullc[i.dst as usize] = true;
+            }
+        }
         let sig = l.fn_sig(&f.ptys, f.rty);
         // a receiver contract (emit_c.rs rcon_entry): the entry (check, then the clone) stays C, Forge compiles the
         // generic body r_<id> the entry calls after a failed check
@@ -276,10 +286,16 @@ impl<'a> Lower<'a> {
                 b.switch_to_block(l.blocks[bi]);
                 b.trap(1);
             }
+            let cold = super::cold::Cold::new(f);
+            l.once = cold.is_once();
             for bi in order {
                 let blk = &f.blocks[bi];
                 b.switch_to_block(l.blocks[bi]);
-                for i in &blk.insts {
+                l.hot = cold.hot(bi);
+                for i0 in &blk.insts {
+                    // (the instruction as emit_c emits it in this block: emit_c_cold.rs)
+                    let ic = cold.inst(i0, bi);
+                    let i: &super::super::lir::LInst = &ic;
                     // a type check (lir_typechk.rs): its own way out on the failing side
                     if let LOp::Opt(super::super::lir_opt::OOp::TyChk(t, x, tf)) = &i.op {
                         let v = l.tychk(&mut b, i, *t, *x, *tf)?;
@@ -363,6 +379,14 @@ impl<'a> Lower<'a> {
     }
     /// call runtime function `name` (C letters `ps` → `ret`)
     fn rt(&mut self, b: &mut FunctionBuilder, name: &str, ps: &str, ret: char, args: &[Value]) -> R<Value> {
+        if inline_on() && ret == 'b' && ps == "v" {
+            if let Some(v) = self.pred_inline(b, name, args[0])? {
+                return Ok(v);
+            }
+        }
+        if inline_on() && ret == 'b' && ps == "vv" && matches!(name, "tsn2_stricteq" | "tsn2_looseeq") {
+            return self.eq_inline(b, name, args[0], args[1]);
+        }
         let Some(sym) = rt_sym(name).or_else(|| LIBM.contains(&name).then(|| name.to_string())) else { return no(format!("rt:{name}")) };
         let r = self.call(b, &sym, sig_of(ps, ret), args);
         Ok(r.unwrap_or_else(|| b.iconst(Type::I64, UNDEF)))
@@ -405,6 +429,109 @@ impl<'a> Lower<'a> {
         let m = b.iadd_imm(i, -i64::MAX);
         let ok = b.icmp_imm(IntCC::Ugt, m, 1);
         self.guarded(b, ok, Type::I32, |_, b| Ok(b.unary(UnaryOp::Trunc, Type::I32, i)), |l, b| l.rt(b, "tsn2_toi32", "d", 'i', &[x]))
+    }
+    /// the runtime's one-value predicates (rt/tsn2.h), inline
+    fn pred_inline(&mut self, b: &mut FunctionBuilder, name: &str, v: Value) -> R<Option<Value>> {
+        let top = |b: &mut FunctionBuilder| {
+            let sh = b.iconst(Type::I64, 48);
+            b.ushr(v, sh)
+        };
+        Ok(Some(match name {
+            "tsn2_isnum" => self.isnum(b, v),
+            "tsn2_isstr" | "tsn2_isbig" | "tsn2_isobj" | "tsn2_issym" => {
+                let t = top(b);
+                let tag = match name { "tsn2_isstr" => 0xFFFB, "tsn2_isbig" => 0xFFFA, "tsn2_isobj" => 0xFFFC, _ => 0xFFFD };
+                b.icmp_imm(IntCC::Eq, t, tag)
+            }
+            "tsn2_isbool" => {
+                let x = b.icmp_imm(IntCC::Eq, v, TRUE);
+                let y = b.icmp_imm(IntCC::Eq, v, FALSE);
+                b.bor(x, y)
+            }
+            "tsn2_nullish" => {
+                let x = b.icmp_imm(IntCC::Eq, v, UNDEF);
+                let y = b.icmp_imm(IntCC::Eq, v, NULL);
+                b.bor(x, y)
+            }
+            "tsn2_truthy" => {
+                // a number: not 0, not NaN; true / an object / a symbol: truthy; a string / BigInt: the runtime's
+                let join = b.create_block();
+                let r = b.append_block_param(join, Type::I8);
+                let num = b.create_block();
+                let other = b.create_block();
+                let slow = b.create_block();
+                let c = self.isnum(b, v);
+                b.brif(c, num, &[], other, &[]);
+                b.switch_to_block(num);
+                let d = b.unary(UnaryOp::Bitcast, Type::F64, v);
+                let z = b.f64const(0.0);
+                let ne = b.fcmp(FloatCC::Ne, d, z);
+                let eq = b.fcmp(FloatCC::Eq, d, d);
+                let t = b.band(ne, eq);
+                b.jump(join, &[t]);
+                b.switch_to_block(other);
+                let t = top(b);
+                let sb = b.icmp_imm(IntCC::Eq, t, 0xFFFB);
+                let bg = b.icmp_imm(IntCC::Eq, t, 0xFFFA);
+                let sl = b.bor(sb, bg);
+                let fast = b.create_block();
+                b.brif(sl, slow, &[], fast, &[]);
+                b.switch_to_block(fast);
+                let x = b.icmp_imm(IntCC::Eq, v, TRUE);
+                let y = b.icmp_imm(IntCC::Ugt, t, 0xFFFB);
+                let o = b.bor(x, y);
+                b.jump(join, &[o]);
+                b.switch_to_block(slow);
+                let s = self.call(b, &rt_sym("tsn2_truthy").ok_or("rt:tsn2_truthy")?, sig_of("v", 'b'), &[v]).unwrap();
+                b.jump(join, &[s]);
+                b.switch_to_block(join);
+                r
+            }
+            _ => return Ok(None),
+        }))
+    }
+    /// tsn2_stricteq / tsn2_looseeq: two numbers compare as doubles (and for === the same bits are equal); else the runtime's
+    fn eq_inline(&mut self, b: &mut FunctionBuilder, name: &str, x: Value, y: Value) -> R<Value> {
+        let sym = rt_sym(name).ok_or(format!("rt:{name}"))?;
+        let join = b.create_block();
+        let r = b.append_block_param(join, Type::I8);
+        let nums = b.create_block();
+        let other = b.create_block();
+        let nx = self.isnum(b, x);
+        let ny = self.isnum(b, y);
+        let both = b.band(nx, ny);
+        b.brif(both, nums, &[], other, &[]);
+        b.switch_to_block(nums);
+        let dx = b.unary(UnaryOp::Bitcast, Type::F64, x);
+        let dy = b.unary(UnaryOp::Bitcast, Type::F64, y);
+        let e = b.fcmp(FloatCC::Eq, dx, dy);
+        b.jump(join, &[e]);
+        b.switch_to_block(other);
+        if name == "tsn2_stricteq" {
+            // (not two numbers: the same value is equal; else the strings / BigInts test)
+            let same = b.icmp(IntCC::Eq, x, y);
+            let slow = b.create_block();
+            let one = b.iconst(Type::I8, 1);
+            let diff = b.create_block();
+            b.brif(same, join, &[one], diff, &[]);
+            b.switch_to_block(diff);
+            // two strings or two BigInts compare in the runtime; any other two different values are not equal
+            let sh = b.iconst(Type::I64, 48);
+            let tx = b.ushr(x, sh);
+            let ty = b.ushr(y, sh);
+            let st = b.icmp(IntCC::Eq, tx, ty);
+            let sx = b.icmp_imm(IntCC::Eq, tx, 0xFFFB);
+            let bx = b.icmp_imm(IntCC::Eq, tx, 0xFFFA);
+            let sb = b.bor(sx, bx);
+            let need = b.band(st, sb);
+            let zero = b.iconst(Type::I8, 0);
+            b.brif(need, slow, &[], join, &[zero]);
+            b.switch_to_block(slow);
+        }
+        let s = self.call(b, &sym, sig_of("vv", 'b'), &[x, y]).unwrap();
+        b.jump(join, &[s]);
+        b.switch_to_block(join);
+        Ok(r)
     }
     /// `cond ? fast : slow` as blocks (the slow side out of line)
     fn guarded(&mut self, b: &mut FunctionBuilder, cond: Value, ty: Type, fast: impl FnOnce(&mut Self, &mut FunctionBuilder) -> R<Value>, slow: impl FnOnce(&mut Self, &mut FunctionBuilder) -> R<Value>) -> R<Value> {
@@ -661,6 +788,12 @@ impl<'a> Lower<'a> {
                 let (x, y) = (self.v(*x)?, self.v(*y)?);
                 match op {
                     InstanceOf => self.rt(b, "tsn2_instanceof", "vv", letter(self.ty(i.dst)), &[x, y])?,
+                    // (in a loop: the key cache of the site, emit_c.rs hkc_)
+                    In if self.hot || (f.loop_callee && !self.once) => {
+                        let c = self.glue_addr(b, &format!("hkc_{:016x}_{}", f.id.0, i.dst), 0);
+                        let r = self.rt(b, "tsn2p_has_kc", "vvp", 'b', &[y, x, c])?;
+                        if self.ty(i.dst) == LTy::Bool { r } else { self.bool_v(b, r) }
+                    }
                     In => self.rt(b, "tsn2_has", "vv", letter(self.ty(i.dst)), &[y, x])?,
                     _ => return no("vrel op"),
                 }
@@ -893,6 +1026,18 @@ impl<'a> Lower<'a> {
                 }
                 let nm = format!("tsn2p_get_elem{}{}", if self.fr.boxed[*k as usize] { "a" } else { "v" }, if super::dual() && super::dualk() != 1 { "2" } else { "" });
                 self.rt(b, &nm, "vv", 'v', &[ov, kv])?
+            }
+            LOp::SetElemV(o, k, x) if !self.fr.boxed[*k as usize] && (self.hot || self.once) => {
+                // emit_c.rs inst_c: in a loop the site's kind cache (skc_), in a run-once function the generic write
+                let (ov, kv, xv) = (self.v(*o)?, self.v(*k)?, self.v(*x)?);
+                if self.hot {
+                    let c = self.glue_addr(b, &format!("skc_{:016x}_{}", f.id.0, i.dst), 0);
+                    self.rt(b, "tsn2p_set_elemv_k", "vvvp", '_', &[ov, kv, xv, c])?;
+                } else {
+                    let nm = if self.fr.needs_wb(*x) { "tsn2_set_elem_wb" } else { "tsn2_set_elem" };
+                    self.rt(b, nm, "vvv", '_', &[ov, kv, xv])?;
+                }
+                self.undef(b)
             }
             LOp::SetElemV(o, k, x) => {
                 let (ov, kv, xv) = (self.v(*o)?, self.v(*k)?, self.v(*x)?);
@@ -1902,6 +2047,18 @@ impl<'a> Lower<'a> {
                 }
             };
         }
+        if matches!(op, LooseEq | LooseNe) && (self.nullc[x as usize] || self.nullc[y as usize]) {
+            let o = self.v(if self.nullc[x as usize] { y } else { x })?;
+            let u = b.icmp_imm(IntCC::Eq, o, UNDEF);
+            let n = b.icmp_imm(IntCC::Eq, o, NULL);
+            let r = b.bor(u, n);
+            return Ok(if op == LooseNe {
+                let one = b.iconst(Type::I8, 1);
+                b.bxor(r, one)
+            } else {
+                r
+            });
+        }
         let (x, y) = (self.v(x)?, self.v(y)?);
         let (nm, a, c, neg) = match op {
             Lt => ("tsn2_lt", x, y, false),
@@ -2458,7 +2615,22 @@ pub fn ldscript(p: &Program) -> String {
 
 /// Merge the lowered functions and compile them to one object.
 pub fn object(p: &mut Program) -> Result<Vec<u8>, String> {
-    let mods: Vec<Module> = std::mem::take(&mut p.fns).into_iter().map(|(_, l)| l.module).collect();
+    // a call of a function Forge compiled names it directly (not its fx_ alias in the glue): one module after the merge,
+    // where Forge's inliner sees the callee (TSN_FORGE_DIRECT=0: through the alias)
+    let direct = std::env::var("TSN_FORGE_DIRECT").map_or(true, |v| v != "0");
+    let done = p.done.clone();
+    let mods: Vec<Module> = std::mem::take(&mut p.fns)
+        .into_iter()
+        .map(|(_, mut l)| {
+            if direct {
+                let names: Vec<String> = l.module.decls.funcs.iter().filter(|d| d.linkage == Linkage::Import).filter_map(|d| d.name.strip_prefix("fx_").filter(|f| f.strip_prefix("f_").and_then(|h| u64::from_str_radix(h, 16).ok()).is_some_and(|id| done.contains(&id))).map(str::to_string)).collect();
+                for f in names {
+                    l.module.decls.redirect_import(&format!("fx_{f}"), &f);
+                }
+            }
+            l.module
+        })
+        .collect();
     let m = forge_ir::try_merge_modules(mods)?;
     let opts = forge::CompileOptions { triple: "x86_64-unknown-linux-gnu".into(), opt_level: forge::OptLevel::O2, verify: true, ..Default::default() };
     forge::compile_module(m, &opts).map_err(|e| format!("forge: {}", e.0))
