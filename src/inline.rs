@@ -31,6 +31,8 @@ pub use spec::specialize;
 
 /// Largest callee (instructions + blocks, after its own inlining) copied into a caller.
 pub const MAX_CALLEE: usize = 48;
+/// Largest loop-free callee inlined at a call site inside a loop: removes the call so the loop can take a fast copy.
+pub const MAX_CALLEE_LOOP: usize = 96;
 /// Largest callee whose every return is a fresh object literal: inlining it lets scalar replacement remove the object.
 pub const MAX_CALLEE_LIT: usize = 200;
 /// Largest callee at a call site that passes a function made right there (a closure / function object: `xs.map(x => …)`,
@@ -51,6 +53,8 @@ fn inlinable(f: &Func, s: &Site, caller: &Func) -> bool {
         MAX_CALLEE_HO
     } else if returns_literal(f) {
         MAX_CALLEE_LIT
+    } else if s.in_loop(caller) && is_acyclic(f) {
+        MAX_CALLEE_LOOP * super::assume::inline_x()
     } else {
         MAX_CALLEE * super::assume::inline_x()
     };
@@ -178,6 +182,74 @@ impl Site {
         };
         caller.blocks.iter().flat_map(|b| b.insts.iter()).any(|i| args.contains(&i.dst) && matches!(i.op, Op::MakeClosure(..) | Op::FuncObj(_)))
     }
+    /// Is the call inside a loop (cycle) of the caller?
+    fn in_loop(&self, caller: &Func) -> bool {
+        let Some(start) = caller.blocks.iter().position(|b| b.insts.iter().any(|i| i.dst == self.dst)) else { return false };
+        let mut seen = vec![false; caller.blocks.len()];
+        let mut stack: Vec<usize> = Vec::new();
+        let push_succs = |bi: usize, st: &mut Vec<usize>| match &caller.blocks[bi].term {
+            Term::Jump(t, _) => st.push(*t as usize),
+            Term::Branch(_, t, _, e, _) => {
+                st.push(*t as usize);
+                st.push(*e as usize);
+            }
+            _ => {}
+        };
+        push_succs(start, &mut stack);
+        while let Some(u) = stack.pop() {
+            if u == start {
+                return true;
+            }
+            if u < seen.len() && !seen[u] {
+                seen[u] = true;
+                push_succs(u, &mut stack);
+            }
+        }
+        false
+    }
+}
+
+/// Does `f`'s CFG have no cycles (no loops)?
+fn is_acyclic(f: &Func) -> bool {
+    let n = f.blocks.len();
+    let mut state = vec![0u8; n]; // 0 unvisited, 1 visiting, 2 done
+    let mut stack: Vec<(usize, bool)> = Vec::new();
+    for s in 0..n {
+        if state[s] != 0 {
+            continue;
+        }
+        stack.push((s, false));
+        while let Some((u, exit)) = stack.pop() {
+            if exit {
+                state[u] = 2;
+                continue;
+            }
+            if state[u] == 2 {
+                continue;
+            }
+            state[u] = 1;
+            stack.push((u, true));
+            let succs: [Option<usize>; 2] = match &f.blocks[u].term {
+                Term::Jump(t, _) => [Some(*t as usize), None],
+                Term::Branch(_, t, _, e, _) => [Some(*t as usize), Some(*e as usize)],
+                _ => [None, None],
+            };
+            for v in succs.into_iter().flatten() {
+                if v < n {
+                    if state[v] == 1 {
+                        return false;
+                    }
+                    if state[v] == 0 {
+                        stack.push((v, false));
+                    }
+                }
+            }
+        }
+    }
+    true
+}
+
+impl Site {
 }
 
 /// Does call `i` pass a function made in its caller whose body is small enough to be inlined into the copy of the array method

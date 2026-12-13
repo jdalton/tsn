@@ -447,6 +447,7 @@ fn generic_contracts(g: &G, funcs: &mut FxHashMap<DeclId, FuncPred>, out: &mut V
         gp.dead_blocks = std::mem::take(&mut p.dead_blocks);
         gp.nothrow_calls = std::mem::take(&mut p.nothrow_calls);
         gp.local_mods = std::mem::take(&mut p.local_mods);
+        gp.const_mods = std::mem::take(&mut p.const_mods);
         *p = gp;
         p.contract = Some(contract::Contract { keys: Vec::new(), methods: Vec::new(), writes: Vec::new(), trusted: Vec::new(), apply: false, ..c.clone() });
         let Some(cp) = clone else { continue };

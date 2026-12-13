@@ -26,6 +26,7 @@ fn sum(n: &str) -> Option<fn(&str, &str) -> String> {
         "tsn2_sub_v" => |x, y| format!("{x} - {y}"),
         "tsn2_inc_v" => |x, _| format!("{x} + 1"),
         "tsn2_dec_v" => |x, _| format!("{x} - 1"),
+        "tsn2_neg_v" => |x, _| format!("-({x})"),
         "tsn2_tonumeric" => |x, _| x.to_string(),
         _ => return None,
     })
@@ -48,6 +49,7 @@ impl Loop<'_> {
         }
         match (op, self.root(access(op)?.0).and_then(|r| arrs.iter().find(|a| a.root == r)).map(|a| a.ta)) {
             (LOp::Opt(OOp::TaGet(_, _, ek, _)), _) => (*ek <= 6).then_some(1 << 32),
+            (LOp::Opt(OOp::DvGet { ek, .. }), _) => (*ek <= 6).then_some(1 << 32),
             (_, Some(Ta::Kind(ek))) => (ek <= 6).then_some(1 << 32),
             (_, Some(Ta::Int)) => Some(1 << 32),
             (_, Some(Ta::Any)) => Some(VAR), // (tested where it is read)
@@ -55,8 +57,11 @@ impl Loop<'_> {
         }
     }
 
-    /// An access of an integer typed array kept in locals.
+    /// An access of an integer typed array or integer DataView kept in locals.
     pub fn int_elem(&self, arrs: &[Arr], op: &LOp) -> bool {
+        if let LOp::Opt(OOp::DvGet { o, ek, .. }) = op {
+            return *ek <= 6 && self.root(*o).and_then(|r| arrs.iter().find(|a| a.root == r)).is_some_and(|a| a.ta == Ta::Dv);
+        }
         access(op).and_then(|(a, _)| self.root(a)).and_then(|r| arrs.iter().find(|a| a.root == r)).is_some_and(|a| matches!(a.ta, Ta::Int | Ta::Kind(0..=6)))
     }
 
@@ -92,9 +97,9 @@ impl Loop<'_> {
             }
         }
         let uses = self.num_uses(&ops);
-        let mut all: Vec<Root> = insts().filter(|i| matches!(i.op, LOp::GetElemV(..) | LOp::SetElemV(..) | LOp::Opt(OOp::TaGet(..) | OOp::TaSet(..)))).filter_map(|i| self.root(access(&i.op)?.0)).collect();
+        let mut all: Vec<Root> = insts().filter(|i| matches!(i.op, LOp::GetElemV(..) | LOp::SetElemV(..) | LOp::Opt(OOp::TaGet(..) | OOp::TaSet(..) | OOp::DvGet { .. }))).filter_map(|i| self.root(access(&i.op)?.0)).collect();
         let known = self.arrays(&all);
-        let kinds: Vec<Root> = known.iter().filter(|x| matches!(x.ta, Ta::Kind(_))).map(|x| x.root).collect();
+        let kinds: Vec<Root> = known.iter().filter(|x| matches!(x.ta, Ta::Kind(0..=6) | Ta::Dv)).map(|x| x.root).collect();
         all = known.into_iter().filter(|x| x.ta == Ta::Any).map(|x| x.root).collect();
         // Some(whether they are certainly numbers): of the elements of `r`
         let numeric = |r: Root| -> Option<bool> {
@@ -139,7 +144,7 @@ impl Loop<'_> {
         }
         // not used on every turn: a number when used
         let more: Vec<Root> = all.into_iter().filter(|r| !main.contains(r) && numeric(*r) == Some(true)).collect();
-        (number || !more.is_empty()).then(|| main.into_iter().chain(more).chain(kinds).collect())
+        (number || !more.is_empty() || !kinds.is_empty()).then(|| main.into_iter().chain(more).chain(kinds).collect())
     }
 
     /// The largest an int64 of the copy may be, from constants and 32-bit values.
@@ -176,12 +181,15 @@ impl Loop<'_> {
         let mut pairs: Vec<(LVal, LVal)> = Vec::new(); // (compared)
         // unchanged in the loop: the entry's test (not of a constant)
         let konst: FxHashSet<LVal> = if ints { f.blocks.iter().flat_map(|b| &b.insts).filter(|i| matches!(i.op, LOp::ConstF64(_) | LOp::ConstBool(_) | LOp::ConstUndef | LOp::ConstNull | LOp::ConstStr(_) | LOp::BoxBool(_))).map(|i| i.dst).collect() } else { Default::default() };
-        let outside = |v: LVal| ints && (self.inv.contains(&v) || (!self.params.contains(&v) && !self.defs.contains_key(&v)));
+        let outside = |v: LVal| ints && (self.inv.contains(&v) || self.inv_load(v) || (!self.params.contains(&v) && !self.defs.contains_key(&v)));
         for i in insts() {
             match &i.op {
                 LOp::Opt(OOp::ToI32(LTy::F64, x)) => seeds.extend([self.canon(*x)].into_iter().chain(self.div(*x).map(|x| x.0))),
+                LOp::Opt(OOp::Conv(LTy::F64, LTy::I32 | LTy::I64, x)) => seeds.push(self.canon(*x)),
+                LOp::Opt(OOp::MathFn("tsn2p_clz32", x)) => seeds.push(self.canon(*x)),
+                LOp::Opt(OOp::MathFn2("tsn2p_imul", a, b)) => seeds.extend([self.canon(*a), self.canon(*b)]),
                 LOp::Rt(_, xs) if is_bit(&i.op) => seeds.extend(xs.iter().flat_map(|x| [self.canon(*x)].into_iter().chain(self.div(*x).map(|x| x.0)))),
-                LOp::VCmp(_, a, b) | LOp::F64Cmp(_, a, b) if ints => pairs.push((self.canon(*a), self.canon(*b))),
+                LOp::VCmp(_, a, b) | LOp::F64Cmp(_, a, b) | LOp::Opt(OOp::StrictEqNum(_, a, b)) if ints => pairs.push((self.canon(*a), self.canon(*b))),
                 LOp::TruthyV(a) | LOp::TruthyF64(a) if ints && !outside(self.canon(*a)) => seeds.push(self.canon(*a)),
                 op if ints && access(op).is_some() => seeds.extend(stored(op).into_iter().filter(|_| self.int_elem(arrs, op)).chain([access(op).unwrap().1]).filter(|x| matches!(f.tys[*x as usize], LTy::V | LTy::F64)).map(|x| self.canon(x))),
                 _ => {}
@@ -203,11 +211,14 @@ impl Loop<'_> {
                 return (matches!(f.tys[v as usize], LTy::V | LTy::F64) && !konst.contains(&v)).then(Vec::new);
             }
             if self.params.contains(&v) {
-                return (is_tagged(v) && !self.inv.contains(&v)).then(|| edges.get(&v).cloned()).flatten();
+                return ((is_tagged(v) || (ints && f.tys[v as usize] == LTy::V)) && !self.inv.contains(&v)).then(|| edges.get(&v).cloned()).flatten();
             }
             let op = *self.defs.get(&v)?;
             match op {
                 LOp::Rt(..) if is_bit(op) => Some(vec![]),
+                LOp::Opt(OOp::MathFn("tsn2p_clz32", _) | OOp::MathFn2("tsn2p_imul", ..)) => Some(vec![]),
+                LOp::Opt(OOp::MathFn("fabs", a)) | LOp::F64Neg(a) => Some(vec![self.canon(*a)]),
+                LOp::Opt(OOp::MathFn2("tsn2p_fmin" | "tsn2p_fmax", a, b)) => Some(vec![self.canon(*a), self.canon(*b)]),
                 LOp::VAdd(a, b) | LOp::F64Bin(BinOp::Add | BinOp::Sub, a, b) => Some(vec![self.canon(*a), self.canon(*b)]),
                 LOp::F64Bin(BinOp::Mul, a, b) if [a, b].iter().any(|x| self.num_const(**x).is_some_and(|k| k > 0)) => Some(vec![self.canon(*a), self.canon(*b)]),
                 LOp::Rt(n, xs) if sum(n).is_some() => Some(xs.iter().map(|x| self.canon(*x)).collect()),
@@ -246,14 +257,18 @@ impl Loop<'_> {
             let b = match s.get(&v) {
                 None if idx.contains(&v) => 1 << 52,
                 None => NO,
-                Some(_) if heads.contains(&v) || l.inv.contains(&v) || !(l.params.contains(&v) || l.defs.contains_key(&v)) => VAR,
+                Some(_) if heads.contains(&v) || l.inv.contains(&v) || l.inv_load(v) || !(l.params.contains(&v) || l.defs.contains_key(&v)) => VAR,
                 Some(x) if l.params.contains(&v) => x.iter().fold(0, |n, a| n.max(bound(l, arrs, s, idx, heads, leaf, memo, *a))),
                 Some(x) => match l.defs[&v] {
                     op if is_bit(op) => 1 << 31,
+                    LOp::Opt(OOp::MathFn("tsn2p_clz32", _)) => 32,
+                    LOp::Opt(OOp::MathFn2("tsn2p_imul", ..)) => 1 << 31,
+                    LOp::Opt(OOp::MathFn("fabs", _)) | LOp::F64Neg(_) => bound(l, arrs, s, idx, heads, leaf, memo, x[0]),
+                    LOp::Opt(OOp::MathFn2("tsn2p_fmin" | "tsn2p_fmax", ..)) => x.iter().fold(0i64, |n, a| n.max(bound(l, arrs, s, idx, heads, leaf, memo, *a))),
                     op if access(op).is_some() => l.elem_bound(arrs, op).unwrap_or(NO),
                     LOp::F64Bin(BinOp::Mul, ..) => x.iter().fold(1i64, |n, a| n.saturating_mul(bound(l, arrs, s, idx, heads, leaf, memo, *a))),
                     // (++ and -- add one)
-                    op => x.iter().fold(matches!(op, LOp::Rt(..)) as i64, |n, a| n.saturating_add(bound(l, arrs, s, idx, heads, leaf, memo, *a))),
+                    op => x.iter().fold(matches!(op, LOp::Rt(n, _) if matches!(*n, "tsn2_inc_v" | "tsn2_dec_v")) as i64, |n, a| n.saturating_add(bound(l, arrs, s, idx, heads, leaf, memo, *a))),
                 },
             };
             memo.insert(v, b);
@@ -300,7 +315,21 @@ impl Loop<'_> {
     pub fn bit_c(&self, o: &mut String, sh: &FxHashSet<LVal>, sunk: &FxHashSet<LVal>, fr: &emit_gc::Frame, i: &LInst, known: &dyn Fn(LVal) -> bool, fails: &mut dyn FnMut() -> String) -> bool {
         let h = &self.tag;
         let div = |v: LVal| self.div(v).filter(|x| self.jof(sh, x.0).is_some());
-        let int = |v: LVal| if self.jof(sh, v).is_some() { format!("(int32_t)(uint32_t){}", self.jx(sh, fr, v).unwrap()) } else if let Some((a, k)) = div(v) { format!("(int32_t)(uint32_t)({} / {k})", self.jx(sh, fr, a).unwrap()) } else { format!("tsn2_toi32(tsn2_d({}))", fr.v(v)) };
+        let int = |v: LVal| {
+            if let Some(x) = self.jx(sh, fr, v) {
+                format!("(int32_t)(uint32_t)({x})")
+            } else if let Some((a, k)) = div(v) {
+                format!("(int32_t)(uint32_t)({} / {k})", self.jx(sh, fr, a).unwrap())
+            } else {
+                match self.f.tys[v as usize] {
+                    LTy::I32 => fr.v(v).to_string(),
+                    LTy::I64 => format!("(int32_t)(uint32_t){}", fr.v(v)),
+                    LTy::F64 => format!("tsn2_toi32({})", fr.v(v)),
+                    _ => format!("tsn2_toi32(tsn2_d({}))", fr.v(v)),
+                }
+            }
+        };
+        let has_j = |v: LVal| self.jof(sh, v).is_some() || self.jleaf(v).is_some() || self.lenof(v).is_some();
         let e = match &i.op {
             LOp::VAdd(a, b) if sh.contains(&i.dst) => format!("{} + {}", self.jx(sh, fr, *a).unwrap(), self.jx(sh, fr, *b).unwrap()),
             LOp::Rt(n, xs) if sh.contains(&i.dst) && sum(n).is_some() => sum(n).unwrap()(&self.jx(sh, fr, xs[0]).unwrap(), &xs.get(1).map_or(String::new(), |y| self.jx(sh, fr, *y).unwrap())),
@@ -315,8 +344,26 @@ impl Loop<'_> {
                 }
                 op(n, &int(xs[0]), &xs.get(1).map_or(String::new(), |y| int(*y))).unwrap()
             }
-            LOp::Opt(OOp::ToI32(LTy::F64, x)) if self.jof(sh, *x).is_some() || div(*x).is_some() => {
+            LOp::Opt(OOp::MathFn("fabs", a)) if sh.contains(&i.dst) || self.jof(sh, *a).is_some() => {
+                format!("({{ int64_t a_ = {}; a_ < 0 ? -a_ : a_; }})", self.jx(sh, fr, *a).unwrap())
+            }
+            LOp::Opt(OOp::MathFn2(f @ ("tsn2p_fmin" | "tsn2p_fmax"), a, b)) if sh.contains(&i.dst) || (has_j(*a) && has_j(*b) && (self.jof(sh, *a).is_some() || self.jof(sh, *b).is_some())) => {
+                let cmp = if *f == "tsn2p_fmin" { "<" } else { ">" };
+                format!("({{ int64_t a_ = {}, b_ = {}; a_ {cmp} b_ ? a_ : b_; }})", self.jx(sh, fr, *a).unwrap(), self.jx(sh, fr, *b).unwrap())
+            }
+            LOp::Opt(OOp::MathFn("tsn2p_clz32", a)) if sh.contains(&i.dst) || self.jof(sh, *a).is_some() => {
+                format!("({{ uint32_t u_ = (uint32_t){}; (int64_t)(u_ ? __builtin_clz(u_) : 32); }})", int(*a))
+            }
+            LOp::Opt(OOp::MathFn2("tsn2p_imul", a, b)) if sh.contains(&i.dst) || self.jof(sh, *a).is_some() || self.jof(sh, *b).is_some() => {
+                format!("(int64_t)(int32_t)((uint32_t){} * (uint32_t){})", int(*a), int(*b))
+            }
+            LOp::Opt(OOp::ToI32(LTy::F64, x)) if self.jof(sh, *x).is_some() || div(*x).is_some() || self.jleaf(*x).is_some() => {
                 let _ = writeln!(o, "  {} = {};", fr.v(i.dst), int(*x));
+                return true;
+            }
+            LOp::Opt(OOp::Conv(LTy::F64, to @ (LTy::I32 | LTy::I64), x)) if self.jof(sh, *x).is_some() => {
+                let cast = if *to == LTy::I32 { "(int32_t)" } else { "(int64_t)" };
+                let _ = writeln!(o, "  {} = {cast}({});", fr.v(i.dst), self.jx(sh, fr, *x).unwrap());
                 return true;
             }
             _ => return false,
@@ -328,7 +375,11 @@ impl Loop<'_> {
             format!("({e})")
         };
         if !sunk.contains(&i.dst) {
-            let _ = writeln!(o, "  {} = tsn2_numr((double){j});", fr.v(i.dst));
+            if self.f.tys[i.dst as usize] == LTy::V {
+                let _ = writeln!(o, "  {} = tsn2_numr((double){j});", fr.v(i.dst));
+            } else {
+                let _ = writeln!(o, "  {} = (double){j};", fr.v(i.dst));
+            }
         }
         true
     }
@@ -336,8 +387,11 @@ impl Loop<'_> {
 
 /// The operands of `op` the copy reads as integers, from their shadows (`bit_c`).
 pub fn reads(l: &Loop, sh: &FxHashSet<LVal>, op: &LOp) -> Vec<LVal> {
+    let has_j = |v: LVal| l.jof(sh, v).is_some() || l.jleaf(v).is_some() || l.lenof(v).is_some();
     match op {
-        LOp::Opt(OOp::ToI32(LTy::F64, x)) | LOp::TruthyV(x) | LOp::TruthyF64(x) => vec![*x],
+        LOp::Opt(OOp::ToI32(LTy::F64, x) | OOp::Conv(LTy::F64, LTy::I32 | LTy::I64, x) | OOp::MathFn("tsn2p_clz32" | "fabs", x)) | LOp::TruthyV(x) | LOp::TruthyF64(x) => vec![*x],
+        LOp::Opt(OOp::MathFn2("tsn2p_imul", a, b)) => vec![*a, *b],
+        LOp::Opt(OOp::MathFn2("tsn2p_fmin" | "tsn2p_fmax", a, b)) if has_j(*a) && has_j(*b) => vec![*a, *b],
         LOp::Rt(_, xs) if is_bit(op) => xs.clone(),
         _ => vec![],
     }

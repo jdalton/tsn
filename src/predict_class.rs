@@ -60,6 +60,12 @@ pub(super) struct Tab {
     pub ta_elems: FxHashMap<u32, AV>,
     pub ta_kind: FxHashMap<u32, u32>,
     pub ta_made: FxHashMap<(u32, ValId), u32>,
+    /// DataView instance sites (predict_ta.rs)
+    pub dv_sites: FxHashSet<u32>,
+    /// built-in TypedArray / DataView class sites (predict_ta.rs)
+    pub ta_ctors: FxHashSet<u32>,
+    /// built-in TypedArray / DataView class site → user-code fresh instance site (predict_ta.rs)
+    pub ta_fresh: FxHashMap<u32, u32>,
     /// a function defined on a class's prototype → the class site; (prototype site, key) → the method's function (predict_contract.rs)
     pub method_class: FxHashMap<u32, u32>,
     pub proto_meth: FxHashMap<(u32, String), u32>,
@@ -1024,6 +1030,50 @@ pub(super) fn get_site(g: &mut G, s: u32, k: &str) -> Option<AV> {
     if g.cls.ta_elems.contains_key(&s) && k.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '-' | 'I' | 'N')) {
         return Some(AV::top()); // maybe an element (predict_ta.rs)
     }
+    if g.opts.seal {
+        let is_ta = g.cls.ta_elems.contains_key(&s);
+        let is_dv = g.cls.dv_sites.contains(&s);
+        let fast_val = if (is_ta && matches!(k, "length" | "byteLength" | "byteOffset"))
+            || (is_dv && matches!(k, "byteLength" | "byteOffset"))
+        {
+            Some(AV::num(Range::U32))
+        } else if is_ta && k == "BYTES_PER_ELEMENT" {
+            Some(AV::num(Range::new(1.0, 8.0)))
+        } else if (is_ta || is_dv) && matches!(k, "buffer" | "constructor") {
+            Some(AV::top())
+        } else if (is_dv && natives::DV_GET.iter().any(|d| d.0 == k))
+            || (is_ta && matches!(k, "subarray" | "slice" | "fill" | "copyWithin" | "set" | "indexOf" | "lastIndexOf" | "includes"))
+        {
+            Some(AV::top())
+        } else {
+            None
+        };
+        let is_ro_prop = (is_ta && matches!(k, "length" | "byteLength" | "byteOffset" | "buffer" | "BYTES_PER_ELEMENT"))
+            || (is_dv && matches!(k, "byteLength" | "byteOffset" | "buffer"));
+        if let Some(rv) = fast_val {
+            let ki = g.key(k);
+            // Getter-only accessors (length/byteLength/byteOffset/buffer) and non-writable BYTES_PER_ELEMENT
+            // cannot be shadowed by [[Set]] even on escaped instances; only defineProperty/setPrototypeOf could (INH_DEF_TA).
+            let esc_ok = !g.esc[s as usize]
+                || (is_ro_prop && g.read(NK::Inh(INH_DEF_TA)).is_empty() && g.read(NK::Inh(ki | INH_DEF_BIT)).is_empty() && g.read(NK::Inh(INH_LEAK)).is_empty())
+                || (!is_ro_prop
+                    && g.read(NK::Inh(INH_DEF_TA)).is_empty()
+                    && g.read(NK::Inh(ki | INH_DEF_BIT)).is_empty()
+                    && g.read(NK::Inh(INH_LEAK)).is_empty()
+                    && g.read(NK::Inh(ki | INH_TW_BIT)).is_empty()
+                    && g.read(NK::Inh(INH_TW_OBJ)).is_empty());
+            if esc_ok
+                && g.read(NK::Inh(INH_ALL)).is_empty()
+                && g.read(NK::Field(s, ki)).is_empty()
+                && (is_ro_prop || g.read(NK::Dyn(s)).primitive())
+                && g.read(NK::Inh(ki)).is_empty()
+                && g.read(NK::Inh(ki | INH_G_BIT)).is_empty()
+                && g.read(NK::Inh(ki | INH_ACC_BIT)).is_empty()
+            {
+                return Some(rv);
+            }
+        }
+    }
     let f = lookup(g, s, k)?;
     let mut v = f.val;
     if f.unk {
@@ -1542,6 +1592,9 @@ pub(super) fn transfer(g: &mut G, fi: u32, i: &mir::Inst) -> AV {
                     g.flow(NK::Field(p, kc), &AV::site(c));
                     let inst = g.cls.inst_of[&c];
                     g.flow(NK::Meta(inst, PROTO), &AV::site(p));
+                    if let Some(&fresh) = g.cls.ta_fresh.get(&c) {
+                        g.flow(NK::Meta(fresh, PROTO), &AV::site(p));
+                    }
                     if *derived {
                         let par = avs.get(1).cloned().unwrap_or_else(AV::top);
                         g.flow(NK::Meta(c, PARENT), &par);
@@ -1609,8 +1662,8 @@ pub(super) fn transfer(g: &mut G, fi: u32, i: &mir::Inst) -> AV {
                 ClassOp::CheckThis => avs[0].clone(),
                 ClassOp::Hole => AV::prim(P_UNDEF),
                 ClassOp::DerivedResult => {
-                    // (an object returned is the result; here the typed array a constructor made, which returns nothing else)
-                    if !avs[0].top && avs[0].prim == 0 && !avs[0].objs.is_empty() && avs[0].objs.iter().all(|s| g.cls.ta_elems.contains_key(s)) {
+                    // (an object returned is the result; here the typed array / DataView a constructor made, which returns nothing else)
+                    if !avs[0].top && avs[0].prim == 0 && !avs[0].objs.is_empty() && avs[0].objs.iter().all(|s| g.cls.ta_elems.contains_key(s) || g.cls.dv_sites.contains(s)) {
                         avs[0].clone()
                     } else if avs[0].top || !avs[0].objs.is_empty() {
                         generic(g, &avs)
@@ -1692,7 +1745,8 @@ fn get_proto(g: &mut G, x: &AV) -> AV {
 /// that is not a class).
 fn construct_on(g: &mut G, c: u32, avs: &[AV], this: &AV, depth: u32) -> Result<(), ()> {
     let ct = g.cls.class[&c].0;
-    let ta = g.cls.ta_elems.contains_key(&g.cls.inst_of[&c]);
+    let inst = g.cls.inst_of[&c];
+    let ta = g.cls.ta_elems.contains_key(&inst) || g.cls.dv_sites.contains(&inst);
     if !ta && !g.cls.init.get(&ct).is_some_and(|i| i.nt_ok) || depth > MAX_DEPTH {
         return Err(());
     }
@@ -1769,7 +1823,12 @@ fn construct(g: &mut G, fi: u32, fv: AV, avs: Vec<AV>, ntv: AV, sup: bool) -> AV
         if construct_on(g, c, &avs, &this, 0).is_err() {
             return bail(g, Some(&this));
         }
-        out.join(&this);
+        let is_lib = g.funcs[fi as usize].locs.iter().any(|l| l.url.starts_with("tsn:/lib/"));
+        if !sup && !is_lib && ntv == fv && let Some(&fresh) = g.cls.ta_fresh.get(&c) {
+            out.join(&AV::site(fresh));
+        } else {
+            out.join(&this);
+        }
     }
     out
 }
@@ -1873,6 +1932,18 @@ pub(super) fn instanceof_plain(g: &mut G, c: &AV) -> bool {
     let kh = g.key("@@hasInstance");
     let kp = g.key("prototype");
     for &s in &c.objs.clone() {
+        if g.opts.seal && g.cls.ta_ctors.contains(&s) {
+            if g.read(NK::Inh(INH_ALL)).is_empty()
+                && g.read(NK::Field(s, kh)).is_empty()
+                && g.read(NK::Dyn(s)).is_empty()
+                && g.read(NK::Inh(kh)).is_empty()
+                && g.read(NK::Inh(kh | INH_G_BIT)).is_empty()
+                && g.read(NK::Inh(kh | INH_ACC_BIT)).is_empty()
+            {
+                continue;
+            }
+            return false;
+        }
         if g.esc[s as usize] || !g.read(NK::Field(s, kh)).is_empty() || !g.read(NK::Dyn(s)).is_empty() || is_accessor(g, s, "@@hasInstance") {
             return false;
         }

@@ -323,14 +323,29 @@ impl Ck<'_> {
             }
             OOp::TaGet(o, k, _, n) => {
                 self.want("TaGet array", *o, V);
-                // (an index the range proof left a double: lir_opt.rs, I32 form only with an integer index)
-                self.want("TaGet index", *k, if self.ty(*k) == F64 && *n < 2 { F64 } else { I64 });
+                // (an index the range proof left a double or V: lir_opt.rs, I32/W form only with an integer index)
+                let kt = self.ty(*k);
+                self.want("TaGet index", *k, if (kt == F64 && *n < 2) || (kt == V && *n == 0) { kt } else { I64 });
                 res(self, "TaGet", [V, F64, I32, I64][*n as usize])
             }
-            OOp::TaSet(o, k, x, _) => {
+            OOp::TaSet(o, k, x, ek) => {
                 self.want("TaSet array", *o, V);
-                self.want("TaSet index", *k, if self.ty(*k) == F64 { F64 } else { I64 });
-                self.want("TaSet value", *x, F64)
+                let kt = self.ty(*k);
+                self.want("TaSet index", *k, if matches!(kt, F64 | V) { kt } else { I64 });
+                let xt = match self.ty(*x) {
+                    I64 if *ek <= 6 => I64,
+                    V => V,
+                    _ => F64,
+                };
+                self.want("TaSet value", *x, xt)
+            }
+            OOp::DvGet { o, off, off_ty, le_val, ret, .. } => {
+                self.want("DvGet receiver", *o, V);
+                self.want("DvGet offset", *off, *off_ty);
+                if let Some(lv) = le_val {
+                    self.want("DvGet le", *lv, V);
+                }
+                res(self, "DvGet", *ret)
             }
             OOp::ArrGetF(o, k) => {
                 self.want("ArrGetF array", *o, V);

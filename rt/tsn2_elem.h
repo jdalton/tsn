@@ -115,11 +115,18 @@ static inline __attribute__((always_inline)) TsnV tsn2p_get_len(TsnV o, TsnStr2 
   if (tsn2_isobj(o) && tsn2_o(o)->hc->kind == TSN2_K_ARRAY) return tsn2_num(((const TsnArr2 *)tsn2_o(o))->len);
   return tsn2p_getlen(o, k, cp);
 }
+// OOp::GetM of "byteLength" (lir_opt.rs): typed array / DataView inline behind PIC + proto epoch
+static inline __attribute__((always_inline)) TsnV tsn2p_get_bytelen(TsnV o, TsnStr2 *k, TsnPIC2 **cp) {
+  if (tsn2_isobj(o) && tsn2_o(o)->hc->kind == TSN2_K_BYTES && tsn2p_blen_hit(o, *cp))
+    return tsn2_num((double)tsn2_ta_bytes(tsn2_ta(o)));
+  return tsn2p_getbytelen(o, k, cp);
+}
 // out-of-line twins (tsn2_cold.h; src/emit_c_cold.rs GENERIC)
 TSN2_FN __attribute__((noinline)) TsnV tsn2p_get_elemv_o(TsnV o, TsnV k) { return tsn2p_get_elemv(o, k); }
 TSN2_FN __attribute__((noinline)) bool tsn2p_set_elemv_o(TsnV o, TsnV k, TsnV v) { return tsn2p_set_elemv(o, k, v); }
-// (`.length`: functions no loop runs, emit_c_cold.rs ONCE)
+// (`.length` / `.byteLength`: functions no loop runs, emit_c_cold.rs ONCE)
 TSN2_FN __attribute__((noinline)) TsnV tsn2p_get_len_o(TsnV o, TsnStr2 *k, TsnPIC2 **cp) { return tsn2p_get_len(o, k, cp); }
+TSN2_FN __attribute__((noinline)) TsnV tsn2p_get_bytelen_o(TsnV o, TsnStr2 *k, TsnPIC2 **cp) { return tsn2p_get_bytelen(o, k, cp); }
 
 // ---- per-site keyed write (`o[key] = v`) and `key in o` caches (REPORT-v2bunrow 2.13) ----
 // Site caches allocated lazily from tsn2_pic_arena on first string-keyed use on a plain object, accessed through shared

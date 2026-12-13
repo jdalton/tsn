@@ -1,6 +1,6 @@
 // Node's buffer module for v2 (lib/buffer.js): Buffer is a Uint8Array subclass (Node's FastBuffer) with the Node
 // statics and methods; encodings and bulk byte operations are natives (rt/tsn2_bytes.h), the rest is TypeScript.
-import { Uint8Array, ArrayBuffer, bytesPerElement } from "./internal/bytes.ts";
+import { Uint8Array, ArrayBuffer, bytesPerElement, taSource } from "./internal/bytes.ts";
 import { invalidArgType, outOfRange, codedError, codedTypeError, codedRangeError } from "./internal/errors.ts";
 import { defineGlobal, defineGlobalAccessor } from "./internal/globals.ts";
 
@@ -90,8 +90,9 @@ function allocPoolSlice(size: number): Buffer {
 
 export class Buffer extends Uint8Array {
   // new Buffer(string[, encoding]) (deprecated, still common in older packages): the string's bytes, as Buffer.from
+  // @ts-ignore (no super())
   constructor(a?: any, b?: any, c?: any) {
-    super(typeof a === "string" ? Buffer.from(a, b) : a, typeof a === "string" ? undefined : b, c);
+    return __tsn2_ta_new(new.target, 1, typeof a === "string" ? Buffer.from(a, b) : taSource(a), typeof a === "string" ? undefined : b, c);
   }
 
   static from(value: unknown, encodingOrOffset?: unknown, length?: unknown): Buffer {

@@ -86,6 +86,8 @@ pub(super) fn freeze(g: G<'_>) -> Frozen {
         param_strs,
         dry,
         lit_arr,
+        tup_len,
+        tup_dirty,
         lib,
         cur_dst,
         brefs,
@@ -156,6 +158,8 @@ pub(super) fn freeze(g: G<'_>) -> Frozen {
         param_strs,
         dry,
         lit_arr,
+        tup_len,
+        tup_dirty,
         lib,
         cur_dst,
         brefs,
@@ -251,7 +255,11 @@ pub fn predict_again(funcs: &[mir::Func], fz: Frozen, prov: &Prov, opts: Opts, h
                 Some(s) if g.sites[s as usize] == k && !g.esc[s as usize] => s,
                 _ => {
                     fresh += 1;
-                    new_site(&mut g, k, matches!(i.op, Op::NewArr(_)))
+                    let s = new_site(&mut g, k, matches!(i.op, Op::NewArr(_)));
+                    if let Op::NewArr(xs) = &i.op && xs.len() <= 4 {
+                        g.tup_len.insert(s, xs.len() as u8);
+                    }
+                    s
                 }
             };
             g.site_at.insert((fi, i.dst), s);

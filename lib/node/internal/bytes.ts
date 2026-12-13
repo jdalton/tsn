@@ -29,6 +29,9 @@ declare function __tsn2_dv_set(v: unknown, byteOffset: unknown, ek: number, valu
 declare function __tsn2_utf8_encode(nt: unknown, s: string): any;
 declare function __tsn2_utf8_encode_into(s: string, dst: unknown): number[];
 declare function __tsn2_bytes_init(abProto: unknown): void;
+declare function __tsn2_dv_init(dvProto: unknown): void;
+declare function __tsn2_blen_init(taf: unknown, dvf: unknown): void;
+declare function __tsn2_bytes_copy(dst: unknown, ds: number, src: unknown, ss: number, se: number): number;
 declare function __tsn2_mark_native(f: unknown): void;
 declare function __tsn2_decode(v: unknown, enc: string, fatal: boolean, bom: boolean): string;
 
@@ -97,7 +100,7 @@ export class SharedArrayBuffer {
 Object.defineProperty(SharedArrayBuffer.prototype, Symbol.toStringTag, { value: "SharedArrayBuffer", writable: false, enumerable: false, configurable: true });
 
 // iterables that are not arrays / array buffers / typed arrays: their values first (TypedArray ( object ) step 6)
-function taSource(a: unknown): unknown {
+export function taSource(a: unknown): unknown {
   if (a !== null && typeof a === "object" && !Array.isArray(a) && !__tsn2_is_ab(a) && !__tsn2_is_view(a)) {
     const it = (a as any)[Symbol.iterator];
     if (typeof it === "function") return Array.from(a as Iterable<unknown>);
@@ -280,8 +283,16 @@ export class TypedArray {
     const s = relIndex(start, len, 0);
     const e = relIndex(end, len, len);
     const n = Math.max(e - s, 0);
-    const r = __tsn2_ta_new(speciesOf(this), __tsn2_ta_ek(this), n, undefined, undefined);
-    for (let i = 0; i < n; i++) r[i] = this[s + i];
+    const ek = __tsn2_ta_ek(this);
+    const r = __tsn2_ta_new(speciesOf(this), ek, n, undefined, undefined);
+    if (n > 0) {
+      if (__tsn2_is_view(r) && __tsn2_ta_ek(r) === ek) {
+        const bpe = bytesPerElement(ek);
+        __tsn2_bytes_copy(r, 0, this, s * bpe, e * bpe);
+      } else {
+        for (let i = 0; i < n; i++) r[i] = this[s + i];
+      }
+    }
     return r;
   }
   sort(cmp?: (a: any, b: any) => number): this {
@@ -547,6 +558,8 @@ export class DataView {
   }
 }
 Object.defineProperty(DataView.prototype, Symbol.toStringTag, { value: "DataView", writable: false, enumerable: false, configurable: true });
+__tsn2_dv_init(DataView.prototype);
+__tsn2_blen_init(Object.getOwnPropertyDescriptor(TypedArray.prototype, "byteLength")!.get, Object.getOwnPropertyDescriptor(DataView.prototype, "byteLength")!.get);
 
 export class TextEncoder {
   get encoding(): string {

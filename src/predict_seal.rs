@@ -219,12 +219,13 @@ impl G<'_> {
     pub(super) fn seal_keeps(&self, ki: u32) -> bool {
         match ki {
             INH_GLOBAL => true,
+            INH_DEF_TA | INH_TW_OBJ => true,
             INH_ACC => !self.seal_keys.acc.is_empty(),
             INH_NUM => self.seal_keys.proto.iter().any(|k| num_text(k)),
             _ if ki >= INH_GALL || ki & INH_GOBJ_BIT != 0 => false,
             // (a key written where the solve does not know the object, or assigned on a class: a fact about the program's
             // own classes (`cstatic`), which no seal protects)
-            _ if ki & INH_TW_BIT != 0 => true,
+            _ if ki & (INH_TW_BIT | INH_DEF_BIT) != 0 => true,
             _ => {
                 let base = ki & !(INH_ACC_BIT | INH_G_BIT);
                 let set = if ki & INH_ACC_BIT != 0 {

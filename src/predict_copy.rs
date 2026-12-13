@@ -90,7 +90,11 @@ impl G<'_> {
                 }
             }
         }
-        // (an escaped target — maybe a class whose statics the solve fixes, `cstatic` — gets unknown keys as before)
+        // (an escaped target — maybe a class whose statics the solve fixes, `cstatic` — gets unknown keys as before;
+        // register this function as a reader of `NK::Dyn(t)` so if `t` escapes later, this copy re-runs and maintains fixpoint)
+        for &t in &target.objs {
+            let _ = self.read(NK::Dyn(t));
+        }
         if target.objs.iter().any(|&t| self.esc[t as usize] || !plain(self, t)) {
             dynv.join(&AV::top());
         }

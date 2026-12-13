@@ -96,6 +96,11 @@ const STR_DIRECT: &[(&str, &str)] = &[
 ];
 /// Number.prototype methods called as the natives behind the number test (IPred::StrMaybe with a tsn2_numproto_ native)
 const NUM_DIRECT: &[(&str, &str)] = &[("toString", "tsn2_numproto_tostring"), ("toFixed", "tsn2_numproto_tofixed")];
+/// DataView.prototype numeric read methods (rt/tsn2_bytes.h TSN2_EK_*): lowered to OOp::DvGet behind tsn2_isdv0
+pub const DV_GET: &[(&str, u32)] = &[
+    ("getInt8", 0), ("getUint8", 1), ("getInt16", 3), ("getUint16", 4),
+    ("getInt32", 5), ("getUint32", 6), ("getFloat32", 7), ("getFloat64", 8),
+];
 /// Map / Set methods read inline behind a class test (rt/tsn2_collfn.h tsn2p_cm_*): (key, pseudo-native naming the
 /// helper, a Map's, a Set's, argument count)
 const COLL_DIRECT: &[(&str, &str, bool, bool, usize)] = &[
@@ -243,7 +248,7 @@ impl G<'_> {
         if n != "Math" {
             // own methods of other global objects that the runtime calls directly (GOBJ_DIRECT): the result's kind
             let r = match (n.as_str(), k) {
-                ("Number", "isInteger" | "isFinite" | "isNaN") | ("Array", "isArray") => AV::prim(P_BOOL),
+                ("Number", "isInteger" | "isFinite" | "isNaN") | ("Array", "isArray") | ("ArrayBuffer", "isView") => AV::prim(P_BOOL),
                 ("Date", "now") => AV::num(Range::ANY),
                 ("String", "fromCharCode") => AV::prim(P_STR),
                 _ => return None,
@@ -419,6 +424,16 @@ impl G<'_> {
         }
         let ok = (!map || self.inh_holds("Map.prototype", k)) && (!set || self.inh_holds("Set.prototype", k));
         ok.then_some(f)
+    }
+    /// `o.k(args)` with k a DataView.prototype numeric read method (DV_GET): inline read behind plain-DataView test
+    /// (`tsn2_isdv0`), DataView.prototype.k intact (sealed / pinned and never written by name)
+    pub(super) fn dv_get_maybe(&self, o: &AV, k: &str, nargs: usize) -> Option<u32> {
+        let &(_, ek) = DV_GET.iter().find(|d| d.0 == k)?;
+        let ok_n = if ek <= 1 { nargs == 1 } else { nargs == 1 || nargs == 2 };
+        if !ok_n || !(o.top || o.objs.iter().any(|s| self.cls.dv_sites.contains(s))) {
+            return None;
+        }
+        self.inh_holds("DataView.prototype", k).then_some(ek)
     }
     /// `o.k(args)` with k a Date.prototype method of DATE_DIRECT on a receiver the solve does not know (a Date has no
     /// site: it is never proven): the native `tsn2_datep_<k>` behind the plain-Date test (IPred::DateMaybe), Date.prototype.k

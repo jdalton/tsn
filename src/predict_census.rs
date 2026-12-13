@@ -71,7 +71,7 @@ pub(super) fn census(g: &G, funcs: &FxHashMap<DeclId, FuncPred>) -> String {
                 Op::CallMethod(o, k, _, _) => {
                     let h = match ip {
                         Some(IPred::Direct(_) | IPred::ArrIter(_) | IPred::ArrPush | IPred::ArrF64 | IPred::MathFn(_) | IPred::MathFnV(_) | IPred::StrNative(_) | IPred::GNative(_)) => 0,
-                        Some(IPred::Proto(..) | IPred::ProtoG(..) | IPred::StrMaybe(_) | IPred::DateMaybe(_)) => 1,
+                        Some(IPred::Proto(..) | IPred::ProtoG(..) | IPred::StrMaybe(_) | IPred::DateMaybe(_) | IPred::DvGet(_)) => 1,
                         _ => 2,
                     };
                     // the method value, when the receivers are class instances: one function?

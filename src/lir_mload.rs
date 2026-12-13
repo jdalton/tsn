@@ -126,6 +126,7 @@ pub(super) fn inst(s: &mut Sp, i: &mir::Inst) -> bool {
             let pic = !super::predict::is_index_key(k);
             let mk = match call_pred(s, i.dst) {
                 Some(IPred::StrMaybe(f) | IPred::DateMaybe(f)) if !super::lir_opt::native_prim(f) => LoadMK::Test(super::lir_opt::native_test(f)),
+                Some(IPred::DvGet(_)) => LoadMK::Test("tsn2_isdv0"),
                 _ if s.pred.str_recv.contains(&i.dst) => LoadMK::Str,
                 _ => LoadMK::Plain,
             };

@@ -98,6 +98,7 @@ impl<'a, 'g> Roots<'a, 'g> {
             SiteKind::Cell => format!("variable cell{at}"),
             SiteKind::Bound => format!("bound function{at}"),
             SiteKind::Weak(m) => format!("{}{at}", if *m { "WeakMap" } else { "WeakSet" }),
+            SiteKind::ArrIter => format!("array iterator{at}"),
         }
     }
     /// the root of Top value `v` of function `fi`
@@ -394,7 +395,7 @@ fn describe(g: &G, why: &FxHashMap<u32, (u32, ValId)>, w: (u32, ValId), is_lib: 
             return format!("the global {n:?}");
         }
         let a = av(x);
-        if a.top { "Top".into() } else if a.objs.is_empty() { "a primitive".into() } else { a.objs.iter().take(1).map(|&s| match &g.sites[s as usize] { SiteKind::Arr => "a known array".to_string(), SiteKind::Closure(_) => "a known function".into(), SiteKind::Obj(..) => "a known object".into(), SiteKind::Cell => "a cell".into(), SiteKind::Bound => "a bound function".into(), SiteKind::Weak(_) => "a weak collection".into() }).collect() }
+        if a.top { "Top".into() } else if a.objs.is_empty() { "a primitive".into() } else { a.objs.iter().take(1).map(|&s| match &g.sites[s as usize] { SiteKind::Arr => "a known array".to_string(), SiteKind::Closure(_) => "a known function".into(), SiteKind::Obj(..) => "a known object".into(), SiteKind::Cell => "a cell".into(), SiteKind::Bound => "a bound function".into(), SiteKind::Weak(_) => "a weak collection".into(), SiteKind::ArrIter => "an array iterator".into() }).collect() }
     };
     let (kind, what) = match i.map(|i| &i.op) {
         Some(Op::CallMethod(o, k, _, _)) => (format!("argument / receiver of a method call on {}", recv(*o)), format!(".{k}() on {}", recv(*o))),

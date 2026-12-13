@@ -79,9 +79,13 @@ pub enum OOp {
     ArrPushF(LVal, LVal),
     /// IPred::Ta: element I64 of a probable typed array of element kind `.2`; `.3`: 0 the value (V); 1 every use is a number
     /// operation (State::num_only), the result is its number (F64); 2 (IPred::TaI32) every use is a bitwise operand, the
-    /// result is its ToInt32 (I32); 3 (IPred::TaW) an integer kind's element as I64, TSN2P_W past the end. The store's value is F64.
+    /// result is its ToInt32 (I32); 3 (IPred::TaW) an integer kind's element as I64, TSN2P_W past the end.
+    /// TaSet value is F64, or I64 for integer kinds (ek <= 6).
     TaGet(LVal, LVal, u32, u8),
     TaSet(LVal, LVal, LVal, u32),
+    /// IPred::DvGet: `o.get<T>(off[, le])` on a probable plain DataView (`tsn2_isdv0`); `ek` in 0..=8.
+    /// `le`: Some(0)=omitted(BE,1 arg), Some(1)=false(BE,2 args), Some(2)=true(LE,2 args), Some(3)=undefined(BE,2 args), None=dynamic `le_val` (2 args).
+    DvGet { site: u32, o: LVal, off: LVal, off_ty: LTy, ek: u32, le: Option<u8>, le_val: Option<LVal>, key: u32, ret: LTy },
     /// an array literal allocated with double elements (F64 values)
     NewArrF(Vec<LVal>),
     /// an array literal on the C stack (src/mir_escape.rs): buffer `sk<n>`, inline element capacity `cap` (rt/tsn2_stk.h)
@@ -1163,6 +1167,19 @@ pub(super) fn inst(s: &mut Sp, i: &mir::Inst) -> bool {
             }
             true
         }
+        (Op::LoadModVar(d), _) if pred.const_mods.contains_key(d) => {
+            let c = pred.const_mods[d];
+            let f = s.push(LTy::F64, LOp::ConstF64(c));
+            let l = match rep_lty(pred.reps[i.dst as usize]) {
+                LTy::I32 => push(s, LTy::I32, OOp::Conv(LTy::F64, LTy::I32, f)),
+                LTy::I64 => push(s, LTy::I64, OOp::Conv(LTy::F64, LTy::I64, f)),
+                LTy::F64 => f,
+                LTy::V => s.push(LTy::V, LOp::BoxF64(f)),
+                _ => unreachable!(),
+            };
+            set(s, i.dst, l);
+            true
+        }
         (Op::LoadModVar(d), _) if s.opt.mod_local.contains_key(d) => {
             let k = s.opt.mod_local[d];
             let t = s.out.locals[k as usize];
@@ -1387,13 +1404,18 @@ pub(super) fn inst(s: &mut Sp, i: &mir::Inst) -> bool {
             set(s, i.dst, l);
             true
         }
-        (Op::GetElem(o, k), Some(IPred::Ta(ek))) if numeric(rep(s, *k)) || is_int(s.ty_of(s.map[*k as usize])) => {
-            // (an integer key as I64; a key the range proof left a double as F64: the C helper tests it for an index,
-            // rt/tsn2_bytes.h tsn2p_ta_get_d)
+        (Op::GetElem(o, k), Some(IPred::Ta(ek))) => {
+            // (an integer key as I64; a double key as F64; a tagged key as V: tsn2p_ta_get_v preserves Ta::Kind(ek))
             let ov = s.to(*o, LTy::V);
-            let kt = if is_int(rep_lty(rep(s, *k))) || is_int(s.ty_of(s.map[*k as usize])) { LTy::I64 } else { LTy::F64 };
-            let kv = to_rep(s, *k, kt);
-            let n = s.opt.num_only.contains(&i.dst);
+            let kt = if is_int(rep_lty(rep(s, *k))) || is_int(s.ty_of(s.map[*k as usize])) {
+                LTy::I64
+            } else if numeric(rep(s, *k)) || s.ty_of(s.map[*k as usize]) == LTy::F64 {
+                LTy::F64
+            } else {
+                LTy::V
+            };
+            let kv = if kt == LTy::V { s.to(*k, LTy::V) } else { to_rep(s, *k, kt) };
+            let n = kt != LTy::V && s.opt.num_only.contains(&i.dst);
             let l = push(s, if n { LTy::F64 } else { LTy::V }, OOp::TaGet(ov, kv, *ek, n as u8));
             set(s, i.dst, l);
             if !n {
@@ -1425,11 +1447,25 @@ pub(super) fn inst(s: &mut Sp, i: &mir::Inst) -> bool {
             set(s, i.dst, l);
             true
         }
-        (Op::SetElem(o, k, v), Some(IPred::Ta(ek))) if numeric(rep(s, *k)) || is_int(s.ty_of(s.map[*k as usize])) => {
+        (Op::SetElem(o, k, v), Some(IPred::Ta(ek))) => {
             let ov = s.to(*o, LTy::V);
-            let kt = if is_int(rep_lty(rep(s, *k))) || is_int(s.ty_of(s.map[*k as usize])) { LTy::I64 } else { LTy::F64 };
-            let kv = to_rep(s, *k, kt);
-            let x = to_rep(s, *v, LTy::F64);
+            let kt = if is_int(rep_lty(rep(s, *k))) || is_int(s.ty_of(s.map[*k as usize])) {
+                LTy::I64
+            } else if numeric(rep(s, *k)) || s.ty_of(s.map[*k as usize]) == LTy::F64 {
+                LTy::F64
+            } else {
+                LTy::V
+            };
+            let kv = if kt == LTy::V { s.to(*k, LTy::V) } else { to_rep(s, *k, kt) };
+            let vr = rep(s, *v);
+            let vt = if *ek <= 6 && (is_int(rep_lty(vr)) || is_int(s.ty_of(s.map[*v as usize]))) {
+                LTy::I64
+            } else if numeric(vr) || s.ty_of(s.map[*v as usize]) == LTy::F64 {
+                LTy::F64
+            } else {
+                LTy::V
+            };
+            let x = if vt == LTy::V { s.to(*v, LTy::V) } else { to_rep(s, *v, vt) };
             let l = push(s, LTy::V, OOp::TaSet(ov, kv, x, *ek));
             set(s, i.dst, l);
             true
@@ -1676,12 +1712,72 @@ pub(super) fn inst(s: &mut Sp, i: &mir::Inst) -> bool {
             }
             true
         }
-        // Math.imul whose result is kept as an int32 (its range): the wrapping product of the ToInt32s, no doubles
-        (Op::CallMethod(_, _, args, _), Some(IPred::MathFn("tsn2p_imul"))) if rep(s, i.dst) == Rep::I32 && super::predict::pspec::mode().int => {
+        // Math.imul whose result is kept as an int32/int64 (or int operands): wrapping product of ToInt32s, no double roundtrip
+        (Op::CallMethod(_, _, args, _), Some(IPred::MathFn("tsn2p_imul")))
+            if super::predict::pspec::mode().int && (is_int(rep_lty(rep(s, i.dst))) || args.iter().any(|&a| is_int(rep_lty(rep(s, a))))) =>
+        {
             let x = to_i32(s, args[0]);
             let y = to_i32(s, args[1]);
-            let l = push(s, LTy::I32, OOp::Raw("(int32_t)((uint32_t)$0 * (uint32_t)$1)".into(), vec![x, y], true));
+            let q = push(s, LTy::I32, OOp::Raw("(int32_t)((uint32_t)$0 * (uint32_t)$1)".into(), vec![x, y], true));
+            let want = match rep(s, i.dst) {
+                Rep::I32 => LTy::I32,
+                Rep::I64 => LTy::I64,
+                _ => LTy::F64,
+            };
+            let l = s.conv(q, want);
             set(s, i.dst, l);
+            true
+        }
+        // Math.clz32: leading zero count in integers, avoiding double->tsn2_toi32->double roundtrips
+        (Op::CallMethod(_, _, args, _), Some(IPred::MathFn("tsn2p_clz32")))
+            if super::predict::pspec::mode().int && (is_int(rep_lty(rep(s, i.dst))) || is_int(rep_lty(rep(s, args[0])))) =>
+        {
+            let x = to_i32(s, args[0]);
+            let q = push(s, LTy::I32, OOp::Raw("($0 ? __builtin_clz((uint32_t)$0) : 32)".into(), vec![x], true));
+            let want = match rep(s, i.dst) {
+                Rep::I32 => LTy::I32,
+                Rep::I64 => LTy::I64,
+                _ => LTy::F64,
+            };
+            let l = s.conv(q, want);
+            set(s, i.dst, l);
+            true
+        }
+        // DataView.prototype.get<T>(off[, le]): inline unaligned read behind tsn2_isdv0, fallback to generic method call
+        (Op::CallMethod(o, k, args, m), Some(IPred::DvGet(ek))) if super::lir_mload::loaded(s, *m).is_none() => {
+            let ov = s.to(*o, LTy::V);
+            let off_ty = if is_int(rep_lty(rep(s, args[0]))) || is_int(s.ty_of(s.map[args[0] as usize])) {
+                LTy::I64
+            } else if numeric(rep(s, args[0])) {
+                LTy::F64
+            } else {
+                LTy::V
+            };
+            let off = to_rep(s, args[0], off_ty);
+            let (le, le_val) = if args.len() < 2 {
+                (Some(0u8), None)
+            } else {
+                match s.m.blocks.iter().flat_map(|b| b.insts.iter()).find(|x| x.dst == args[1]).map(|x| &x.op) {
+                    Some(Op::Const(mir::Const::Bool(false))) => (Some(1u8), None),
+                    Some(Op::Const(mir::Const::Bool(true))) => (Some(2u8), None),
+                    Some(Op::Const(mir::Const::Undef)) => (Some(3u8), None),
+                    _ => (None, Some(s.to(args[1], LTy::V))),
+                }
+            };
+            let ret = match rep(s, i.dst) {
+                Rep::I32 if *ek <= 6 => LTy::I32,
+                Rep::I64 if *ek <= 6 => LTy::I64,
+                Rep::F64 => LTy::F64,
+                _ if s.opt.num_only.contains(&i.dst) => LTy::F64,
+                _ => LTy::V,
+            };
+            let site = s.site();
+            let ki = s.strs.intern(k);
+            let l = push(s, ret, OOp::DvGet { site, o: ov, off, off_ty, ek: *ek, le, le_val, key: ki, ret });
+            set(s, i.dst, l);
+            if ret == LTy::V {
+                after(s, i.dst);
+            }
             true
         }
         // (a class-tested native whose method load was emitted — code runs between it and the call: the load tested the
@@ -2005,6 +2101,20 @@ fn to_i32(s: &mut Sp, v: mir::ValId) -> LVal {
         let x = to_rep(s, a, LTy::I64);
         return push(s, LTy::I32, OOp::Raw(format!("(int32_t)($0 / INT64_C({c}))"), vec![x], true));
     }
+    // look through Conv(I32|I64 -> F64) and ConstF64 so integers/constants don't call tsn2_toi32
+    if s.ty_of(l) == LTy::F64 {
+        let def = s.out.blocks.iter().flat_map(|b| b.insts.iter()).find(|x| x.dst == l).map(|x| x.op.clone());
+        match def {
+            Some(LOp::Opt(OOp::Conv(src_ty @ (LTy::I32 | LTy::I64), LTy::F64, a))) => {
+                return if src_ty == LTy::I32 { a } else { push(s, LTy::I32, OOp::ToI32(LTy::I64, a)) };
+            }
+            Some(LOp::ConstF64(x)) if x.is_finite() && x.abs() < 4503599627370496.0 => {
+                let k = (x.trunc() as i64) as i32;
+                return push(s, LTy::I32, OOp::Raw(format!("INT32_C({k})"), vec![], true));
+            }
+            _ => {}
+        }
+    }
     match (s.ty_of(l), r) {
         (LTy::I32, _) => l,
         (LTy::V, Rep::I32) => to_rep(s, v, LTy::I32),
@@ -2173,7 +2283,7 @@ fn ctyname(t: LTy) -> &'static str {
 /// Whether the operation may allocate on the GC heap (and so collect and move young blocks): direct calls, and the generic
 /// paths behind guards and array accesses (getters / setters run code, arrays grow).
 pub fn is_gc_point(op: &OOp) -> bool {
-    matches!(op, OOp::MethodChkN(..) | OOp::IterHere(..) | OOp::IterHereKV(..) | OOp::Cat(_) | OOp::CatPart(..) | OOp::TaGet(..) | OOp::TaSet(..) | OOp::TyDebug(..) | OOp::TyChk(..) | OOp::PrivGet(..) | OOp::PrivSet(..) | OOp::LitTree(_) | OOp::CallMaybe { .. } | OOp::CallG { .. } | OOp::GetGuard(..) | OOp::SetGuard(..) | OOp::ArrGet(..) | OOp::ArrSet(..) | OOp::ArrGetD(..) | OOp::ArrGetShr(..) | OOp::ArrGetDN(..) | OOp::ArrGetIN(..) | OOp::ArrGetFN(..) | OOp::ArrSetD(..) | OOp::ArrGetV(..) | OOp::ArrSetV(..) | OOp::ArrIter { .. } | OOp::ArrPush(..) | OOp::ArrGetF(..) | OOp::ArrSetF(..) | OOp::ArrPushF(..) | OOp::NewArrF(_) | OOp::NewLit(..) | OOp::NewInst { .. } | OOp::InstGet { proven: false, .. } | OOp::InstSet { proven: false, .. } | OOp::InstDef { proven: false, .. } | OOp::InstDef { named: true, .. } | OOp::GetM(..) | OOp::LoadM(..) | OOp::CallM(..) | OOp::CallMD(..) | OOp::CallMF(..) | OOp::CallMDF(..) | OOp::CallNative(..) | OOp::CallNativeS(..) | OOp::CallNativeSM(..) | OOp::StrFn(..) | OOp::Call { .. } | OOp::StrCharCode(..))
+    matches!(op, OOp::MethodChkN(..) | OOp::IterHere(..) | OOp::IterHereKV(..) | OOp::Cat(_) | OOp::CatPart(..) | OOp::TaGet(..) | OOp::TaSet(..) | OOp::DvGet { .. } | OOp::TyDebug(..) | OOp::TyChk(..) | OOp::PrivGet(..) | OOp::PrivSet(..) | OOp::LitTree(_) | OOp::CallMaybe { .. } | OOp::CallG { .. } | OOp::GetGuard(..) | OOp::SetGuard(..) | OOp::ArrGet(..) | OOp::ArrSet(..) | OOp::ArrGetD(..) | OOp::ArrGetShr(..) | OOp::ArrGetDN(..) | OOp::ArrGetIN(..) | OOp::ArrGetFN(..) | OOp::ArrSetD(..) | OOp::ArrGetV(..) | OOp::ArrSetV(..) | OOp::ArrIter { .. } | OOp::ArrPush(..) | OOp::ArrGetF(..) | OOp::ArrSetF(..) | OOp::ArrPushF(..) | OOp::NewArrF(_) | OOp::NewLit(..) | OOp::NewInst { .. } | OOp::InstGet { proven: false, .. } | OOp::InstSet { proven: false, .. } | OOp::InstDef { proven: false, .. } | OOp::InstDef { named: true, .. } | OOp::GetM(..) | OOp::LoadM(..) | OOp::CallM(..) | OOp::CallMD(..) | OOp::CallMF(..) | OOp::CallMDF(..) | OOp::CallNative(..) | OOp::CallNativeS(..) | OOp::CallNativeSM(..) | OOp::StrFn(..) | OOp::Call { .. } | OOp::StrCharCode(..))
 }
 
 /// The LIR values the operation reads (locals are not LIR values: emit_gc keeps tagged locals in the frame).
@@ -2182,6 +2292,7 @@ pub fn operands(op: &OOp) -> Vec<LVal> {
         OOp::Unbox(_, a) | OOp::Conv(_, _, a) | OOp::ToI32(_, a) | OOp::IntNeg(a) | OOp::LoadSlot(a, _, _) | OOp::GetGuard(_, a, _, _) | OOp::ArrLen(a) | OOp::StrLen(a) | OOp::LocalSet(_, a) | OOp::ToNumPrim(a) | OOp::MathFn(_, a) => vec![*a],
         OOp::IntBin(_, a, b) | OOp::BitBin(_, a, b) | OOp::IntCmp(_, a, b) | OOp::StoreSlot(a, _, _, b) | OOp::SetGuard(_, a, _, _, b) | OOp::ArrGet(a, b, _) | OOp::ArrGetD(a, b, _) | OOp::ArrGetShr(a, b) | OOp::ArrGetDN(a, b, _) | OOp::ArrGetIN(a, b, _) | OOp::ArrGetV(a, b, _) | OOp::ArrPush(a, b) | OOp::ArrGetF(a, b) | OOp::ArrGetFN(a, b) | OOp::ArrPushF(a, b) | OOp::StrCharCode(a, b) | OOp::MathFn2(_, a, b) => vec![*a, *b],
         OOp::TaGet(a, b, ..) => vec![*a, *b],
+        OOp::DvGet { o, off, le_val, .. } => [*o, *off].into_iter().chain(le_val.iter().copied()).collect(),
         OOp::ArrSet(a, b, c, _) | OOp::TaSet(a, b, c, _) | OOp::ArrSetD(a, b, c, _) | OOp::ArrSetV(a, b, c, _) | OOp::ArrSetF(a, b, c) => vec![*a, *b, *c],
         OOp::NewArrF(vs) | OOp::NewLit(_, _, vs, _, _) | OOp::NewArrStk(vs, _, _) => vs.clone(),
         OOp::CallMaybe { f, this, args, .. } => std::iter::once(*f).chain(this.iter().copied()).chain(args.iter().copied()).collect(),
@@ -2330,6 +2441,44 @@ pub fn emit(op: &OOp, val: &dyn Fn(LVal) -> String, local: &dyn Fn(u32) -> Strin
         OOp::ArrPush(o, v) => format!("tsn2p_arr_push1({}, {})", val(*o), val(*v)),
         OOp::TaGet(o, k, ek, n) => format!("tsn2p_ta_get{}({}, {}, {ek})", ["", "n", "i32", "w"][*n as usize], val(*o), val(*k)),
         OOp::TaSet(o, k, v, ek) => return (format!("tsn2p_ta_set({}, {}, {}, {ek})", val(*o), val(*k), val(*v)), true),
+        OOp::DvGet { site: n, o, off, off_ty, ek, le, le_val, key, ret } => {
+            let es: u32 = match *ek { 0 | 1 => 1, 3 | 4 => 2, 5 | 6 | 7 => 4, _ => 8 };
+            let rty = match *ret { LTy::I32 => "int32_t", LTy::I64 => "int64_t", LTy::F64 => "double", _ => "TsnV" };
+            let ov = val(*o);
+            let offv = val(*off);
+            let (j_init, j_ok, off_box) = match *off_ty {
+                LTy::I64 | LTy::I32 => (format!("int64_t j_ = (int64_t){offv};"), String::new(), format!("tsn2_numr((double){offv})")),
+                LTy::F64 => ("int64_t j_;".to_string(), format!("tsn2p_index_of({offv}, &j_) && "), format!("tsn2_numr({offv})")),
+                _ => ("int64_t j_;".to_string(), format!("tsn2_isnum({offv}) && tsn2p_index_of(tsn2_d({offv}), &j_) && "), offv.clone()),
+            };
+            let (le_c, le_box, argc) = match (*le, *le_val) {
+                (Some(0), _) => ("false".to_string(), "TSN2_FALSE".to_string(), 1),
+                (Some(1), _) => ("false".to_string(), "TSN2_FALSE".to_string(), 2),
+                (Some(2), _) => ("true".to_string(), "TSN2_TRUE".to_string(), 2),
+                (Some(3), _) => ("false".to_string(), "TSN2_UNDEF".to_string(), 2),
+                (_, Some(lv)) => {
+                    let s = val(lv);
+                    (format!("tsn2_truthy({s})"), s, 2)
+                }
+                _ => ("false".to_string(), "TSN2_FALSE".to_string(), 1),
+            };
+            let rd = match *ret {
+                LTy::I32 => format!("tsn2p_dvli32(tsn2_ta_ptr(t_), j_, {ek}, {le_c})"),
+                LTy::I64 => format!("tsn2p_dvli(tsn2_ta_ptr(t_), j_, {ek}, {le_c})"),
+                LTy::F64 => format!("tsn2p_dvld(tsn2_ta_ptr(t_), j_, {ek}, {le_c})"),
+                _ => format!("tsn2_numr(tsn2p_dvld(tsn2_ta_ptr(t_), j_, {ek}, {le_c}))"),
+            };
+            let conv = |x: &str| match *ret {
+                LTy::I32 => format!("tsn2_toi32(tsn2_tonum({x}))"),
+                LTy::I64 => format!("(int64_t)tsn2_tonum({x})"),
+                LTy::F64 => format!("tsn2_tonum({x})"),
+                _ => x.to_string(),
+            };
+            let call_args = if argc == 1 { format!("1, (const TsnV[]){{{off_box}}}") } else { format!("2, (const TsnV[]){{{off_box}, {le_box}}}") };
+            let fb1 = conv(&format!("__tsn2_dv_get(o_, {off_box}, tsn2_num({ek}), {le_box})"));
+            let fb2 = conv(&format!("tsn2p_callm(o_, {}, &pic{}, {call_args})", kname(*key), site(*n)));
+            format!("({{ TsnV o_ = {ov}; {rty} r_; if (__builtin_expect(tsn2_isdv0(o_), 1)) {{ TsnTA2 *t_ = tsn2_ta(o_); {j_init} if (__builtin_expect({j_ok}t_->len >= {es} && (uint64_t)j_ <= t_->len - {es}, 1)) r_ = {rd}; else r_ = {fb1}; }} else r_ = {fb2}; r_; }})")
+        }
         OOp::ArrGetF(o, k) => format!("tsn2p_arr_getf({}, {})", val(*o), val(*k)),
         OOp::ArrSetF(o, k, v) => return (format!("tsn2p_arr_setf({}, {}, {})", val(*o), val(*k), val(*v)), true),
         OOp::ArrPushF(o, v) => format!("tsn2p_arr_pushf({}, {})", val(*o), val(*v)),
@@ -2391,6 +2540,7 @@ pub fn emit(op: &OOp, val: &dyn Fn(LVal) -> String, local: &dyn Fn(u32) -> Strin
             )
         }
         OOp::GetM(n, o, k) if kstr(*k) == "length" => format!("tsn2p_get_len({}, {}, &pic{})", val(*o), kname(*k), site(*n)),
+        OOp::GetM(n, o, k) if kstr(*k) == "byteLength" => format!("tsn2p_get_bytelen({}, {}, &pic{})", val(*o), kname(*k), site(*n)),
         OOp::GetM(n, o, k) => format!("tsn2p_getm({}, {}, &pic{})", val(*o), kname(*k), site(*n)),
         OOp::Trap(at, hit) => return (format!("{}(\"{}\");", if *hit { "tsn2p_unreach_hit" } else { "tsn2p_unreachable" }, at.replace('\\', "\\\\").replace('"', "\\\"")), true),
         OOp::TyDebug(v, c) => return (super::lir_typechk::debug_c(&val(*v), c), true),
@@ -2674,7 +2824,7 @@ pub(super) fn hge(d: DeclId) -> String {
 /// the declarations a function's optimized operations need before its text; own(n): site n's cache is a variable of its own
 pub fn decls<'a>(ops: impl Iterator<Item = &'a OOp>, site: &dyn Fn(u32) -> String, own: &dyn Fn(u32) -> bool) -> String {
     let ops: Vec<&OOp> = ops.collect();
-    let pics: String = ops.iter().filter_map(|o| if let OOp::PrivGet(n, ..) | OOp::PrivSet(n, ..) | OOp::GetM(n, ..) | OOp::LoadM(n, ..) | OOp::CallM(n, ..) | OOp::CallMD(n, ..) | OOp::CallNativeS(n, ..) = o && own(*n) { Some(format!("static TsnPIC2 *pic{} TSN2_ICSEC;\n", site(*n))) } else { None }).collect();
+    let pics: String = ops.iter().filter_map(|o| if let OOp::PrivGet(n, ..) | OOp::PrivSet(n, ..) | OOp::GetM(n, ..) | OOp::LoadM(n, ..) | OOp::CallM(n, ..) | OOp::CallMD(n, ..) | OOp::CallNativeS(n, ..) | OOp::DvGet { site: n, .. } = o && own(*n) { Some(format!("static TsnPIC2 *pic{} TSN2_ICSEC;\n", site(*n))) } else { None }).collect();
     let mut ds: Vec<DeclId> = ops
         .iter()
         .filter_map(|o| match o {

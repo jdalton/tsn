@@ -58,7 +58,7 @@ static inline bool tsn2_is_abuf(TsnV v) { return tsn2_isobj(v) && tsn2_o(v)->hc-
 static inline bool tsn2_is_bytes(TsnV v) { return tsn2_isobj(v) && tsn2_o(v)->hc->kind == TSN2_K_BYTES; }
 static inline TsnAB2 *tsn2_abuf(TsnV v) { return (TsnAB2 *)tsn2_o(v); }
 static inline TsnTA2 *tsn2_ta(TsnV v) { return (TsnTA2 *)tsn2_o(v); }
-static inline uint8_t *tsn2_ta_ptr(TsnTA2 *t) { return tsn2_abuf(t->ab)->p + t->off; }
+static inline __attribute__((always_inline)) uint8_t *tsn2_ta_ptr(TsnTA2 *t) { return tsn2_abuf(t->ab)->p + t->off; }
 static inline size_t tsn2_ta_bytes(TsnTA2 *t) { return t->len * tsn2_ek_size[t->ek]; }
 
 // root hidden class per (prototype, kind): instances of each class (Uint8Array, Buffer, a user subclass) share one
@@ -83,6 +83,8 @@ TSN2_FN TsnObj2 *tsn2_bytes_proto(TsnV nt) {
 // ArrayBuffer.prototype, registered by bytes.ts at start (__tsn2_bytes_init): kept as the proto of ArrayBuffer's root class
 TSN2_FN TsnHC2 *tsn2_bytes_proto_h(TsnV nt) { return tsn2_bytes_root(tsn2_bytes_proto(nt), TSN2_K_BYTES); }
 TSN2_VAR TsnHC2 *tsn2_abuf_hc;
+TSN2_VAR TsnHC2 *tsn2_dv_root;
+static inline bool tsn2_isdv0(TsnV v) { return tsn2_isobj(v) && tsn2_o(v)->hc == tsn2_dv_root; }
 // lib: a function lib implements in TypeScript that is a native intrinsic in V8 (ArrayBuffer, the typed arrays,
 // DataView): Function.prototype.toString shows [native code] (tsn2_fnproto_tostring)
 // Node's Buffer statics are properties assigned to a function, so enumerable: `for (k in Buffer) Safer[k] = Buffer[k]`
@@ -99,6 +101,7 @@ TSN2_FN TsnV __tsn2_statics_enum(TsnV c) {
 }
 TSN2_FN TsnV __tsn2_mark_native(TsnV f) { if (tsn2_isfn(f)) ((TsnFn2 *)tsn2_o(f))->flags |= TSN2_FN_BUILTIN; return TSN2_UNDEF; }
 TSN2_FN TsnV __tsn2_bytes_init(TsnV ab_proto) { tsn2_abuf_hc = tsn2_bytes_root(tsn2_o(ab_proto), TSN2_K_ABUF); return TSN2_UNDEF; }
+TSN2_FN TsnV __tsn2_dv_init(TsnV dv_proto) { tsn2_dv_root = tsn2_bytes_root(tsn2_o(dv_proto), TSN2_K_BYTES); return TSN2_UNDEF; }
 
 #define TSN2_BYTES_MAX ((size_t)1 << 32)   // Node's kMaxLength is 2^53-1; here one buffer stays below 4 GiB
 // zero: false when the caller writes all n bytes itself before the program sees them (a raw block is never read by the collector)
@@ -344,11 +347,30 @@ static inline __attribute__((always_inline)) double tsn2p_ta_getn_i(TsnV o, int6
   TsnTA2 *t = tsn2_ta(o);
   return (uint64_t)k < t->len ? tsn2p_ta_load(t, k, ek) : NAN;
 }
+static inline __attribute__((always_inline)) void tsn2p_ek_store_fast(uint8_t *p, uint32_t ek, double d) {
+  if (__builtin_constant_p(ek)) {
+    switch (ek) {
+      case TSN2_EK_I8: case TSN2_EK_U8: case TSN2_EK_DV: p[0] = (uint8_t)tsn2_toi32(d); return;
+      case TSN2_EK_U8C: p[0] = tsn2_u8clamp(d); return;
+      case TSN2_EK_I16: case TSN2_EK_U16: { uint16_t x = (uint16_t)tsn2_toi32(d); memcpy(p, &x, 2); return; }
+      case TSN2_EK_I32: case TSN2_EK_U32: { int32_t x = tsn2_toi32(d); memcpy(p, &x, 4); return; }
+      case TSN2_EK_F32: { float x = (float)d; memcpy(p, &x, 4); return; }
+      case TSN2_EK_F64: memcpy(p, &d, 8); return;
+      default: break;
+    }
+  }
+  if (__builtin_expect(ek == TSN2_EK_U8, 1)) { p[0] = (uint8_t)tsn2_toi32(d); return; }
+  tsn2_ek_store(p, ek, d);
+}
 static inline __attribute__((always_inline)) void tsn2p_ta_set_i(TsnV o, int64_t k, double x, uint32_t ek) {
   if (!tsn2p_is_ta(o, ek)) { tsn2p_ta_set_slow(o, k, x); return; }
   TsnTA2 *t = tsn2_ta(o);
-  if ((uint64_t)k < t->len) tsn2_ek_store(tsn2_ta_ptr(t) + (size_t)k * tsn2_ek_size[ek], ek, x);
+  if ((uint64_t)k < t->len) tsn2p_ek_store_fast(tsn2_ta_ptr(t) + (size_t)k * tsn2_ek_size[ek], ek, x);
 }
+static inline __attribute__((always_inline)) void tsn2p_ta_set_ii(TsnV o, int64_t k, int64_t x, uint32_t ek);
+static inline __attribute__((always_inline)) void tsn2p_ta_set_di(TsnV o, double k, int64_t x, uint32_t ek);
+static inline __attribute__((always_inline)) void tsn2p_ta_set_iv(TsnV o, int64_t k, TsnV x, uint32_t ek);
+static inline __attribute__((always_inline)) void tsn2p_ta_set_dv(TsnV o, double k, TsnV x, uint32_t ek);
 
 // The same by an index that is a double (lir_opt.rs TaGet / TaSet whose key the range proof left a double: qrcode's
 // `this.data[row * this.size + col]`): an integer key goes on as above; any other number (a fraction, NaN, beyond 2^63)
@@ -366,14 +388,33 @@ static inline __attribute__((always_inline)) void tsn2p_ta_set_d(TsnV o, double 
   tsn2_set_elem(o, tsn2_num(k), tsn2_num(x));
 }
 
+// (tagged-value keys: check number inline, else generic access)
+static inline TsnV tsn2p_ta_get_v(TsnV o, TsnV k, uint32_t ek) {
+  if (__builtin_expect(tsn2_isnum(k), 1)) return tsn2p_ta_get_d(o, tsn2_d(k), ek);
+  return tsn2_get_elem(o, k);
+}
+static inline void tsn2p_ta_set_vi(TsnV o, TsnV k, int64_t x, uint32_t ek) {
+  if (__builtin_expect(tsn2_isnum(k), 1)) { tsn2p_ta_set_di(o, tsn2_d(k), x, ek); return; }
+  tsn2_set_elem(o, k, tsn2_numr((double)x));
+}
+static inline void tsn2p_ta_set_vd(TsnV o, TsnV k, double x, uint32_t ek) {
+  if (__builtin_expect(tsn2_isnum(k), 1)) { tsn2p_ta_set_d(o, tsn2_d(k), x, ek); return; }
+  tsn2_set_elem(o, k, tsn2_num(x));
+}
+static inline void tsn2p_ta_set_vv(TsnV o, TsnV k, TsnV x, uint32_t ek) {
+  if (__builtin_expect(tsn2_isnum(k), 1)) { tsn2p_ta_set_dv(o, tsn2_d(k), x, ek); return; }
+  tsn2_set_elem(o, k, x);
+}
+
 // (the generated code names these: the index's C type picks the form)
-#define tsn2p_ta_get(o, k, ek) _Generic((k), double: tsn2p_ta_get_d, default: tsn2p_ta_get_i)(o, k, ek)
+#define tsn2p_ta_get(o, k, ek) _Generic((k), double: tsn2p_ta_get_d, uint64_t: tsn2p_ta_get_v, default: tsn2p_ta_get_i)(o, k, ek)
 #define tsn2p_ta_getn(o, k, ek) _Generic((k), double: tsn2p_ta_getn_d, default: tsn2p_ta_getn_i)(o, k, ek)
-#define tsn2p_ta_set(o, k, x, ek) _Generic((k), double: tsn2p_ta_set_d, default: tsn2p_ta_set_i)(o, k, x, ek)
+#define tsn2p_ta_set(o, k, x, ek) _Generic((k), double: _Generic((x), double: tsn2p_ta_set_d, int64_t: tsn2p_ta_set_di, default: tsn2p_ta_set_dv), uint64_t: _Generic((x), double: tsn2p_ta_set_vd, int64_t: tsn2p_ta_set_vi, default: tsn2p_ta_set_vv), default: _Generic((x), double: tsn2p_ta_set_i, int64_t: tsn2p_ta_set_ii, default: tsn2p_ta_set_iv))(o, k, x, ek)
 
 // ---- what may be a typed array (src/lir_opt.rs OOp::GetElemN / SetElemN / GetLen; emit_c_fast.rs) ----
 // element i (in range) of kind ek <= TSN2_EK_F64 at p, as a number; the store converts
 static inline __attribute__((always_inline)) double tsn2p_tald(const uint8_t *p, int64_t i, uint32_t ek) {
+  if (__builtin_expect(ek == TSN2_EK_U8, 1)) return p[i];
   switch (ek) {
     case TSN2_EK_I8: return (int8_t)p[i];
     case TSN2_EK_I16: { int16_t x; memcpy(&x, p + i * 2, 2); return x; }
@@ -385,10 +426,11 @@ static inline __attribute__((always_inline)) double tsn2p_tald(const uint8_t *p,
     default: return p[i];
   }
 }
-static inline __attribute__((always_inline)) void tsn2p_tast(uint8_t *p, int64_t i, uint32_t ek, double d) { tsn2_ek_store(p + (size_t)i * tsn2_ek_size[ek], ek, d); }
+static inline __attribute__((always_inline)) void tsn2p_tast(uint8_t *p, int64_t i, uint32_t ek, double d) { tsn2p_ek_store_fast(p + (size_t)i * tsn2_ek_size[ek], ek, d); }
 // the same for the integer kinds (element i), and a store of an integer (|v| < 2^53)
 // ToInt32 of element i (in range) of kind ek <= TSN2_EK_F64 at p (TaGet's int32 form, src/emit_c_fast.rs)
 static inline __attribute__((always_inline)) int32_t tsn2p_tali32(const uint8_t *p, int64_t i, uint32_t ek) {
+  if (__builtin_expect(ek == TSN2_EK_U8, 1)) return p[i];
   switch (ek) {
     case TSN2_EK_I8: return (int8_t)p[i];
     case TSN2_EK_I16: { int16_t x; memcpy(&x, p + i * 2, 2); return x; }
@@ -400,9 +442,10 @@ static inline __attribute__((always_inline)) int32_t tsn2p_tali32(const uint8_t 
   }
 }
 static inline __attribute__((always_inline)) int64_t tsn2p_tali(const uint8_t *p, int64_t i, uint32_t ek) {
+  if (__builtin_expect(ek == TSN2_EK_U8, 1)) return p[i];
   switch (ek) {
     case TSN2_EK_I8: return (int8_t)p[i];
-    case TSN2_EK_U8: case TSN2_EK_U8C: return p[i];
+    case TSN2_EK_U8C: return p[i];
     case TSN2_EK_I16: { int16_t x; memcpy(&x, p + i * 2, 2); return x; }
     case TSN2_EK_U16: { uint16_t x; memcpy(&x, p + i * 2, 2); return x; }
     case TSN2_EK_I32: { int32_t x; memcpy(&x, p + i * 4, 4); return x; }
@@ -410,11 +453,61 @@ static inline __attribute__((always_inline)) int64_t tsn2p_tali(const uint8_t *p
   }
 }
 static inline __attribute__((always_inline)) void tsn2p_tasti(uint8_t *p, int64_t i, uint32_t ek, int64_t v) {
+  if (__builtin_expect(ek == TSN2_EK_U8, 1)) { p[i] = (uint8_t)v; return; }
   switch (ek) {
-    case TSN2_EK_I8: case TSN2_EK_U8: p[i] = (uint8_t)v; break;
+    case TSN2_EK_I8: p[i] = (uint8_t)v; break;
     case TSN2_EK_U8C: p[i] = v < 0 ? 0 : v > 255 ? 255 : (uint8_t)v; break;
     case TSN2_EK_I16: case TSN2_EK_U16: { uint16_t x = (uint16_t)v; memcpy(p + i * 2, &x, 2); break; }
     default: { uint32_t x = (uint32_t)v; memcpy(p + i * 4, &x, 4); break; }
+  }
+}
+static inline __attribute__((always_inline)) void tsn2p_ta_set_ii(TsnV o, int64_t k, int64_t x, uint32_t ek) {
+  if (!tsn2p_is_ta(o, ek)) { tsn2p_ta_set_slow(o, k, (double)x); return; }
+  TsnTA2 *t = tsn2_ta(o);
+  if ((uint64_t)k < t->len) tsn2p_tasti(tsn2_ta_ptr(t), k, ek, x);
+}
+static inline __attribute__((always_inline)) void tsn2p_ta_set_di(TsnV o, double k, int64_t x, uint32_t ek) {
+  int64_t j; if (__builtin_expect(tsn2p_index_of(k, &j), 1)) { tsn2p_ta_set_ii(o, j, x, ek); return; }
+  tsn2_set_elem(o, tsn2_num(k), tsn2_num((double)x));
+}
+static inline __attribute__((always_inline)) void tsn2p_ta_set_iv(TsnV o, int64_t k, TsnV x, uint32_t ek) {
+  if (__builtin_expect(tsn2p_is_ta(o, ek) && tsn2_isnum(x), 1)) {
+    TsnTA2 *t = tsn2_ta(o);
+    if ((uint64_t)k < t->len) tsn2p_tast(tsn2_ta_ptr(t), k, ek, tsn2_d(x));
+    return;
+  }
+  tsn2_set_elem(o, tsn2_num((double)k), x);
+}
+static inline __attribute__((always_inline)) void tsn2p_ta_set_dv(TsnV o, double k, TsnV x, uint32_t ek) {
+  int64_t j;
+  if (__builtin_expect(tsn2p_is_ta(o, ek) && tsn2_isnum(x) && tsn2p_index_of(k, &j), 1)) {
+    TsnTA2 *t = tsn2_ta(o);
+    if ((uint64_t)j < t->len) tsn2p_tast(tsn2_ta_ptr(t), j, ek, tsn2_d(x));
+    return;
+  }
+  tsn2_set_elem(o, tsn2_num(k), x);
+}
+// DataView unaligned read at byte offset `off` (in range: off + es <= byteLength), little-endian host
+static inline __attribute__((always_inline)) int64_t tsn2p_dvli(const uint8_t *p, int64_t off, uint32_t ek, bool le) {
+  const uint8_t *q = p + off;
+  switch (ek) {
+    case TSN2_EK_I8: return (int8_t)*q;
+    case TSN2_EK_U8: return *q;
+    case TSN2_EK_I16: { uint16_t x; memcpy(&x, q, 2); if (!le) x = __builtin_bswap16(x); return (int16_t)x; }
+    case TSN2_EK_U16: { uint16_t x; memcpy(&x, q, 2); if (!le) x = __builtin_bswap16(x); return x; }
+    case TSN2_EK_I32: { uint32_t x; memcpy(&x, q, 4); if (!le) x = __builtin_bswap32(x); return (int32_t)x; }
+    default: { uint32_t x; memcpy(&x, q, 4); if (!le) x = __builtin_bswap32(x); return x; }
+  }
+}
+static inline __attribute__((always_inline)) int32_t tsn2p_dvli32(const uint8_t *p, int64_t off, uint32_t ek, bool le) {
+  return (int32_t)tsn2p_dvli(p, off, ek, le);
+}
+static inline __attribute__((always_inline)) double tsn2p_dvld(const uint8_t *p, int64_t off, uint32_t ek, bool le) {
+  const uint8_t *q = p + off;
+  switch (ek) {
+    case TSN2_EK_F32: { uint32_t u; memcpy(&u, q, 4); if (!le) u = __builtin_bswap32(u); float f; memcpy(&f, &u, 4); return tsn2_canon((double)f); }
+    case TSN2_EK_F64: { uint64_t u; memcpy(&u, q, 8); if (!le) u = __builtin_bswap64(u); double d; memcpy(&d, &u, 8); return tsn2_canon(d); }
+    default: return (double)tsn2p_dvli(p, off, ek, le);
   }
 }
 // IPred::TaW (src/predict_pspec.rs wrap_adds): the element of an integer kind as an integer, read for `a + b` / `a - b`
@@ -488,6 +581,45 @@ TSN2_FN TsnV tsn2p_getlen(TsnV o, TsnStr2 *k, TsnPIC2 **cp) {
     if (tsn2_o(o)->hc->kind == TSN2_K_ARRAY) return tsn2_num(((TsnArr2 *)tsn2_o(o))->len);
     if (tsn2_o(o)->hc->kind == TSN2_K_BYTES) return tsn2p_talen_hit(o, *cp) ? tsn2_num((double)tsn2_ta(o)->len) : tsn2p_talen_slow(o, k, cp);
   }
+  return tsn2p_getm_any(o, k, cp);
+}
+// `byteLength` of a typed array or DataView: same PIC + prototype-epoch check as `tsn2p_getlen`
+TSN2_VAR TsnV tsn2p_blen;
+TSN2_VAR TsnCode2 tsn2_ta_blen_code;
+TSN2_VAR TsnCode2 tsn2_dv_blen_code;
+TSN2_FN TsnV __tsn2_blen_init(TsnV taf, TsnV dvf) {
+  if (tsn2_isfn(taf)) tsn2_ta_blen_code = ((TsnFn2 *)tsn2_o(taf))->code;
+  if (tsn2_isfn(dvf)) tsn2_dv_blen_code = ((TsnFn2 *)tsn2_o(dvf))->code;
+  return TSN2_UNDEF;
+}
+static inline bool tsn2p_blen_hit(TsnV o, TsnPIC2 *c) {
+  TsnHC2 *h = tsn2_o(o)->hc;
+  return c && ((c->e[0].hc == h && c->e[0].p == &tsn2p_blen && c->e[0].ep == tsn2_proto_epoch) || (c->e[1].hc == h && c->e[1].p == &tsn2p_blen && c->e[1].ep == tsn2_proto_epoch));
+}
+TSN2_FN __attribute__((noinline)) TsnV tsn2p_blen_slow(TsnV o, TsnStr2 *k, TsnPIC2 **cp) {
+  TsnHC2 *h = tsn2_o(o)->hc;
+  if (tsn2_hc_find(h, k) < 0)
+    for (TsnObj2 *q = h->proto; q; q = q->hc->proto) {
+      if (!(q->hc->oflags & TSN2_HC_PROTO) || q->hc->kind == TSN2_K_PROXY) break;
+      int j = tsn2_hc_find(q->hc, k);
+      if (j < 0) continue;
+      if (!(tsn2_hc_attr(q->hc, (uint32_t)j) & TSN2_A_ACC)) break;
+      TsnV f = tsn2_acc(*tsn2_slot(q, (uint32_t)j))->get;
+      if (!tsn2_isfn(f)) break;
+      TsnCode2 code = ((TsnFn2 *)tsn2_o(f))->code;
+      TsnTA2 *t = tsn2_ta(o);
+      bool ok = (t->ek == TSN2_EK_DV) ? (tsn2_dv_blen_code && code == tsn2_dv_blen_code) : (tsn2_ta_blen_code && code == tsn2_ta_blen_code);
+      if (!ok) break;
+      TsnPIC2 *c = *cp ? *cp : tsn2p_pic_new(cp);
+      c->e[1] = c->e[0];
+      c->e[0] = (TsnPICE2){ h, &tsn2p_blen, tsn2_proto_epoch, 0, 0 };
+      return tsn2_num((double)tsn2_ta_bytes(t));
+    }
+  TsnIC2 ic = {0}; return tsn2_get_slow(o, k, &ic);
+}
+TSN2_FN TsnV tsn2p_getbytelen(TsnV o, TsnStr2 *k, TsnPIC2 **cp) {
+  if (tsn2_isobj(o) && tsn2_o(o)->hc->kind == TSN2_K_BYTES)
+    return tsn2p_blen_hit(o, *cp) ? tsn2_num((double)tsn2_ta_bytes(tsn2_ta(o))) : tsn2p_blen_slow(o, k, cp);
   return tsn2p_getm_any(o, k, cp);
 }
 

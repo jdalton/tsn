@@ -169,8 +169,8 @@ pub struct Opts {
 impl Opts {
     // `ek` is not in ALL yet: it becomes default once the corpus gives the same results with it, without it and in its
     // eager debug mode (REPORT-v2opt "Elements kinds")
-    pub const ALL: Opts = Opts { shapes: true, unbox: true, calls: true, sr: true, int: true, hints: true, inline: true, ek: false, eager: false, modlocal: true, numprim: true, alloc: true, narrow: true, prune: true, fctor: true, fcha: true, closed: true, ckeys: false, seal: true, pic: true, cha: true, proofs: true, check: false, capval: true, stack: false, pin: true, arrcb: true, genopt: true, strg: true, big: true, k: 4, roparam: true, cstatic: true };
-    pub const NONE: Opts = Opts { shapes: false, unbox: false, calls: false, sr: false, int: false, hints: false, inline: false, ek: false, eager: false, modlocal: false, numprim: false, alloc: false, narrow: false, prune: false, fctor: false, fcha: false, closed: false, ckeys: false, seal: false, pic: false, cha: false, proofs: false, check: false, capval: false, stack: false, pin: false, arrcb: false, genopt: false, strg: false, big: false, k: 4, roparam: false, cstatic: false };
+    pub const ALL: Opts = Opts { shapes: true, unbox: true, calls: true, sr: true, int: true, hints: true, inline: true, ek: false, eager: false, modlocal: true, numprim: true, alloc: true, narrow: true, prune: true, fctor: true, fcha: true, closed: true, ckeys: false, seal: true, pic: true, cha: true, proofs: true, check: false, capval: true, stack: false, pin: true, arrcb: true, genopt: true, strg: true, big: true, k: 8, roparam: true, cstatic: true };
+    pub const NONE: Opts = Opts { shapes: false, unbox: false, calls: false, sr: false, int: false, hints: false, inline: false, ek: false, eager: false, modlocal: false, numprim: false, alloc: false, narrow: false, prune: false, fctor: false, fcha: false, closed: false, ckeys: false, seal: false, pic: false, cha: false, proofs: false, check: false, capval: false, stack: false, pin: false, arrcb: false, genopt: false, strg: false, big: false, k: 8, roparam: false, cstatic: false };
     /// whether any prediction is used at all (else the whole-program solve is skipped: no facts is always valid)
     pub fn any(&self) -> bool {
         self.shapes || self.unbox || self.calls || self.sr || self.int || self.hints || self.ek
@@ -641,6 +641,9 @@ pub enum IPred {
     /// `o.k(args)` with k a Date.prototype method (predict_natives.rs DATE_DIRECT): its native `.0` when o is a plain Date
     /// at run time (hidden class tsn2_date_root), else the generic method call
     DateMaybe(&'static str),
+    /// `o.k(args)` with k a DataView.prototype numeric read method (predict_natives.rs DV_GET): inline read of element
+    /// kind `.0` behind a plain-DataView test (`tsn2_isdv0`), else the generic method call
+    DvGet(u32),
     /// `Math.k(x)` (predict_natives.rs math_direct): the C function named here on ToNumber of x
     MathFn(&'static str),
     /// a read of a global binding that is pinned (src/pins.rs): the runtime's variable for it, no test
@@ -730,6 +733,8 @@ pub struct FuncPred {
     pub sigs: BTreeMap<DeclId, Sig>,
     /// module variables this function loads or stores that are kept unboxed (initialized before every load, one kind)
     pub mods: BTreeMap<DeclId, Rep>,
+    /// module variables whose value at every load is a single proven exact integer constant
+    pub const_mods: BTreeMap<DeclId, f64>,
     /// module variables only this function touches, when it is a module init (runs once, not resumable): kept in a C local
     /// of the init (in this representation) instead of the global, so the C compiler can keep them in registers
     pub local_mods: BTreeMap<DeclId, Rep>,
@@ -805,11 +810,11 @@ impl FuncPred {
                 MTy::Cell => Rep::Cell,
             })
             .collect();
-        FuncPred { reps, insts: BTreeMap::new(), sig: Sig::generic(f.nparams), sigs: BTreeMap::new(), mods: BTreeMap::new(), local_mods: BTreeMap::new(), nothrow_calls: Default::default(), hint: None, ranges: Vec::new(), pure_loads: Default::default(), null_loads: Default::default(), pins: Default::default(), ro_mark: Default::default(), lit_far: Default::default(), str_recv: Default::default(), traps: BTreeMap::new(), dead_blocks: Default::default(), dead_fn: false, inst_cap: None, check: false, contract: None, rcon: None, ctr_generic: None, kinds: BTreeMap::new(), stack: Default::default(), big: Default::default(), rest_iter: false }
+        FuncPred { reps, insts: BTreeMap::new(), sig: Sig::generic(f.nparams), sigs: BTreeMap::new(), mods: BTreeMap::new(), const_mods: BTreeMap::new(), local_mods: BTreeMap::new(), nothrow_calls: Default::default(), hint: None, ranges: Vec::new(), pure_loads: Default::default(), null_loads: Default::default(), pins: Default::default(), ro_mark: Default::default(), lit_far: Default::default(), str_recv: Default::default(), traps: BTreeMap::new(), dead_blocks: Default::default(), dead_fn: false, inst_cap: None, check: false, contract: None, rcon: None, ctr_generic: None, kinds: BTreeMap::new(), stack: Default::default(), big: Default::default(), rest_iter: false }
     }
     /// what the emission cache keys on besides the MIR: everything LIR specialization reads
     pub fn fingerprint(&self) -> String {
-        format!("{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}", self.reps, self.insts, self.sig, self.sigs, self.mods, self.local_mods, self.nothrow_calls, self.hint, self.pure_loads, self.str_recv, self.pins, self.ro_mark, self.lit_far)
+        format!("{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}", self.reps, self.insts, self.sig, self.sigs, self.mods, self.const_mods, self.local_mods, self.nothrow_calls, self.hint, self.pure_loads, self.str_recv, self.pins, self.ro_mark, self.lit_far)
             + &format!("{:?}", self.null_loads)
             + &format!("{:?}{:?}{:?}{:?}{:?}{:?}{:?}", self.traps, self.dead_blocks, self.dead_fn, self.inst_cap, self.check, self.contract, self.stack) + &format!("{:?}", self.big) + &format!("{:?}{:?}", self.rcon, self.rest_iter)
     }
@@ -902,9 +907,13 @@ enum SiteKind {
     Bound,
     /// `new WeakMap()` (true) / `new WeakSet()` of the built-in global (predict_bctor.rs): `NK::Elem(s)` the values stored
     Weak(bool),
+    /// iterator created by `Prim::GetIterator` over clean `SiteKind::Arr` sites: `NK::Elem(s)` holds the source array sites
+    ArrIter,
 }
 const BOUND_FN: u8 = 2;
 const BOUND_THIS: u8 = 3;
+/// per-index tuple element slots `0..=3` for small fixed `Op::NewArr` sites
+const TUP0: u8 = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum NK {
@@ -951,6 +960,10 @@ const INH_OBJVAL: u32 = u32::MAX - 7;
 /// `gval_write`); `INH_GALL`: then some write with a computed key reached an unknown receiver (any own key of them)
 const INH_GVAL: u32 = u32::MAX - 8;
 const INH_GALL: u32 = u32::MAX - 9;
+/// `Object.defineProperty` / `defineProperties` / `setPrototypeOf` / `__proto__` may have modified an unknown or TA/DV instance
+pub(super) const INH_DEF_TA: u32 = u32::MAX - 10;
+/// a non-numeric computed-key write of a non-primitive value (or `Object.assign`) reached an unknown receiver
+pub(super) const INH_TW_OBJ: u32 = u32::MAX - 11;
 /// with a key index: that own key of a built-in global object may have been written (`intact`)
 const INH_G_BIT: u32 = 1 << 30;
 /// with the key index of a global's name (`Math`): any own key of that built-in global object may have been written
@@ -961,6 +974,8 @@ const INH_ACC_BIT: u32 = 1 << 31;
 /// `NK::Inh(k | INH_TW_BIT)`: key k may be written or deleted where the solve does not know the object, or assigned on a class
 /// (`G::cstatic` takes no class's static k as fixed then)
 const INH_TW_BIT: u32 = 1 << 28;
+/// `NK::Inh(k | INH_DEF_BIT)`: key k may have been defined via `Object.defineProperty` on an unknown or TA/DV target
+pub(super) const INH_DEF_BIT: u32 = 1 << 27;
 /// Built-ins that define or set properties of an argument / receiver they are given (key and value from the caller):
 /// on an unknown receiver they may write any key of Object.prototype (`Object.defineProperty(Object.prototype, k, d)`,
 /// `Reflect.set`, `Object.assign`, `__defineGetter__`, …).
@@ -1089,6 +1104,10 @@ struct G<'a> {
     dry: Option<(u32, Vec<AV>)>,
     /// sites made by array literals (Op::NewArr)
     lit_arr: Vec<bool>,
+    /// small fixed-length array literals (Op::NewArr with len <= 4): site → literal length
+    tup_len: FxHashMap<u32, u8>,
+    /// array literal sites mutated after construction (per-index tuple slots no longer valid)
+    tup_dirty: FxHashSet<u32>,
     /// the Array.prototype methods written in TypeScript (predict_lib.rs)
     lib: lib::LibTable,
     /// the instruction being evaluated (its value)
@@ -1427,10 +1446,13 @@ impl<'a> G<'a> {
             INH_OBJVAL => "Object as a value".to_string(),
             INH_GVAL => "a built-in global object as a value".to_string(),
             INH_GALL => "any own key of a built-in global object".to_string(),
+            INH_DEF_TA => "defineProperty/setPrototypeOf on unknown/TA".to_string(),
+            INH_TW_OBJ => "computed non-prim write on unknown".to_string(),
             k if k & INH_GOBJ_BIT != 0 && k & (INH_G_BIT | INH_ACC_BIT) == 0 => format!("any own key of {}", self.keys[(k & !INH_GOBJ_BIT) as usize]),
             k if k & INH_G_BIT != 0 && k & INH_ACC_BIT == 0 => format!("own key {} of a built-in global object", self.keys[(k & !INH_G_BIT) as usize]),
             k if k & INH_ACC_BIT != 0 => format!("key {} defined", self.keys[(k & !INH_ACC_BIT) as usize]),
             k if k & INH_TW_BIT != 0 => format!("key {} written somewhere unknown", self.keys[(k & !INH_TW_BIT) as usize]),
+            k if k & INH_DEF_BIT != 0 => format!("key {} defined on unknown/TA", self.keys[(k & !INH_DEF_BIT) as usize]),
             k => format!("key {}", self.keys[k as usize]),
         };
         let op = f.blocks.iter().flat_map(|b| b.insts.iter()).find(|i| i.dst == self.cur_dst).map(|i| format!("{:?}", i.op)).unwrap_or_default();
@@ -1476,6 +1498,47 @@ impl<'a> G<'a> {
             let cs: Vec<u32> = std::iter::once(this).chain(args.iter()).flat_map(|a| a.objs.iter().copied()).filter(|s| self.cls.class.contains_key(s)).collect();
             for s in cs {
                 self.flow(NK::Dyn(s), &AV::top());
+            }
+        }
+        // Track property definitions / prototype mutations that could hit an escaped TypedArray or DataView instance.
+        if let Some(m) = k {
+            let target = if m.starts_with("__define") { Some(this) } else { args.first() };
+            let call_info = self.funcs[self.cur as usize].blocks.get(self.cur_blk).and_then(|b| {
+                b.insts.iter().find(|i| i.dst == self.cur_dst).and_then(|i| match &i.op {
+                    Op::CallMethod(r, _, xs, _) => Some((*r, xs.clone())),
+                    _ => None,
+                })
+            });
+            let hits_ta = target.is_some_and(|t| {
+                let is_global_or_proto = call_info.as_ref().is_some_and(|(_, xs)| {
+                    xs.first().is_some_and(|&x| {
+                        self.global_name(self.cur, x).is_some_and(|n| matches!(n, "globalThis" | "global" | "window" | "self"))
+                            || self.funcs[self.cur as usize].blocks.iter().flat_map(|b| b.insts.iter()).any(|ins| ins.dst == x && matches!(&ins.op, Op::GetProp(_, pk) if pk == "prototype"))
+                    })
+                });
+                !is_global_or_proto && (t.top || t.objs.iter().any(|s| self.cls.ta_elems.contains_key(s) || self.cls.dv_sites.contains(s)))
+            });
+            if hits_ta {
+                if matches!(m, "defineProperty" | "__defineGetter__" | "__defineSetter__") {
+                    let key_val = call_info.as_ref().and_then(|(_, xs)| if m == "defineProperty" { xs.get(1) } else { xs.first() }).copied();
+                    let const_ks: Option<Vec<String>> = key_val.and_then(|kv| {
+                        self.const_strs(self.cur, kv).or_else(|| self.wk_symbol(self.cur, kv).map(|w| vec![format!("@@{w}")]))
+                    });
+                    if let Some(cks) = const_ks {
+                        for ck in cks {
+                            let ki = self.key(&ck);
+                            self.flow(NK::Inh(ki | INH_DEF_BIT), &AV::top());
+                        }
+                    } else {
+                        self.flow(NK::Inh(INH_DEF_TA), &AV::top());
+                    }
+                } else if matches!(m, "defineProperties" | "setPrototypeOf") {
+                    self.flow(NK::Inh(INH_DEF_TA), &AV::top());
+                } else if m == "assign" && call_info.as_ref().is_some_and(|(r, _)| self.global_name(self.cur, *r) == Some("Object")) {
+                    self.flow(NK::Inh(INH_TW_OBJ), &AV::top());
+                } else if m == "set" && call_info.as_ref().is_some_and(|(r, _)| self.global_name(self.cur, *r) == Some("Reflect")) {
+                    self.flow(NK::Inh(INH_TW_OBJ), &AV::top());
+                }
             }
         }
         if !this.top && !args.iter().any(|a| a.top) {
@@ -1725,6 +1788,78 @@ impl<'a> G<'a> {
         }
         None
     }
+    fn mark_tup_dirty(&mut self, s: u32) {
+        if self.dry.is_some() || !self.tup_len.contains_key(&s) || !self.tup_dirty.insert(s) {
+            return;
+        }
+        self.grew += 1;
+        if let Some(&n) = self.nid.get(&NK::Elem(s)) {
+            for r in self.readers[n as usize].clone() {
+                self.enqueue(r);
+            }
+        }
+    }
+    /// Per-index element of a clean fixed-length `Op::NewArr` tuple (len <= 4), None if not a clean tuple.
+    fn tup_elem(&mut self, s: u32, idx: usize) -> Option<AV> {
+        let &len = self.tup_len.get(&s)?;
+        let _ = self.read(NK::Elem(s));
+        let d = self.read(NK::Dyn(s));
+        let proto_ok = self.read(NK::Inh(INH_ALL)).is_empty()
+            && self.read(NK::Inh(INH_NUM)).is_empty()
+            && self.read(NK::Inh(INH_ACC)).is_empty();
+        if self.esc[s as usize] || self.unsealed[s as usize] || self.tup_dirty.contains(&s) || !d.is_empty() || !proto_ok {
+            return None;
+        }
+        if idx < len as usize {
+            Some(self.read(NK::Meta(s, TUP0 + idx as u8)))
+        } else {
+            Some(AV::prim(P_UNDEF))
+        }
+    }
+    fn arr_iter_proto_ok(&mut self) -> bool {
+        let ki_it = self.key("@@iterator");
+        let ki_sit = self.key("Symbol.iterator");
+        let ki_next = self.key("next");
+        self.read(NK::Inh(INH_ALL)).is_empty()
+            && self.read(NK::Inh(INH_NUM)).is_empty()
+            && self.read(NK::Inh(INH_ACC)).is_empty()
+            && self.read(NK::Inh(ki_it)).is_empty()
+            && self.read(NK::Inh(ki_it | INH_G_BIT)).is_empty()
+            && self.read(NK::Inh(ki_it | INH_ACC_BIT)).is_empty()
+            && self.read(NK::Inh(ki_sit)).is_empty()
+            && self.read(NK::Inh(ki_sit | INH_G_BIT)).is_empty()
+            && self.read(NK::Inh(ki_sit | INH_ACC_BIT)).is_empty()
+            && self.read(NK::Inh(ki_next)).is_empty()
+            && self.read(NK::Inh(ki_next | INH_G_BIT)).is_empty()
+            && self.read(NK::Inh(ki_next | INH_ACC_BIT)).is_empty()
+    }
+    /// Same-block destructuring step index `0..` of `IterNextOrUndef(it_val)` at `dst` when `it_val` is created by
+    /// `GetIterator` earlier in the same basic block with no intervening `IterStep`/`IterRest`.
+    fn destruct_step(&self, fi: u32, it_val: ValId, dst: ValId) -> Option<usize> {
+        let b = self.funcs[fi as usize].blocks.get(self.cur_blk)?;
+        let mut saw_init = false;
+        let mut step = 0usize;
+        for ins in &b.insts {
+            if ins.dst == it_val {
+                if matches!(ins.op, Op::Prim(Prim::GetIterator, _)) {
+                    saw_init = true;
+                } else {
+                    return None;
+                }
+            }
+            if ins.dst == dst {
+                return saw_init.then_some(step);
+            }
+            if saw_init {
+                match &ins.op {
+                    Op::Prim(Prim::IterNextOrUndef, xs) if xs.first() == Some(&it_val) => step += 1,
+                    Op::Prim(Prim::IterStep | Prim::IterRest, xs) if xs.first() == Some(&it_val) => return None,
+                    _ => {}
+                }
+            }
+        }
+        None
+    }
     /// [[Get]](o, k) for one site
     fn get_site(&mut self, s: u32, k: &str) -> AV {
         if let Some(r) = class::get_site(self, s, k) {
@@ -1750,9 +1885,16 @@ impl<'a> G<'a> {
                 if k == "length" {
                     r.join(&AV::num(Range::U32));
                 } else if is_index_key(k) {
-                    let e = self.read(NK::Elem(s));
-                    r.join(&e);
-                    r.join(&AV::prim(P_UNDEF));
+                    if let Ok(idx) = k.parse::<usize>()
+                        && idx < 4
+                        && let Some(tv) = self.tup_elem(s, idx)
+                    {
+                        r.join(&tv);
+                    } else {
+                        let e = self.read(NK::Elem(s));
+                        r.join(&e);
+                        r.join(&AV::prim(P_UNDEF));
+                    }
                 } else {
                     // Array.prototype / Object.prototype members (the lib methods: their closures)
                     let x = self.lib_proto_get(k);
@@ -1775,6 +1917,10 @@ impl<'a> G<'a> {
             SiteKind::Weak(_) => {
                 let x = self.weak_get(s, k);
                 r.join(&x);
+            }
+            SiteKind::ArrIter => {
+                self.escape(&AV::site(s));
+                r.join(&AV::top());
             }
         }
         r
@@ -1847,6 +1993,9 @@ impl<'a> G<'a> {
         if o.top {
             self.escape(v);
             self.escape(o); // sites joined into Top: written where we do not follow
+            if k == "__proto__" {
+                self.flow(NK::Inh(INH_DEF_TA), &AV::top());
+            }
             self.write_unknown(Some(k)); // maybe Object.prototype
             return;
         }
@@ -1868,9 +2017,17 @@ impl<'a> G<'a> {
                     }
                     self.flow(NK::Field(s, ki), v);
                 }
-                SiteKind::Arr if is_index_key(k) => self.flow(NK::Elem(s), v),
-                SiteKind::Arr if k == "length" => {}
+                SiteKind::Arr if is_index_key(k) => {
+                    self.mark_tup_dirty(s);
+                    self.flow(NK::Elem(s), v);
+                }
+                SiteKind::Arr if k == "length" => {
+                    self.mark_tup_dirty(s);
+                }
                 SiteKind::Arr | SiteKind::Closure(_) | SiteKind::Bound => {
+                    if matches!(self.sites[s as usize], SiteKind::Arr) {
+                        self.mark_tup_dirty(s);
+                    }
                     self.unseal_store(s, k != "__proto__");
                     if self.inherited_obj(k).1 {
                         self.escape(&AV::site(s));
@@ -1879,7 +2036,7 @@ impl<'a> G<'a> {
                     self.flow(NK::Field(s, ki), v);
                 }
                 SiteKind::Cell => {}
-                SiteKind::Weak(_) => {
+                SiteKind::Weak(_) | SiteKind::ArrIter => {
                     self.escape(&AV::site(s));
                     self.escape(v);
                 }
@@ -1899,12 +2056,18 @@ impl<'a> G<'a> {
                     }
                 }
                 SiteKind::Arr if is_index_key(k) => {
+                    self.mark_tup_dirty(s);
                     self.flow(NK::Elem(s), v);
                     continue;
                 }
-                SiteKind::Arr | SiteKind::Closure(_) | SiteKind::Bound => self.unseal(s),
+                SiteKind::Arr | SiteKind::Closure(_) | SiteKind::Bound => {
+                    if matches!(self.sites[s as usize], SiteKind::Arr) {
+                        self.mark_tup_dirty(s);
+                    }
+                    self.unseal(s);
+                }
                 SiteKind::Cell => continue,
-                SiteKind::Weak(_) => {
+                SiteKind::Weak(_) | SiteKind::ArrIter => {
                     self.escape(&AV::site(s));
                     self.escape(v);
                     continue;
@@ -1955,6 +2118,12 @@ impl<'a> G<'a> {
             let quiet = self.in_getelem && self.cls.inst.contains(&s) && self.tonly.get(self.cur as usize).and_then(|t| t.get(self.cur_dst as usize)).copied().unwrap_or(false) && self.inst_read_quiet(s);
             match self.sites[s as usize] {
                 SiteKind::Arr => {
+                    if k.only_num() && k.num.int && k.num.lo == k.num.hi && k.num.lo >= 0.0 && k.num.lo < 4.0
+                        && let Some(tv) = self.tup_elem(s, k.num.lo as usize)
+                    {
+                        r.join(&tv);
+                        continue;
+                    }
                     let e = self.read(NK::Elem(s));
                     r.join(&e);
                     r.join(&AV::prim(P_UNDEF));
@@ -2005,6 +2174,9 @@ impl<'a> G<'a> {
         if o.top {
             self.escape(v);
             self.escape(o);
+            if !k.only_num() && (v.top || v.objs.iter().any(|&s| matches!(self.sites[s as usize], SiteKind::Closure(_) | SiteKind::Bound))) {
+                self.flow(NK::Inh(INH_TW_OBJ), &AV::top());
+            }
             if self.opts.seal {
                 let sk = self.sym_key.take();
                 self.write_unknown(sk.as_deref().filter(|s| !s.is_empty()));
@@ -2030,16 +2202,33 @@ impl<'a> G<'a> {
         for &s in &o.objs {
             match self.sites[s as usize] {
                 SiteKind::Arr if k.only_num() => {
+                    self.mark_tup_dirty(s);
                     self.flow(NK::Elem(s), v);
                     self.flow(NK::Dyn(s), v); // 1.5, -1: named properties
                 }
                 SiteKind::Cell => {}
-                SiteKind::Weak(_) => {
+                SiteKind::Weak(_) | SiteKind::ArrIter => {
                     self.escape(&AV::site(s));
                     self.escape(v);
                 }
                 // an element of a typed array: the value is converted (an object's valueOf runs), not kept
-                _ if k.only_num() && self.cls.ta_elems.contains_key(&s) => self.escape(v),
+                _ if self.cls.ta_elems.contains_key(&s)
+                    && !k.top
+                    && k.objs.is_empty()
+                    && k.prim & !(P_NUM | P_BIG | P_UNDEF | P_NULL | P_BOOL) == 0 =>
+                {
+                    self.escape(v);
+                    for (bit, name) in [(P_UNDEF, "undefined"), (P_NULL, "null"), (P_BOOL, "true")] {
+                        if k.prim & bit != 0 {
+                            let ki = self.key(name);
+                            self.flow(NK::Field(s, ki), v);
+                            if bit == P_BOOL {
+                                let ki = self.key("false");
+                                self.flow(NK::Field(s, ki), v);
+                            }
+                        }
+                    }
+                }
                 _ => {
                     self.unseal_store(s, k.only_num());
                     self.flow(NK::Elem(s), v);
@@ -2246,6 +2435,9 @@ impl<'a> G<'a> {
         Some(r)
     }
     fn array_native(&mut self, fi: u32, dst: ValId, s: u32, k: &str, args: &[AV]) -> AV {
+        if !matches!(k, "slice" | "concat" | "indexOf" | "lastIndexOf" | "includes" | "join" | "at" | "map" | "filter" | "forEach" | "every" | "some" | "find" | "findIndex" | "reduce" | "reduceRight" | "flat" | "flatMap" | "keys" | "values" | "entries") {
+            self.mark_tup_dirty(s);
+        }
         if self.lib.by_key.contains_key(k) {
             return self.array_model(fi, dst, s, k, args);
         }
@@ -2441,6 +2633,228 @@ impl<'a> G<'a> {
                         }
                         AV::top()
                     }
+                }
+            }
+            Op::Native(n, xs)
+                if matches!(
+                    n.as_str(),
+                    "__tsn2_ta_len" | "__tsn2_ta_off" | "__tsn2_ab_len" | "__tsn2_sab_len" | "__tsn2_anyab_len"
+                        | "__tsn2_ta_ek" | "__tsn2_is_ab" | "__tsn2_is_sab" | "__tsn2_is_view" | "__tsn2_ab_detached"
+                        | "__tsn2_dv_get" | "__tsn2_dv_set" | "__tsn2_dv_init" | "__tsn2_ta_len_init" | "__tsn2_bytes_init"
+                        | "__tsn2_blen_init" | "__tsn2_ta_buffer" | "__tsn2_ab_alloc_unsafe" | "__tsn2_bytes_copy"
+                        | "__tsn2_bytes_cmp" | "__tsn2_bytes_index" | "__tsn2_ta_fill" | "__tsn2_ta_set"
+                        | "__tsn2_ta_new" | "__tsn2_ta_view" | "__tsn2_ta_alloc_unsafe" | "__tsn2_buf_from_string"
+                        | "__tsn2_buf_to_string" | "__tsn2_buf_write" | "__tsn2_byte_length" | "__tsn2_ta_copy_within"
+                        | "__tsn2_mark_native" | "__tsn2_fs_read_into" | "__tsn2_fs_write_from" | "__tsn2_fs_read_all"
+                ) =>
+            {
+                let avs: Vec<AV> = xs.iter().map(|&x| v(self, x)).collect();
+                let is_ta_ctors = |cls: &class::Tab, nt: &AV| {
+                    !nt.top
+                        && nt.prim == 0
+                        && !nt.objs.is_empty()
+                        && nt.objs.iter().all(|c| cls.inst_of.get(c).is_some_and(|s| cls.ta_elems.contains_key(s) || cls.dv_sites.contains(s)))
+                };
+                let is_ta_vals = |cls: &class::Tab, a: &AV| {
+                    !a.top && a.prim == 0 && !a.objs.is_empty() && a.objs.iter().all(|s| cls.ta_elems.contains_key(s))
+                };
+                match n.as_str() {
+                    "__tsn2_ta_len" | "__tsn2_ta_off" | "__tsn2_ab_len" | "__tsn2_sab_len" | "__tsn2_anyab_len" => AV::num(Range::U32),
+                    "__tsn2_ta_ek" => AV::num(Range::new(0.0, 11.0)),
+                    "__tsn2_is_ab" | "__tsn2_is_sab" | "__tsn2_is_view" | "__tsn2_ab_detached" => AV::prim(P_BOOL),
+                    "__tsn2_dv_init" | "__tsn2_ta_len_init" | "__tsn2_bytes_init" | "__tsn2_blen_init" | "__tsn2_mark_native" => AV::prim(P_UNDEF),
+                    "__tsn2_fs_read_all" => {
+                        if let Some(fd) = avs.first() {
+                            self.to_primitive(fd);
+                        }
+                        AV::top()
+                    }
+                    "__tsn2_fs_read_into" | "__tsn2_fs_write_from" => {
+                        for idx in [0, 2, 3, 4] {
+                            if let Some(a) = avs.get(idx) {
+                                self.to_primitive(a);
+                            }
+                        }
+                        if let Some(buf) = avs.get(1)
+                            && !is_ta_vals(&self.cls, buf)
+                            && !(!buf.top && buf.prim == 0 && !buf.objs.is_empty() && buf.objs.iter().all(|s| self.cls.dv_sites.contains(s)))
+                        {
+                            self.escape(buf);
+                        }
+                        AV::num(Range::U32)
+                    }
+                    "__tsn2_ta_buffer" => AV::top(),
+                    "__tsn2_ab_alloc_unsafe" => {
+                        if let Some(sz) = avs.first() {
+                            self.to_primitive(sz);
+                        }
+                        AV::top()
+                    }
+                    "__tsn2_bytes_copy" => {
+                        for idx in [1, 3, 4] {
+                            if let Some(a) = avs.get(idx) {
+                                self.to_primitive(a);
+                            }
+                        }
+                        AV::num(Range::U32)
+                    }
+                    "__tsn2_bytes_cmp" => {
+                        for idx in [1, 2, 4, 5] {
+                            if let Some(a) = avs.get(idx) {
+                                self.to_primitive(a);
+                            }
+                        }
+                        AV::num(Range::new(-1.0, 1.0))
+                    }
+                    "__tsn2_bytes_index" => {
+                        if let Some(a) = avs.get(2) {
+                            self.to_primitive(a);
+                        }
+                        AV::num(Range::I32)
+                    }
+                    "__tsn2_ta_fill" | "__tsn2_ta_copy_within" => {
+                        for a in avs.iter().skip(1) {
+                            self.to_primitive(a);
+                        }
+                        AV::prim(P_UNDEF)
+                    }
+                    "__tsn2_ta_set" => {
+                        if let Some(src) = avs.get(1)
+                            && !is_ta_vals(&self.cls, src)
+                        {
+                            self.escape(src);
+                            self.unknown_call(src, &[], None);
+                        }
+                        if let Some(off) = avs.get(2) {
+                            self.to_primitive(off);
+                        }
+                        AV::prim(P_UNDEF)
+                    }
+                    "__tsn2_ta_new" => {
+                        if let Some(ek) = avs.get(1) {
+                            self.to_primitive(ek);
+                        }
+                        if let Some(src) = avs.get(2)
+                            && !src.primitive()
+                            && !is_ta_vals(&self.cls, src)
+                        {
+                            let ki_it = self.key("@@iterator");
+                            let prim_arr = !src.top
+                                && src.prim == 0
+                                && !src.objs.is_empty()
+                                && self.arr_iter_proto_ok()
+                                && src.objs.iter().all(|&s| {
+                                    matches!(self.sites[s as usize], SiteKind::Arr)
+                                        && !self.esc[s as usize]
+                                        && !self.unsealed[s as usize]
+                                        && self.read(NK::Dyn(s)).is_empty()
+                                        && self.read(NK::Field(s, ki_it)).is_empty()
+                                        && self.read(NK::Elem(s)).primitive()
+                                });
+                            if !prim_arr {
+                                self.escape(src);
+                                self.unknown_call(src, &[], None);
+                            }
+                        }
+                        for a in avs.iter().skip(3) {
+                            self.to_primitive(a);
+                        }
+                        match self.cls.ta_made.get(&(fi, i.dst)) {
+                            Some(&s) => AV::site(s),
+                            None => match avs.first() {
+                                Some(nt) if is_ta_ctors(&self.cls, nt) => {
+                                    let is_lib = self.funcs[fi as usize].locs.iter().any(|l| l.url.starts_with("tsn:/lib/"));
+                                    let mut r = AV::default();
+                                    for c in &nt.objs {
+                                        let s = if is_lib { self.cls.inst_of[c] } else { self.cls.ta_fresh.get(c).copied().unwrap_or(self.cls.inst_of[c]) };
+                                        r.join(&AV::site(s));
+                                    }
+                                    r
+                                }
+                                Some(nt) => {
+                                    self.escape(nt);
+                                    AV::top()
+                                }
+                                None => AV::top(),
+                            },
+                        }
+                    }
+                    "__tsn2_ta_view" | "__tsn2_ta_alloc_unsafe" | "__tsn2_buf_from_string" => {
+                        for a in avs.iter().skip(1) {
+                            if n != "__tsn2_ta_view" {
+                                self.to_primitive(a);
+                            }
+                        }
+                        if n == "__tsn2_ta_view" {
+                            for idx in [1, 3, 4] {
+                                if let Some(a) = avs.get(idx) {
+                                    self.to_primitive(a);
+                                }
+                            }
+                        }
+                        match self.cls.ta_made.get(&(fi, i.dst)) {
+                            Some(&s) => AV::site(s),
+                            None => match avs.first() {
+                                Some(nt) if is_ta_ctors(&self.cls, nt) => {
+                                    let is_lib = self.funcs[fi as usize].locs.iter().any(|l| l.url.starts_with("tsn:/lib/"));
+                                    let mut r = AV::default();
+                                    for c in &nt.objs {
+                                        let s = if is_lib { self.cls.inst_of[c] } else { self.cls.ta_fresh.get(c).copied().unwrap_or(self.cls.inst_of[c]) };
+                                        r.join(&AV::site(s));
+                                    }
+                                    r
+                                }
+                                Some(nt) => {
+                                    self.escape(nt);
+                                    AV::top()
+                                }
+                                None => AV::top(),
+                            },
+                        }
+                    }
+                    "__tsn2_buf_to_string" => {
+                        for a in avs.iter().skip(1) {
+                            self.to_primitive(a);
+                        }
+                        AV::prim(P_STR)
+                    }
+                    "__tsn2_buf_write" => {
+                        for a in avs.iter().skip(1) {
+                            self.to_primitive(a);
+                        }
+                        AV::num(Range::U32)
+                    }
+                    "__tsn2_byte_length" => {
+                        for a in &avs {
+                            self.to_primitive(a);
+                        }
+                        AV::num(Range::U32)
+                    }
+                    "__tsn2_dv_get" => {
+                        if let Some(off) = avs.get(1) {
+                            self.to_primitive(off);
+                        }
+                        if let Some(ek) = avs.get(2) {
+                            self.to_primitive(ek);
+                        }
+                        if let Some(ek_av) = avs.get(2)
+                            && ek_av.only_num()
+                            && ek_av.num.int
+                            && ek_av.num.lo == ek_av.num.hi
+                            && let Some(r) = ta::dv_elem_av(ek_av.num.lo as i64)
+                        {
+                            r
+                        } else {
+                            AV::top()
+                        }
+                    }
+                    "__tsn2_dv_set" => {
+                        for a in avs.iter().skip(1).take(3) {
+                            self.to_primitive(a);
+                        }
+                        AV::prim(P_UNDEF)
+                    }
+                    _ => AV::top(),
                 }
             }
             Op::Const(c) => match c {
@@ -2867,6 +3281,7 @@ impl<'a> G<'a> {
                             if !arr.top && arr.prim == 0 && !arr.objs.is_empty() && arr.objs.iter().all(|&s| matches!(self.sites[s as usize], SiteKind::Arr)) {
                                 let val = v(self, xs[1]);
                                 for &s in &arr.objs {
+                                    self.mark_tup_dirty(s);
                                     self.flow(NK::Elem(s), &val);
                                     self.ek_gen.insert(s);
                                 }
@@ -2877,6 +3292,7 @@ impl<'a> G<'a> {
                             let arr = v(self, xs[0]);
                             if !arr.top && arr.prim == 0 && !arr.objs.is_empty() && arr.objs.iter().all(|&s| matches!(self.sites[s as usize], SiteKind::Arr)) {
                                 for &s in &arr.objs {
+                                    self.mark_tup_dirty(s);
                                     self.flow(NK::Elem(s), &AV::prim(P_UNDEF));
                                     self.ek_gen.insert(s);
                                 }
@@ -2917,6 +3333,7 @@ impl<'a> G<'a> {
                                 }
                                 if src_clean {
                                     for &sa in &arr.objs {
+                                        self.mark_tup_dirty(sa);
                                         self.flow(NK::Elem(sa), &el);
                                         self.ek_gen.insert(sa);
                                     }
@@ -2953,6 +3370,109 @@ impl<'a> G<'a> {
                                     .unwrap_or(0);
                                 let call_args = vec![el; max_n];
                                 return self.call_value(&fv, &call_args, &tv);
+                            }
+                        }
+                        Op::Prim(Prim::GetIterator, xs) if xs.len() == 1 => {
+                            let src = v(self, xs[0]);
+                            if !src.top
+                                && src.prim == 0
+                                && !src.objs.is_empty()
+                                && src.objs.iter().all(|&s| matches!(self.sites[s as usize], SiteKind::Arr))
+                                && let Some(&it_s) = self.site_at.get(&(fi, i.dst))
+                                && matches!(self.sites[it_s as usize], SiteKind::ArrIter)
+                            {
+                                let ki_it = self.key("@@iterator");
+                                let mut clean = self.arr_iter_proto_ok();
+                                for &ss in &src.objs {
+                                    let d = self.read(NK::Dyn(ss));
+                                    let fi_it = self.read(NK::Field(ss, ki_it));
+                                    if self.esc[ss as usize] || self.unsealed[ss as usize] || !d.is_empty() || !fi_it.is_empty() {
+                                        clean = false;
+                                    }
+                                }
+                                if clean {
+                                    self.flow(NK::Elem(it_s), &src);
+                                    return AV::site(it_s);
+                                }
+                            }
+                        }
+                        Op::Prim(Prim::IterNextOrUndef, xs) if xs.len() == 1 => {
+                            let it = v(self, xs[0]);
+                            if !it.top
+                                && it.prim == 0
+                                && !it.objs.is_empty()
+                                && it.objs.iter().all(|&s| matches!(self.sites[s as usize], SiteKind::ArrIter) && !self.esc[s as usize])
+                            {
+                                let step = self.destruct_step(fi, xs[0], i.dst);
+                                let mut r = AV::default();
+                                let mut ok = true;
+                                for &its in &it.objs {
+                                    let srcs = self.read(NK::Elem(its));
+                                    if srcs.top || srcs.prim != 0 || !srcs.objs.iter().all(|&s| matches!(self.sites[s as usize], SiteKind::Arr)) {
+                                        ok = false;
+                                        break;
+                                    }
+                                    for &ss in &srcs.objs {
+                                        if let Some(k) = step
+                                            && k < 4
+                                            && let Some(tv) = self.tup_elem(ss, k)
+                                        {
+                                            r.join(&tv);
+                                        } else {
+                                            let e = self.read(NK::Elem(ss));
+                                            r.join(&e);
+                                            r.join(&AV::prim(P_UNDEF));
+                                        }
+                                    }
+                                }
+                                if ok {
+                                    return r;
+                                }
+                            }
+                        }
+                        Op::Prim(Prim::IterStep, xs) if xs.len() == 1 => {
+                            let it = v(self, xs[0]);
+                            if !it.top
+                                && it.prim == 0
+                                && !it.objs.is_empty()
+                                && it.objs.iter().all(|&s| matches!(self.sites[s as usize], SiteKind::ArrIter) && !self.esc[s as usize])
+                            {
+                                return AV::prim(P_BOOL);
+                            }
+                        }
+                        Op::Prim(Prim::IterValue, xs) if xs.len() == 1 => {
+                            let it = v(self, xs[0]);
+                            if !it.top
+                                && it.prim == 0
+                                && !it.objs.is_empty()
+                                && it.objs.iter().all(|&s| matches!(self.sites[s as usize], SiteKind::ArrIter) && !self.esc[s as usize])
+                            {
+                                let mut r = AV::default();
+                                let mut ok = true;
+                                for &its in &it.objs {
+                                    let srcs = self.read(NK::Elem(its));
+                                    if srcs.top || srcs.prim != 0 || !srcs.objs.iter().all(|&s| matches!(self.sites[s as usize], SiteKind::Arr)) {
+                                        ok = false;
+                                        break;
+                                    }
+                                    for &ss in &srcs.objs {
+                                        let e = self.read(NK::Elem(ss));
+                                        r.join(&e);
+                                    }
+                                }
+                                if ok {
+                                    return r;
+                                }
+                            }
+                        }
+                        Op::Prim(Prim::IterClose | Prim::IterCloseQuiet, xs) if xs.len() == 1 => {
+                            let it = v(self, xs[0]);
+                            if !it.top
+                                && it.prim == 0
+                                && !it.objs.is_empty()
+                                && it.objs.iter().all(|&s| matches!(self.sites[s as usize], SiteKind::ArrIter) && !self.esc[s as usize])
+                            {
+                                return AV::prim(P_UNDEF);
                             }
                         }
                         _ => {}
@@ -2992,12 +3512,182 @@ impl<'a> G<'a> {
                 }
                 match self.cls.ta_made.get(&(fi, i.dst)) {
                     Some(&s) => AV::site(s),
-                    None => AV::top(),
+                    None => {
+                        if let Op::Native(n, _) = &i.op
+                            && matches!(n.as_str(), "__tsn2_ta_new" | "__tsn2_ta_view" | "__tsn2_ta_alloc_unsafe" | "__tsn2_buf_from_string")
+                            && let Some(nt) = avs.first()
+                            && !nt.top
+                            && nt.prim == 0
+                            && !nt.objs.is_empty()
+                            && nt.objs.iter().all(|c| self.cls.inst_of.get(c).is_some_and(|s| self.cls.ta_elems.contains_key(s) || self.cls.dv_sites.contains(s)))
+                        {
+                            let is_lib = self.funcs[fi as usize].locs.iter().any(|l| l.url.starts_with("tsn:/lib/"));
+                            let mut r = AV::default();
+                            for c in &nt.objs {
+                                let s = if is_lib { self.cls.inst_of[c] } else { self.cls.ta_fresh.get(c).copied().unwrap_or(self.cls.inst_of[c]) };
+                                r.join(&AV::site(s));
+                            }
+                            r
+                        } else {
+                            AV::top()
+                        }
+                    }
                 }
             }
             Op::CallMethod(o, k, args, _) => {
                 let a = v(self, *o);
                 let avs: Vec<AV> = args.iter().map(|&x| v(self, x)).collect();
+                if self.opts.seal
+                    && k == "from"
+                    && avs.len() == 1
+                    && !a.top
+                    && a.prim & !(P_UNDEF | P_NULL) == 0
+                    && !a.objs.is_empty()
+                    && a.objs.iter().all(|c| self.cls.ta_ctors.contains(c) && self.cls.ta_elems.contains_key(&self.cls.inst_of[c]))
+                {
+                    let ki = self.key("from");
+                    if self.read(NK::Inh(INH_ALL)).is_empty()
+                        && self.read(NK::Inh(ki)).is_empty()
+                        && self.read(NK::Inh(ki | INH_G_BIT)).is_empty()
+                        && self.read(NK::Inh(ki | INH_ACC_BIT)).is_empty()
+                    {
+                        let src = &avs[0];
+                        let is_ta_src = !src.top && src.prim & !(P_UNDEF | P_NULL) == 0 && !src.objs.is_empty() && src.objs.iter().all(|s| self.cls.ta_elems.contains_key(s));
+                        let ki_it = self.key("@@iterator");
+                        let is_arr_src = !src.top
+                            && src.prim & !(P_UNDEF | P_NULL) == 0
+                            && !src.objs.is_empty()
+                            && self.arr_iter_proto_ok()
+                            && src.objs.iter().all(|&s| {
+                                matches!(self.sites[s as usize], SiteKind::Arr)
+                                    && !self.esc[s as usize]
+                                    && !self.unsealed[s as usize]
+                                    && self.read(NK::Dyn(s)).is_empty()
+                                    && self.read(NK::Field(s, ki_it)).is_empty()
+                            });
+                        if is_ta_src || is_arr_src {
+                            if is_arr_src {
+                                for &s in &src.objs {
+                                    let e = self.read(NK::Elem(s));
+                                    self.to_primitive(&e);
+                                }
+                            }
+                            let is_lib = self.funcs[fi as usize].locs.iter().any(|l| l.url.starts_with("tsn:/lib/"));
+                            let mut r = AV::default();
+                            for c in &a.objs {
+                                let s = if is_lib { self.cls.inst_of[c] } else { self.cls.ta_fresh.get(c).copied().unwrap_or(self.cls.inst_of[c]) };
+                                r.join(&AV::site(s));
+                            }
+                            return r;
+                        }
+                    }
+                }
+                if self.opts.seal
+                    && !a.top
+                    && a.prim & !(P_UNDEF | P_NULL) == 0
+                    && !a.objs.is_empty()
+                    && a.objs.iter().all(|&s| self.cls.dv_sites.contains(&s) && !self.esc[s as usize])
+                    && let Some(&(_, ek)) = natives::DV_GET.iter().find(|d| d.0 == k)
+                {
+                    let ki = self.key(k);
+                    if self.read(NK::Inh(ki)).is_empty()
+                        && self.read(NK::Inh(ki | INH_G_BIT)).is_empty()
+                        && self.read(NK::Inh(ki | INH_ACC_BIT)).is_empty()
+                        && a.objs.iter().all(|&s| self.read(NK::Field(s, ki)).is_empty() && self.read(NK::Dyn(s)).primitive())
+                    {
+                        if let Some(off) = avs.first() {
+                            self.to_primitive(off);
+                        }
+                        if let Some(r) = ta::dv_elem_av(ek as i64) {
+                            return r;
+                        }
+                    }
+                }
+                if self.opts.seal
+                    && !a.top
+                    && a.prim & !(P_UNDEF | P_NULL) == 0
+                    && !a.objs.is_empty()
+                    && a.objs.iter().all(|&s| self.cls.ta_elems.contains_key(&s))
+                    && matches!(k.as_str(), "subarray" | "slice" | "fill" | "copyWithin" | "set" | "indexOf" | "lastIndexOf" | "includes")
+                {
+                    let ki = self.key(k);
+                    let esc_ok = a.objs.iter().all(|&s| !self.esc[s as usize])
+                        || (self.read(NK::Inh(INH_DEF_TA)).is_empty()
+                            && self.read(NK::Inh(ki | INH_DEF_BIT)).is_empty()
+                            && self.read(NK::Inh(INH_LEAK)).is_empty()
+                            && self.read(NK::Inh(ki | INH_TW_BIT)).is_empty()
+                            && self.read(NK::Inh(INH_TW_OBJ)).is_empty());
+                    let intact_k = esc_ok
+                        && self.read(NK::Inh(INH_ALL)).is_empty()
+                        && self.read(NK::Inh(ki)).is_empty()
+                        && self.read(NK::Inh(ki | INH_G_BIT)).is_empty()
+                        && self.read(NK::Inh(ki | INH_ACC_BIT)).is_empty()
+                        && a.objs.iter().all(|&s| self.read(NK::Field(s, ki)).is_empty() && self.read(NK::Dyn(s)).primitive());
+                    if intact_k {
+                        match k.as_str() {
+                            "subarray" | "slice" => {
+                                let kc = self.key("constructor");
+                                if self.read(NK::Inh(kc)).is_empty()
+                                    && self.read(NK::Inh(kc | INH_G_BIT)).is_empty()
+                                    && self.read(NK::Inh(kc | INH_ACC_BIT)).is_empty()
+                                    && a.objs.iter().all(|&s| self.read(NK::Field(s, kc)).is_empty())
+                                {
+                                    for arg in &avs {
+                                        self.to_primitive(arg);
+                                    }
+                                    return AV { objs: a.objs.clone(), ..AV::default() };
+                                }
+                            }
+                            "copyWithin" => {
+                                for arg in &avs {
+                                    self.to_primitive(arg);
+                                }
+                                return AV { objs: a.objs.clone(), ..AV::default() };
+                            }
+                            "fill" => {
+                                for (idx, arg) in avs.iter().enumerate() {
+                                    if idx == 0 && !arg.top && arg.prim == 0 && !arg.objs.is_empty() && arg.objs.iter().all(|s| self.cls.ta_elems.contains_key(s)) {
+                                        continue;
+                                    }
+                                    self.to_primitive(arg);
+                                }
+                                return AV { objs: a.objs.clone(), ..AV::default() };
+                            }
+                            "set" => {
+                                if let Some(src) = avs.first()
+                                    && !src.top
+                                    && src.prim == 0
+                                    && !src.objs.is_empty()
+                                    && src.objs.iter().all(|s| self.cls.ta_elems.contains_key(s))
+                                {
+                                    if let Some(off) = avs.get(1) {
+                                        self.to_primitive(off);
+                                    }
+                                    return AV::prim(P_UNDEF);
+                                }
+                            }
+                            "indexOf" | "lastIndexOf" => {
+                                for (idx, arg) in avs.iter().enumerate() {
+                                    if idx == 0 && !arg.top && arg.prim == 0 && !arg.objs.is_empty() && arg.objs.iter().all(|s| self.cls.ta_elems.contains_key(s)) {
+                                        continue;
+                                    }
+                                    self.to_primitive(arg);
+                                }
+                                return AV::num(Range::I32);
+                            }
+                            "includes" => {
+                                for (idx, arg) in avs.iter().enumerate() {
+                                    if idx == 0 && !arg.top && arg.prim == 0 && !arg.objs.is_empty() && arg.objs.iter().all(|s| self.cls.ta_elems.contains_key(s)) {
+                                        continue;
+                                    }
+                                    self.to_primitive(arg);
+                                }
+                                return AV::prim(P_BOOL);
+                            }
+                            _ => {}
+                        }
+                    }
+                }
                 if a.top
                     && let Some(r) = self.native_call(fi, *o, k, &avs)
                 {
@@ -3007,6 +3697,20 @@ impl<'a> G<'a> {
                         return natives::math_int(k, &avs, quot).unwrap_or(r);
                     }
                     return r;
+                }
+                if a.top
+                    && k == "create"
+                    && avs.len() == 1
+                    && !avs[0].top
+                    && avs[0].prim == P_NULL
+                    && avs[0].objs.is_empty()
+                    && self.global_name(fi, *o) == Some("Object")
+                    && self.gobj_key_fixed("Object", "create")
+                    && let Some(&s) = self.site_at.get(&(fi, i.dst))
+                    && matches!(self.sites[s as usize], SiteKind::Obj(None, _))
+                {
+                    self.unseal(s);
+                    return AV::site(s);
                 }
                 if a.top
                     && k == "defineProperty"
@@ -3093,9 +3797,12 @@ impl<'a> G<'a> {
             }
             Op::NewArr(xs) => {
                 let s = self.site_at[&(fi, i.dst)];
-                for &x in xs {
+                for (idx, &x) in xs.iter().enumerate() {
                     let a = v(self, x);
                     self.flow(NK::Elem(s), &a);
+                    if xs.len() <= 4 {
+                        self.flow(NK::Meta(s, TUP0 + idx as u8), &a);
+                    }
                 }
                 AV::site(s)
             }
@@ -4271,6 +4978,7 @@ pub fn makes_site(op: &Op) -> bool {
     matches!(op, Op::NewObj(..) | Op::NewArr(_) | Op::CallMethod(..) | Op::Call(..) | Op::MakeClosure(..) | Op::NewCell(_))
         || matches!(op, Op::Native(n, _) if n == "__tsn2_js_species_create")
         || matches!(op, Op::Construct(_, _, _, text) if text == "Array")
+        || matches!(op, Op::Prim(Prim::GetIterator, _))
 }
 
 /// The site `op` makes (None: none, or a closure of a function the program does not have).
@@ -4288,10 +4996,12 @@ fn site_kind(op: &Op, fidx: &FxHashMap<DeclId, u32>) -> Option<SiteKind> {
             Some(SiteKind::Obj(shape, dk))
         }
         Op::CallMethod(_, k, _, _) if k == "bind" => Some(SiteKind::Bound),
+        Op::CallMethod(_, k, _, _) if k == "create" => Some(SiteKind::Obj(None, Vec::new())),
         Op::NewArr(_) | Op::CallMethod(..) | Op::Call(..) => Some(SiteKind::Arr),
         Op::Native(n, _) if n == "__tsn2_js_species_create" => Some(SiteKind::Arr),
         // `new Array(...)` (by its source text: class.rs `new_array` checks the callee is the built-in)
         Op::Construct(_, _, _, text) if text == "Array" => Some(SiteKind::Arr),
+        Op::Prim(Prim::GetIterator, _) => Some(SiteKind::ArrIter),
         Op::MakeClosure(d, _) => fidx.get(d).map(|&t| SiteKind::Closure(t)),
         Op::NewCell(_) => Some(SiteKind::Cell),
         _ => None,
@@ -4327,13 +5037,19 @@ fn solve_program<'a>(funcs: &'a [mir::Func], inits: &[DeclId], opts: Opts, assum
     let mut site_at = FxHashMap::default();
     let mut fobj_site = FxHashMap::default();
     let mut lit_sites = Vec::new();
+    let mut tup_len = FxHashMap::default();
     for (fi, f) in funcs.iter().enumerate() {
         for b in &f.blocks {
             for i in &b.insts {
                 if let Some(k) = site_kind(&i.op, &fidx) {
                     // (no predictions are used in a generator or an async function: its literals are ordinary arrays)
-                    if matches!(i.op, Op::NewArr(_)) && !is_gen(f) {
-                        lit_sites.push(sites.len());
+                    if let Op::NewArr(xs) = &i.op {
+                        if !is_gen(f) {
+                            lit_sites.push(sites.len());
+                        }
+                        if xs.len() <= 4 {
+                            tup_len.insert(sites.len() as u32, xs.len() as u8);
+                        }
                     }
                     site_at.insert((fi as u32, i.dst), sites.len() as u32);
                     sites.push(k);
@@ -4353,7 +5069,7 @@ fn solve_program<'a>(funcs: &'a [mir::Func], inits: &[DeclId], opts: Opts, assum
     if opts.fctor {
         class::fctor_sites(funcs, &fidx, &mut sites, &mut cls);
     }
-    ta::find(funcs, &mut cls);
+    ta::find(funcs, &mut sites, &mut cls);
     bctor::find(funcs, &mut sites, &mut site_at);
     let ns = sites.len();
     let nf = funcs.len();
@@ -4417,6 +5133,8 @@ fn solve_program<'a>(funcs: &'a [mir::Func], inits: &[DeclId], opts: Opts, assum
         param_strs: FxHashMap::default(),
         dry: None,
         lit_arr,
+        tup_len,
+        tup_dirty: FxHashSet::default(),
         lib,
         cur_dst: 0,
         brefs: vec![None; nf],
@@ -5414,7 +6132,6 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
                         insts.insert(i.dst, IPred::StrElem);
                     } else if opts.shapes
                         && let Some(ek) = ta::kind(g, a)
-                        && (if let Op::SetElem(_, _, v) = &i.op { avs[*v as usize].only_num() } else { true })
                     {
                         insts.insert(i.dst, IPred::Ta(ek));
                     }
@@ -5544,6 +6261,9 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
                 }
                 Op::CallMethod(o, k, args, _) if opts.calls && opts.strg && g.coll_direct_maybe(&avs[*o as usize], k, args.len()).is_some() => {
                     insts.insert(i.dst, IPred::StrMaybe(g.coll_direct_maybe(&avs[*o as usize], k, args.len()).unwrap()));
+                }
+                Op::CallMethod(o, k, args, _) if opts.calls && opts.strg && g.dv_get_maybe(&avs[*o as usize], k, args.len()).is_some() => {
+                    insts.insert(i.dst, IPred::DvGet(g.dv_get_maybe(&avs[*o as usize], k, args.len()).unwrap()));
                 }
                 // (after ArrPush: a proven array's push stays inline)
                 Op::CallMethod(o, k, _, _) if opts.calls && opts.strg && g.arr_direct_maybe(&avs[*o as usize], k).is_some() => {
@@ -5864,8 +6584,9 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
             _ => {}
         }
     }
-    // module variables kept unboxed
+    // module variables kept unboxed (and single-value exact integer constants)
     let mut mods = BTreeMap::new();
+    let mut const_mods = BTreeMap::new();
     if opts.unbox {
         for b in &f.blocks {
             for i in &b.insts {
@@ -5875,6 +6596,9 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
                     }
                     let av = g.nid.get(&NK::Mod(d)).map(|&n| g.nodes[n as usize].clone()).unwrap_or_default();
                     let r = if av.only_num() {
+                        if av.num.int && av.num.lo == av.num.hi {
+                            const_mods.insert(d, av.num.lo);
+                        }
                         if opts.int && av.num.is_i32() { Rep::I32 } else { Rep::F64 }
                     } else if av.only_bool() {
                         Rep::Bool
@@ -5940,7 +6664,7 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
                     && g.nid.get(&NK::Inh(ki | INH_ACC_BIT)).is_none_or(|&n| g.nodes[n as usize].is_empty())
             })
         });
-    (FuncPred { reps, insts, sig, sigs: callee_sigs, mods, local_mods: BTreeMap::new(), nothrow_calls: Default::default(), hint: None, ranges, pure_loads, null_loads, pins, ro_mark, lit_far, str_recv, traps: BTreeMap::new(), dead_blocks: Default::default(), dead_fn: false, inst_cap, check: false, contract, rcon: None, ctr_generic: None, kinds, stack: Default::default(), big, rest_iter }, st)
+    (FuncPred { reps, insts, sig, sigs: callee_sigs, mods, const_mods, local_mods: BTreeMap::new(), nothrow_calls: Default::default(), hint: None, ranges, pure_loads, null_loads, pins, ro_mark, lit_far, str_recv, traps: BTreeMap::new(), dead_blocks: Default::default(), dead_fn: false, inst_cap, check: false, contract, rcon: None, ctr_generic: None, kinds, stack: Default::default(), big, rest_iter }, st)
 }
 
 /// Result of a Number-or-BigInt operation (ToNumeric of the operands): a Number in `r`, or a BigInt when every operand may be
