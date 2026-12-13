@@ -39,7 +39,7 @@ P=${V2_RTPROF:-$RT/prof}/$key.gcda; [ -f "$P" ] || P=${V2_RTPROF:-$RT/prof}/rt.g
 # change the functions' bodies: one file)
 ONEFILE=0
 [ "${V2_RTPGO:-1}" = 0 ] && ONEFILE=1
-for d in $defs; do case $d in -DTSN2_CTR=1|-DTSN2_ICU=1|-DTSN2_ICUSEG=1|-DTSN2_NET=1|-DTSN2_ZLIB=1|-DTSN2_HTTP=1|-DTSN2_WASM=1|-DTSN2_SQLITE=1|-DTSN2_OSSL=1) ;; *) ONEFILE=1;; esac; done
+for d in $defs; do case $d in -DTSN2_CTR=1|-DTSN2_ICU=1|-DTSN2_ICUSEG=1|-DTSN2_NET=1|-DTSN2_ZLIB=1|-DTSN2_HTTP=1|-DTSN2_WASM=1|-DTSN2_SQLITE=1|-DTSN2_OSSL=1|-DTSN2_GETM_PROTO=1) ;; *) ONEFILE=1;; esac; done
 for f in $LIBS "$@"; do case $f in -m*|-fsanitize*|-flto*|-pg|-O0|-Og|-fprofile*|-fno-inline-functions) ONEFILE=1;; esac; done
 # the profile is only read by the gcc release that wrote it (the gcda header's version, e.g. `B42*` = 14.2);
 # on other gcc releases we still cache a prebuilt multi-unit runtime object (without -fprofile-use) so iterative
