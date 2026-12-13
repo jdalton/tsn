@@ -85,7 +85,7 @@ TSN2_NATIVE(tsn2_object_setproto) {
 }
 TSN2_FN TsnV tsn2_object_integ(TsnV o, int level) {
   if (!tsn2_isobj(o)) return o;
-  if (level && tsn2_isproxy(o)) { TsnV tg = tsn2_proxy_integ_target(o, false); if (tsn2_pend || !tsn2_isobj(tg)) return TSN2_UNDEF; tsn2_integrity(tg, level); return tsn2_pend ? TSN2_UNDEF : o; }
+  if (level && tsn2_isproxy(o)) { TsnV tg = tsn2_pxh.integ_target(o, false); if (tsn2_pend || !tsn2_isobj(tg)) return TSN2_UNDEF; tsn2_integrity(tg, level); return tsn2_pend ? TSN2_UNDEF : o; }
   if (!tsn2_integrity(o, level)) { if (!tsn2_pend) tsn2_throw_type_r("%s", "'preventExtensions' on proxy: trap returned falsish"); return TSN2_UNDEF; }
   return o;
 }
@@ -116,7 +116,7 @@ TSN2_FN TsnV tsn2_proxy_test_integ(TsnV o, int level) {
 }
 TSN2_FN TsnV tsn2_object_test_integ(TsnV o, int level) {
   if (!tsn2_isobj(o)) return TSN2_TRUE;
-  if (tsn2_isproxy(o)) return tsn2_proxy_test_integ(o, level);
+  if (tsn2_isproxy(o)) return tsn2_pxh.test_integ(o, level);
   bool r = tsn2_test_integrity(o, level);
   return tsn2_pend ? TSN2_UNDEF : tsn2_bool(r);
 }
@@ -182,9 +182,11 @@ TSN2_FN TSN2_RCOLD void tsn2_integ_init(void) {
   tsn2_defn_over(oc, "isFrozen", tsn2_object_isfrozen);
   tsn2_defn_over(oc, "create", tsn2_object_create);
   TsnIC2 ic2 = {0};
-  TsnObj2 *r = tsn2_o(tsn2_get(tsn2_ov(tsn2_global), tsn2_iname("Reflect"), &ic2));
-  tsn2_defn_over(r, "setPrototypeOf", tsn2_reflect_setproto);
-  tsn2_defn_over(r, "preventExtensions", tsn2_reflect_prevent_ext);
+  TsnV rv = tsn2_get(tsn2_ov(tsn2_global), tsn2_iname("Reflect"), &ic2);
+  if (tsn2_isobj(rv)) {
+    tsn2_defn_over(tsn2_o(rv), "setPrototypeOf", tsn2_reflect_setproto);
+    tsn2_defn_over(tsn2_o(rv), "preventExtensions", tsn2_reflect_prevent_ext);
+  }
   TsnV g = tsn2_closure(tsn2_objproto_proto_get, "get __proto__", 0, NULL), s = tsn2_closure(tsn2_objproto_proto_set, "set __proto__", 0, NULL);
   tsn2_obj_addkey_ap(tsn2_object_proto, tsn2_iname("__proto__"), tsn2_acc_new(g, s), TSN2_A_ACC | TSN2_A_NOENUM);
 }

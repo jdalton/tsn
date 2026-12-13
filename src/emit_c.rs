@@ -354,8 +354,8 @@ pub static DYN_GLOBAL: std::sync::atomic::AtomicBool = std::sync::atomic::Atomic
 
 /// The built-in groups the program installs (rt/tsn2_lib.h tsn2_grp_*): main's lines setting their installers. A group is
 /// installed when the program's C (its strings, the pinned globals) names one of its names, or has a RegExp literal, or
-/// may reach the global object dynamically (DYN_GLOBAL); a group left out is left out of the link too. TSN_V2_GROUPS=all:
-/// every one.
+/// may reach the global object dynamically (DYN_GLOBAL); a group left out is left out of the link too. TSN_V2_GROUPS=all,
+/// or no text (the split main): every one.
 pub fn group_inits(text: &[&str]) -> String {
     const GROUPS: &[(&str, &str, &[&str])] = &[
         // (match / matchAll / search make a RegExp of a string argument; an object separator of split, a [Symbol.split]
@@ -364,8 +364,14 @@ pub fn group_inits(text: &[&str]) -> String {
         ("date", "tsn2_date_init", &["\"Date\""]),
         ("json", "tsn2_json_init", &["\"JSON\""]),
         ("normalize", "tsn2_normalize_init", &["\"normalize\""]),
+        ("math", "tsn2_math_grp", &["\"Math\""]),
+        ("coll", "tsn2_coll_grp", &["\"Map\"", "\"Set\""]),
+        ("case", "tsn2_case_grp", &["\"toUpperCase\"", "\"toLowerCase\"", "\"toLocaleUpperCase\"", "\"toLocaleLowerCase\""]),
+        // (no proxy exists without the constructor: the runtime reaches the proxy internal methods through tsn2_pxh)
+        ("proxy", "tsn2_proxy_grp", &["\"Proxy\""]),
+        ("reflect", "tsn2_reflect_grp", &["\"Reflect\""]),
     ];
-    let all = DYN_GLOBAL.load(std::sync::atomic::Ordering::Relaxed) || std::env::var("TSN_V2_GROUPS").is_ok_and(|v| v == "all");
+    let all = text.is_empty() || DYN_GLOBAL.load(std::sync::atomic::Ordering::Relaxed) || std::env::var("TSN_V2_GROUPS").is_ok_and(|v| v == "all");
     let mut o = String::new();
     for (g, init, names) in GROUPS {
         let has = |n: &str| text.iter().any(|t| t.contains(n));

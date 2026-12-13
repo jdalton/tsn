@@ -94,7 +94,7 @@ TSN2_FN TsnV tsn2_copy_data_props(TsnV target, TsnV src, TsnV excluded) {
       int e = tsn2_own_prop_enum(src, k);
       if (tsn2_pend) return target;
       if (e != 2) continue;
-      TsnV v = tsn2_proxy_get(tsn2_o(src), k, src);
+      TsnV v = tsn2_pxh.get(tsn2_o(src), k, src);
       if (tsn2_pend) return target;
       tsn2_def_own(target, k, v, 0);
     }
@@ -441,7 +441,7 @@ TSN2_FN TsnV tsn2_forin_keys_slow(TsnV o) {
       uint32_t n;
       TsnStr2 **ks;
       if (q->hc->kind == TSN2_K_PROXY) {   // a proxy: its enumerable own keys and its prototype through the handler
-        TsnV pk = tsn2_proxy_enum_own(tsn2_ov(q), 0);
+        TsnV pk = tsn2_pxh.enum_own(tsn2_ov(q), 0);
         TsnV pp = tsn2_pend ? TSN2_NULL : tsn2_getproto_of(tsn2_ov(q));
         n = tsn2_pend || !tsn2_isarr(pk) ? 0 : ((TsnArr2 *)tsn2_o(pk))->len;
         ks = (TsnStr2 **)malloc(sizeof(TsnStr2 *) * (n + 1));
@@ -484,7 +484,7 @@ TSN2_FN TsnV tsn2_delete(TsnV o, TsnV kv) {
   TsnStr2 *k = tsn2_key(kv);   // may collect (interned result)
   TsnObj2 *p = tsn2_o(o);
   if (p->hc->kind == TSN2_K_MODNS) return tsn2_modns_delete(o, k);
-  if (p->hc->kind == TSN2_K_PROXY) { tsn2_proxy_delete_strict(p, k); return TSN2_TRUE; }
+  if (p->hc->kind == TSN2_K_PROXY) { tsn2_pxh.delete_strict(p, k); return TSN2_TRUE; }
   if (p->hc->kind == TSN2_K_ARRAY) {
     TsnArr2 *a = (TsnArr2 *)p;
     int64_t i = tsn2_index_key(k);

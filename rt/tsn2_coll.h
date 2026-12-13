@@ -604,6 +604,11 @@ TSN2_FN TSN2_RCOLD void tsn2_coll_init(void) {
   tsn2_reiter_proto = tsn2_new_plain(4);
   tsn2_reiter_root = tsn2_hc_newroot(1, TSN2_K_COLLITER, tsn2_reiter_proto);
   tsn2_defn(tsn2_reiter_proto, "next", tsn2_colliter_next);
+  if (tsn2_grp_coll) tsn2_grp_coll();
+}
+// the Map / Set group (src/emit_c.rs group_inits): their methods and constructors (the prototypes and classes are made
+// above for the runtime's own uses)
+TSN2_FN TSN2_RCOLD void tsn2_coll_grp(void) {
   TsnObj2 *m = tsn2_map_proto;
   tsn2_defn(m, "get", tsn2_mapp_get); tsn2_defn(m, "set", tsn2_mapp_set); tsn2_defn(m, "has", tsn2_mapp_has);
   tsn2_defn(m, "delete", tsn2_mapp_delete); tsn2_defn(m, "clear", tsn2_mapp_clear); tsn2_defn(m, "forEach", tsn2_mapp_foreach);

@@ -280,7 +280,7 @@ pub fn link_split(units: &[Unit], module_vars: &[DeclId], inits: &[DeclId], esm:
     super::emit_mod_tables(&mut o, &all, true, &declared_fns);
     o.push_str("__attribute__((hot)) int main(int argc, char **argv) {\n  tsn2_gc_stack_base(__builtin_frame_address(0));\n");
     // (every built-in group: the units are other files)
-    o.push_str("  tsn2_grp_regexp = tsn2_regexp_grp;\n  tsn2_grp_date = tsn2_date_init;\n  tsn2_grp_json = tsn2_json_init;\n  tsn2_grp_normalize = tsn2_normalize_init;\n");
+    o.push_str(&super::group_inits(&[]));   // (every group: no text)
     o.push_str("  tsn2_start(argc, argv);\n");
     o.push_str(&crate::pins::main_c());
     if esm {
