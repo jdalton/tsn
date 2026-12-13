@@ -1,0 +1,18 @@
+# Real-world HTTP JSON API + SQLite (5,000 rows) + Valibot service: tsn vs Node 24.22.2 vs Bun 1.4.4 vs bun --compile vs Go (2026-12-13)
+# Machine: Linux x86_64 (16 vCPU, 31 GB RAM, gcc 14.2.0). Interleaved back-to-back runs under exclusive benchmark lock.
+# Methodology: hey (2 s warmup + 10 s sustained measurement), 0 non-200 responses across every run.
+# Correctness: byte-identical JSON across all 7 test routes verified before timing.
+# Same unmodified TypeScript source (node:http + node:sqlite + valibot) runs on tsn, Node 24, Bun 1.4, and bun --compile.
+
+endpoint   c   tsn_rps   node_rps   bun_rps   bunc_rps   tsn_p99_ms  node_p99_ms  bun_p99_ms  tsn_rss_mib  node_rss_mib  bun_rss_mib
+items      16  40520.0   19395.5    29268.4   33033.1    0.80        1.60         1.80        12.8         176.6         57.3
+items      64  40740.2   19560.9    29404.8   30545.9    2.90        6.00         5.90        11.5         194.8         61.7
+item42     16  70126.0   56846.8    74922.1   76688.6    0.90        0.90         0.90        11.4         161.6         53.7
+item42     64  68436.5   65817.9    74995.4   66612.4    4.60        1.80         2.00        11.1         162.5         58.9
+validate   16  79768.7   60409.2    67771.3   68124.8    0.40        0.50         1.10        11.9         124.6         59.0
+validate   64  77452.5   62439.1    67680.9   70712.2    1.70        1.90         2.30        17.9         128.0         62.5
+
+# Cold start (20 interleaved runs, exec -> first SQLite-backed HTTP 200):
+cold_start_ms: tsn 3.98, go 3.95, bunc 18.78, bun 36.84, node 189.13
+# Standalone binary size (bytes):
+binary_bytes:  tsn_stripped 10605640, bunc 109140144

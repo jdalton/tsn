@@ -43,7 +43,17 @@ Every chart below is generated directly (`tools/gen-readme-charts.py`) from the 
 - **Setup:** 41 programs (28 unchanged upstream npm libraries verified by `tools/libs-pristine.py check`, `strbench`, plus 12 hinted/perf/AGO variants), `RTPGO=0` (no pre-trained runtime profile), best-of-runs wall-clock milliseconds, 0 `DIFF`.
 - **Unchanged libraries alone (28/28):** **0.68× Node** (25/28 faster) and **0.84× Bun** (24/28 faster) — the variants do not flatter the headline summary.
 
-### 2. Real-world Node app: the `pi` coding agent ([pitable-2026-12-13.txt](bench/results/pitable-2026-12-13.txt))
+### 2. Real-world HTTP JSON + SQLite + Valibot API ([realworld-http-2026-12-13.txt](bench/results/realworld-http-2026-12-13.txt))
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/bench-http-dark.svg">
+  <img alt="Real-world HTTP JSON + SQLite + Valibot API benchmark: tsn vs Bun vs Node.js vs Go" src="docs/assets/bench-http-light.svg" width="100%">
+</picture>
+
+- **Setup:** Identical, unmodified TypeScript service using `node:http` + `node:sqlite` (5,000 rows) + `valibot` across `tsn`, Node 24.22.2, Bun 1.4.4, and `bun build --compile` (plus Go reference for cold start); byte-identical JSON verified on all 7 routes, `hey` 2 s warmup + 10 s sustained load, `0` non-200 responses.
+- **Highlights:** **40.7k req/s** on 20-row SQLite JSON (**2.08× Node**, **+38% vs Bun**), **79.8k req/s** on streaming `POST` + Valibot (**+32% vs Node**, **+18% vs Bun**), **3.98 ms** cold start to first HTTP 200 (≈ Go `3.95 ms`, **48× faster than Node**), **11.5 MiB** steady RSS (**17× less than Node**), and a **10.6 MB** stripped binary (**10.3× smaller** than `bun --compile`).
+
+### 3. Real-world Node app: the `pi` coding agent ([pitable-2026-12-13.txt](bench/results/pitable-2026-12-13.txt))
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/bench-pi-dark.svg">
@@ -53,7 +63,17 @@ Every chart below is generated directly (`tools/gen-readme-charts.py`) from the 
 - **Setup:** Unmodified `pi-mono` (`e9134c2f9`), `-O2` split build (`67.8 MB` stripped, `.text 48.0 MB`), median per-process metrics.
 - **Full 4-workload geomean:** **0.10× time / 0.31× peak RSS** vs Node, **0.22× time / 0.46× RSS** vs Bun, **0.26× time / 0.60× RSS** vs `bun build --compile` (`121.5 MB`), with **40/40** exact e2e output parity.
 
-### 3. Hello World: start-up, memory & binary size ([sizetable-2026-12-09.txt](bench/results/sizetable-2026-12-09.txt))
+### 4. Unmodified npm CLIs & production agent daemon ([CLIs](bench/results/realworld-clis-2026-12-13.txt) · [Daemon](bench/results/realworld-daemon-2026-12-13.txt))
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/bench-realworld-dark.svg">
+  <img alt="Real-world npm CLIs and production TypeScript daemon benchmark: tsn vs Bun vs Node.js" src="docs/assets/bench-realworld-light.svg" width="100%">
+</picture>
+
+- **Unmodified npm CLIs (byte-identical to Node, plain `-O2`, no PGO):** Geomean **0.68× wall**, **0.37× total CPU**, and **0.44× peak RSS** vs Node across `prettier@3.10.2`, a 150-page `marked` + `highlight.js` + `minisearch` + `yaml` static docs generator (**2.0× faster**, **14.5 MB** binary), and `terser@5.51.4`. *(Honest caveat: `terser` wall time is `1.80×` Node because Node/Bun spread GC+JIT across ~2 cores while `tsn` currently runs single-threaded; `tsn` still uses slightly less total CPU `0.96×` and RSS `0.77×`.)*
+- **Production TypeScript Agent Daemon (~4,700 source files, 188 npm packages, unmodified):** **55× faster** cold `--version` (`20 ms` vs `1,110 ms`), **3.9× less RSS** (`140 MB` vs `540 MB`, **8.7× less anonymous RSS**) under sustained 400 lines/s streaming load, and **2.8× less RSS** (`196 MB` vs `555 MB`) with **42% less CPU** over a 120-round TLS+ALPN token-renewal soak (`0` runtime errors).
+
+### 5. Hello World: start-up, memory & binary size ([sizetable-2026-12-09.txt](bench/results/sizetable-2026-12-09.txt))
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/bench-hello-dark.svg">

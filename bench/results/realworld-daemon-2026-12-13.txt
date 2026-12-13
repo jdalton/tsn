@@ -1,0 +1,17 @@
+# Production TypeScript Agent Daemon (~4,700 source files, 188 npm packages, unmodified): tsn vs Node 24.22.2 (2026-12-13)
+# Machine: Linux x86_64 (16 vCPU, 31 GiB RAM). Interleaved runs on the same machine in loopback network namespace.
+# Binary sizes: tsn stripped = 170,514,576 B (170.5 MB), Node 24.22.2 SEA = 167,447,744 B (167.5 MB).
+# All 3 workloads completed with 0 runtime errors and clean shutdown.
+
+metric                             tsn      node     ratio
+cold_version_wall_ms              20.0    1110.0     0.018
+cold_version_cpu_ms               15.0    1260.0     0.012
+cold_version_rss_mib              44.0     258.0     0.170
+stream_400lps_connect_ms         525.0    3533.0     0.149
+stream_400lps_idle_rss_mb         85.8     558.8     0.154
+stream_400lps_load_rss_mb        139.6     540.1     0.258
+stream_400lps_anon_rss_mb         57.5     497.6     0.116
+stream_400lps_tree_cpu_s         13.47     15.42     0.874
+soak_120r_tls_rss_r120_mb        195.9     554.9     0.353
+soak_120r_tls_total_cpu_s         8.74     14.94     0.585
+soak_120r_tls_per_round_cpu_s    0.073     0.125     0.584

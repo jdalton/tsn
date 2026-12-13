@@ -1,0 +1,17 @@
+# Real-world npm CLI workloads: tsn vs Node 24.22.2 vs Bun 1.4.4 vs bun build --compile (2026-12-13)
+# Machine: Linux x86_64 (16 vCPU, 31 GB RAM, gcc 14.2.0)
+# Methodology: 1 warm-up + 5 timed runs (median), fresh process per run, plain gcc -O2 (no runtime PGO).
+# Correctness: every workload verified byte-identical to Node 24.22.2 (zero diff) before timing.
+# Packages (unmodified from npm): prettier@3.10.2, terser@5.51.4, marked@18.4.1, highlight.js@11.12.0, minisearch@7.2.0, yaml@2.9.1.
+# Note: prettier's ESM bundle loads Node built-ins via createRequire; the entry script statically imports those 6 node:* modules (prettier itself unmodified).
+# Note: terser wall-clock is slower because tsn runs single-threaded (wall ≈ CPU = 5.00 s) while Node/Bun spread GC/JIT across ~2 cores (~5.2-5.6 s CPU); tsn still uses less total CPU (0.96x) and less RSS (0.77x).
+
+workload           tsn_ms  node_ms  bun_ms  bunc_ms  tsn_cpu_ms  node_cpu_ms  tsn_rss_kb  node_rss_kb  tsn_bin_b   bunc_bin_b
+prettier_single        40      170     140      160          40          310       46208       115068   48012152    115251376
+docs_site             190      380     370      310         190          600       67188       156660   14540336    111069360
+prettier_batch       1960     1900    1830     1880        1970         4200      116576       424100   48020384    115251376
+terser_3bundles      5000     2780    2400     2440        5010         5230      338952       441832   14220320    110016688
+
+geomean_wall: tsn/node 0.68, tsn/bun 0.76, tsn/bunc 0.76
+geomean_cpu:  tsn/node 0.37, tsn/bun 0.34, tsn/bunc 0.35
+geomean_rss:  tsn/node 0.44, tsn/bun 0.54, tsn/bunc 0.55

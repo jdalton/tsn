@@ -522,10 +522,26 @@
         </div>
 
         <div class="chart-card">
+          <img data-svg="bench-http" src="/assets/bench-http-dark.svg" alt="Real-world HTTP JSON + SQLite + Valibot API service: tsn vs Bun vs Node vs Go" />
+          <div class="chart-foot">
+            <span>Unmodified node:http + node:sqlite (5,000 rows) + valibot · 40.7k–79.8k req/s · 3.98 ms cold start · 11.5 MiB RSS · 10.6 MB binary.</span>
+            <a href="https://github.com/typenoon/tsn/blob/main/bench/results/realworld-http-2026-12-13.txt" target="_blank" rel="noreferrer">Raw table (realworld-http-2026-12-13.txt) ↗</a>
+          </div>
+        </div>
+
+        <div class="chart-card">
           <img data-svg="bench-pi" src="/assets/bench-pi-dark.svg" alt="pi coding agent benchmark: tsn vs Bun vs Node" />
           <div class="chart-foot">
             <span>Unmodified pi-mono e9134c2f9 (-O2 split, 67.8 MB stripped vs 121.5 MB bun --compile).</span>
             <a href="https://github.com/typenoon/tsn/blob/main/bench/results/pitable-2026-12-13.txt" target="_blank" rel="noreferrer">Raw table (pitable-2026-12-13.txt) ↗</a>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <img data-svg="bench-realworld" src="/assets/bench-realworld-dark.svg" alt="Unmodified npm CLIs and production TypeScript daemon: tsn vs Bun vs Node" />
+          <div class="chart-foot">
+            <span>Prettier, Terser, Markdown docs site (0.68× wall / 0.37× CPU / 0.44× RSS) &amp; production ~4,700-file TS daemon (55× cold start, 3.9× less RSS).</span>
+            <span><a href="https://github.com/typenoon/tsn/blob/main/bench/results/realworld-clis-2026-12-13.txt" target="_blank" rel="noreferrer">CLIs ↗</a> · <a href="https://github.com/typenoon/tsn/blob/main/bench/results/realworld-daemon-2026-12-13.txt" target="_blank" rel="noreferrer">Daemon ↗</a></span>
           </div>
         </div>
 

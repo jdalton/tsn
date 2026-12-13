@@ -635,15 +635,302 @@ def gen_arch_diagram(theme_name: str, th: dict[str, str]) -> str:
     return "\n".join(out) + "\n"
 
 
+def parse_http() -> dict[str, dict[str, float]]:
+    rows: dict[str, dict[str, float]] = {}
+    txt = (RESULTS / "realworld-http-2026-12-13.txt").read_text()
+    for line in txt.splitlines():
+        s = line.strip()
+        if not s or s.startswith("#") or s.startswith("endpoint"):
+            continue
+        if s.startswith("cold_start_ms:"):
+            vals = {}
+            for part in s.split(":", 1)[1].split(","):
+                k, v = part.strip().split()
+                vals[k] = float(v)
+            rows["cold_start_ms"] = vals
+            continue
+        if s.startswith("binary_bytes:"):
+            vals = {}
+            for part in s.split(":", 1)[1].split(","):
+                k, v = part.strip().split()
+                vals[k] = float(v)
+            rows["binary_bytes"] = vals
+            continue
+        parts = s.split()
+        if len(parts) == 12:
+            ep, conc = parts[0], parts[1]
+            rows[f"{ep}_c{conc}"] = {
+                "tsn_rps": float(parts[2]),
+                "node_rps": float(parts[3]),
+                "bun_rps": float(parts[4]),
+                "bunc_rps": float(parts[5]),
+                "tsn_p99": float(parts[6]),
+                "node_p99": float(parts[7]),
+                "bun_p99": float(parts[8]),
+                "tsn_rss": float(parts[9]),
+                "node_rss": float(parts[10]),
+                "bun_rss": float(parts[11]),
+            }
+    return rows
+
+
+def parse_clis() -> dict[str, dict[str, float]]:
+    rows: dict[str, dict[str, float]] = {}
+    txt = (RESULTS / "realworld-clis-2026-12-13.txt").read_text()
+    for line in txt.splitlines():
+        s = line.strip()
+        if not s or s.startswith("#") or s.startswith("workload") or s.startswith("geomean_"):
+            continue
+        parts = s.split()
+        if len(parts) == 11:
+            rows[parts[0]] = {
+                "tsn_ms": float(parts[1]),
+                "node_ms": float(parts[2]),
+                "bun_ms": float(parts[3]),
+                "bunc_ms": float(parts[4]),
+                "tsn_cpu": float(parts[5]),
+                "node_cpu": float(parts[6]),
+                "tsn_rss": float(parts[7]) / 1024.0,
+                "node_rss": float(parts[8]) / 1024.0,
+                "tsn_mb": float(parts[9]) / 1e6,
+                "bunc_mb": float(parts[10]) / 1e6,
+            }
+    return rows
+
+
+def parse_daemon() -> dict[str, dict[str, float]]:
+    rows: dict[str, dict[str, float]] = {}
+    txt = (RESULTS / "realworld-daemon-2026-12-13.txt").read_text()
+    for line in txt.splitlines():
+        s = line.strip()
+        if not s or s.startswith("#") or s.startswith("metric"):
+            continue
+        parts = s.split()
+        if len(parts) == 4:
+            rows[parts[0]] = {"tsn": float(parts[1]), "node": float(parts[2]), "ratio": float(parts[3])}
+    return rows
+
+
+def gen_http_dashboard(theme_name: str, th: dict[str, str]) -> str:
+    d = parse_http()
+    w, h = 920, 466
+    out = svg_shell(w, h, th, f"http-{theme_name}")
+
+    # Header
+    out.append(f'  <rect x="26" y="20" width="96" height="20" rx="10" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
+    out.append(f'  <text x="74" y="33.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="{th["accent_text"]}">HTTP + SQLITE</text>')
+    out.append(f'  <text x="132" y="35" class="sans" font-size="18.5" font-weight="700" fill="{th["text"]}">Real-World HTTP JSON + SQLite + Valibot API Service</text>')
+    out.append(f'  <text x="26" y="57" class="sans" font-size="12" fill="{th["muted"]}">Unmodified TypeScript (node:http + node:sqlite 5,000 rows + valibot) · Byte-identical JSON · hey 10 s sustained, 0 non-200</text>')
+
+    # 4 KPI Cards
+    kpis = [
+        ("SQLITE LIST (20 ROWS)", "40.7k", "2.08×", "req/s vs 19.6k Node · +38% Bun", True),
+        ("POST VALIDATE (VALIBOT)", "79.8k", "+32%", "req/s vs 60.4k Node · +18% Bun", True),
+        ("COLD START → HTTP 200", "3.98 ms", "48×", "vs 189 ms Node · ≈ Go 3.95 ms", False),
+        ("STEADY RSS UNDER LOAD", "11.5 MiB", "17×", "vs 195 MiB Node · 62 MiB Bun", False),
+    ]
+    kw, kgap, ky, kh = 206, 14, 72, 76
+    for i, (eyebrow, big, pill, foot, hi) in enumerate(kpis):
+        kx = 26 + i * (kw + kgap)
+        out.append(f'  <rect x="{kx}" y="{ky}" width="{kw}" height="{kh}" rx="10" fill="{th["surface"]}" stroke="{th["accent_border"] if hi else th["border"]}" />')
+        out.append(f'  <text x="{kx + 14}" y="{ky + 19}" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.6" fill="{th["subtle"]}">{eyebrow}</text>')
+        out.append(f'  <text x="{kx + 14}" y="{ky + 48}" class="sans" font-size="22.5" font-weight="800" fill="{th["accent"] if hi else th["text"]}">{big}</text>')
+        px = kx + kw - 54
+        out.append(f'  <rect x="{px}" y="{ky + 28}" width="42" height="19" rx="9.5" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
+        out.append(f'  <text x="{px + 21}" y="{ky + 41}" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="{th["accent_text"]}">{pill}</text>')
+        out.append(f'  <text x="{kx + 14}" y="{ky + 67}" class="sans" font-size="10.2" fill="{th["muted"]}">{esc(foot)}</text>')
+
+    # Legend bar
+    ly = 169
+    items = [
+        ("tsn (native)", f"url(#grad-tsn-http-{theme_name})", True),
+        ("bun --compile", f"url(#grad-bunc-http-{theme_name})", False),
+        ("Bun 1.4.4", f"url(#grad-bun-http-{theme_name})", False),
+        ("Node 24.22.2", th["node"], False),
+        ("Go", f"url(#grad-go-http-{theme_name})", False),
+    ]
+    lx = 26
+    for lbl, col, bold in items:
+        out.append(f'  <rect x="{lx}" y="{ly - 9}" width="12" height="10" rx="2.5" fill="{col}" />')
+        out.append(f'  <text x="{lx + 18}" y="{ly}" class="sans" font-size="11.5" font-weight="{"700" if bold else "400"}" fill="{th["text"] if bold else th["muted"]}">{esc(lbl)}</text>')
+        lx += 18 + len(lbl) * 7.2 + 22
+
+    fills = {
+        "tsn": f"url(#grad-tsn-http-{theme_name})",
+        "bunc": f"url(#grad-bunc-http-{theme_name})",
+        "bun": f"url(#grad-bun-http-{theme_name})",
+        "node": th["node"],
+        "go": f"url(#grad-go-http-{theme_name})",
+    }
+
+    # Left panel: Sustained Throughput (higher is better)
+    out.append(f'  <rect x="26" y="182" width="460" height="264" rx="12" fill="{th["surface"]}" stroke="{th["border"]}" />')
+    out.append(f'  <text x="44" y="206" class="sans" font-size="13.5" font-weight="700" fill="{th["text"]}">Sustained Throughput (req/s · higher is better)</text>')
+
+    tput_rows = [
+        ("GET /items (c=64)", d["items_c64"], "2.08× Node · +38% Bun"),
+        ("GET /items/42 (c=16)", d["item42_c16"], "+23% Node"),
+        ("POST /validate (c=16)", d["validate_c16"], "+32% Node · +18% Bun"),
+        ("POST /validate (c=64)", d["validate_c64"], "+24% Node · +14% Bun"),
+    ]
+    bar_x, bar_max = 180, 224
+    for i, (label, row, callout) in enumerate(tput_rows):
+        y = 224 + i * 55
+        vals = {"tsn": row["tsn_rps"] / 1000.0, "bunc": row["bunc_rps"] / 1000.0, "bun": row["bun_rps"] / 1000.0, "node": row["node_rps"] / 1000.0}
+        vmax = max(vals.values())
+        out.append(f'  <text x="44" y="{y + 13}" class="sans" font-size="11.8" font-weight="600" fill="{th["text"]}">{esc(label)}</text>')
+        out.append(f'  <text x="44" y="{y + 28}" class="mono" font-size="9.8" font-weight="700" fill="{th["accent_text"]}">{esc(callout)}</text>')
+        for j, k in enumerate(("tsn", "bunc", "bun", "node")):
+            by = y + j * 10.5
+            bw = max(4.0, vals[k] / vmax * bar_max)
+            out.append(f'  <rect x="{bar_x}" y="{by:.1f}" width="{bar_max}" height="8" rx="2.5" fill="{th["track"]}" opacity="0.55" />')
+            out.append(f'  <rect x="{bar_x}" y="{by:.1f}" width="{bw:.1f}" height="8" rx="2.5" fill="{fills[k]}" />')
+            vstr = f"{vals[k]:.1f}k"
+            fw = "700" if k == "tsn" else "400"
+            fc = th["accent_text"] if k == "tsn" else th["subtle"]
+            out.append(f'  <text x="{bar_x + bar_max + 8}" y="{by + 7:.1f}" class="mono" font-size="10" font-weight="{fw}" fill="{fc}">{vstr}</text>')
+
+    # Right panel: Cold Start, Latency, Memory & Binary Size (lower is better)
+    out.append(f'  <rect x="502" y="182" width="392" height="264" rx="12" fill="{th["surface"]}" stroke="{th["border"]}" />')
+    out.append(f'  <text x="520" y="206" class="sans" font-size="13.5" font-weight="700" fill="{th["text"]}">Footprint &amp; Tail Latency (lower is better)</text>')
+
+    right_rows = [
+        ("Cold Start → 200", [("go", d["cold_start_ms"]["go"]), ("tsn", d["cold_start_ms"]["tsn"]), ("bunc", d["cold_start_ms"]["bunc"]), ("node", d["cold_start_ms"]["node"])], "ms", "48× faster", "log"),
+        ("Steady RSS (c=64)", [("tsn", d["items_c64"]["tsn_rss"]), ("bun", d["items_c64"]["bun_rss"]), ("node", d["items_c64"]["node_rss"])], "MiB", "17× less", "linear"),
+        ("p99 Latency (c=64)", [("tsn", d["items_c64"]["tsn_p99"]), ("bun", d["items_c64"]["bun_p99"]), ("node", d["items_c64"]["node_p99"])], "ms", "2.1× lower", "linear"),
+        ("Standalone Size", [("tsn", d["binary_bytes"]["tsn_stripped"] / 1e6), ("bunc", d["binary_bytes"]["bunc"] / 1e6)], "MB", "10.3× smaller", "linear"),
+    ]
+    rx, rmax = 636, 172
+    for i, (label, pairs, unit, callout, scale) in enumerate(right_rows):
+        y = 224 + i * 55
+        vmax = max(v for _, v in pairs)
+        out.append(f'  <text x="520" y="{y + 13}" class="sans" font-size="11.8" font-weight="600" fill="{th["text"]}">{esc(label)}</text>')
+        out.append(f'  <text x="520" y="{y + 28}" class="mono" font-size="10" font-weight="700" fill="{th["accent_text"]}">{esc(callout)}</text>')
+        step = 10.5 if len(pairs) == 4 else (13.0 if len(pairs) == 3 else 16.0)
+        bh = 8.0 if len(pairs) == 4 else (9.5 if len(pairs) == 3 else 11.0)
+        for j, (k, val) in enumerate(pairs):
+            by = y + j * step
+            frac = (math.log1p(val * 2.0) / math.log1p(vmax * 2.0)) if scale == "log" else (val / vmax)
+            bw = max(5.0, frac * rmax)
+            out.append(f'  <rect x="{rx}" y="{by:.1f}" width="{rmax}" height="{bh:.1f}" rx="2.5" fill="{th["track"]}" opacity="0.55" />')
+            out.append(f'  <rect x="{rx}" y="{by:.1f}" width="{bw:.1f}" height="{bh:.1f}" rx="2.5" fill="{fills[k]}" />')
+            vstr = f"{val:.2f} {unit}" if val < 10 else f"{val:.1f} {unit}"
+            fw = "700" if k == "tsn" else "400"
+            fc = th["accent_text"] if k == "tsn" else th["subtle"]
+            out.append(f'  <text x="{rx + rmax + 8}" y="{by + bh - 1:.1f}" class="mono" font-size="9.8" font-weight="{fw}" fill="{fc}">{vstr}</text>')
+
+    out.append("</svg>")
+    return "\n".join(out) + "\n"
+
+
+def gen_realworld_dashboard(theme_name: str, th: dict[str, str]) -> str:
+    clis = parse_clis()
+    dm = parse_daemon()
+    w, h = 920, 444
+    out = svg_shell(w, h, th, f"rw-{theme_name}")
+
+    # Header
+    out.append(f'  <rect x="26" y="20" width="124" height="20" rx="10" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
+    out.append(f'  <text x="88" y="33.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="{th["accent_text"]}">CLIS &amp; PROD DAEMON</text>')
+    out.append(f'  <text x="160" y="35" class="sans" font-size="18.5" font-weight="700" fill="{th["text"]}">Unmodified npm CLIs &amp; Production Agent Daemon</text>')
+    out.append(f'  <text x="26" y="57" class="sans" font-size="12" fill="{th["muted"]}">Byte-identical output on Prettier, Terser &amp; Markdown docs site (plain -O2, no PGO) · Production ~4,700-file TS daemon</text>')
+
+    # Legend bar
+    ly = 82
+    items = [
+        ("tsn (native)", f"url(#grad-tsn-rw-{theme_name})", True),
+        ("tsn slower (1-thread)", th["warn"], False),
+        ("Bun 1.4.4", f"url(#grad-bun-rw-{theme_name})", False),
+        ("Node 24.22.2", th["node"], False),
+    ]
+    lx = 26
+    for lbl, col, bold in items:
+        out.append(f'  <rect x="{lx}" y="{ly - 9}" width="12" height="10" rx="2.5" fill="{col}" />')
+        out.append(f'  <text x="{lx + 18}" y="{ly}" class="sans" font-size="11.5" font-weight="{"700" if bold else "400"}" fill="{th["text"] if bold else th["muted"]}">{esc(lbl)}</text>')
+        lx += 18 + len(lbl) * 7.1 + 20
+
+    fills = {
+        "tsn": f"url(#grad-tsn-rw-{theme_name})",
+        "warn": th["warn"],
+        "bun": f"url(#grad-bun-rw-{theme_name})",
+        "node": th["node"],
+    }
+
+    # Left panel: Real-world npm CLIs (wall time, lower is better)
+    out.append(f'  <rect x="26" y="96" width="448" height="326" rx="12" fill="{th["surface"]}" stroke="{th["border"]}" />')
+    out.append(f'  <text x="44" y="120" class="sans" font-size="13.5" font-weight="700" fill="{th["text"]}">Real-World npm CLIs (wall ms · lower is better)</text>')
+    out.append(f'  <text x="44" y="137" class="mono" font-size="10.2" fill="{th["accent_text"]}">Geomean: 0.68× wall · 0.37× CPU · 0.44× RSS vs Node</text>')
+
+    cli_rows = [
+        ("Prettier single file", clis["prettier_single"], "4.2× faster · 0.13× CPU", False),
+        ("Docs site (150 md)", clis["docs_site"], "2.0× · 14.5 MB bin", False),
+        ("Prettier batch (50)", clis["prettier_batch"], "1.03× wall · 0.47× CPU", False),
+        ("Terser (3 bundles)", clis["terser_3bundles"], "1.80× (1T) · 0.96× CPU", True),
+    ]
+    bx, bmax = 204, 184
+    for i, (label, row, callout, is_loss) in enumerate(cli_rows):
+        y = 154 + i * 62
+        vals = {"tsn": row["tsn_ms"], "bun": row["bun_ms"], "node": row["node_ms"]}
+        vmax = max(vals.values())
+        out.append(f'  <text x="44" y="{y + 13}" class="sans" font-size="12" font-weight="600" fill="{th["text"]}">{esc(label)}</text>')
+        out.append(f'  <text x="44" y="{y + 28}" class="mono" font-size="9.6" font-weight="700" fill="{th["warn"] if is_loss else th["accent_text"]}">{esc(callout)}</text>')
+        for j, k in enumerate(("tsn", "bun", "node")):
+            by = y + j * 13
+            bw = max(5.0, vals[k] / vmax * bmax)
+            fcol = fills["warn"] if (k == "tsn" and is_loss) else fills[k]
+            out.append(f'  <rect x="{bx}" y="{by}" width="{bmax}" height="9.5" rx="2.5" fill="{th["track"]}" opacity="0.55" />')
+            out.append(f'  <rect x="{bx}" y="{by}" width="{bw:.1f}" height="9.5" rx="2.5" fill="{fcol}" />')
+            vstr = f"{vals[k]:,.0f} ms"
+            fw = "700" if k == "tsn" else "400"
+            fc = (th["warn"] if is_loss else th["accent_text"]) if k == "tsn" else th["subtle"]
+            out.append(f'  <text x="{bx + bmax + 8}" y="{by + 8}" class="mono" font-size="10" font-weight="{fw}" fill="{fc}">{vstr}</text>')
+
+    out.append(f'  <text x="44" y="408" class="sans" font-size="9.8" fill="{th["subtle"]}">Terser: Node/Bun use ~2 cores (GC+JIT); tsn is 1-thread (less total CPU &amp; RSS).</text>')
+
+    # Right panel: Production TypeScript Agent Daemon (~4,700 files, 188 npm pkgs)
+    out.append(f'  <rect x="490" y="96" width="404" height="326" rx="12" fill="{th["surface"]}" stroke="{th["border"]}" />')
+    out.append(f'  <text x="508" y="120" class="sans" font-size="13.5" font-weight="700" fill="{th["text"]}">Production TS Daemon (~4,700 files, 188 pkgs)</text>')
+    out.append(f'  <text x="508" y="137" class="mono" font-size="10.2" fill="{th["accent_text"]}">Unmodified source · 0 errors · 170 MB ≈ Node SEA</text>')
+
+    dm_rows = [
+        ("Cold --version", dm["cold_version_wall_ms"]["tsn"], dm["cold_version_wall_ms"]["node"], "ms", "55× faster", "log"),
+        ("Stream connect", dm["stream_400lps_connect_ms"]["tsn"], dm["stream_400lps_connect_ms"]["node"], "ms", "6.7× faster", "linear"),
+        ("400/s Load RSS", dm["stream_400lps_load_rss_mb"]["tsn"], dm["stream_400lps_load_rss_mb"]["node"], "MB", "3.9× less (8.7× anon)", "linear"),
+        ("120r TLS Soak RSS", dm["soak_120r_tls_rss_r120_mb"]["tsn"], dm["soak_120r_tls_rss_r120_mb"]["node"], "MB", "2.8× less (flat r100+)", "linear"),
+        ("120r Soak CPU", dm["soak_120r_tls_total_cpu_s"]["tsn"], dm["soak_120r_tls_total_cpu_s"]["node"], "s", "42% less CPU", "linear"),
+    ]
+    rx, rmax = 640, 168
+    for i, (label, v_tsn, v_node, unit, callout, scale) in enumerate(dm_rows):
+        y = 154 + i * 50
+        vmax = max(v_tsn, v_node)
+        out.append(f'  <text x="508" y="{y + 12}" class="sans" font-size="11.6" font-weight="600" fill="{th["text"]}">{esc(label)}</text>')
+        out.append(f'  <text x="508" y="{y + 26}" class="mono" font-size="9.5" font-weight="700" fill="{th["accent_text"]}">{esc(callout)}</text>')
+        for j, (k, val) in enumerate((("tsn", v_tsn), ("node", v_node))):
+            by = y + j * 14
+            frac = (math.log1p(val * 0.5) / math.log1p(vmax * 0.5)) if scale == "log" else (val / vmax)
+            bw = max(5.0, frac * rmax)
+            out.append(f'  <rect x="{rx}" y="{by}" width="{rmax}" height="10" rx="2.5" fill="{th["track"]}" opacity="0.55" />')
+            out.append(f'  <rect x="{rx}" y="{by}" width="{bw:.1f}" height="10" rx="2.5" fill="{fills[k]}" />')
+            vstr = f"{val:.1f} {unit}" if val < 100 else f"{val:,.0f} {unit}"
+            fw = "700" if k == "tsn" else "400"
+            fc = th["accent_text"] if k == "tsn" else th["subtle"]
+            out.append(f'  <text x="{rx + rmax + 8}" y="{by + 8.5}" class="mono" font-size="9.8" font-weight="{fw}" fill="{fc}">{vstr}</text>')
+
+    out.append("</svg>")
+    return "\n".join(out) + "\n"
+
+
 def main() -> None:
     ASSETS.mkdir(parents=True, exist_ok=True)
     for name, th in THEMES.items():
         (ASSETS / f"hero-banner-{name}.svg").write_text(gen_hero_banner(name, th))
         (ASSETS / f"bench-libs-{name}.svg").write_text(gen_libs_dashboard(name, th))
         (ASSETS / f"bench-pi-{name}.svg").write_text(gen_pi_dashboard(name, th))
+        (ASSETS / f"bench-http-{name}.svg").write_text(gen_http_dashboard(name, th))
+        (ASSETS / f"bench-realworld-{name}.svg").write_text(gen_realworld_dashboard(name, th))
         (ASSETS / f"bench-hello-{name}.svg").write_text(gen_hello_dashboard(name, th))
         (ASSETS / f"architecture-{name}.svg").write_text(gen_arch_diagram(name, th))
-    print(f"Generated 10 SVGs in {ASSETS}")
+    print(f"Generated 14 SVGs in {ASSETS}")
 
 
 if __name__ == "__main__":
