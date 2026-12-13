@@ -16,7 +16,7 @@
 
 Write expressive TypeScript — without paying the JavaScript VM runtime tax or rewriting your application in a systems language.
 
-`tsn` is a static subset of TypeScript and an ahead-of-time compiler written in Rust. Its front end is [tsrs](https://github.com/oxc-project/tsrs) (the Rust port of the TypeScript 7 checker); its back end lowers whole-program typed IR to portable C, which `gcc` compiles into a standalone native executable.
+`tsn` is a static subset of TypeScript and an ahead-of-time compiler written in Rust. Its front end is [tsrs](https://github.com/typenoon/tsrs) (our fork of [oxc-project/tsrs](https://github.com/oxc-project/tsrs), the Rust port of the TypeScript 7 checker); its back end lowers whole-program typed IR to portable C, which `gcc` or `clang` compiles into a standalone native executable.
 
 ---
 
@@ -92,7 +92,7 @@ Every chart below is generated directly (`tools/gen-readme-charts.py`) from the 
 curl -fsSL https://tsn.build/install.sh | sh
 ```
 
-The installer fetches a prebuilt archive for **Linux x86_64** from GitHub Releases (or falls back to building from source with `git`, Rust `edition = "2024"`, and `gcc`) into `~/.tsn` and places the `tsn` launcher in `~/.local/bin`. *(macOS `kqueue` & ARM64 support are on the roadmap.)*
+The installer fetches a prebuilt archive for **Linux x86_64** or **macOS Apple Silicon (arm64)** from GitHub Releases (or falls back to building from source with `git`, Rust `edition = "2024"`, and `gcc`/`clang`) into `~/.tsn` and places the `tsn` launcher in `~/.local/bin`.
 
 <details>
 <summary>Build manually from source</summary>
@@ -188,7 +188,7 @@ Four engineering principles — plus one cultural one — follow from this thesi
 - **Dedicated native backend:** Move beyond C codegen via `gcc` to a purpose-built native backend for faster compile times, tighter GC stack-map/safepoint control, and leaner machine code.
 - **Lightweight de-dynamicizing JIT:** Add a small, targeted JIT layer specifically to specialize residual dynamic sites at runtime — keeping AOT as the core without pulling in a full JS VM.
 - **Ergonomic multithreading:** Explore practical, safe multithreading and concurrency models for native TypeScript services — scaling cleanly across cores without forcing shared-memory footguns or heavyweight VM isolates.
-- **Automated build pipeline & portability:** Streamline incremental builds, prebuilt Linux x86_64 GitHub Releases (`v0.x`), and expand portability to macOS (`kqueue`) and ARM64.
+- **Automated build pipeline & portability:** Streamline incremental builds, prebuilt Linux x86_64 & macOS arm64 GitHub Releases (`v0.x`), and expand portability to Linux ARM64 and Windows.
 
 ### Compatibility, Ecosystem & Production
 - **Broader TypeScript & Node compatibility:** Continue closing gaps across TypeScript features and Node built-ins wherever it fits cleanly within the static-first, closed-world philosophy.
@@ -214,6 +214,16 @@ Four engineering principles — plus one cultural one — follow from this thesi
 | **[Architecture Overview](docs/architecture/README.md)** | Map of the HIR → MIR → LIR → C pipeline, object model, and GC |
 | **[Agent Skill](skills/tsn/SKILL.md) & [llms.txt](docs/llms.txt)** | Machine-friendly reference and workflow for AI coding agents |
 | **[Contributing Guide](docs/contributing/README.md)** | Running tests, pristine benchmark rules, and code conventions |
+
+---
+
+## Telemetry
+
+To catch compiler bugs quickly, prioritize unsupported features, and guide automated compiler optimizations, the `tsn` CLI sends lightweight, **completely anonymous** compiler-health telemetry in the background (zero added latency; failures are silently ignored).
+
+- **What is sent:** `tsn` version, OS/arch, subcommand (`run`/`build`/`check`/`explain`), build duration, outcome (`ok`, `type_err`, `unsupported`, `cc_err`, `ice`), cache hit, CI flag, static error codes (`TSNxxxx`/`TSxxxx` numbers only), optional built-in link sets (`http`, `sqlite`, `icu`, `net`, etc.), compiler-internal panic location (`src/…:line`), and a local random UUIDv4.
+- **What is NEVER sent:** Source code, file paths, project/package/symbol names, error message text, user code patterns, environment variables, or IP addresses.
+- **How to disable:** Set `TSN_NO_TELEMETRY=1` or `DO_NOT_TRACK=1`. Events are batched server-side before storage; both the client ([src/telemetry.rs](src/telemetry.rs)) and the ingest endpoint ([site/functions/api/telemetry.ts](site/functions/api/telemetry.ts)) are open source.
 
 ---
 

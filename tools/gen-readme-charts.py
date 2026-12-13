@@ -286,7 +286,7 @@ def gen_libs_dashboard(theme_name: str, th: dict[str, str]) -> str:
     out.append(f'  <rect x="26" y="20" width="84" height="20" rx="10" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
     out.append(f'  <text x="68" y="33.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="{th["accent_text"]}">BENCHMARK</text>')
     out.append(f'  <text x="120" y="35" class="sans" font-size="18.5" font-weight="700" fill="{th["text"]}">41 Real-World npm Libraries — tsn vs Node.js &amp; Bun</text>')
-    out.append(f'  <text x="26" y="57" class="sans" font-size="12" fill="{th["muted"]}">Unchanged upstream npm sources verified by libs-pristine · No PGO (RTPGO=0) · 0 DIFF (byte-identical stdout) · Node 24.22.2 &amp; Bun 1.4.4</text>')
+    out.append(f'  <text x="26" y="57" class="sans" font-size="12" fill="{th["muted"]}">28 unchanged upstream npm libraries (verified by libs-pristine), strbench &amp; 12 AGO/perf variants · RTPGO=0 · 0 DIFF · Node 24.22.2 &amp; Bun 1.4.4</text>')
 
     # 4 KPI Cards (GooseDB-style top summary strip)
     kpis = [
@@ -623,7 +623,7 @@ def gen_arch_diagram(theme_name: str, th: dict[str, str]) -> str:
         "Compile-time module eval",
         "Sealed built-in prototypes",
         "Pay-as-you-go icu/ & net/",
-        "TS stack traces in stripped bins",
+        "Node-style TS stack traces",
     ]
     pw, pgap, py = 208.0, 12.0, 184
     for i, p in enumerate(pills):
@@ -747,7 +747,7 @@ def gen_http_dashboard(theme_name: str, th: dict[str, str]) -> str:
         ("bun --compile", f"url(#grad-bunc-http-{theme_name})", False),
         ("Bun 1.4.4", f"url(#grad-bun-http-{theme_name})", False),
         ("Node 24.22.2", th["node"], False),
-        ("Go", f"url(#grad-go-http-{theme_name})", False),
+        ("Go (cold-start ref)", f"url(#grad-go-http-{theme_name})", False),
     ]
     lx = 26
     for lbl, col, bold in items:
@@ -795,7 +795,7 @@ def gen_http_dashboard(theme_name: str, th: dict[str, str]) -> str:
     out.append(f'  <text x="520" y="206" class="sans" font-size="13.5" font-weight="700" fill="{th["text"]}">Footprint &amp; Tail Latency (lower is better)</text>')
 
     right_rows = [
-        ("Cold Start → 200", [("go", d["cold_start_ms"]["go"]), ("tsn", d["cold_start_ms"]["tsn"]), ("bunc", d["cold_start_ms"]["bunc"]), ("node", d["cold_start_ms"]["node"])], "ms", "48× faster", "log"),
+        ("Cold Start → 200", [("go", d["cold_start_ms"]["go"]), ("tsn", d["cold_start_ms"]["tsn"]), ("bunc", d["cold_start_ms"]["bunc"]), ("node", d["cold_start_ms"]["node"])], "ms", "48× faster (log)", "log"),
         ("Steady RSS (c=64)", [("tsn", d["items_c64"]["tsn_rss"]), ("bun", d["items_c64"]["bun_rss"]), ("node", d["items_c64"]["node_rss"])], "MiB", "17× less", "linear"),
         ("p99 Latency (c=64)", [("tsn", d["items_c64"]["tsn_p99"]), ("bun", d["items_c64"]["bun_p99"]), ("node", d["items_c64"]["node_p99"])], "ms", "2.1× lower", "linear"),
         ("Standalone Size", [("tsn", d["binary_bytes"]["tsn_stripped"] / 1e6), ("bunc", d["binary_bytes"]["bunc"] / 1e6)], "MB", "10.3× smaller", "linear"),

@@ -73,7 +73,7 @@
   <rect x="390.8" y="160" width="12" height="10" rx="2.5" fill="#B5B1A8" />
   <text x="408.8" y="169" class="sans" font-size="11.5" font-weight="400" fill="#52525B">Node 24.22.2</text>
   <rect x="517.2" y="160" width="12" height="10" rx="2.5" fill="url(#grad-go-http-light)" />
-  <text x="535.2" y="169" class="sans" font-size="11.5" font-weight="400" fill="#52525B">Go</text>
+  <text x="535.2" y="169" class="sans" font-size="11.5" font-weight="400" fill="#52525B">Go (cold-start ref)</text>
   <rect x="26" y="182" width="460" height="264" rx="12" fill="#FFFFFF" stroke="#E5DFD3" />
   <text x="44" y="206" class="sans" font-size="13.5" font-weight="700" fill="#141517">Sustained Throughput (req/s · higher is better)</text>
   <text x="44" y="237" class="sans" font-size="11.8" font-weight="600" fill="#141517">GET /items (c=64)</text>
@@ -135,7 +135,7 @@
   <rect x="502" y="182" width="392" height="264" rx="12" fill="#FFFFFF" stroke="#E5DFD3" />
   <text x="520" y="206" class="sans" font-size="13.5" font-weight="700" fill="#141517">Footprint &amp; Tail Latency (lower is better)</text>
   <text x="520" y="237" class="sans" font-size="11.8" font-weight="600" fill="#141517">Cold Start → 200</text>
-  <text x="520" y="252" class="mono" font-size="10" font-weight="700" fill="#A15C07">48× faster</text>
+  <text x="520" y="252" class="mono" font-size="10" font-weight="700" fill="#A15C07">48× faster (log)</text>
   <rect x="636" y="224.0" width="172" height="8.0" rx="2.5" fill="#EEEAE1" opacity="0.55" />
   <rect x="636" y="224.0" width="63.3" height="8.0" rx="2.5" fill="url(#grad-go-http-light)" />
   <text x="816" y="231.0" class="mono" font-size="9.8" font-weight="400" fill="#78756E">3.95 ms</text>

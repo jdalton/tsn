@@ -9,6 +9,12 @@
   <meta property="og:title" content="tsn — TypeScript Compiled to Native Executables" />
   <meta property="og:description" content="Write expressive TypeScript. Ship small, instant-start Go-class native binaries — faster than Node and Bun." />
   <meta property="og:url" content="https://tsn.build" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://tsn.build/assets/og-card.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="tsn — TypeScript Compiled to Native Executables" />
+  <meta name="twitter:description" content="Write expressive TypeScript. Ship small, instant-start Go-class native binaries — faster than Node and Bun." />
+  <meta name="twitter:image" content="https://tsn.build/assets/og-card.png" />
   <script>
     (() => {
       try {
@@ -470,7 +476,7 @@
             <button class="tab" data-cmd="npx skills add typenoon/tsn">Agent Skill</button>
             <button class="tab" data-cmd="git clone https://github.com/typenoon/tsn && cd tsn && cargo build --release">From Source</button>
           </div>
-          <span class="mono" style="font-size:11px;color:var(--subtle);">Linux x86_64</span>
+          <span class="mono" style="font-size:11px;color:var(--subtle);">Linux x86_64 · macOS arm64</span>
         </div>
         <div class="cmd-body mono">
           <div><span class="prompt">$</span><span id="cmd-text">curl -fsSL https://tsn.build/install.sh | sh</span></div>
@@ -490,7 +496,7 @@
           <div class="k-sub">20.4 ms · 0.31× RSS · 40/40 e2e</div>
         </div>
         <div class="kpi">
-          <div class="k-label mono">Hello World Binary</div>
+          <div class="k-label mono">Hello World (Stripped)</div>
           <div class="k-val">0.94 MB</div>
           <div class="k-sub">116× smaller than bun --compile</div>
         </div>
@@ -665,7 +671,7 @@ curl -fsSL https://tsn.build/llms.txt</pre>
           <ul>
             <li><strong>Broader TS &amp; Node parity:</strong> close gaps wherever it fits the static-first philosophy.</li>
             <li><strong>Production dogfooding:</strong> ship in real long-running services and developer CLIs.</li>
-            <li><strong>Automated release pipeline &amp; portability:</strong> prebuilt Linux x86_64 binaries via GitHub Releases, with macOS (<code>kqueue</code>) &amp; ARM64 next.</li>
+            <li><strong>Automated release pipeline &amp; portability:</strong> prebuilt Linux x86_64 &amp; macOS arm64 binaries via GitHub Releases, expanding to Linux ARM64 and Windows next.</li>
             <li><strong>Library author perf guide:</strong> idiomatic TS patterns that fly under <code>tsn</code> and stay 100% Node/Bun compatible.</li>
           </ul>
         </div>
@@ -675,6 +681,37 @@ curl -fsSL https://tsn.build/llms.txt</pre>
             <li><strong>No TypeScript fork:</strong> <code>tsn</code> stays strictly aligned with standard TypeScript.</li>
             <li><strong>Future superset layer:</strong> like Hack alongside PHP, we may explore a separate superset layered on top of <code>tsn</code>.</li>
             <li><strong>Phase-1 Non-Goals:</strong> browser frontend UI and WebAssembly — environments with a built-in JS engine already exist.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="telemetry">
+      <div class="sec-head">
+        <div class="sec-eyebrow mono">Privacy &amp; Telemetry</div>
+        <h2>Anonymous compiler-health telemetry. Easy to turn off.</h2>
+        <p class="sec-desc">
+          To detect compiler bugs early, prioritize unsupported features, and guide automated compiler optimizations,
+          the <code>tsn</code> CLI sends minimal, strictly schema-validated telemetry in the background with zero blocking latency.
+        </p>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>What is collected (only)</h3>
+          <ul>
+            <li><code>v</code>, <code>os</code>, <code>arch</code>, <code>cmd</code>, <code>ok</code>, <code>ms</code>, <code>cache_hit</code>, and <code>ci</code>.</li>
+            <li>Build outcome (<code>ok</code>, <code>type_err</code>, <code>unsupported</code>, <code>cc_err</code>, <code>ice</code>) and compiler-internal ICE file:line.</li>
+            <li>Static diagnostic code numbers (<code>TSNxxxx</code> / <code>TSxxxx</code>) and allow-listed built-in link sets (<code>http</code>, <code>sqlite</code>, <code>icu</code>, <code>net</code>).</li>
+            <li>A locally generated random UUIDv4 (<code>~/.cache/tsn/telemetry-id</code>).</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Never collected &amp; opt-out</h3>
+          <ul>
+            <li><strong>Never collected:</strong> source code, file paths, package or symbol names, error message text, code patterns, or IP addresses.</li>
+            <li><strong>Opt out anytime:</strong> set <code>TSN_NO_TELEMETRY=1</code> or <code>DO_NOT_TRACK=1</code>.</li>
+            <li><strong>Zero latency:</strong> detached background send, batched server-side before storage.</li>
+            <li><strong>100% open source:</strong> inspect <a href="https://github.com/typenoon/tsn/blob/main/src/telemetry.rs" style="color:var(--accent-text);text-decoration:underline;">src/telemetry.rs</a> and <a href="https://github.com/typenoon/tsn/blob/main/site/functions/api/telemetry.ts" style="color:var(--accent-text);text-decoration:underline;">telemetry.ts</a>.</li>
           </ul>
         </div>
       </div>
@@ -690,6 +727,7 @@ curl -fsSL https://tsn.build/llms.txt</pre>
         <a href="/install.sh">install.sh</a>
         <a href="/SKILL.md">SKILL.md</a>
         <a href="/llms.txt">llms.txt</a>
+        <a href="#telemetry">Telemetry</a>
       </div>
     </div>
   </footer>

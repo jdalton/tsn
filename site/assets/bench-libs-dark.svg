@@ -39,7 +39,7 @@
   <rect x="26" y="20" width="84" height="20" rx="10" fill="#241D0C" stroke="#6B4F12" />
   <text x="68" y="33.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#FFD76A">BENCHMARK</text>
   <text x="120" y="35" class="sans" font-size="18.5" font-weight="700" fill="#FDF9F1">41 Real-World npm Libraries — tsn vs Node.js &amp; Bun</text>
-  <text x="26" y="57" class="sans" font-size="12" fill="#A1A09A">Unchanged upstream npm sources verified by libs-pristine · No PGO (RTPGO=0) · 0 DIFF (byte-identical stdout) · Node 24.22.2 &amp; Bun 1.4.4</text>
+  <text x="26" y="57" class="sans" font-size="12" fill="#A1A09A">28 unchanged upstream npm libraries (verified by libs-pristine), strbench &amp; 12 AGO/perf variants · RTPGO=0 · 0 DIFF · Node 24.22.2 &amp; Bun 1.4.4</text>
   <rect x="26" y="74" width="206" height="82" rx="10" fill="#141519" stroke="#6B4F12" />
   <text x="40" y="94" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.8" fill="#71717A">GEOMEAN VS NODE</text>
   <text x="40" y="125" class="sans" font-size="25" font-weight="800" fill="#F5A623">0.69×</text>

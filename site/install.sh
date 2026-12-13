@@ -1,54 +1,74 @@
 #!/usr/bin/env sh
-# One-line installer for tsn (https://tsn.build · https://github.com/typenoon/tsn)
+# tsn installer — https://tsn.build
 # Usage:
 #   curl -fsSL https://tsn.build/install.sh | sh
-#   curl -fsSL https://tsn.build/install.sh | sh -s -- --from-source
-#
-# Environment overrides:
-#   TSN_INSTALL_DIR   Installation root (default: $HOME/.tsn)
-#   TSN_BIN_DIR       Directory for the `tsn` launcher (default: $HOME/.local/bin)
-#   TSN_VERSION       Release tag to install, e.g. v0.1.0 (default: latest)
-#   TSN_REPO          GitHub repo (default: typenoon/tsn)
+# Options (via env vars):
+#   TSN_INSTALL_DIR   Where tsn lives (default: $HOME/.tsn)
+#   TSN_BIN_DIR       Where the tsn launcher goes (default: $HOME/.local/bin)
+#   TSN_VERSION       Release tag to install (default: latest)
+#   TSN_FROM_SOURCE=1 Force building from source (requires git, rust/cargo, cc)
 set -eu
 
 REPO="${TSN_REPO:-typenoon/tsn}"
 INSTALL_DIR="${TSN_INSTALL_DIR:-$HOME/.tsn}"
 BIN_DIR="${TSN_BIN_DIR:-$HOME/.local/bin}"
 VERSION="${TSN_VERSION:-latest}"
-FROM_SOURCE=0
+FROM_SOURCE="${TSN_FROM_SOURCE:-0}"
 
-for arg in "$@"; do
-  case "$arg" in
-    --from-source) FROM_SOURCE=1 ;;
-    -h|--help)
-      sed -n '2,12s/^# \{0,1\}//p' "$0"
-      exit 0
-      ;;
-    *)
-      printf 'tsn installer: unknown option: %s\n' "$arg" >&2
-      exit 2
-      ;;
-  esac
-done
+say() { printf '\033[1;33m[tsn]\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m[tsn] warning:\033[0m %s\n' "$*" >&2; }
+die() { printf '\033[1;31m[tsn] error:\033[0m %s\n' "$*" >&2; exit 1; }
+need() { command -v "$1" >/dev/null 2>&1 || die "missing required command: $1"; }
 
-say() { printf '[tsn] %s\n' "$*"; }
-die() { printf '[tsn] error: %s\n' "$*" >&2; exit 1; }
-need() { command -v "$1" >/dev/null 2>&1 || die "required tool not found: $1"; }
+usage() {
+  cat <<'EOF'
+tsn installer — https://tsn.build
+Usage:
+  curl -fsSL https://tsn.build/install.sh | sh
+Options (via env vars):
+  TSN_INSTALL_DIR   Where tsn lives (default: $HOME/.tsn)
+  TSN_BIN_DIR       Where the tsn launcher goes (default: $HOME/.local/bin)
+  TSN_VERSION       Release tag to install (default: latest)
+  TSN_FROM_SOURCE=1 Force building from source (requires git, rust/cargo, cc)
+EOF
+}
+
+if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+  usage
+  exit 0
+fi
+
+# Guard INSTALL_DIR against dangerous or relative paths before touching disk
+case "$INSTALL_DIR" in
+  ""|"/"|"."|".."|"$HOME"|"$HOME/"|"/usr"|"/usr/local"|"/bin"|"/etc"|"/tmp")
+    die "refusing unsafe TSN_INSTALL_DIR: '$INSTALL_DIR' (choose a dedicated directory like \$HOME/.tsn)"
+    ;;
+  /*) ;;
+  *)
+    die "TSN_INSTALL_DIR must be an absolute path (got '$INSTALL_DIR')"
+    ;;
+esac
 
 detect_target() {
   os="$(uname -s)"
   arch="$(uname -m)"
   case "$os" in
-    Linux)  os_id="linux" ;;
-    Darwin) die "macOS (kqueue) support is on the roadmap; tsn currently targets Linux x86_64 (try Docker or a Linux VM)." ;;
-    *)      die "unsupported OS: $os (tsn currently targets Linux x86_64)" ;;
+    Linux)  os_norm="linux" ;;
+    Darwin) os_norm="darwin" ;;
+    *)      die "unsupported OS: $os (supported: Linux x86_64, macOS Apple Silicon)" ;;
   esac
   case "$arch" in
-    x86_64|amd64)   arch_id="x86_64" ;;
-    arm64|aarch64)  arch_id="aarch64" ;;
-    *)              die "unsupported architecture: $arch" ;;
+    x86_64|amd64)  arch_norm="x86_64" ;;
+    arm64|aarch64) arch_norm="aarch64" ;;
+    *)             die "unsupported architecture: $arch" ;;
   esac
-  printf '%s-%s' "$os_id" "$arch_id"
+  if [ "$os_norm" = "linux" ] && [ "$arch_norm" != "x86_64" ]; then
+    die "prebuilt Linux archives are currently x86_64 only (got $arch_norm); set TSN_FROM_SOURCE=1 to build from source"
+  fi
+  if [ "$os_norm" = "darwin" ] && [ "$arch_norm" != "aarch64" ]; then
+    die "prebuilt macOS archives are currently Apple Silicon (arm64) only (got $arch_norm); set TSN_FROM_SOURCE=1 to build from source"
+  fi
+  printf '%s-%s' "$os_norm" "$arch_norm"
 }
 
 write_launcher() {
@@ -63,29 +83,57 @@ EOF
   chmod +x "$BIN_DIR/tsn"
 }
 
+verify_sha256() {
+  archive="$1"
+  sums_file="$2"
+  asset_name="$3"
+  [ -s "$sums_file" ] || return 0
+  expected="$(awk -v name="$asset_name" '$2 == name || $2 == ("*" name) { print $1; exit }' "$sums_file")"
+  [ -n "$expected" ] || return 0
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual="$(sha256sum "$archive" | awk '{ print $1 }')"
+  elif command -v shasum >/dev/null 2>&1; then
+    actual="$(shasum -a 256 "$archive" | awk '{ print $1 }')"
+  else
+    return 0
+  fi
+  [ "$actual" = "$expected" ] || die "SHA-256 mismatch for ${asset_name} (expected ${expected}, got ${actual})"
+  say "Verified SHA-256 checksum for ${asset_name}."
+}
+
 try_prebuilt() {
   target="$1"
+  asset="tsn-${target}.tar.gz"
   if [ "$VERSION" = "latest" ]; then
-    url="https://github.com/${REPO}/releases/latest/download/tsn-${target}.tar.gz"
+    base_url="https://github.com/${REPO}/releases/latest/download"
   else
-    url="https://github.com/${REPO}/releases/download/${VERSION}/tsn-${target}.tar.gz"
+    base_url="https://github.com/${REPO}/releases/download/${VERSION}"
   fi
+  url="${base_url}/${asset}"
+  sums_url="${base_url}/SHA256SUMS.txt"
 
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT INT TERM
 
-  say "Checking prebuilt release for ${target} ..."
-  if ! curl -fsSL "$url" -o "$tmp/tsn.tar.gz" 2>/dev/null; then
+  say "Downloading prebuilt release (${asset}) ..."
+  if ! curl -fsSL "$url" -o "$tmp/$asset" 2>/dev/null; then
     rm -rf "$tmp"
     trap - EXIT INT TERM
     return 1
   fi
+  curl -fsSL "$sums_url" -o "$tmp/SHA256SUMS.txt" 2>/dev/null || true
+  verify_sha256 "$tmp/$asset" "$tmp/SHA256SUMS.txt" "$asset"
 
   say "Installing prebuilt tsn to ${INSTALL_DIR} ..."
-  rm -rf "$INSTALL_DIR"
-  mkdir -p "$INSTALL_DIR"
-  tar -xzf "$tmp/tsn.tar.gz" -C "$INSTALL_DIR" --strip-components=1
-  rm -rf "$tmp"
+  mkdir -p "$tmp/extract"
+  tar -xzf "$tmp/$asset" -C "$tmp/extract" --strip-components=1
+  mkdir -p "$(dirname "$INSTALL_DIR")"
+  rm -rf "${INSTALL_DIR}.old"
+  if [ -d "$INSTALL_DIR" ]; then
+    mv "$INSTALL_DIR" "${INSTALL_DIR}.old"
+  fi
+  mv "$tmp/extract" "$INSTALL_DIR"
+  rm -rf "${INSTALL_DIR}.old" "$tmp"
   trap - EXIT INT TERM
 
   if [ -x "$INSTALL_DIR/bin/tsn" ]; then
@@ -101,23 +149,32 @@ try_prebuilt() {
 install_from_source() {
   need git
   need cargo
-  need gcc
+  if [ "$(uname -s)" = "Darwin" ]; then
+    need clang
+  else
+    need gcc
+  fi
 
   say "Building tsn from source in ${INSTALL_DIR} ..."
   if [ -d "$INSTALL_DIR/.git" ]; then
     git -C "$INSTALL_DIR" fetch --depth 1 origin main
     git -C "$INSTALL_DIR" reset --hard FETCH_HEAD
   else
-    rm -rf "$INSTALL_DIR"
+    mkdir -p "$(dirname "$INSTALL_DIR")"
+    rm -rf "${INSTALL_DIR}.old"
+    if [ -d "$INSTALL_DIR" ]; then
+      mv "$INSTALL_DIR" "${INSTALL_DIR}.old"
+    fi
     git clone --depth 1 "https://github.com/${REPO}.git" "$INSTALL_DIR"
+    rm -rf "${INSTALL_DIR}.old"
   fi
 
   say "Compiling compiler (cargo build --release) ..."
   (cd "$INSTALL_DIR" && cargo build --release)
 
   say "Building optional static runtime libraries (icu/ and net/) ..."
-  (cd "$INSTALL_DIR/icu" && cargo build --release)
-  (cd "$INSTALL_DIR/net" && cargo build --release)
+  (cd "$INSTALL_DIR/icu" && cargo build --release) || warn "icu build failed (Intl will be unavailable)"
+  (cd "$INSTALL_DIR/net" && cargo build --release) || warn "net build failed (fetch/tls/sqlite will be unavailable)"
 
   write_launcher "$INSTALL_DIR/target/release/tsn"
 }
@@ -127,24 +184,29 @@ main() {
   need tar
   target="$(detect_target)"
 
-  if [ "$FROM_SOURCE" -eq 0 ] && try_prebuilt "$target"; then
-    say "Installed prebuilt tsn (${target})."
-  else
-    if [ "$FROM_SOURCE" -eq 0 ]; then
-      say "No prebuilt release found for ${target}; falling back to source build."
-    fi
+  if [ "$FROM_SOURCE" = "1" ]; then
     install_from_source
+  else
+    if ! try_prebuilt "$target"; then
+      say "No prebuilt archive found for ${target} (${VERSION}); falling back to source build."
+      install_from_source
+    fi
   fi
 
-  say "Installed launcher at ${BIN_DIR}/tsn"
+  if [ "$(uname -s)" = "Darwin" ]; then
+    command -v clang >/dev/null 2>&1 || warn "clang not found — install Xcode Command Line Tools (xcode-select --install) to compile native binaries"
+  else
+    command -v gcc >/dev/null 2>&1 || warn "gcc not found — install gcc (e.g. apt install gcc) to compile native binaries"
+  fi
+
+  say "Installed tsn launcher at ${BIN_DIR}/tsn"
   case ":${PATH:-}:" in
     *":${BIN_DIR}:"*) ;;
     *)
-      say "Add ${BIN_DIR} to your PATH:"
-      printf '  export PATH="%s:$PATH"\n' "$BIN_DIR"
+      printf '\nAdd %s to your PATH:\n  export PATH="%s:$PATH"\n' "$BIN_DIR" "$BIN_DIR"
       ;;
   esac
-  say "Verify with: tsn explain --list"
+  printf '\nGet started:\n  tsn --version\n  tsn run hello.ts\n  tsn build hello.ts -o hello\n'
 }
 
 main "$@"
