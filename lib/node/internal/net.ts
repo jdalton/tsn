@@ -82,13 +82,15 @@ function newErrno(message: string, err: number, code: string, syscall: string): 
 // internal/errors (the net error constructors; messages identical to Node's)
 // ---------------------------------------------------------------------------------------------------------------
 
+declare function __tsn2_uname(): string[];
+const isDarwin = __tsn2_uname()[0] === "Darwin";
 // libuv error numbers are negative errnos (UV_EOF and the getaddrinfo ones are libuv's own)
 const UV_EOF = -4095;
 const UV_EINVAL = -22;
-const UV_EADDRINUSE = -98;
-const UV_ENOTCONN = -107;
-const UV_ECANCELED = -125;
-const UV_ETIMEDOUT = -110;
+const UV_EADDRINUSE = isDarwin ? -48 : -98;
+const UV_ENOTCONN = isDarwin ? -57 : -107;
+const UV_ECANCELED = isDarwin ? -89 : -125;
+const UV_ETIMEDOUT = isDarwin ? -60 : -110;
 const UV_EBADF = -9;
 
 function uvCode(err: number): string {
@@ -2135,8 +2137,8 @@ function setStreamTimeout(self: Socket, msecs: number, callback?: () => void): S
 
 const POLLIN = 1; // TSN2_IO_R
 const POLLOUT = 2; // TSN2_IO_W
-const EAGAIN = 11;
-const EINPROGRESS = 115;
+const EAGAIN = isDarwin ? 35 : 11;
+const EINPROGRESS = isDarwin ? 36 : 115;
 
 class QueuedWrite {
   data: Buffer;

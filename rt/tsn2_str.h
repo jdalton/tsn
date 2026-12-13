@@ -452,12 +452,12 @@ TSN2_VAR TsnStr2 **tsn2_itab; TSN2_VAR uint32_t tsn2_icap; TSN2_VAR uint32_t tsn
 // not the one are told apart without reading them)
 // (tsn2_stab_tag: a byte a slot, bits 21..28 of the hash: a probe reads the string only when its tag matches, so the
 // startup's interning of the runtime's names reads only the constants that are those names: REPORT-v2pi §41)
-extern const uint32_t tsn2_stab_mask __attribute__((weak));
-extern const uint8_t tsn2_stab_tag[] __attribute__((weak));
+extern const uint32_t tsn2_stab_mask TSN2_WEAK_REF;
+extern const uint8_t tsn2_stab_tag[] TSN2_WEAK_REF;
 #ifdef TSN2_STAB32
-extern const uint32_t tsn2_stab32[] __attribute__((weak));
+extern const uint32_t tsn2_stab32[] TSN2_WEAK_REF;
 #else
-extern const TsnStr2 *const tsn2_stab[] __attribute__((weak));
+extern const TsnStr2 *const tsn2_stab[] TSN2_WEAK_REF;
 #endif
 TSN2_FN TsnStr2 *tsn2_stab_find(TsnStr2 *f, uint32_t h) {
   if (!&tsn2_stab_mask) return NULL;

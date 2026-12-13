@@ -106,7 +106,7 @@ TSN2_FN void tsn2_ain_event(int k) {
     tsn2_ain_busy = 0;
   }
 }
-#if TSN2_RT_UNIT
+#if TSN2_RT_UNIT && !defined(__APPLE__)
 #include <sys/random.h>
 #include <sys/time.h>
 #include <stdarg.h>
@@ -129,7 +129,7 @@ ssize_t __real_getrandom(void *b, size_t n, unsigned f); ssize_t __wrap_getrando
 // Origins >= 0xF000 are pseudo-origins: 0xFFFE not an object, 0xFFFD an array, 0xFFFC an object outside the heap (static),
 // TSN2_ORG_JSON / TSN2_ORG_LITTREE (tsn2_gc.h), 0xF000 | kind an untagged object of another kind; 0 an untagged plain object.
 typedef struct TsnOrg2 { const char *op, *where; uint64_t n; } TsnOrg2;
-extern TsnOrg2 __start_tsn2_org[] __attribute__((weak)), __stop_tsn2_org[] __attribute__((weak));
+TSN2_SEC_BOUNDS(TsnOrg2, tsn2_org);
 static inline bool tsn2_org_inheap(const void *p) { return (uintptr_t)p - (uintptr_t)tsn2_gc.lo < TSN2_HEAP_RESERVE; }
 TSN2_FN __attribute__((noinline)) void tsn2_org_tag(TsnV o, TsnOrg2 *g, int keep) {
   if (!tsn2_isobj(o)) return;
@@ -149,7 +149,7 @@ TSN2_FN uint32_t tsn2_org_of(TsnV o) {
   return a ? a : p->hc->kind != TSN2_K_PLAIN ? 0xF000u | (p->hc->kind & 0xFFF) : 0;
 }
 #endif
-extern TsnAccN2 __start_tsn2_acc[] __attribute__((weak)), __stop_tsn2_acc[] __attribute__((weak));
+TSN2_SEC_BOUNDS(TsnAccN2, tsn2_acc);
 TSN2_FN TsnHC2 *tsn2_acn_hc(TsnV o) { return tsn2_isobj(o) ? tsn2_o(o)->hc : tsn2_isstr(o) ? TSN2_GETC_STR : tsn2_isnum(o) ? TSN2_GETC_NUM : (TsnHC2 *)(uintptr_t)24; }
 // where o.k is; *v: the value when it is a data property; *off: the offset of an own inline slot
 TSN2_FN __attribute__((noinline)) int tsn2_acn_where(TsnV o, TsnStr2 *k, TsnV *v, int32_t *off, bool store) {

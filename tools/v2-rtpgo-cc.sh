@@ -28,6 +28,10 @@ set -u
 OUTC=${1:?usage: v2-rtpgo-cc.sh <out.c> <exe> [gcc flags...]}; EXE=${2:?usage: v2-rtpgo-cc.sh <out.c> <exe> [gcc flags...]}; shift 2
 TSN=$(cd "$(dirname "$0")/.." && pwd); RT=$TSN/rt
 LIBS=$(bash "$TSN/tools/v2-libs.sh" "$OUTC") || exit 1
+if [ "$(uname -s)" = Darwin ]; then
+  [ -n "${V2_RTPGO_SAY:-}" ] && echo none > "$V2_RTPGO_SAY"
+  exec "${CC:-clang}" -O2 -ffp-contract=off -w "$@" -I "$RT" -o "$EXE" "$OUTC" $LIBS -lm
+fi
 defs=$(grep -E '^#define TSN2_[A-Z0-9_]+ 1$' "$OUTC" | awk '{ print "-D" $2 "=1" }' | LC_ALL=C sort -u | tr '\n' ' ')
 key=$(echo "$defs" | md5sum | cut -c1-12)
 P=${V2_RTPROF:-$RT/prof}/$key.gcda; [ -f "$P" ] || P=${V2_RTPROF:-$RT/prof}/rt.gcda

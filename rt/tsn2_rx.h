@@ -18,8 +18,8 @@ typedef struct TsnRx2 {
   int (*f8)(const uint8_t *s, int from, int len, int *off);
   int (*f16)(const uint16_t *s, int from, int len, int *off);   // NULL: two-byte subjects run on libregexp
 } TsnRx2;
-extern const TsnRx2 *const tsn2_rxtab[] __attribute__((weak)); extern const uint32_t tsn2_rxtab_n __attribute__((weak));   // (none: the runtime alone)
-extern const uint32_t tsn2_rxtab_h[] __attribute__((weak));   // the patterns' hashes, in tsn2_rxtab's order
+extern const TsnRx2 *const tsn2_rxtab[] TSN2_WEAK_REF; extern const uint32_t tsn2_rxtab_n TSN2_WEAK_REF;   // (none: the runtime alone)
+extern const uint32_t tsn2_rxtab_h[] TSN2_WEAK_REF;   // the patterns' hashes, in tsn2_rxtab's order
 // the program's matcher of the interned pattern p, or NULL (searched by tsn2_rxtab_h: the patterns are not read)
 TSN2_FN const TsnRx2 *tsn2_rx_find(const TsnStr2 *p, int flags) {
   if (!&tsn2_rxtab_n || !p->hash) return NULL;   // (a constant has its hash)

@@ -15,7 +15,14 @@ TSN2_VAR struct {
 TSN2_FN bool tsn2_zstd_load(void) {
   if (!tsn2_zs.tried) {
     tsn2_zs.tried = 1;
+#ifdef __APPLE__
+    static const char *const paths[] = { "libzstd.1.dylib", "/opt/homebrew/lib/libzstd.1.dylib", "/opt/homebrew/lib/libzstd.dylib", "/usr/local/lib/libzstd.dylib" };
+    void *h = NULL;
+    for (size_t i = 0; i < sizeof paths / sizeof paths[0] && !h; i++) h = dlopen(paths[i], RTLD_NOW | RTLD_LOCAL);
+    bool ok = h != NULL;
+#else
     void *h = dlopen("libzstd.so.1", RTLD_NOW | RTLD_LOCAL); bool ok = h != NULL;
+#endif
 #define TSN2_ZSYM(f) if (h && !(*(void **)(&tsn2_zs.f) = dlsym(h, "ZSTD_" #f))) ok = false
     TSN2_ZSYM(createCCtx); TSN2_ZSYM(freeCCtx); TSN2_ZSYM(CCtx_setParameter); TSN2_ZSYM(CCtx_reset); TSN2_ZSYM(CCtx_setPledgedSrcSize); TSN2_ZSYM(compressStream2);
     TSN2_ZSYM(createDCtx); TSN2_ZSYM(freeDCtx); TSN2_ZSYM(DCtx_setParameter); TSN2_ZSYM(DCtx_reset); TSN2_ZSYM(decompressStream);

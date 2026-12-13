@@ -6,12 +6,14 @@
 // (TSN2_HEAP_CENSUS=1, tsn2_census.h).
 #ifndef TSN2_FNCNT_H
 #define TSN2_FNCNT_H
+#ifndef __APPLE__
 #include <malloc.h>
+#endif
 
 // module inits also record, at their first entry, their order and the GC / malloc bytes allocated so far (the report
 // attributes to each init the growth until the next init starts: tools/pi/fncount-report.py)
 typedef struct TsnFnCnt2 { uint32_t n, seq; uint64_t id; const char *where; /* "module\tname" */ uint64_t gc0, m0; } TsnFnCnt2;
-extern TsnFnCnt2 __start_tsn2_fncnt[] __attribute__((weak)), __stop_tsn2_fncnt[] __attribute__((weak));
+TSN2_SEC_BOUNDS(TsnFnCnt2, tsn2_fncnt);
 TSN2_FN void tsn2_gc_report(void);
 void tsn2_census_report(void);   // tsn2_census.h (the runtime unit)
 

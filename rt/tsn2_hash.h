@@ -5,7 +5,9 @@
 // GC pointer held across an allocation here.
 #ifndef TSN2_HASH_H
 #define TSN2_HASH_H
+#ifndef __APPLE__
 #include <sys/syscall.h>
+#endif
 #include <stdint.h>
 #include <string.h>
 #if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
@@ -355,7 +357,11 @@ TSN2_FN TsnV __tsn2_random_fill(TsnV view, TsnV offv, TsnV nv) {
   double o = tsn2_tonum(offv), k = tsn2_tonum(nv);
   if (!(o >= 0 && k >= 0 && o + k <= (double)len)) return tsn2_unsup("randomFill out of range");
   size_t off = (size_t)o, end = off + (size_t)k;
+#ifdef __APPLE__
+  if (end > off) arc4random_buf(p + off, end - off);
+#else
   while (off < end) { long r = syscall(SYS_getrandom, p + off, end - off, 0); if (r < 0) { if (errno == EINTR) continue; return tsn2_unsup("getrandom failing"); } off += (size_t)r; }
+#endif
   return TSN2_UNDEF;
 }
 #endif

@@ -7,7 +7,12 @@ set -euo pipefail
 
 VER="${1:?usage: $0 <version> [output-tarball]}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-ARCH="$(uname -m)"
+RAW_ARCH="$(uname -m)"
+case "$RAW_ARCH" in
+  x86_64|amd64)  ARCH="x86_64" ;;
+  arm64|aarch64) ARCH="aarch64" ;;
+  *)             ARCH="$RAW_ARCH" ;;
+esac
 OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
 TARGET="${OS}-${ARCH}"
 OUT="${2:-$ROOT/dist/tsn-${TARGET}.tar.gz}"

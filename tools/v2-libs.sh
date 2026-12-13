@@ -7,12 +7,17 @@
 #   icu: Intl / locale-sensitive methods (rt/tsn2_icu.h) — icu/'s libtsn_icu.a (icu4x; the same library v1 links,
 #        tools/rt-libs.sh), with --gc-sections so a program carries only the data it uses.
 TSN=$(cd "$(dirname "$0")/.." && pwd)
+OS=$(uname -s)
 A=()
 #   icuseg: Intl.Segmenter (rt/tsn2_icuseg.h) — the same library; the program also references its word dictionaries.
 if grep -qE '^// tsn2-link: icu(seg)?$' "$1"; then
   L=$TSN/icu/target/release/libtsn_icu.a
   [[ -f $L ]] || { echo "tsn: missing $L (tools/remote-build.sh --all, or cd icu && cargo build --release)" >&2; exit 1; }
-  A+=("$L" -Wl,--gc-sections)
+  if [ "$OS" = Darwin ]; then
+    A+=("$L" -Wl,-dead_strip)
+  else
+    A+=("$L" -Wl,--gc-sections)
+  fi
 fi
 #   net: node:tls (rt/tsn2_tls.h) and fetch's transport (rt/tsn2_fetchnet.h) — net/'s libtsn_net.a (v1's Rust client,
 #        rustls; the same library v1 links for fetch / tls, tools/rt-libs.sh).
@@ -22,13 +27,21 @@ if grep -qE '^// tsn2-link: (net|sqlite)$' "$1"; then
   [[ -f $L ]] || { echo "tsn: missing $L (tools/remote-build.sh --all, or cd net && cargo build --release)" >&2; exit 1; }
   A+=("$L" -lpthread -ldl)
   # both Rust static libraries carry the same std objects (one toolchain): let the first definition win (tools/rt-libs.sh)
-  grep -qE '^// tsn2-link: icu(seg)?$' "$1" && A+=(-Wl,--allow-multiple-definition)
+  if [ "$OS" != Darwin ]; then
+    grep -qE '^// tsn2-link: icu(seg)?$' "$1" && A+=(-Wl,--allow-multiple-definition)
+  fi
 fi
 #   Error.stack (rt/tsn2_stack.h): every program gets gcc's line tables (-g1: no type or variable information; the
 #   runtime maps return addresses to source positions through them). TSN_V2_STACKS=full at build time
 #   (`// tsn2-link: stacks-full`): no inlining of functions not declared inline and no sibling calls, so frames stay.
 A+=(-g1)
 grep -qE '^// tsn2-link: stacks-full$' "$1" && A+=(-fno-inline-functions -fno-optimize-sibling-calls)
+if [ "$OS" = Darwin ]; then
+  # Optional weak-imported runtime tables that may be absent in a given program (rt/tsn2_linkage.h TSN2_WEAK_REF)
+  for sym in _tsn2_mod_tab _tsn2_fnsrc_none _tsn2_fnstr_pool _tsn2_srcmap_tab _tsn2_srcmap_n _tsn2_lineov_tab _tsn2_lineov_n _tsn2_lineovz _tsn2_stab_mask _tsn2_stab_tag _tsn2_stab32 _tsn2_stab _tsn2_fns_tab _tsn2_fns_n _tsn2_rxtab _tsn2_rxtab_n _tsn2_rxtab_h; do
+    A+=(-Wl,-U,"$sym")
+  done
+fi
 # one line: callers pass it on as one make variable (LIBS=…) as well as unquoted
 echo "${A[*]}"
 exit 0

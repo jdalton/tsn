@@ -64,7 +64,8 @@ cp "$TSN/tools/v2-rt-obj.sh" "$TSN/tools/v2-rtpgo-cc.sh" $W/tools/; cp "$TSN/too
 cat > $W/par.sh <<'SH'
 if [ -d types ]; then mkdir -p node_modules/@types; ln -sfn $PWD/types/node node_modules/@types/node; [ -d types/undici-types ] && ln -sfn $PWD/types/undici-types node_modules/undici-types; fi
 export SKIP_SETUP=1
-for j in $(seq 1 $(nproc)); do CLAIM=claim CACHE=cache.$j bash run.sh "$@" > o.$j.txt 2>&1 & done
+NCPU=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
+for j in $(seq 1 "$NCPU"); do CLAIM=claim CACHE=cache.$j bash run.sh "$@" > o.$j.txt 2>&1 & done
 wait
 F=$(cat o.*.txt | sed -n 's/^FAIL \([^ ]*\) .*/\1/p' | tr '\n' ' ')
 cat o.*.txt | grep -v '^v2: [0-9]* passed' | awk -v f=" $F " '/^(PASS|FAIL) /{skip = ($1 == "FAIL")} !skip'

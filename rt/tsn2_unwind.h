@@ -18,7 +18,7 @@ typedef struct { uint32_t reg; int32_t cfa, fp, ra; } TsnUnwKind2;
 typedef struct { uint32_t pc, at; } TsnUnwBlock2;
 enum { TSN2_UNW_MAGIC = 0x31575554, TSN2_UNW_STOP = 0, TSN2_UNW_SP = 1, TSN2_UNW_FP = 2 };
 
-#if defined(TSN2_UNWIND) && defined(TSN2_FN)
+#if defined(TSN2_UNWIND) && defined(TSN2_FN) && !defined(__APPLE__)
 __asm__(".cfi_sections .debug_frame");
 uint32_t tsn2_unw_walk(uintptr_t *buf, uint32_t cap, uintptr_t base);
 #if TSN2_RT_UNIT

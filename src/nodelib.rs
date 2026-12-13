@@ -37,12 +37,15 @@ pub fn lib_base_dir() -> String {
     if let Ok(d) = std::env::var("TSN_LIB") {
         return d.trim_end_matches('/').to_string();
     }
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(root) = exe.parent().and_then(|p| p.parent()).and_then(|p| p.parent())
-    {
-        let d = root.join("lib");
-        if d.join("node").is_dir() {
-            return d.to_string_lossy().into_owned();
+    if let Ok(exe) = std::env::current_exe() {
+        let exe = exe.canonicalize().unwrap_or(exe);
+        let mut cur = exe.parent();
+        while let Some(p) = cur {
+            let d = p.join("lib");
+            if d.join("node").is_dir() {
+                return d.to_string_lossy().into_owned();
+            }
+            cur = p.parent();
         }
     }
     concat!(env!("CARGO_MANIFEST_DIR"), "/lib").to_string()

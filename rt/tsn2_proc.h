@@ -37,13 +37,29 @@ TSN2_FN int tsn2_spawn_core(const char *file, char **argv, char **envp, const ch
       return -e;
     }
   tsn2_flush(); fflush(stdout); fflush(stderr);
+#ifdef __APPLE__
+  int errp[2] = { -1, -1 };
+  if (tsn2_pipe_cloexec(errp) < 0) {
+    int pe = errno;
+    for (int k = 0; k < 3; k++) if (pipes[k][0] >= 0) { close(pipes[k][0]); close(pipes[k][1]); }
+    return -pe;
+  }
+#endif
   sigset_t all, old; sigfillset(&all); sigprocmask(SIG_SETMASK, &all, &old);
   char **saved_env = environ;
   volatile int child_err = 0;
   int *xs = (int *)malloc(sizeof(int) * (size_t)(nextra + 1));   // (the child of vfork writes it: a copy)
   for (int i = 0; i < nextra; i++) xs[i] = extra[i];
+#ifdef __APPLE__
+  pid_t pid = fork();
+#else
   pid_t pid = vfork();
+#endif
   if (pid == 0) {
+#ifdef __APPLE__
+    close(errp[0]);
+    if (errp[1] < 3 + nextra) errp[1] = fcntl(errp[1], F_DUPFD_CLOEXEC, 3 + nextra);
+#endif
     for (int s = 1; s < 32; s++) {
       if (s == SIGKILL || s == SIGSTOP) continue;
       struct sigaction sa;
@@ -66,13 +82,26 @@ TSN2_FN int tsn2_spawn_core(const char *file, char **argv, char **envp, const ch
     int e = 0;
     if (dir && chdir(dir) < 0) e = errno;
     if (!e) { environ = envp; execvp(file, argv); e = errno; }
+#ifdef __APPLE__
+    ssize_t wr = write(errp[1], &e, sizeof e); (void)wr;
+#else
     child_err = e;
+#endif
     _exit(127);
   }
   environ = saved_env;
   int e = pid < 0 ? errno : 0;
   free(xs);
   sigprocmask(SIG_SETMASK, &old, NULL);
+#ifdef __APPLE__
+  close(errp[1]);
+  if (pid > 0) {
+    int ce = 0; ssize_t rn;
+    do rn = read(errp[0], &ce, sizeof ce); while (rn < 0 && errno == EINTR);
+    if (rn == (ssize_t)sizeof ce && ce) child_err = ce;
+  }
+  close(errp[0]);
+#endif
   for (int i = 0; i < 3; i++)
     if (pipes[i][0] >= 0) {
       if (i == 0) { close(pipes[i][0]); fds[i] = pipes[i][1]; }

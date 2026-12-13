@@ -175,9 +175,10 @@ pub fn table(o: &mut String, f: &LFunc, body: &str) {
         let _ = write!(o, "static TsnPIC2 *{pics}[{}] TSN2_PICSEC; ", sites.len());
     }
     d.push(0); // the string literal's terminator is counted (nb is the whole data)
+    const PTAB_SEC: &str = if cfg!(target_os = "macos") { "__DATA,tsn2_ptab" } else { "tsn2_ptab" };
     let _ = writeln!(
         o,
-        "static const TsnPT2 P_{:016x} __attribute__((section(\"tsn2_ptab\"), used, aligned(8))) = {{ 0x{PT_MAGIC:08x}u, {}, 0x{:016x}ULL, __LINE__, {}, {}, {}, TSN2_PTSITES({}) {} }};",
+        "static const TsnPT2 P_{:016x} __attribute__((section(\"{PTAB_SEC}\"), used, aligned(8))) = {{ 0x{PT_MAGIC:08x}u, {}, 0x{:016x}ULL, __LINE__, {}, {}, {}, TSN2_PTSITES({}) {} }};",
         f.id.0,
         d.len(),
         f.id.0,
@@ -245,7 +246,8 @@ pub fn compress_blob(b: &[u8]) -> (Vec<u8>, bool) {
 /// Emit a pre-compressed blob as static data: `const TsnLz2 <name> = { raw length, compressed length | codec bit, bytes }`.
 pub fn zblob_pre(o: &mut String, storage: &str, name: &str, raw_len: usize, z: &[u8], lzma: bool) {
     let nz = (z.len() as u32) | if lzma { 1u32 << 31 } else { 0 };
-    let _ = writeln!(o, "{storage}const TsnLz2 {name} __attribute__((section(\"tsn2_srcz\"), aligned(8))) = {{ {raw_len}, 0x{nz:08x}u, {} }};", c_bin(z));
+    const SRCZ_SEC: &str = if cfg!(target_os = "macos") { "__DATA,tsn2_srcz" } else { "tsn2_srcz" };
+    let _ = writeln!(o, "{storage}const TsnLz2 {name} __attribute__((section(\"{SRCZ_SEC}\"), aligned(8))) = {{ {raw_len}, 0x{nz:08x}u, {} }};", c_bin(z));
 }
 
 /// A compressed blob as static data: `const TsnLz2 <name> = { raw length, compressed length | codec bit, bytes }`.
@@ -289,8 +291,9 @@ impl StrPool {
     }
 
     pub fn emit(&self, o: &mut String) {
+        const FNSTR_SEC: &str = if cfg!(target_os = "macos") { "__DATA,tsn2_fnstr" } else { "tsn2_fnstr" };
         let body = &self.bytes[..self.bytes.len() - 1];
-        let _ = writeln!(o, "const char tsn2_fnstr_pool[] __attribute__((section(\"tsn2_fnstr\"), used, aligned(8))) = {};", c_bin(body));
+        let _ = writeln!(o, "const char tsn2_fnstr_pool[] __attribute__((section(\"{FNSTR_SEC}\"), used, aligned(8))) = {};", c_bin(body));
     }
 }
 

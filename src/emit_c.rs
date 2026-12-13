@@ -329,7 +329,8 @@ pub(super) fn emit_fnsyms(o: &mut String, units: &[&Unit], pool: &mut srcpos::St
     let mut syms: Vec<&FnSym> = units.iter().flat_map(|u| u.fnsyms.iter()).collect();
     syms.sort_by(|a, b| (a.id, a.kind, a.name.as_str(), a.url.as_str()).cmp(&(b.id, b.kind, b.name.as_str(), b.url.as_str())));
     syms.dedup_by_key(|s| s.id);
-    let _ = writeln!(o, "const TsnFnSym2 tsn2_fns_tab[] __attribute__((section(\"tsn2_fns\"), used, aligned(8))) = {{");
+    const FNS_SEC: &str = if cfg!(target_os = "macos") { "__DATA,tsn2_fns" } else { "tsn2_fns" };
+    let _ = writeln!(o, "const TsnFnSym2 tsn2_fns_tab[] __attribute__((section(\"{FNS_SEC}\"), used, aligned(8))) = {{");
     for s in &syms {
         let no = pool.intern(&s.name);
         let uo = pool.intern(&s.url);
@@ -400,7 +401,8 @@ pub fn link(units: &[Unit], module_vars: &[DeclId], inits: &[DeclId], esm: bool,
         // noinline: with no init code left in main (string constants are static data), gcc would inline the module body
         // (static, called once) into main, and the backtrace of an error thrown there would have no JS frame
         // (AGO: hinted heat, src/heat.rs: gcc's hot / cold, cold ones in .text.unlikely and optimized for size)
-        let hot = if inits.contains(&u.id) { "__attribute__((hot, noinline, section(\".text.tsn2_init\"))) " } else { super::heat::c_attr(u.id) };
+        const INIT_HOT: &str = if cfg!(target_os = "macos") { "__attribute__((hot, noinline)) " } else { "__attribute__((hot, noinline, section(\".text.tsn2_init\"))) " };
+        let hot = if inits.contains(&u.id) { INIT_HOT } else { super::heat::c_attr(u.id) };
         let _ = writeln!(o, "TSN2_UFN {hot}{} {}({ps}); // {}", cty(u.rty), fname(u.id), cmt(&u.name));
         if used_e.contains(&u.id.0) {
             let ecold = if !inits.contains(&u.id) && super::heat::c_attr(u.id).contains("cold") { "__attribute__((cold)) " } else { "" };

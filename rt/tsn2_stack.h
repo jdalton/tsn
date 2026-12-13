@@ -24,7 +24,13 @@
 #ifndef TSN2_STACK_H
 #define TSN2_STACK_H
 #include <unwind.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#include <mach-o/loader.h>
+#include <mach-o/nlist.h>
+#else
 #include <elf.h>
+#endif
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/mman.h>
@@ -39,9 +45,9 @@ enum { TSN2_FK_PLAIN = 0, TSN2_FK_CTOR = 1, TSN2_FK_INIT = 2, TSN2_FK_HINT = 8 /
 #define TSN2_FNSYM(h, name, url, kind)
 #define TSN2_FNSYMI(h, name, url, kind)
 int main(int argc, char **argv);
-extern const TsnFnSym2 __start_tsn2_fns[] __attribute__((weak)), __stop_tsn2_fns[] __attribute__((weak));
-extern const TsnFnSym2 tsn2_fns_tab[] __attribute__((weak));
-extern const uint32_t tsn2_fns_n __attribute__((weak));
+TSN2_SEC_BOUNDS(const TsnFnSym2, tsn2_fns);
+extern const TsnFnSym2 tsn2_fns_tab[] TSN2_WEAK_REF;
+extern const uint32_t tsn2_fns_n TSN2_WEAK_REF;
 static inline const char *tsn2_fns_name(const TsnFnSym2 *s) { return (tsn2_fnstr_pool ? tsn2_fnstr_pool : "") + s->name; }
 static inline const char *tsn2_fns_url(const TsnFnSym2 *s) { return (tsn2_fnstr_pool ? tsn2_fnstr_pool : "") + s->url; }
 
@@ -79,8 +85,10 @@ TSN2_FN void *tsn2_bt_capture_raw(uint32_t limit, uint32_t cap, uintptr_t skip) 
   }
 #else
 #ifdef TSN2_UNWIND
+#ifndef __APPLE__
   w.n = tsn2_unw_walk(buf, w.cap, (uintptr_t)tsn2_gc.stack_base);
   if (!w.n)   // (no table in the executable)
+#endif
 #endif
   _Unwind_Backtrace(tsn2_bt_step, &w);
 #endif
@@ -298,6 +306,129 @@ TSN2_FN const TsnFnSym2 *tsn2_dw_sym(uint64_t id) {
 }
 TSN2_FN const char *tsn2_fn_url(uint64_t id) { const TsnFnSym2 *s = tsn2_dw_sym(id); return s ? tsn2_fns_url(s) : NULL; }
 TSN2_FN const char *tsn2_fn_name(uint64_t id) { const TsnFnSym2 *s = tsn2_dw_sym(id); return s ? tsn2_fns_name(s) : NULL; }
+#ifdef __APPLE__
+// Map a Mach-O 64-bit file read-only (NULL: not one)
+TSN2_FN const uint8_t *tsn2_macho_map(const char *path, size_t *szp) {
+  int fd = open(path, O_RDONLY);
+  if (fd < 0) return NULL;
+  struct stat st;
+  if (fstat(fd, &st) || st.st_size < (off_t)sizeof(struct mach_header_64)) { close(fd); return NULL; }
+  size_t sz = (size_t)st.st_size;
+  const uint8_t *m = (const uint8_t *)mmap(NULL, sz, PROT_READ, MAP_PRIVATE, fd, 0);
+  close(fd);
+  if (m == MAP_FAILED) return NULL;
+  const struct mach_header_64 *mh = (const struct mach_header_64 *)m;
+  if (mh->magic != MH_MAGIC_64 || sizeof *mh + mh->sizeofcmds > sz) { munmap((void *)m, sz); return NULL; }
+  *szp = sz;
+  return m;
+}
+TSN2_FN void tsn2_macho_dwarf(const uint8_t *m, size_t sz, TsnSec2 *dl, TsnSec2 *str, TsnSec2 *lstr) {
+  const struct mach_header_64 *mh = (const struct mach_header_64 *)m;
+  const uint8_t *p = m + sizeof *mh, *end = p + mh->sizeofcmds;
+  for (uint32_t i = 0; i < mh->ncmds && p + sizeof(struct load_command) <= end; i++) {
+    const struct load_command *lc = (const struct load_command *)p;
+    if (lc->cmdsize < sizeof *lc || p + lc->cmdsize > end) break;
+    if (lc->cmd == LC_SEGMENT_64 && lc->cmdsize >= sizeof(struct segment_command_64)) {
+      const struct segment_command_64 *seg = (const struct segment_command_64 *)p;
+      if (!strncmp(seg->segname, "__DWARF", 16)) {
+        const struct section_64 *sec = (const struct section_64 *)(seg + 1);
+        for (uint32_t j = 0; j < seg->nsects && (const uint8_t *)(sec + j + 1) <= p + lc->cmdsize; j++) {
+          if ((uint64_t)sec[j].offset + sec[j].size > sz) continue;
+          TsnSec2 s = { m + sec[j].offset, (size_t)sec[j].size };
+          if (!strncmp(sec[j].sectname, "__debug_line", 16)) *dl = s;
+          else if (!strncmp(sec[j].sectname, "__debug_str", 16)) *str = s;
+          else if (!strncmp(sec[j].sectname, "__debug_line_str", 16)) *lstr = s;
+        }
+      }
+    }
+    p += lc->cmdsize;
+  }
+}
+TSN2_FN void tsn2_dw_load(void) {
+  tsn2_dw.loaded = true;
+  if (!tsn2_fns_loaded) tsn2_fns_load();
+  if (!tsn2_pt.loaded) tsn2_pt_load();
+  char raw[4096], exe[4096]; uint32_t rsz = (uint32_t)sizeof raw;
+  if (_NSGetExecutablePath(raw, &rsz) != 0) return;
+  const char *ep = realpath(raw, exe) ? exe : raw;
+  size_t sz = 0;
+  const uint8_t *m = tsn2_macho_map(ep, &sz);
+  if (!m) return;
+  const struct mach_header_64 *mh = (const struct mach_header_64 *)m;
+  const uint8_t *p = m + sizeof *mh, *end = p + mh->sizeofcmds;
+  const struct symtab_command *sym = NULL;
+  uint64_t text_hi = 0;
+  uint8_t text_sect = 0, sect_idx = 0;
+  for (uint32_t i = 0; i < mh->ncmds && p + sizeof(struct load_command) <= end; i++) {
+    const struct load_command *lc = (const struct load_command *)p;
+    if (lc->cmdsize < sizeof *lc || p + lc->cmdsize > end) break;
+    if (lc->cmd == LC_SYMTAB && lc->cmdsize >= sizeof *sym) sym = (const struct symtab_command *)p;
+    else if (lc->cmd == LC_SEGMENT_64 && lc->cmdsize >= sizeof(struct segment_command_64)) {
+      const struct segment_command_64 *seg = (const struct segment_command_64 *)p;
+      const struct section_64 *sec = (const struct section_64 *)(seg + 1);
+      for (uint32_t j = 0; j < seg->nsects && (const uint8_t *)(sec + j + 1) <= p + lc->cmdsize; j++) {
+        sect_idx++;
+        if (!strncmp(seg->segname, "__TEXT", 16) && !strncmp(sec[j].sectname, "__text", 16)) {
+          text_sect = sect_idx;
+          text_hi = sec[j].addr + sec[j].size;
+        }
+      }
+    }
+    p += lc->cmdsize;
+  }
+  if (!sym || !sym->nsyms || (uint64_t)sym->symoff + (uint64_t)sym->nsyms * sizeof(struct nlist_64) > sz || (uint64_t)sym->stroff + sym->strsize > sz) {
+    munmap((void *)m, sz); return;
+  }
+  const struct nlist_64 *nl = (const struct nlist_64 *)(m + sym->symoff);
+  const char *strtab = (const char *)(m + sym->stroff);
+  bool have_bias = false;
+  tsn2_dw.fn = (TsnSymF2 *)malloc(sizeof(TsnSymF2) * (sym->nsyms ? sym->nsyms : 1));
+  if (!tsn2_dw.fn) { munmap((void *)m, sz); return; }
+  for (uint32_t i = 0; i < sym->nsyms; i++) {
+    if ((nl[i].n_type & N_STAB) || (nl[i].n_type & N_TYPE) != N_SECT || !nl[i].n_value) continue;
+    if (text_sect && nl[i].n_sect != text_sect) continue;
+    if (nl[i].n_un.n_strx >= sym->strsize) continue;
+    const char *n = strtab + nl[i].n_un.n_strx;
+    if (*n == '_') n++;
+    if (!have_bias && !strcmp(n, "main")) {
+      int (*mp)(int, char **) = main;
+      tsn2_dw.bias = (uint64_t)(uintptr_t)mp - nl[i].n_value;
+      have_bias = true;
+    }
+    char px = 0; uint64_t id = 0;
+    if (!tsn2_dw_genname(n, &px, &id)) { px = 0; id = 0; }
+    tsn2_dw.fn[tsn2_dw.nfn++] = (TsnSymF2){ nl[i].n_value, nl[i].n_value, id, px };
+  }
+  if (!have_bias) {
+    tsn2_dw.bias = (uint64_t)_dyld_get_image_vmaddr_slide(0);
+    have_bias = true;
+  }
+  qsort(tsn2_dw.fn, tsn2_dw.nfn, sizeof(TsnSymF2), tsn2_dw_fncmp);
+  for (size_t i = 0; i < tsn2_dw.nfn; i++) {
+    uint64_t hi = (i + 1 < tsn2_dw.nfn) ? tsn2_dw.fn[i + 1].lo : (text_hi > tsn2_dw.fn[i].lo ? text_hi : tsn2_dw.fn[i].lo + 4096);
+    tsn2_dw.fn[i].hi = hi;
+  }
+  // Optional DWARF line tables from a sibling .dSYM bundle (<exe>.dSYM/Contents/Resources/DWARF/<base>)
+  TsnSec2 dl = {0}, str = {0}, lstr = {0};
+  tsn2_macho_dwarf(m, sz, &dl, &str, &lstr);
+  if (!dl.p && tsn2_pt.n) {
+    const char *base = strrchr(ep, '/'); base = base ? base + 1 : ep;
+    char dpath[8192];
+    snprintf(dpath, sizeof dpath, "%s.dSYM/Contents/Resources/DWARF/%s", ep, base);
+    size_t dsz = 0;
+    const uint8_t *dm = tsn2_macho_map(dpath, &dsz);
+    if (dm) {
+      tsn2_macho_dwarf(dm, dsz, &dl, &str, &lstr);
+      if (!dl.p) munmap((void *)dm, dsz);
+    }
+  }
+  if (dl.p && tsn2_pt.n) {
+    tsn2_dw_lines(dl, str, lstr);
+    if (tsn2_dw.nrow) qsort(tsn2_dw.row, tsn2_dw.nrow, sizeof(TsnRow2), tsn2_dw_rowcmp);
+  }
+  tsn2_dw.ok = true;
+}
+#else
 // an ELF file mapped read-only (NULL: not one)
 TSN2_FN const uint8_t *tsn2_dw_map(const char *path, size_t *szp) {
   int fd = open(path, O_RDONLY);
@@ -449,6 +580,7 @@ TSN2_FN void tsn2_dw_load(void) {
   }
   tsn2_dw.ok = true;   // the mappings stay for the process's lifetime (only read)
 }
+#endif
 TSN2_FN const TsnSymF2 *tsn2_dw_fn_at(uint64_t a) {
   size_t lo = 0, hi = tsn2_dw.nfn;
   while (lo < hi) { size_t mid = (lo + hi) / 2; if (tsn2_dw.fn[mid].lo <= a) lo = mid + 1; else hi = mid; }

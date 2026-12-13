@@ -7,11 +7,15 @@
 typedef struct TsnLoc2 TsnLoc2;
 TSN2_FN void tsn2_at(const TsnLoc2 *l);   // tsn2_exc.h
 #ifdef TSN2_SITELOC
+#ifdef __APPLE__
+#define TSN2_PICSEC __attribute__((section("__DATA,tsn2_pics")))
+#else
 #define TSN2_PICSEC __attribute__((section("tsn2_pics,\"aw\",@nobits#")))
+#endif
 #define TSN2_PTSITES(p) p,
 #define TSN2_SITE_RET(l) goto xs_;
 #define TSN2_SITE_AT(l)
-extern char __start_tsn2_pics[] __attribute__((weak)), __stop_tsn2_pics[] __attribute__((weak));
+TSN2_SEC_BOUNDS(char, tsn2_pics);
 static inline bool tsn2_is_site(const void *p) { return (const char *)p >= __start_tsn2_pics && (const char *)p < __stop_tsn2_pics; }
 #ifdef TSN2_PCLOC
 #define TSN2_RAISED_AT(cp) do { } while (0)

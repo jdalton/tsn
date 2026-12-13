@@ -164,9 +164,11 @@ pub fn intern_table(o: &mut String, consts: &[(String, &str)], ext: bool) {
 
 /// a module variable's GC root, by data (`g`: its C name)
 pub fn root(o: &mut String, g: &str) {
-    let _ = writeln!(o, "static TsnV *const gr{g} __attribute__((section(\"tsn2_roots\"), used)) = &{g};");
+    const SEC: &str = if cfg!(target_os = "macos") { "__DATA,tsn2_roots" } else { "tsn2_roots" };
+    let _ = writeln!(o, "static TsnV *const gr{g} __attribute__((section(\"{SEC}\"), used)) = &{g};");
 }
 /// a function-object cache's GC root, by data
 pub fn oroot(o: &mut String, fo: &str) {
-    let _ = writeln!(o, "static TsnObj2 **const gr{fo} __attribute__((section(\"tsn2_oroots\"), used)) = (TsnObj2 **)&{fo};");
+    const SEC: &str = if cfg!(target_os = "macos") { "__DATA,tsn2_oroots" } else { "tsn2_oroots" };
+    let _ = writeln!(o, "static TsnObj2 **const gr{fo} __attribute__((section(\"{SEC}\"), used)) = (TsnObj2 **)&{fo};");
 }

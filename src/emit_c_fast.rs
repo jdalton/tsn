@@ -24,7 +24,7 @@ mod bits;
 /// gcc allocates registers per loop: a double that lives across the calls of a loop's ordinary copy otherwise stays in memory in
 /// the fast copy too (no xmm register survives a call), a store and a load per turn (bench/alloc: 329 ms against 256). In the C
 /// itself, so that every way of building has it; after the runtime's headers.
-pub const PRAGMA: &str = "#pragma GCC optimize(\"ira-region=all\", \"tree-loop-vectorize\")\n\n";
+pub const PRAGMA: &str = if cfg!(target_os = "macos") { "" } else { "#pragma GCC optimize(\"ira-region=all\", \"tree-loop-vectorize\")\n\n" };
 
 #[derive(Default)]
 pub struct Plan {

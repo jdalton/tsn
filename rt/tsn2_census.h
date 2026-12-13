@@ -11,6 +11,9 @@
 #ifndef TSN2_CENSUS_H
 #define TSN2_CENSUS_H
 #if TSN2_RT_UNIT   // the runtime unit only (tsn2_linkage.h): file-local helpers
+#ifdef __APPLE__
+void tsn2_census_report(void) {}
+#else
 #include <malloc.h>
 #include <unistd.h>
 #include <elf.h>
@@ -425,5 +428,6 @@ void tsn2_census_report(void) {
   tsn2_census_malloc(f);
   if (f != stderr) fclose(f); else fflush(f);
 }
+#endif
 #endif
 #endif

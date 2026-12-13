@@ -157,7 +157,7 @@ TSN2_FN bool tsn2_decompress(uint8_t *out, size_t dn, const uint8_t *in, size_t 
 }
 
 // ---- the packed sections ----
-#if TSN2_RT_UNIT
+#if TSN2_RT_UNIT && !defined(__APPLE__)
 #include <elf.h>
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -167,7 +167,7 @@ TSN2_FN bool tsn2_decompress(uint8_t *out, size_t dn, const uint8_t *in, size_t 
 // the part that starts at `start` (a packed section's __start_ symbol), once; a reader calls it before it reads the section
 TSN2_VAR const void *tsn2_unpacked[16];
 TSN2_FN void tsn2_unpack(const void *start) {
-#if TSN2_RT_UNIT
+#if TSN2_RT_UNIT && !defined(__APPLE__)
   if (!start) return;
   for (int i = 0; i < 16; i++) { if (tsn2_unpacked[i] == start) return; if (!tsn2_unpacked[i]) { tsn2_unpacked[i] = start; break; } }
   int fd = open("/proc/self/exe", O_RDONLY | O_CLOEXEC);
@@ -217,6 +217,8 @@ TSN2_FN void tsn2_unpack(const void *start) {
     }
   }
   munmap((void *)m, sz);
+#else
+  (void)start;
 #endif
 }
 #endif

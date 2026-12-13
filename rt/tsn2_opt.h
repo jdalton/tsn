@@ -576,7 +576,7 @@ TSN2_FN __attribute__((cold, noinline, used)) uint64_t tsn2p_set_elem_slow_u(uin
 // ToNumber of a value proven a primitive that is not a string / BigInt (OOp::ToNumPrim), the non-number case out of line
 TSN2_FN __attribute__((cold, noinline, used)) uint64_t tsn2p_tonum_slow_u(uint64_t v, uint64_t u, uint64_t w) { (void)u; (void)w; double d = tsn2_tonum_slow(v); uint64_t r; memcpy(&r, &d, 8); return r; }
 TSN2_FN __attribute__((cold, noinline, used)) uint64_t tsn2p_getn_slow_u(uint64_t o, uint64_t k, uint64_t u) { (void)u; double d; memcpy(&d, &k, 8); d = tsn2_tonum(tsn2_get_elem(o, tsn2_num(d))); uint64_t r; memcpy(&r, &d, 8); return r; }
-#if defined(__x86_64__) && defined(__GNUC__) && !defined(__AVX__) && !defined(TSN2_NO_PCALL)
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__APPLE__) && !defined(__AVX__) && !defined(TSN2_NO_PCALL)
 // rdi rsi rdx: the arguments, r11: the function; the frame is realigned to 16 for the C call
 #if TSN2_RT_UNIT   // (one copy: the units' asm names it)
 #ifdef TSN2_MULTI
@@ -720,7 +720,7 @@ static inline __attribute__((always_inline)) bool tsn2p_int32_of(double x, int32
   return (double)*k == x;
 }
 static inline __attribute__((always_inline)) bool tsn2p_index_of(double k, int64_t *j) {
-  if (k >= 0 && k < 4294967295.0) { *j = (int64_t)k; return (double)*j == k; }
+  if (k > -9007199254740992.0 && k < 9007199254740992.0) { *j = (int64_t)k; return (double)*j == k; }
   *j = -1; return false;
 }
 #endif

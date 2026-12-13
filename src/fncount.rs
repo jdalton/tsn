@@ -153,8 +153,9 @@ pub fn apply(units: &mut [Unit], owner: &FxHashMap<hir::DeclId, usize>, mods: &[
         .map(|(o, l)| o + l.find('{').map_or(l.len(), |b| b + 1)) else {
             continue;
         };
+        const FNCNT_SEC: &str = if cfg!(target_os = "macos") { "__DATA,tsn2_fncnt" } else { "tsn2_fncnt" };
         let entry = format!(
-            " {{ static TsnFnCnt2 fc_ __attribute__((section(\"tsn2_fncnt\"), used, aligned(8))) = {{ 0, 0, 0x{id}ull, {} }}; fc_.n++;{} }}",
+            " {{ static TsnFnCnt2 fc_ __attribute__((section(\"{FNCNT_SEC}\"), used, aligned(8))) = {{ 0, 0, 0x{id}ull, {} }}; fc_.n++;{} }}",
             c_str(&format!("{module}\t{name}")),
             if s.init { " tsn2_fncnt_init(&fc_);" } else { "" }
         );

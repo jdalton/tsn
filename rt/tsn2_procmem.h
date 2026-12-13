@@ -2,13 +2,24 @@
 // tsn2_node.h.
 #include <sys/resource.h>
 #include <sys/stat.h>
+#ifdef __APPLE__
+#include <mach/mach.h>
+#endif
 // resident bytes (libuv uv_resident_set_memory)
 TSN2_FN double tsn2_rss_bytes(void) {
+#ifdef __APPLE__
+  struct mach_task_basic_info info;
+  mach_msg_type_number_t cnt = MACH_TASK_BASIC_INFO_COUNT;
+  if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, (task_info_t)&info, &cnt) == KERN_SUCCESS)
+    return (double)info.resident_size;
+  return 0;
+#else
   FILE *f = fopen("/proc/self/statm", "r"); long size = 0, rss = 0;
   if (!f) return 0;
   if (fscanf(f, "%ld %ld", &size, &rss) != 2) rss = 0;
   fclose(f);
   return (double)rss * (double)sysconf(_SC_PAGESIZE);
+#endif
 }
 // [rss, heapTotal, heapUsed]: the heap is the collector's (no V8 heap, nothing counted as external)
 TSN2_FN TsnV __tsn2_memory_usage(void) {
@@ -19,7 +30,12 @@ TSN2_FN TsnV __tsn2_memory_usage(void) {
 // getrusage(RUSAGE_SELF) in the order of process.resourceUsage()
 TSN2_FN TsnV __tsn2_rusage(void) {
   struct rusage u; memset(&u, 0, sizeof u); getrusage(RUSAGE_SELF, &u);
-  double v[16] = { (double)u.ru_utime.tv_sec * 1e6 + (double)u.ru_utime.tv_usec, (double)u.ru_stime.tv_sec * 1e6 + (double)u.ru_stime.tv_usec, (double)u.ru_maxrss,
+#ifdef __APPLE__
+  double maxrss = (double)(u.ru_maxrss / 1024);   // macOS reports bytes; Node's resourceUsage().maxRSS is KiB
+#else
+  double maxrss = (double)u.ru_maxrss;
+#endif
+  double v[16] = { (double)u.ru_utime.tv_sec * 1e6 + (double)u.ru_utime.tv_usec, (double)u.ru_stime.tv_sec * 1e6 + (double)u.ru_stime.tv_usec, maxrss,
     (double)u.ru_ixrss, (double)u.ru_idrss, (double)u.ru_isrss, (double)u.ru_minflt, (double)u.ru_majflt, (double)u.ru_nswap, (double)u.ru_inblock, (double)u.ru_oublock,
     (double)u.ru_msgsnd, (double)u.ru_msgrcv, (double)u.ru_nsignals, (double)u.ru_nvcsw, (double)u.ru_nivcsw };
   TsnV a[16]; for (int i = 0; i < 16; i++) a[i] = tsn2_num(v[i]);
@@ -73,11 +89,25 @@ TSN2_FN uint64_t tsn2_meminfo(const char *what) {
   fclose(f);
   return (uint64_t)kb * 1024;
 }
-TSN2_FN TsnV __tsn2_constrained_memory(void) { uint64_t cur; return tsn2_num((double)tsn2_cgroup_memory(&cur)); }
+TSN2_FN TsnV __tsn2_constrained_memory(void) {
+#ifdef __APPLE__
+  return tsn2_num(0);
+#else
+  uint64_t cur; return tsn2_num((double)tsn2_cgroup_memory(&cur));
+#endif
+}
 TSN2_FN TsnV __tsn2_available_memory(void) {
+#ifdef __APPLE__
+  vm_size_t pg = 0; host_page_size(mach_host_self(), &pg);
+  vm_statistics64_data_t vm; mach_msg_type_number_t cnt = HOST_VM_INFO64_COUNT;
+  if (host_statistics64(mach_host_self(), HOST_VM_INFO64, (host_info64_t)&vm, &cnt) == KERN_SUCCESS)
+    return tsn2_num((double)(((uint64_t)vm.free_count + (uint64_t)vm.inactive_count) * (uint64_t)pg));
+  return tsn2_num(0);
+#else
   uint64_t cur, lim = tsn2_cgroup_memory(&cur);
   if (lim == 0 || lim > tsn2_meminfo("MemTotal:")) return tsn2_num((double)tsn2_meminfo("MemAvailable:"));
   return tsn2_num(lim > cur ? (double)(lim - cur) : 0);
+#endif
 }
 // process.umask(mask); undefined: only read
 TSN2_FN TsnV __tsn2_umask(TsnV mask) {

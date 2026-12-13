@@ -44,9 +44,13 @@ TSN2_FN TsnV __tsn2_net_start(TsnV method, TsnV url, TsnV headers, TsnV body, Ts
   return tsn2_num((double)id);
 }
 
-// Drain the eventfd's counter (after a readiness callback); the queue is then emptied with __tsn2_net_poll.
+// Drain the eventfd's counter (or self-pipe on macOS) after a readiness callback; the queue is then emptied with __tsn2_net_poll.
 TSN2_FN TsnV __tsn2_net_drain(void) {
+#ifdef __APPLE__
+  char buf[64]; while (read(tsn_net_fd(), buf, sizeof buf) > 0) {}
+#else
   uint64_t n; ssize_t r = read(tsn_net_fd(), &n, sizeof n); (void)r;
+#endif
   return TSN2_UNDEF;
 }
 

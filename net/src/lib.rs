@@ -129,6 +129,8 @@ struct Net {
     rt: tokio::runtime::Runtime,
     client: Client<connect::Connector, Full<Bytes>>,
     fd: i32,
+    #[cfg(not(target_os = "linux"))]
+    wake_fd: i32,
     events: Mutex<VecDeque<Event>>,
     tasks: Mutex<HashMap<u64, (tokio::task::AbortHandle, Arc<Flow>)>>,
     next_id: AtomicU64,
@@ -141,16 +143,40 @@ fn net() -> &'static Net {
         // One worker thread is enough: requests are concurrent (all waiting on the network), not parallel. DNS resolution happens on tokio's blocking thread pool.
         let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(1).thread_name("tsn-net").enable_all().build().expect("tsn: 起不了网络线程");
         let client = Client::builder(TokioExecutor::new()).pool_idle_timeout(std::time::Duration::from_secs(4)).build(connect::Connector::new());
-        let fd = unsafe { libc::eventfd(0, libc::EFD_NONBLOCK | libc::EFD_CLOEXEC) };
-        Net { rt, client, fd, events: Mutex::new(VecDeque::new()), tasks: Mutex::new(HashMap::new()), next_id: AtomicU64::new(1) }
+        #[cfg(target_os = "linux")]
+        {
+            let fd = unsafe { libc::eventfd(0, libc::EFD_NONBLOCK | libc::EFD_CLOEXEC) };
+            Net { rt, client, fd, events: Mutex::new(VecDeque::new()), tasks: Mutex::new(HashMap::new()), next_id: AtomicU64::new(1) }
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let mut fds = [-1i32; 2];
+            unsafe {
+                if libc::pipe(fds.as_mut_ptr()) == 0 {
+                    for &f in &fds {
+                        libc::fcntl(f, libc::F_SETFL, libc::O_NONBLOCK);
+                        libc::fcntl(f, libc::F_SETFD, libc::FD_CLOEXEC);
+                    }
+                }
+            }
+            Net { rt, client, fd: fds[0], wake_fd: fds[1], events: Mutex::new(VecDeque::new()), tasks: Mutex::new(HashMap::new()), next_id: AtomicU64::new(1) }
+        }
     })
 }
 
 impl Net {
     fn push(&self, ev: Event) {
         self.events.lock().unwrap().push_back(ev);
-        let one: u64 = 1;
-        unsafe { libc::write(self.fd, &one as *const u64 as *const libc::c_void, 8) };
+        #[cfg(target_os = "linux")]
+        {
+            let one: u64 = 1;
+            unsafe { libc::write(self.fd, &one as *const u64 as *const libc::c_void, 8) };
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let one: u8 = 1;
+            unsafe { libc::write(self.wake_fd, &one as *const u8 as *const libc::c_void, 1) };
+        }
     }
     fn push_error(&self, id: u64, e: &NetErr) {
         let data = format!("{}\n{}\n{}\n{}", e.message, e.cause_name, e.cause_message.replace('\n', " "), e.cause_code);

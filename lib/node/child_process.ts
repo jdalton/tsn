@@ -132,8 +132,10 @@ function checkOptions(options: Record<string, unknown>): void {
   }
 }
 
+const ETIMEDOUT_NO = process.platform === "darwin" ? 60 : 110;
+const ENOBUFS_NO = process.platform === "darwin" ? 55 : 105;
 function errnoError(errno: number, syscall: string, file: string, spawnargs: string[]): Error {
-  const code = errno === 110 ? "ETIMEDOUT" : errno === 105 ? "ENOBUFS" : __tsn2_errname(errno);
+  const code = errno === ETIMEDOUT_NO ? "ETIMEDOUT" : errno === ENOBUFS_NO ? "ENOBUFS" : __tsn2_errname(errno);
   const e = new Error(`${syscall} ${code}`) as Error & Record<string, unknown>;
   e.errno = -errno;
   e.code = code;
@@ -163,8 +165,8 @@ function runSync(n: Normalized, options: Record<string, unknown>): Record<string
     result.stderr = null;
     return result;
   }
-  if (r[4] !== 0) result.error = errnoError(110, syscall, n.file, n.args.slice());
-  else if (r[5] !== 0) result.error = errnoError(105, syscall, n.file, n.args.slice());
+  if (r[4] !== 0) result.error = errnoError(ETIMEDOUT_NO, syscall, n.file, n.args.slice());
+  else if (r[5] !== 0) result.error = errnoError(ENOBUFS_NO, syscall, n.file, n.args.slice());
   result.status = r[2] > 0 ? null : r[1];
   result.signal = r[2] > 0 ? signalName(r[2]) : null;
   const enc = options.encoding;

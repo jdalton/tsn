@@ -73,7 +73,11 @@ typedef struct TsnGcHdr2 { uint32_t words; uint8_t kind, mark; uint16_t aux; } T
 // the generated code's inline caches (TsnIC2 / TsnPIC2 / class caches: no pointer the collector owns — classes are
 // malloc'd, a PIC's slot pointer is used only while its prototype epoch holds) live in a zero-filled section of their own
 // that the conservative scan of .data/.bss skips (tsn2_scan_statics). ("#" ends gcc's own section flags: NOBITS, as .bss)
+#ifdef __APPLE__
+#define TSN2_ICSEC __attribute__((section("__DATA,tsn2_ic")))
+#else
 #define TSN2_ICSEC __attribute__((section("tsn2_ic,\"aw\",@nobits#")))
+#endif
 
 // Cards of 128 bytes (REPORT-v2bun round 4): the nursery is bumped through the holes between survivors (tsn2_hole_take), a
 // few hundred bytes each in yaml, so the initialising stores into young blocks dirty cards that old blocks share, and a minor

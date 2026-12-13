@@ -46,7 +46,12 @@ TSN2_VAR struct {
 TSN2_FN bool tsn2_zlib_load(void) {
   if (!tsn2_zl.z_tried) {
     tsn2_zl.z_tried = 1;
+#ifdef __APPLE__
+    void *h = dlopen("/usr/lib/libz.1.dylib", RTLD_NOW | RTLD_LOCAL);
+    if (!h) h = dlopen("libz.1.dylib", RTLD_NOW | RTLD_LOCAL);
+#else
     void *h = dlopen("libz.so.1", RTLD_NOW | RTLD_LOCAL);
+#endif
     if (h) {
 #define TSN2_ZSYM(f) *(void **)(&tsn2_zl.f) = dlsym(h, #f)
       TSN2_ZSYM(deflateInit2_); TSN2_ZSYM(deflate); TSN2_ZSYM(deflateEnd); TSN2_ZSYM(deflateReset); TSN2_ZSYM(deflateParams);
@@ -62,7 +67,15 @@ TSN2_FN bool tsn2_zlib_load(void) {
 TSN2_FN bool tsn2_brotli_load(void) {
   if (!tsn2_zl.br_tried) {
     tsn2_zl.br_tried = 1;
+#ifdef __APPLE__
+    static const char *const ep[] = { "libbrotlienc.1.dylib", "/opt/homebrew/lib/libbrotlienc.1.dylib", "/opt/homebrew/lib/libbrotlienc.dylib", "/usr/local/lib/libbrotlienc.dylib" };
+    static const char *const dp[] = { "libbrotlidec.1.dylib", "/opt/homebrew/lib/libbrotlidec.1.dylib", "/opt/homebrew/lib/libbrotlidec.dylib", "/usr/local/lib/libbrotlidec.dylib" };
+    void *e = NULL, *d = NULL;
+    for (size_t i = 0; i < sizeof ep / sizeof ep[0] && !e; i++) e = dlopen(ep[i], RTLD_NOW | RTLD_LOCAL);
+    for (size_t i = 0; i < sizeof dp / sizeof dp[0] && !d; i++) d = dlopen(dp[i], RTLD_NOW | RTLD_LOCAL);
+#else
     void *e = dlopen("libbrotlienc.so.1", RTLD_NOW | RTLD_LOCAL), *d = dlopen("libbrotlidec.so.1", RTLD_NOW | RTLD_LOCAL);
+#endif
     if (e && d) {
       *(void **)(&tsn2_zl.be_create) = dlsym(e, "BrotliEncoderCreateInstance");
       *(void **)(&tsn2_zl.be_param) = dlsym(e, "BrotliEncoderSetParameter");

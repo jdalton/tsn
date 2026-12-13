@@ -235,7 +235,7 @@ pub const HOT_ALIGN: u32 = 0;
 pub fn c_attr(d: DeclId) -> &'static str {
     let hint = hinted(d).filter(|_| on("attr"));
     let hot = match hinted(d) { Some(h) => h == Heat::Hot, None => table().read().unwrap().stat.get(&d) == Some(&Heat::Hot) };
-    let o3 = on("o3") && hot;
+    let o3 = !cfg!(target_os = "macos") && on("o3") && hot;
     let base = match (hint, o3) {
         (Some(Heat::Hot), true) => "__attribute__((hot, optimize(\"O3\"))) ",
         (_, true) => "__attribute__((optimize(\"O3\"))) ",

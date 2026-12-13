@@ -17,6 +17,9 @@ TSN2_FN int tsn2_sock_socket(int family) {
   if (fd < 0) return -1;
   fcntl(fd, F_SETFL, O_NONBLOCK);
   fcntl(fd, F_SETFD, FD_CLOEXEC);
+#ifdef SO_NOSIGPIPE
+  { int one = 1; setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one); }
+#endif
   return fd;
 }
 TSN2_FN int tsn2_eai_to_uv(int e) {
@@ -126,6 +129,9 @@ TSN2_FN TsnV __tsn2_sock_accept(TsnV fdv) {
   int n = accept(tsn2_node_int(fdv), NULL, NULL);
   if (n < 0) return tsn2_num(-(double)errno);
   fcntl(n, F_SETFL, O_NONBLOCK); fcntl(n, F_SETFD, FD_CLOEXEC);
+#ifdef SO_NOSIGPIPE
+  { int one = 1; setsockopt(n, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one); }
+#endif
   return tsn2_num((double)n);
 }
 TSN2_FN TsnV __tsn2_sock_shutdown(TsnV fdv, TsnV howv) { return tsn2_num(shutdown(tsn2_node_int(fdv), tsn2_node_int(howv)) < 0 ? -(double)errno : 0); }
@@ -136,6 +142,8 @@ TSN2_FN TsnV __tsn2_sock_set_keepalive(TsnV fdv, TsnV on, TsnV delayv) {
   if (setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &v, sizeof v) < 0) return tsn2_num(-(double)errno);
 #ifdef TCP_KEEPIDLE
   int d = tsn2_node_int(delayv); if (v && d > 0) setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &d, sizeof d);
+#elif defined(TCP_KEEPALIVE)
+  int d = tsn2_node_int(delayv); if (v && d > 0) setsockopt(fd, IPPROTO_TCP, TCP_KEEPALIVE, &d, sizeof d);
 #else
   (void)delayv;
 #endif
@@ -147,7 +155,11 @@ TSN2_FN TsnV __tsn2_sock_write(TsnV fdv, TsnV v, TsnV offv, TsnV lenv) {
   TsnTA2 *t = tsn2_ta(v); size_t off = (size_t)tsn2_tonum(offv), len = (size_t)tsn2_tonum(lenv);
   if (off + len > tsn2_ta_bytes(t)) return tsn2_bytes_err(TSN2_B_RANGE, "ERR_OUT_OF_RANGE", "write out of the buffer's bounds");
   ssize_t n;
+#ifdef MSG_NOSIGNAL
   do { n = send(tsn2_node_int(fdv), tsn2_ta_ptr(t) + off, len, MSG_NOSIGNAL); } while (n < 0 && errno == EINTR);
+#else
+  do { n = send(tsn2_node_int(fdv), tsn2_ta_ptr(t) + off, len, 0); } while (n < 0 && errno == EINTR);
+#endif
   if (n < 0 && errno == ENOTSOCK) {   // a pipe (net.Socket({ fd })): write(2) with SIGPIPE ignored
     struct sigaction ign = { 0 }, oldpipe; ign.sa_handler = SIG_IGN; sigaction(SIGPIPE, &ign, &oldpipe);
     do { n = write(tsn2_node_int(fdv), tsn2_ta_ptr(t) + off, len); } while (n < 0 && errno == EINTR);

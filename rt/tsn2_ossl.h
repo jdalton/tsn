@@ -52,7 +52,19 @@ TSN2_VAR TsnOssl2 tsn2_ossl;
 TSN2_FN bool tsn2_ossl_load(void) {
   TsnOssl2 *o = &tsn2_ossl;
   if (!o->state) {
+#ifdef __APPLE__
+    static const char *const paths[] = {
+      "libcrypto.3.dylib",
+      "/opt/homebrew/opt/openssl@3/lib/libcrypto.3.dylib",
+      "/opt/homebrew/lib/libcrypto.3.dylib",
+      "/usr/local/opt/openssl@3/lib/libcrypto.3.dylib",
+      "/usr/local/lib/libcrypto.3.dylib",
+    };
+    void *h = NULL;
+    for (size_t i = 0; i < sizeof paths / sizeof paths[0] && !h; i++) h = dlopen(paths[i], RTLD_NOW | RTLD_LOCAL);
+#else
     void *h = dlopen("libcrypto.so.3", RTLD_NOW | RTLD_LOCAL);
+#endif
     o->state = h ? 1 : -1;
 #define TSN2_OSSL_SYM(ret, name, args) if (h && !(*(void **)(&o->name) = dlsym(h, #name))) o->state = -1;
     TSN2_OSSL_FNS(TSN2_OSSL_SYM)

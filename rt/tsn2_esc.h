@@ -60,6 +60,12 @@ static inline TsnEscR2 *tsn2_esc_rec(const void *p) { return &tsn2_esc_recs[((ui
 static inline bool tsn2_esc_inheap(const void *p) { return tsn2_esc_recs && (uintptr_t)p - (uintptr_t)tsn2_gc.lo < (uintptr_t)(tsn2_gc.hi - tsn2_gc.lo); }
 TSN2_FN TSN2_RCOLD void tsn2_esc_init(void) {
   if (tsn2_esc_recs) return;
+#ifndef MAP_ANONYMOUS
+#define MAP_ANONYMOUS MAP_ANON
+#endif
+#ifndef MAP_NORESERVE
+#define MAP_NORESERVE 0
+#endif
   tsn2_esc_recs = (TsnEscR2 *)mmap(NULL, (TSN2_HEAP_RESERVE >> 4) * sizeof(TsnEscR2), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
   tsn2_esc_ids = (uint64_t *)mmap(NULL, TSN2_ESC_MAXDEP * 8, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
   tsn2_esc_bits = (uint64_t *)mmap(NULL, TSN2_HEAP_RESERVE >> 6, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);

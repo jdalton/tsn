@@ -11,7 +11,11 @@
 // Scratch memory: malloc'd blocks, and a small cache of freed ones by usable size in 16-byte classes (noble-curves spent
 // 12 % of its time in malloc / free: three or four scratch numbers per operator). Any malloc'd block may be released into
 // it; a block in class c has at least 16 c usable bytes, so it serves every request of up to 16 c bytes.
+#ifdef __APPLE__
+#include <malloc/malloc.h>
+#else
 #include <malloc.h>
+#endif
 #ifdef TSN2_BIG_STATS
 // op x width class of a x width class of b (0: not a BigInt, 1: 0n, 2: <= 32 bits, 3: <= 64, 4: <= 128, 5: <= 256, 6: <= 512, 7: more)
 TSN2_VAR uint64_t tsn2_bigstat_n[128][8][8], tsn2_bigstat_allocs, tsn2_bigstat_bytes, tsn2_bigstat_on;
@@ -60,7 +64,11 @@ static inline void *tsn2_big_raw(size_t bytes) {   // not initialised
 }
 TSN2_FN void tsn2_big_release(void *p) {
   if (!p) return;
+#ifdef __APPLE__
+  size_t c = malloc_size(p) >> 4;
+#else
   size_t c = malloc_usable_size(p) >> 4;
+#endif
   if (c < TSN2_BIGC && tsn2_bigc_n[c] < 32) { *(void **)p = tsn2_bigc[c]; tsn2_bigc[c] = p; tsn2_bigc_n[c]++; return; }
   free(p);
 }

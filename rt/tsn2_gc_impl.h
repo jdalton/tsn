@@ -18,6 +18,11 @@
 #ifndef TSN2_GC_IMPL_H
 #define TSN2_GC_IMPL_H
 #include <sys/resource.h>
+#ifdef __APPLE__
+#include <mach-o/getsect.h>
+#include <mach-o/ldsyms.h>
+#include <setjmp.h>
+#endif
 
 #define TSN2_PTRMASK 0x0000FFFFFFFFFFFFull
 #define TSN2_POISON 0xDBDBDBDBDBDBDBDBull   // freed memory and unwritten tsn2_alloc_noinit payloads under verification
@@ -34,6 +39,12 @@ static inline bool tsn2_gc_isheap(const void *p) { return (uintptr_t)p - (uintpt
 TSN2_FN uint64_t tsn2_gc_ns(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec; }
 
 TSN2_FN void *tsn2_gc_map(size_t n) {
+#ifndef MAP_ANONYMOUS
+#define MAP_ANONYMOUS MAP_ANON
+#endif
+#ifndef MAP_NORESERVE
+#define MAP_NORESERVE 0
+#endif
   void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
   if (p == MAP_FAILED) tsn2_gc_die("cannot reserve the heap");
   return p;
@@ -526,7 +537,9 @@ TSN2_FN void tsn2_gc_weak_done(void) {
 }
 // static data: .data and .bss of the program (module variables, caches, the runtime's prototypes and tables), but the
 // collector's own state
+#ifndef __APPLE__
 extern char __data_start[] __attribute__((weak)), _end[] __attribute__((weak));
+#endif
 // (the words are filtered first with the heap bounds in registers — raw, or tagged BigInt / string / object / symbol, into
 // [lo, hi) — and only those go through tsn2_gc_conservative: most words of the statics and of the stack are numbers, null
 // pointers and pointers to malloc'd or static data. The scan was 20 us a collection for 0.1 MB of statics, 70 % of a
@@ -540,33 +553,62 @@ TSN2_FN void tsn2_scan_range(const char *a, const char *b) {
   for (const uint64_t *p = (const uint64_t *)(((uintptr_t)a + 7) & ~(uintptr_t)7), *e = (const uint64_t *)((uintptr_t)b & ~(uintptr_t)7); p < e; p++)
     if (__builtin_expect(tsn2_gc_maybe(*p, lo, n), 0)) tsn2_gc_conservative(*p);
 }
-extern char __start_tsn2_ic[] __attribute__((weak)), __stop_tsn2_ic[] __attribute__((weak)), __start_tsn2_pics[] __attribute__((weak)), __stop_tsn2_pics[] __attribute__((weak));
+TSN2_SEC_BOUNDS(char, tsn2_ic);
+TSN2_SEC_BOUNDS(char, tsn2_pics);
 // The split build's position tables, function symbols and source entries (tsn2_pack.h) are `static const` records with no
 // heap reference. With PACK they are NOLOAD after .bss, so _end lies past them: in a large daemon 27 MB of 36 MB between
 // __data_start and _end, scanned at every collection (7 % of the agent scenario's load CPU, REPORT-v2str2 §4). (Other C names for
 // the section bounds: tsn2_srcpos.h, tsn2_stack.h and tsn2_fnsrc.h declare them with their record types.)
-extern char tsn2_sx_ptab0[] __asm__("__start_tsn2_ptab") __attribute__((weak)), tsn2_sx_ptab1[] __asm__("__stop_tsn2_ptab") __attribute__((weak));
-extern char tsn2_sx_fns0[] __asm__("__start_tsn2_fns") __attribute__((weak)), tsn2_sx_fns1[] __asm__("__stop_tsn2_fns") __attribute__((weak));
-extern char tsn2_sx_fnstr0[] __asm__("__start_tsn2_fnstr") __attribute__((weak)), tsn2_sx_fnstr1[] __asm__("__stop_tsn2_fnstr") __attribute__((weak));
-extern char tsn2_sx_src0[] __asm__("__start_tsn2_src") __attribute__((weak)), tsn2_sx_src1[] __asm__("__stop_tsn2_src") __attribute__((weak));
+TSN2_SEC_BOUNDS_AS(char, tsn2_sx_ptab0, tsn2_sx_ptab1, tsn2_ptab);
+TSN2_SEC_BOUNDS_AS(char, tsn2_sx_fns0, tsn2_sx_fns1, tsn2_fns);
+TSN2_SEC_BOUNDS_AS(char, tsn2_sx_fnstr0, tsn2_sx_fnstr1, tsn2_fnstr);
+TSN2_SEC_BOUNDS_AS(char, tsn2_sx_src0, tsn2_sx_src1, tsn2_src);
+#ifdef __APPLE__
+TSN2_SEC_BOUNDS_AS(char, tsn2_sx_srcz0, tsn2_sx_srcz1, tsn2_srcz);
+#endif
 TSN2_VAR uint64_t tsn2_ns_statics;   // TSN2_GC_STATS: time in the conservative .data/.bss scan
-TSN2_FN void tsn2_scan_statics(void) {
-  if (!__data_start || !_end) return;
-  uint64_t t0 = tsn2_gc.stats ? tsn2_gc_ns() : 0;
-  // [__data_start, _end) less the collector's own state, the inline caches (sections tsn2_ic, tsn2_pics: TSN2_ICSEC,
-  // TSN2_PICSEC) and the constant tables of tsn2_pack.h
+TSN2_FN void tsn2_scan_statics_span(const char *lo, const char *hi) {
+  if (!lo || hi <= lo) return;
+#ifdef __APPLE__
+  enum { NC = 8 };
+  const char *cut[NC][2] = { { (const char *)&tsn2_gc, (const char *)&tsn2_gc + sizeof tsn2_gc }, { __start_tsn2_ic, __stop_tsn2_ic }, { __start_tsn2_pics, __stop_tsn2_pics },
+                             { tsn2_sx_ptab0, tsn2_sx_ptab1 }, { tsn2_sx_fns0, tsn2_sx_fns1 }, { tsn2_sx_fnstr0, tsn2_sx_fnstr1 }, { tsn2_sx_src0, tsn2_sx_src1 }, { tsn2_sx_srcz0, tsn2_sx_srcz1 } };
+#else
   enum { NC = 7 };
   const char *cut[NC][2] = { { (const char *)&tsn2_gc, (const char *)&tsn2_gc + sizeof tsn2_gc }, { __start_tsn2_ic, __stop_tsn2_ic }, { __start_tsn2_pics, __stop_tsn2_pics },
                              { tsn2_sx_ptab0, tsn2_sx_ptab1 }, { tsn2_sx_fns0, tsn2_sx_fns1 }, { tsn2_sx_fnstr0, tsn2_sx_fnstr1 }, { tsn2_sx_src0, tsn2_sx_src1 } };
+#endif
   for (int i = 1; i < NC; i++) for (int j = i; j && cut[j - 1][0] > cut[j][0]; j--) for (int k = 0; k < 2; k++) { const char *x = cut[j][k]; cut[j][k] = cut[j - 1][k]; cut[j - 1][k] = x; }
-  const char *at = __data_start;
+  const char *at = lo;
   for (int i = 0; i < NC; i++) {
     const char *a = cut[i][0], *b = cut[i][1];
-    if (!a || b <= at || a >= _end) continue;
+    if (!a || b <= at || a >= hi) continue;
     if (a > at) tsn2_scan_range(at, a);
     at = b;
   }
-  if (at < _end) tsn2_scan_range(at, _end);
+  if (at < hi) tsn2_scan_range(at, hi);
+}
+#ifdef __APPLE__
+TSN2_FN size_t tsn2_statics_bytes(void) {
+  unsigned long sz = 0, dsz = 0;
+  getsegmentdata(&_mh_execute_header, "__DATA", &sz);
+  getsegmentdata(&_mh_execute_header, "__DATA_DIRTY", &dsz);
+  return (size_t)sz + (size_t)dsz;
+}
+#endif
+TSN2_FN void tsn2_scan_statics(void) {
+  uint64_t t0 = tsn2_gc.stats ? tsn2_gc_ns() : 0;
+#ifdef __APPLE__
+  unsigned long sz = 0;
+  const char *d = (const char *)getsegmentdata(&_mh_execute_header, "__DATA", &sz);
+  if (d && sz) tsn2_scan_statics_span(d, d + sz);
+  unsigned long dsz = 0;
+  const char *dd = (const char *)getsegmentdata(&_mh_execute_header, "__DATA_DIRTY", &dsz);
+  if (dd && dsz) tsn2_scan_statics_span(dd, dd + dsz);
+#else
+  if (!__data_start || !_end) return;
+  tsn2_scan_statics_span(__data_start, _end);
+#endif
   if (t0) tsn2_ns_statics += tsn2_gc_ns() - t0;
 }
 // the machine stack from this frame up to main's (the caller spilled the callee-saved registers into its frame)
@@ -590,8 +632,8 @@ TSN2_FN void tsn2_visit_hcs(void) {
 TSN2_FN bool tsn2_gc_alive_p(const void *p) { return !tsn2_gc_isheap(p) || TSN2_HDR(p)->mark == tsn2_gc.cur; }
 // GC roots registered by data: the program's module variables (section tsn2_roots: TsnV *) and function-object caches
 // (tsn2_oroots: TsnObj2 **), src/emit_c_consts.rs
-extern TsnV *const __start_tsn2_roots[] __attribute__((weak)), *const __stop_tsn2_roots[] __attribute__((weak));
-extern struct TsnObj2 **const __start_tsn2_oroots[] __attribute__((weak)), **const __stop_tsn2_oroots[] __attribute__((weak));
+TSN2_SEC_BOUNDS(TsnV *const, tsn2_roots);
+TSN2_SEC_BOUNDS(struct TsnObj2 **const, tsn2_oroots);
 TSN2_FN void tsn2_visit_sec_roots(void) {
   if (__start_tsn2_roots) for (TsnV *const *r = __start_tsn2_roots; r < __stop_tsn2_roots; r++) tsn2_visit_v(*r);
   if (__start_tsn2_oroots) for (struct TsnObj2 **const *r = __start_tsn2_oroots; r < __stop_tsn2_oroots; r++) tsn2_visit_p((void **)(void *)*r);
@@ -691,10 +733,17 @@ TSN2_FN void tsn2_scan_cards(void) {
     }
   }
 }
-// return the pages strictly inside [a, b) to the system (they read back as zero), when they are at least `min` bytes
+// return the pages strictly inside [a, b) to the system (they read back as zero on Linux), when they are at least `min` bytes
 TSN2_FN void tsn2_gc_release_min(char *a, char *b, size_t min) {
+#ifdef __APPLE__
+  uintptr_t pg = (uintptr_t)sysconf(_SC_PAGESIZE);
+  if (pg < 4096) pg = 16384;
+  uintptr_t pa = ((uintptr_t)a + pg - 1) & ~(pg - 1), pb = (uintptr_t)b & ~(pg - 1);
+  if (pb > pa && pb - pa >= min) { madvise((void *)pa, pb - pa, MADV_FREE); TSN2_CNT(11, pb - pa); TSN2_CNT(4, 1); }
+#else
   uintptr_t pa = ((uintptr_t)a + 4095) & ~(uintptr_t)4095, pb = (uintptr_t)b & ~(uintptr_t)4095;
   if (pb > pa && pb - pa >= min) { madvise((void *)pa, pb - pa, MADV_DONTNEED); TSN2_CNT(11, pb - pa); TSN2_CNT(4, 1); }
+#endif
 }
 // (While the heap has transparent huge pages: whole 2 MiB pages only. Releasing part of one splits it, and the rest of it then
 // faults back 4 KiB at a time when the heap grows into it again: minisearch took 76 000 page faults instead of 30 000, p-queue
@@ -903,6 +952,9 @@ TSN2_FN void tsn2_major(void) {
       else if (!run) { run = s; __builtin_prefetch(s, 1); }
     }
   }
+#ifdef __APPLE__
+  memset(tsn2_live, 0, ((size_t)(top - tsn2_gc.lo) >> 7) + 8);
+#endif
   tsn2_gc_release_min((char *)tsn2_live, (char *)tsn2_live + ((size_t)(top - tsn2_gc.lo) >> 7) + 4096, 0);   // (zero again, and out of the RSS: p-queue's peak +2 MB if kept)
   tsn2_cards_zero(tsn2_gc.cards, ((size_t)(top - tsn2_gc.lo) >> TSN2_CARD_SHIFT) + 1);   // every survivor is old: no young block left
   tsn2_gc.epoch = tsn2_gc.cur;
@@ -995,7 +1047,11 @@ TSN2_FN size_t tsn2_nursery_cap(void) {
 TSN2_FN __attribute__((noinline)) void tsn2_gc_collect(bool major) {
   tsn2_noindex_p = NULL;   // tsn2_chain_noindex_c remembers classes by address: not across a collection
   if (tsn2_gc.inhibit || tsn2_gc.phase) return;
+#ifdef __APPLE__
+  jmp_buf jb_; (void)setjmp(jb_); __asm__ volatile("" : : "r"(jb_) : "memory");
+#else
   __builtin_unwind_init();
+#endif
   tsn2_hole_retire();
   tsn2_gc.alloc_bytes += tsn2_gc.young_bytes;
   if (major || tsn2_gc.used - tsn2_gc.young_bytes > tsn2_gc.next_major
@@ -1174,7 +1230,11 @@ TSN2_FN void tsn2_gc_report(void) {
           (tsn2_gc.alloc_bytes + pending + 0.0) / 1048576, tsn2_gc.freed_minor / 1048576.0, tsn2_gc.peak / 1048576.0,
           (unsigned long long)tsn2_gc.stack_hits, (unsigned long long)tsn2_gc.n_cards, (unsigned long long)tsn2_gc.n_walk);
   struct rusage ru; getrusage(RUSAGE_SELF, &ru);
+#ifdef __APPLE__
+  fprintf(stderr, "gc: page faults %ld; conservative .data/.bss scan %.1f ms (%.1f MB)\n", ru.ru_minflt, tsn2_ns_statics / 1e6, (double)tsn2_statics_bytes() / 1e6);
+#else
   fprintf(stderr, "gc: page faults %ld; conservative .data/.bss scan %.1f ms (%.1f MB)\n", ru.ru_minflt, tsn2_ns_statics / 1e6, (double)(_end - __data_start) / 1e6);
+#endif
   double run = (tsn2_gc_ns() - tsn2_gc.ns_start) / 1e6, gc = (tsn2_gc.ns_minor + tsn2_gc.ns_major) / 1e6;
   fprintf(stderr, "gc: pauses max %.2f ms minor, %.2f ms major; gc %.1f ms of %.1f ms since start (%.1f%%)\n",
           tsn2_gc.max_minor / 1e6, tsn2_gc.max_major / 1e6, gc, run, run > 0 ? 100 * gc / run : 0);

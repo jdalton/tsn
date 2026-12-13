@@ -316,7 +316,7 @@ typedef struct TsnModStep2 {
   TsnV (*fn)(TsnV *, TsnV, TsnV);
   uint8_t kind;   // 0 = guarded (fn checks/sets flag itself), 1 = cached (undef -> true / [err]), 2 = once (undef -> true)
 } TsnModStep2;
-extern const TsnModStep2 tsn2_mod_tab[] __attribute__((weak));
+extern const TsnModStep2 tsn2_mod_tab[] TSN2_WEAK_REF;
 TSN2_FN TsnV tsn2_eval_mods(const uint8_t *seq, uint32_t n) {
   if (!tsn2_mod_tab) return TSN2_UNDEF;
   int64_t idx = 0;

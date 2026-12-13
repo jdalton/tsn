@@ -26,7 +26,7 @@ import { codedError, codedTypeError } from "./errors.ts";
 import { Buffer } from "../buffer.ts";
 import { Socket, Server as NetServer, TCP, WriteWrap, ShutdownWrap, isIP, __onStreamRead, __streamBaseSetWritten } from "./net.ts";
 import type { ServerOpts, NetConnectOptions } from "./net.ts";
-import { env as processEnv } from "../process.ts";
+import { env as processEnv, platform as processPlatform } from "../process.ts";
 
 type Listener = (...args: any[]) => void;
 type NodeError = Error & { code: string };
@@ -67,7 +67,7 @@ function tlsWrite(id: number, data: Uint8Array): number {
 }
 
 const UV_EOF = -4095;
-const EAGAIN = 11;
+const EAGAIN = processPlatform === "darwin" ? 35 : 11;
 const POLLIN = 1; // TSN2_IO_R (rt, as internal/net.ts)
 const POLLOUT = 2; // TSN2_IO_W
 

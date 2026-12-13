@@ -11,6 +11,17 @@
 #   CACHE=<dir> (the emission cache, default cache; one per process), SKIP_SETUP=1 (the node_modules links already exist).
 # Prints `PASS <name>` / `FAIL <name> (<why>)` + the first lines of the difference or error, then `v2: N passed, M failed`.
 NODE=node; [ -x /data/home/node24/bin/node ] && NODE=/data/home/node24/bin/node
+OS=$(uname -s)
+if [ "$OS" = Darwin ]; then
+  CC=${CC:-clang}; CC_EXTRA="-ffp-contract=off"; MD5_CMD="md5 -q"
+  sedi() { sed -i '' "$@"; }
+  if command -v timeout >/dev/null 2>&1; then TIMEOUT=timeout
+  elif command -v gtimeout >/dev/null 2>&1; then TIMEOUT=gtimeout
+  else TIMEOUT() { shift; "$@"; }; fi
+else
+  CC=gcc; CC_EXTRA=""; MD5_CMD="md5sum"; TIMEOUT=timeout
+  sedi() { sed -i "$@"; }
+fi
 pass=0; fail=0
 CACHE=${CACHE:-cache}
 case "$CACHE" in /*) ;; *) CACHE=$PWD/$CACHE;; esac
@@ -23,7 +34,7 @@ SEL="$*"
 MFLAG=""; SPLITV=""; [ -n "${SPLIT:-}" ] && SPLITV=split
 if [ -z "${SINGLE:-}" ] && [ -z "$SPLITV" ]; then
   MFLAG=-DTSN2_MULTI
-  export V2_RTHASH=${V2_RTHASH:-$( (cd rt && find . -type f | LC_ALL=C sort | xargs md5sum; gcc --version | head -1) | md5sum | cut -c1-16)}
+  export V2_RTHASH=${V2_RTHASH:-$( (cd rt && find . -type f | LC_ALL=C sort | xargs $MD5_CMD; $CC --version | head -1) | $MD5_CMD | cut -c1-16)}
 fi
 if [ -z "${SKIP_SETUP:-}" ] && [ -d types ]; then mkdir -p node_modules/@types; ln -sfn $PWD/types/node node_modules/@types/node; [ -d types/undici-types ] && ln -sfn $PWD/types/undici-types node_modules/undici-types; fi
 for f in t/*; do
@@ -49,9 +60,9 @@ for f in t/*; do
   # a directory test may bring declaration files (e.g. the part of @types/node it uses)
   dts=$(cd $d && ls *.d.ts 2>/dev/null | sed 's/.*/, "&"/' | tr -d '\n')
   echo '{ "compilerOptions": { "strict": true, "target": "es2022", '"$modres"', "noEmit": true, "allowImportingTsExtensions": true'"$types"' }, "files": ["main.ts"'"$dts"'] }' > $d/tsconfig.json
-  if ! (cd $d && TSN_LIB=$OLDPWD/lib TSN_V2=1 TSN_V2_PREDICT_CHECK=1 TSN_V2_OPT="$TOPT" TSN_OUT=out.c TSN_V2_SPLIT=$SPLITV TSN_V2_CACHE=$CACHE timeout 300 ../../tsn build tsconfig.json > build.log 2>&1); then echo "FAIL $n (tsn)"; sed -n 1,5p $d/build.log; fail=$((fail+1)); continue; fi
+  if ! (cd $d && TSN_LIB=$OLDPWD/lib TSN_V2=1 TSN_V2_PREDICT_CHECK=1 TSN_V2_OPT="$TOPT" TSN_OUT=out.c TSN_V2_SPLIT=$SPLITV TSN_V2_CACHE=$CACHE $TIMEOUT 300 ../../tsn build tsconfig.json > build.log 2>&1); then echo "FAIL $n (tsn)"; sed -n 1,5p $d/build.log; fail=$((fail+1)); continue; fi
   # the emission cache must not change the output: build again, all functions from the cache
-  (cd $d && TSN_LIB=$OLDPWD/lib TSN_V2=1 TSN_V2_OPT="$TOPT" TSN_OUT=out2.c TSN_V2_SPLIT=$SPLITV TSN_V2_CACHE=$CACHE TSN_V2_STATS=1 timeout 300 ../../tsn build tsconfig.json > build2.log 2>&1)
+  (cd $d && TSN_LIB=$OLDPWD/lib TSN_V2=1 TSN_V2_OPT="$TOPT" TSN_OUT=out2.c TSN_V2_SPLIT=$SPLITV TSN_V2_CACHE=$CACHE TSN_V2_STATS=1 $TIMEOUT 300 ../../tsn build tsconfig.json > build2.log 2>&1)
   if ! cmp -s $d/out.c $d/out2.c || grep -q ", 0 from cache" $d/build2.log; then echo "FAIL $n (cache)"; cat $d/build2.log; fail=$((fail+1)); continue; fi
   if [ -n "$SPLITV" ]; then
     if ! L=$(bash tools/v2-libs.sh $d/out.c 2> $d/cc.log) || ! make -s -C $d/split -j4 RT=$PWD/rt CFLAGS="-O2 $VFLAG" LIBS="$(echo $L)" > $d/cc.log 2>&1 || ! cp $d/split/prog $d/p || ! { [ ! -f $d/split/prog.debug ] || cp $d/split/prog.debug $d/; }; then echo "FAIL $n (cc, split)"; sed -n 1,15p $d/cc.log; fail=$((fail+1)); continue; fi
@@ -64,22 +75,22 @@ for f in t/*; do
   if [ -n "$SPLITV" ]; then :
   elif [ -n "${RTPGO:-}" ]; then   # as `tsn run` compiles it: tools/v2-rtpgo-cc.sh (the shipped runtime profile, rt/prof)
     if ! V2_RTCACHE=$PWD/rtpgo-cache bash tools/v2-rtpgo-cc.sh $d/out.c $d/p $VFLAG 2> $d/cc.log; then echo "FAIL $n (cc)"; sed -n 1,15p $d/cc.log; fail=$((fail+1)); continue; fi
-  elif ! L=$(bash tools/v2-libs.sh $d/out.c 2> $d/cc.log) || ! gcc -O2 -w $VFLAG $MFLAG -I rt -o $d/p $d/out.c $RTX $L -lm 2> $d/cc.log; then echo "FAIL $n (cc)"; sed -n 1,15p $d/cc.log; [ -n "${KEEP_C:-}" ] && cat $d/out.c; fail=$((fail+1)); continue; fi
+  elif ! L=$(bash tools/v2-libs.sh $d/out.c 2> $d/cc.log) || ! $CC $CC_EXTRA -O2 -w $VFLAG $MFLAG -I rt -o $d/p $d/out.c $RTX $L -lm 2> $d/cc.log; then echo "FAIL $n (cc)"; sed -n 1,15p $d/cc.log; [ -n "${KEEP_C:-}" ] && cat $d/out.c; fail=$((fail+1)); continue; fi
   # tests named *_pty_* run under a pseudo-terminal driven by the //@pty lines of their source (tools/v2-pty.py)
   PTY=""; case $n in *_pty_*) PTY="python3 -I $PWD/tools/v2-pty.py main.ts --";; esac
-  (cd $d && timeout 30 env $xe $PTY ./p > got.txt 2>&1; echo "exit $?" >> got.txt)
-  (cd $d && timeout 120 $PTY $NODE --experimental-transform-types --no-warnings main.ts > exp.txt 2>&1; echo "exit $?" >> exp.txt)
+  (cd $d && $TIMEOUT 30 env $xe $PTY ./p > got.txt 2>&1; echo "exit $?" >> got.txt)
+  (cd $d && $TIMEOUT 120 $PTY $NODE --experimental-transform-types --no-warnings main.ts > exp.txt 2>&1; echo "exit $?" >> exp.txt)
   if grep -q '^//= ' $d/main.ts; then { sed -n 's#^//= ##p' $d/main.ts; echo "exit ${xx:-0}"; } > $d/exp.txt; fi
   # uncaught errors: Node's stack frames name its own internals (and its version); tsn prints the frame it knows.
   # Compare without the frame lines (docs/REPORT-v2exc.md: stack format)
-  sed -i -e '/^    at /d' $d/got.txt; sed -i -e '/^    at /d' -e '/^Node\.js v[0-9]/d' $d/exp.txt
+  sedi -e '/^    at /d' $d/got.txt; sedi -e '/^    at /d' -e '/^Node\.js v[0-9]/d' $d/exp.txt
   if ! cmp -s $d/got.txt $d/exp.txt; then echo "FAIL $n (output)"; diff $d/exp.txt $d/got.txt | head -${DIFF_LINES:-20}; [ -n "${KEEP_C:-}" ] && cat $d/out.c; fail=$((fail+1)); continue; fi
   # GC stress mode: a collection every $STRESS allocations (stale young pointers fault); same output required.
   # (180 s: the heaviest tests — v2_lib_60_bigint_fold, v2_lib_54_bigint_words, v2_compat_18_hole_reads, v2_rt_04_date_fields,
   # v2_compat_29_intl_date_era, v2_re_02_case_fold — make 0.4 .. 1.9 million collections, 25 .. 45 s alone; with one test per
   # core they passed the old 60 s limit now and then: exit 124, cut output, a "flaky" stress failure. REPORT-v2bun round 6)
   if [ "$STRESS" != 0 ]; then
-    (cd $d && TSN2_GC_STRESS=$STRESS timeout 180 env $xe $PTY ./p > gots.txt 2>&1; echo "exit $?" >> gots.txt); sed -i -e '/^    at /d' $d/gots.txt
+    (cd $d && TSN2_GC_STRESS=$STRESS $TIMEOUT 180 env $xe $PTY ./p > gots.txt 2>&1; echo "exit $?" >> gots.txt); sedi -e '/^    at /d' $d/gots.txt
     if ! cmp -s $d/gots.txt $d/exp.txt; then echo "FAIL $n (gc stress $STRESS)"; diff $d/exp.txt $d/gots.txt | head -${DIFF_LINES:-20}; fail=$((fail+1)); continue; fi
   fi
   echo "PASS $n"; pass=$((pass+1))
@@ -88,8 +99,9 @@ for c in rtt/*.c; do
   [ -e "$c" ] || continue
   n=rt_$(basename $c .c); want $n || continue
   d=w/$n; mkdir -p $d
-  if ! gcc -O2 -w -I rt -o $d/p $c -lm 2> $d/cc.log; then echo "FAIL $n (cc)"; sed -n 1,15p $d/cc.log; fail=$((fail+1)); continue; fi
-  (cd $d && timeout 30 ./p > got.txt 2>&1; echo "exit $?" >> got.txt)
+  L=""; [ "$OS" = Darwin ] && L=$(bash tools/v2-libs.sh "$c" 2>/dev/null)
+  if ! $CC $CC_EXTRA -O2 -w -I rt -o $d/p $c $L -lm 2> $d/cc.log; then echo "FAIL $n (cc)"; sed -n 1,15p $d/cc.log; fail=$((fail+1)); continue; fi
+  (cd $d && $TIMEOUT 30 ./p > got.txt 2>&1; echo "exit $?" >> got.txt)
   if cmp -s $d/got.txt ${c%.c}.expected; then echo "PASS $n"; pass=$((pass+1)); else echo "FAIL $n (output)"; diff ${c%.c}.expected $d/got.txt | head -20; fail=$((fail+1)); fi
 done
 echo "v2: $pass passed, $fail failed"

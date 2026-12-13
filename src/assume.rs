@@ -509,7 +509,10 @@ pub fn check_text(c: &TChk, t: super::lir::LTy) -> Option<String> {
         return Some(format!("({{ TsnV a_ = $0; {conv}; }})"));
     }
     Some(match parse(&c.desc)? {
-        Asm::Count => format!("({{ static TsnAsmP2 p_ __attribute__((section(\"tsn2_asm\"), used, aligned(8))) = {{ {key} }}; TsnV a_ = $0; tsn2_asm_note(&p_, a_); {conv}; }})"),
+        Asm::Count => {
+            const ASM_SEC: &str = if cfg!(target_os = "macos") { "__DATA,tsn2_asm" } else { "tsn2_asm" };
+            format!("({{ static TsnAsmP2 p_ __attribute__((section(\"{ASM_SEC}\"), used, aligned(8))) = {{ {key} }}; TsnV a_ = $0; tsn2_asm_note(&p_, a_); {conv}; }})")
+        }
         Asm::Prim(tf, int) => {
             let mut alt = Vec::new();
             for (b, x) in [(P_NUM, if int { "(tsn2_isnum(a_) && tsn2_asm_isi32(tsn2_d(a_)))" } else { "tsn2_isnum(a_)" }), (P_STR, "tsn2_isstr(a_)"), (P_BOOL, "(a_ == TSN2_TRUE || a_ == TSN2_FALSE)"), (P_BIG, "tsn2_isbig(a_)"), (P_UNDEF, "a_ == TSN2_UNDEF"), (P_NULL, "a_ == TSN2_NULL")] {

@@ -38,8 +38,12 @@
 #include <signal.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <sys/event.h>
+#else
 #include <sys/epoll.h>
 #include <sys/syscall.h>
+#endif
 #include <sys/types.h>
 #include <sys/wait.h>
 
@@ -73,7 +77,9 @@ static void tsn2_job_done(void);
 TSN2_FN void tsn2_ticks_and_rejections(void);
 TSN2_FN void tsn2_after_cb(void) { tsn2_job_done(); tsn2_ticks_and_rejections(); }
 
+#ifndef __APPLE__
 TSN2_FN uint32_t tsn2_ep_events(int ev) { return (ev & TSN2_IO_R ? EPOLLIN | EPOLLRDHUP : 0) | (ev & TSN2_IO_W ? EPOLLOUT : 0); }
+#endif
 
 // the watchers' and children's keep values are GC roots
 TSN2_FN void tsn2_loop_trace(void *d) {
@@ -83,6 +89,59 @@ TSN2_FN void tsn2_loop_trace(void *d) {
   for (TsnClose2 *c = tsn2_closes; c; c = c->next) tsn2_visit_v(&c->actx);
 }
 TSN2_FNS void tsn2_loop_roots(void) { static bool on; if (!on) { on = true; tsn2_gc_tracer(tsn2_loop_trace, NULL); } }
+#ifdef __APPLE__
+TSN2_FN int tsn2_kq_wait(struct kevent *ev, int max, int ms) {
+  struct timespec ts, *tsp = NULL;
+  if (ms >= 0) { ts.tv_sec = ms / 1000; ts.tv_nsec = (long)(ms % 1000) * 1000000L; tsp = &ts; }
+  return kevent(tsn2_epfd, NULL, 0, ev, max, tsp);
+}
+TSN2_FN int tsn2_io_watch(int fd, int events, TsnIoCb2 cb, void *ud, TsnV keep) {
+  if (tsn2_epfd < 0) { if ((tsn2_epfd = kqueue()) < 0) return -1; fcntl(tsn2_epfd, F_SETFD, FD_CLOEXEC); tsn2_loop_roots(); }
+  for (int i = 0; i < tsn2_nw; i++) if (tsn2_w[i].live && tsn2_w[i].fd == fd) { errno = EEXIST; return -1; }
+  if (fcntl(fd, F_GETFD) < 0) return -1;
+  int h = -1;
+  for (int i = 0; i < tsn2_nw; i++) if (!tsn2_w[i].live) { h = i; break; }
+  if (h < 0) {
+    if (tsn2_nw == tsn2_wcap) { tsn2_wcap = tsn2_wcap ? tsn2_wcap * 2 : 8; tsn2_w = (TsnWatch2 *)realloc(tsn2_w, sizeof(TsnWatch2) * (size_t)tsn2_wcap); }
+    h = tsn2_nw++; tsn2_w[h].gen = 0;
+  }
+  TsnWatch2 *w = &tsn2_w[h];
+  void *udata = (void *)(uintptr_t)((uint64_t)(w->gen + 1) << 32 | (uint32_t)h);
+  struct kevent ch[2]; int nch = 0;
+  if (events & TSN2_IO_R) EV_SET(&ch[nch++], (uintptr_t)fd, EVFILT_READ, EV_ADD | EV_ENABLE, 0, 0, udata);
+  if (events & TSN2_IO_W) EV_SET(&ch[nch++], (uintptr_t)fd, EVFILT_WRITE, EV_ADD | EV_ENABLE, 0, 0, udata);
+  if (nch && kevent(tsn2_epfd, ch, nch, NULL, 0, NULL) < 0) {
+    int e = errno;
+    if (nch == 2) { EV_SET(&ch[0], (uintptr_t)fd, EVFILT_READ, EV_DELETE, 0, 0, NULL); kevent(tsn2_epfd, ch, 1, NULL, 0, NULL); }
+    if (h == tsn2_nw - 1) tsn2_nw--;
+    errno = e;
+    return -1;
+  }
+  w->gen++; w->fd = fd; w->events = events; w->cb = cb; w->ud = ud; w->keep = keep; w->actx = tsn2_actx; w->live = true; w->ref = true;
+  tsn2_wref++;
+  return h;
+}
+TSN2_FN void tsn2_io_modify(int h, int events) {
+  TsnWatch2 *w = &tsn2_w[h]; if (!w->live) return;
+  int old = w->events;
+  void *udata = (void *)(uintptr_t)((uint64_t)w->gen << 32 | (uint32_t)h);
+  struct kevent ch[2]; int nch = 0;
+  if ((events & TSN2_IO_R) && !(old & TSN2_IO_R)) EV_SET(&ch[nch++], (uintptr_t)w->fd, EVFILT_READ, EV_ADD | EV_ENABLE, 0, 0, udata);
+  else if (!(events & TSN2_IO_R) && (old & TSN2_IO_R)) EV_SET(&ch[nch++], (uintptr_t)w->fd, EVFILT_READ, EV_DELETE, 0, 0, NULL);
+  if ((events & TSN2_IO_W) && !(old & TSN2_IO_W)) EV_SET(&ch[nch++], (uintptr_t)w->fd, EVFILT_WRITE, EV_ADD | EV_ENABLE, 0, 0, udata);
+  else if (!(events & TSN2_IO_W) && (old & TSN2_IO_W)) EV_SET(&ch[nch++], (uintptr_t)w->fd, EVFILT_WRITE, EV_DELETE, 0, 0, NULL);
+  for (int i = 0; i < nch; i++) kevent(tsn2_epfd, &ch[i], 1, NULL, 0, NULL);
+  w->events = events;
+}
+TSN2_FN void tsn2_io_unwatch(int h) {
+  TsnWatch2 *w = &tsn2_w[h]; if (!w->live) return;
+  struct kevent ch;
+  if (w->events & TSN2_IO_R) { EV_SET(&ch, (uintptr_t)w->fd, EVFILT_READ, EV_DELETE, 0, 0, NULL); kevent(tsn2_epfd, &ch, 1, NULL, 0, NULL); }
+  if (w->events & TSN2_IO_W) { EV_SET(&ch, (uintptr_t)w->fd, EVFILT_WRITE, EV_DELETE, 0, 0, NULL); kevent(tsn2_epfd, &ch, 1, NULL, 0, NULL); }
+  if (w->ref) tsn2_wref--;
+  w->live = false; w->keep = w->actx = TSN2_UNDEF;
+}
+#else
 TSN2_FN int tsn2_io_watch(int fd, int events, TsnIoCb2 cb, void *ud, TsnV keep) {
   if (tsn2_epfd < 0) { if ((tsn2_epfd = epoll_create1(EPOLL_CLOEXEC)) < 0) return -1; tsn2_loop_roots(); }
   int h = -1;
@@ -109,6 +168,7 @@ TSN2_FN void tsn2_io_unwatch(int h) {
   if (w->ref) tsn2_wref--;
   w->live = false; w->keep = w->actx = TSN2_UNDEF;
 }
+#endif
 TSN2_FN void tsn2_io_ref(int h, bool ref) {
   TsnWatch2 *w = &tsn2_w[h]; if (!w->live || w->ref == ref) return;
   w->ref = ref; tsn2_wref += ref ? 1 : -1;
@@ -205,6 +265,36 @@ TSN2_FN void tsn2_io_poll(double timeout_ms) {
     if (timeout_ms > 0) { struct timespec ts = { (time_t)(timeout_ms / 1000), (long)(fmod(timeout_ms, 1000) * 1e6) }; nanosleep(&ts, NULL); }
     return;
   }
+#ifdef __APPLE__
+  struct kevent ev[64];
+  int ms = timeout_ms < 0 ? -1 : (int)ceil(timeout_ms);
+  if (ms != 0 && tsn2_on) tsn2_flush();   // what console.log buffered is out before the process waits (Node writes at once)
+  int n;
+  if ((ms < 0 || ms > 2 * TSN2_IDLE_MS) && tsn2_gc_idle_due()) {   // a long wait: after a while, memory back to the system
+    uint64_t t0 = tsn2_gc_ns();
+    n = tsn2_kq_wait(ev, 64, TSN2_IDLE_MS);
+    if (n == 0) {
+      tsn2_gc_idle();
+      if (ms > 0) { int gone = (int)((tsn2_gc_ns() - t0) / 1000000); ms = ms > gone ? ms - gone : 0; }
+      n = tsn2_kq_wait(ev, 64, ms);
+    }
+  } else n = tsn2_kq_wait(ev, 64, ms);
+  for (int i = 0; i < n; i++) {
+    uint64_t u = (uint64_t)(uintptr_t)ev[i].udata;
+    int h = (int)(uint32_t)u; uint32_t gen = (uint32_t)(u >> 32);
+    if (h >= tsn2_nw || !tsn2_w[h].live || tsn2_w[h].gen != gen) continue;  // removed (or reused) by an earlier callback
+    int r = 0;
+    if (ev[i].filter == EVFILT_READ) { r |= TSN2_IO_R; if (ev[i].fflags) r |= TSN2_IO_ERR; }
+    else if (ev[i].filter == EVFILT_WRITE) { r |= TSN2_IO_W; if ((ev[i].flags & EV_EOF) || ev[i].fflags) r |= TSN2_IO_ERR; }
+    if (ev[i].flags & EV_ERROR) r |= TSN2_IO_ERR;
+    r &= tsn2_w[h].events | TSN2_IO_ERR;
+    if (!r) continue;
+    tsn2_actx = tsn2_w[h].actx;
+    tsn2_w[h].cb(tsn2_w[h].ud, tsn2_w[h].fd, r);
+    tsn2_actx = TSN2_UNDEF;
+    tsn2_after_cb();
+  }
+#else
   struct epoll_event ev[64];
   int ms = timeout_ms < 0 ? -1 : (int)ceil(timeout_ms);
   if (ms != 0 && tsn2_on) tsn2_flush();   // what console.log buffered is out before the process waits (Node writes at once)
@@ -230,4 +320,5 @@ TSN2_FN void tsn2_io_poll(double timeout_ms) {
     tsn2_actx = TSN2_UNDEF;
     tsn2_after_cb();
   }
+#endif
 }

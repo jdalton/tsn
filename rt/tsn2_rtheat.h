@@ -12,7 +12,7 @@
 // on the hot ones (0.997, .text +3.6%).
 // Only the one-file build: in a multi-unit program a declaration without `inline` would turn the program unit's
 // C99 inline definitions into external ones (the runtime unit has the prebuilt profile itself).
-#if defined(TSN2_RTHEAT) && !defined(TSN2_MULTI) && !defined(TSN2_VERIFY) && !defined(TSN2_ACC) && !defined(TSN2_ASM) \
+#if defined(TSN2_RTHEAT) && !defined(__APPLE__) && !defined(TSN2_MULTI) && !defined(TSN2_VERIFY) && !defined(TSN2_ACC) && !defined(TSN2_ASM) \
     && !defined(TSN2_GCOUNT) && !defined(TSN2_ACCINIT) && !defined(TSN2_ESC) && !defined(TSN2_ORG)
 #ifndef TSN2_RTH_ALIGN
 #define TSN2_RTH_ALIGN 64

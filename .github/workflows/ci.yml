@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64
+            os: ubuntu-latest
+            target: linux-x86_64
+          - name: macOS arm64
+            os: macos-14
+            target: darwin-aarch64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            icu -> icu/target
+            net -> net/target
+
+      - name: Check toolchain
+        run: |
+          rustc --version
+          cargo --version
+          ${CC:-cc} --version
+          node --version || true
+
+      - name: Build tsn, icu, and net (release)
+        run: |
+          cargo build --release
+          (cd icu && cargo build --release)
+          (cd net && cargo build --release)
+
+      - name: CLI & native smoke tests
+        run: |
+          ./target/release/tsn explain --list | head -n 10
+          cat > /tmp/hello.ts <<'EOF'
+          function fib(n: number): number { return n <= 1 ? n : fib(n - 1) + fib(n - 2); }
+          console.log(`fib(20) = ${fib(20)} | ${process.platform}/${process.arch}`);
+          EOF
+          ./target/release/tsn check /tmp/hello.ts
+          ./target/release/tsn run /tmp/hello.ts
+          ./target/release/tsn build /tmp/hello.ts -o /tmp/hello_bin
+          /tmp/hello_bin
+
+      - name: HTTP + SQLite + Intl smoke test
+        run: |
+          cat > /tmp/smoke_std.ts <<'EOF'
+          import { DatabaseSync } from "node:sqlite";
+          import { createServer } from "node:http";
+
+          const db = new DatabaseSync(":memory:");
+          db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)");
+          db.prepare("INSERT INTO t (id, name) VALUES (?, ?)").run(1, "tsn");
+          const row = db.prepare("SELECT name FROM t WHERE id = ?").get(1) as { name: string };
+          const fmt = new Intl.NumberFormat("en-US").format(1234567);
+
+          const srv = createServer((_req, res) => {
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ name: row.name, fmt }));
+          });
+          srv.listen(0, "127.0.0.1", async () => {
+            const addr = srv.address() as { port: number };
+            const r = await fetch(`http://127.0.0.1:${addr.port}/`);
+            console.log(await r.text());
+            srv.close();
+          });
+          EOF
+          ./target/release/tsn build /tmp/smoke_std.ts -o /tmp/smoke_std
+          /tmp/smoke_std
+
+      - name: Run core tests/v2 sample
+        run: |
+          tools/v2-try.sh \
+            tests/v2/v2_01_basic.ts \
+            tests/v2/v2_node_02_path.ts \
+            tests/v2/v2_node_25_http.ts \
+            tests/v2/v2_node_67_small_apis.ts \
+            tests/v2/v2_node_87_sqlite.ts
+
+      - name: Package release archive smoke
+        run: |
+          tools/package-release.sh ci-smoke dist/tsn-${{ matrix.target }}.tar.gz
+          ls -lh dist/tsn-${{ matrix.target }}.tar.gz

@@ -372,7 +372,11 @@ static inline __attribute__((always_inline)) double tsn2_num_op(char op, double 
 TSN2_FN __attribute__((noinline)) TsnV tsn2_arith(char op, TsnV a, TsnV b) {
   TSN2_BIGSTAT(op, a, b);
 #ifdef TSN2_BIG_STATS
+#if defined(__x86_64__)
   if (tsn2_isbig(a) && tsn2_isbig(b)) { uint64_t t0 = __builtin_ia32_rdtsc(); TsnV v = tsn2_big_bin_s(op, a, b, tsn2_b(a), tsn2_b(b)); tsn2_bigstat_tsc[op & 127] += __builtin_ia32_rdtsc() - t0; if (v) return v; }
+#else
+  if (tsn2_isbig(a) && tsn2_isbig(b)) { uint64_t t0 = tsn2_gc_ns(); TsnV v = tsn2_big_bin_s(op, a, b, tsn2_b(a), tsn2_b(b)); tsn2_bigstat_tsc[op & 127] += tsn2_gc_ns() - t0; if (v) return v; }
+#endif
 #endif
   if (tsn2_isbig(a) && tsn2_isbig(b)) { TsnV v = tsn2_big_bin_s(op, a, b, tsn2_b(a), tsn2_b(b)); if (v) return v; }   // (the common BigInt cases: tsn2_big.h)
   if (TSN2_TOP(a) > TSN2_STR || TSN2_TOP(b) > TSN2_STR) {

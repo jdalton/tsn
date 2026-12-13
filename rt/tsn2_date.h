@@ -113,6 +113,9 @@ TSN2_FN void tsn2_tz_resolve(void) {
   }
   buf[n] = 0;
   const char *id = NULL; for (const char *p = buf; (p = strstr(p, "zoneinfo/")); p += 9) id = p + 9;
+#ifdef __APPLE__
+  if (!id) for (const char *p = buf; (p = strstr(p, "zoneinfo.default/")); p += 17) id = p + 17;
+#endif
   if (id && strncmp(id, "posix/", 6) == 0) id += 6;
   tsn2_tz_entry = id ? tsn2_tz_lookup(id) : NULL; tsn2_tz_state = tsn2_tz_entry ? 1 : 2;
 }

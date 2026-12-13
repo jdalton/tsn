@@ -14,6 +14,15 @@
 #include <unistd.h>
 #include <time.h>
 #include <sys/utsname.h>
+#ifdef __APPLE__
+#include <crt_externs.h>
+#include <mach-o/dyld.h>
+#include <sys/sysctl.h>
+#include <sys/time.h>
+#include <mach/mach.h>
+#include <mach/mach_host.h>
+#include <mach/processor_info.h>
+#endif
 
 extern char **environ;
 
@@ -77,6 +86,7 @@ static const struct { int no; const char *name; const char *msg; } tsn2_node_err
   { ECONNRESET, "ECONNRESET", "connection reset by peer" }, { ECANCELED, "ECANCELED", "operation canceled" }, { ECONNABORTED, "ECONNABORTED", "software caused connection abort" }, { ENOTSOCK, "ENOTSOCK", "socket operation on non-socket" },
   { ETIMEDOUT, "ETIMEDOUT", "connection timed out" }, { EHOSTUNREACH, "EHOSTUNREACH", "no route to host" }, { ENETUNREACH, "ENETUNREACH", "network is unreachable" },
   { ENOTCONN, "ENOTCONN", "transport endpoint is not connected" }, { ESHUTDOWN, "ESHUTDOWN", "cannot send after transport endpoint shutdown" }, { EISCONN, "EISCONN", "transport endpoint is already connected" },
+  { ENOBUFS, "ENOBUFS", "no buffer space available" },
   { EALREADY, "EALREADY", "operation already in progress" }, { EINPROGRESS, "EINPROGRESS", "operation now in progress" }, { EAFNOSUPPORT, "EAFNOSUPPORT", "address family not supported by protocol" },
   { EOPNOTSUPP, "EOPNOTSUPP", "operation not supported" }, { EPROTONOSUPPORT, "EPROTONOSUPPORT", "protocol not supported" }, { EPROTOTYPE, "EPROTOTYPE", "protocol wrong type for socket" },
 };
@@ -177,8 +187,23 @@ TSN2_FN TsnV __tsn2_errname(TsnV e) { return tsn2_node_str(tsn2_errname(tsn2_nod
 TSN2_FN TsnV __tsn2_errmsg(TsnV e) { return tsn2_node_str(tsn2_errmsg(tsn2_node_int(e))); }
 
 // ---- process ----
-// the command line, from /proc/self/cmdline (the runtime's main does not have to hand argv over)
+// the command line, from /proc/self/cmdline on Linux or _NSGetArgc/_NSGetArgv on macOS (the runtime's main does not have to hand argv over)
 TSN2_FN TsnV __tsn2_argv(void) {
+#ifdef __APPLE__
+  char raw[PATH_MAX], exe[PATH_MAX]; uint32_t rsz = (uint32_t)sizeof raw;
+  if (_NSGetExecutablePath(raw, &rsz) != 0) raw[0] = 0;
+  const char *ep = raw[0] && realpath(raw, exe) ? exe : raw;
+  int narg = *_NSGetArgc();
+  char **av = *_NSGetArgv();
+  int argc = 0;
+  char **argv = (char **)malloc(sizeof(char *) * (size_t)(narg + 2));
+  argv[argc++] = (char *)ep;
+  argv[argc++] = (char *)ep;
+  for (int i = 1; i < narg; i++) argv[argc++] = av[i];
+  TsnV r = tsn2_node_strs(argc, argv);
+  free(argv);
+  return r;
+#else
   char exe[PATH_MAX]; ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
   exe[n > 0 ? n : 0] = 0;
   FILE *f = fopen("/proc/self/cmdline", "rb");
@@ -204,6 +229,7 @@ TSN2_FN TsnV __tsn2_argv(void) {
   TsnV r = tsn2_node_strs(argc, argv);
   free(argv); free(buf);
   return r;
+#endif
 }
 // the environment as [name, value, name, value, ...] (entries without '=' or with an empty name are skipped, as Node)
 TSN2_FN TsnV __tsn2_environ(void) {
@@ -291,7 +317,84 @@ TSN2_FN TsnV __tsn2_ncpu(void) { long n = sysconf(_SC_NPROCESSORS_ONLN); return 
 TSN2_FN TsnV __tsn2_clk_tck(void) { long n = sysconf(_SC_CLK_TCK); return tsn2_num(n > 0 ? (double)n : 100); }
 // a whole (small, text) file, or undefined when it cannot be read (no exception: callers fall back like libuv)
 TSN2_FN TsnV __tsn2_read_text(TsnV path) {
-  char *p = tsn2_node_cstr(path); FILE *f = fopen(p, "rb"); free(p);
+  char *p = tsn2_node_cstr(path);
+#ifdef __APPLE__
+  if (!strcmp(p, "/proc/meminfo")) {
+    free(p);
+    uint64_t total = 0; size_t sz = sizeof total;
+    sysctlbyname("hw.memsize", &total, &sz, NULL, 0);
+    uint64_t avail = 0;
+    vm_size_t pg = 0; host_page_size(mach_host_self(), &pg);
+    vm_statistics64_data_t vm; mach_msg_type_number_t cnt = HOST_VM_INFO64_COUNT;
+    if (host_statistics64(mach_host_self(), HOST_VM_INFO64, (host_info64_t)&vm, &cnt) == KERN_SUCCESS)
+      avail = ((uint64_t)vm.free_count + (uint64_t)vm.inactive_count) * (uint64_t)pg;
+    char out[256];
+    int n = snprintf(out, sizeof out, "MemTotal: %llu kB\nMemAvailable: %llu kB\n",
+                     (unsigned long long)(total / 1024), (unsigned long long)(avail / 1024));
+    return tsn2_node_from_utf8(out, (size_t)(n > 0 ? n : 0));
+  }
+  if (!strcmp(p, "/proc/uptime")) {
+    free(p);
+    struct timeval bt = { 0, 0 }; size_t sz = sizeof bt; int mib[2] = { CTL_KERN, KERN_BOOTTIME };
+    double up = 0;
+    if (sysctl(mib, 2, &bt, &sz, NULL, 0) == 0) {
+      struct timeval now; gettimeofday(&now, NULL);
+      up = (double)(now.tv_sec - bt.tv_sec) + (double)(now.tv_usec - bt.tv_usec) / 1e6;
+      if (up < 0) up = 0;
+    }
+    char out[64]; int n = snprintf(out, sizeof out, "%.2f 0.00\n", up);
+    return tsn2_node_from_utf8(out, (size_t)(n > 0 ? n : 0));
+  }
+  if (!strcmp(p, "/proc/loadavg")) {
+    free(p);
+    double av[3] = { 0, 0, 0 }; getloadavg(av, 3);
+    char out[96]; int n = snprintf(out, sizeof out, "%.2f %.2f %.2f 1/1 1\n", av[0], av[1], av[2]);
+    return tsn2_node_from_utf8(out, (size_t)(n > 0 ? n : 0));
+  }
+  if (!strcmp(p, "/proc/cpuinfo")) {
+    free(p);
+    char brand[256] = ""; size_t sz = sizeof brand;
+    if (sysctlbyname("machdep.cpu.brand_string", brand, &sz, NULL, 0) != 0 || !brand[0]) snprintf(brand, sizeof brand, "Apple Silicon");
+    char out[320]; int n = snprintf(out, sizeof out, "model name\t: %s\n", brand);
+    return tsn2_node_from_utf8(out, (size_t)(n > 0 ? n : 0));
+  }
+  if (!strcmp(p, "/proc/stat")) {
+    free(p);
+    natural_t ncpu = 0; processor_info_array_t info = NULL; mach_msg_type_number_t cnt = 0;
+    TsnBuf2 b = {0};
+    if (host_processor_info(mach_host_self(), PROCESSOR_CPU_LOAD_INFO, &ncpu, &info, &cnt) == KERN_SUCCESS && info) {
+      processor_cpu_load_info_t ci = (processor_cpu_load_info_t)info;
+      for (natural_t i = 0; i < ncpu; i++) {
+        char line[160];
+        int n = snprintf(line, sizeof line, "cpu%u %u %u %u %u 0 0 0\n", (unsigned)i,
+                         (unsigned)ci[i].cpu_ticks[CPU_STATE_USER], (unsigned)ci[i].cpu_ticks[CPU_STATE_NICE],
+                         (unsigned)ci[i].cpu_ticks[CPU_STATE_SYSTEM], (unsigned)ci[i].cpu_ticks[CPU_STATE_IDLE]);
+        if (n > 0) tsn2_bput(&b, line, (size_t)n);
+      }
+      vm_deallocate(mach_task_self(), (vm_address_t)info, cnt * sizeof(natural_t));
+    }
+    TsnV s = tsn2_node_from_utf8(b.p ? b.p : "", b.n); free(b.p);
+    return s;
+  }
+  if (!strncmp(p, "/sys/devices/system/cpu/cpu", 27)) {
+    free(p);
+    uint64_t freq = 0; size_t sz = sizeof freq;
+    if (sysctlbyname("hw.cpufrequency", &freq, &sz, NULL, 0) != 0 || !freq) freq = 2400000000ull;
+    char out[64]; int n = snprintf(out, sizeof out, "%llu\n", (unsigned long long)(freq / 1000));
+    return tsn2_node_from_utf8(out, (size_t)(n > 0 ? n : 0));
+  }
+  if (!strcmp(p, "/etc/passwd")) {
+    free(p);
+    struct passwd *pw = getpwuid(getuid());
+    if (!pw) return TSN2_UNDEF;
+    char out[1024];
+    int n = snprintf(out, sizeof out, "%s:x:%u:%u::%s:%s\n",
+                     pw->pw_name ? pw->pw_name : "", (unsigned)pw->pw_uid, (unsigned)pw->pw_gid,
+                     pw->pw_dir ? pw->pw_dir : "", pw->pw_shell ? pw->pw_shell : "");
+    return tsn2_node_from_utf8(out, (size_t)(n > 0 ? n : 0));
+  }
+#endif
+  FILE *f = fopen(p, "rb"); free(p);
   if (!f) return TSN2_UNDEF;
   char *buf = NULL; size_t len = 0, cap = 0;
   for (;;) {
@@ -312,15 +415,19 @@ TSN2_FN TsnV __tsn2_setpriority(TsnV pid, TsnV prio) { return tsn2_num(setpriori
 #include <fcntl.h>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <sys/types.h>
+#ifdef __APPLE__
+#include <sys/mount.h>
+#else
 #include <sys/vfs.h>
 #include <sys/syscall.h>
 #include <sys/sysmacros.h>
-#include <sys/types.h>
 #ifndef STATX_BTIME
 #include <linux/stat.h>   // struct statx without _GNU_SOURCE
 #endif
 #ifndef AT_EMPTY_PATH
 #define AT_EMPTY_PATH 0x1000
+#endif
 #endif
 #define TSN2_NUM_OR_THROW(r, sc, p, d) do { if ((r) < 0) { tsn2_node_throw(errno, sc, p, d); return TSN2_UNDEF; } } while (0)
 TSN2_FN TsnV __tsn2_fs_open(TsnV path, TsnV flags, TsnV mode) {
@@ -330,7 +437,14 @@ TSN2_FN TsnV __tsn2_fs_open(TsnV path, TsnV flags, TsnV mode) {
 }
 TSN2_FN TsnV __tsn2_fs_close(TsnV fd) { TSN2_NUM_OR_THROW(close(tsn2_node_int(fd)), "close", TSN2_UNDEF, TSN2_UNDEF); return TSN2_UNDEF; }
 TSN2_FN TsnV __tsn2_fs_fsync(TsnV fd) { TSN2_NUM_OR_THROW(fsync(tsn2_node_int(fd)), "fsync", TSN2_UNDEF, TSN2_UNDEF); return TSN2_UNDEF; }
-TSN2_FN TsnV __tsn2_fs_fdatasync(TsnV fd) { TSN2_NUM_OR_THROW(fdatasync(tsn2_node_int(fd)), "fdatasync", TSN2_UNDEF, TSN2_UNDEF); return TSN2_UNDEF; }
+TSN2_FN TsnV __tsn2_fs_fdatasync(TsnV fd) {
+#ifdef __APPLE__
+  TSN2_NUM_OR_THROW(fsync(tsn2_node_int(fd)), "fdatasync", TSN2_UNDEF, TSN2_UNDEF);
+#else
+  TSN2_NUM_OR_THROW(fdatasync(tsn2_node_int(fd)), "fdatasync", TSN2_UNDEF, TSN2_UNDEF);
+#endif
+  return TSN2_UNDEF;
+}
 TSN2_FN TsnV __tsn2_fs_ftruncate(TsnV fd, TsnV len) { TSN2_NUM_OR_THROW(ftruncate(tsn2_node_int(fd), (off_t)tsn2_tonum(len)), "ftruncate", TSN2_UNDEF, TSN2_UNDEF); return TSN2_UNDEF; }
 TSN2_FN TsnV __tsn2_fs_fchmod(TsnV fd, TsnV mode) { TSN2_NUM_OR_THROW(fchmod(tsn2_node_int(fd), (mode_t)tsn2_node_int(mode)), "fchmod", TSN2_UNDEF, TSN2_UNDEF); return TSN2_UNDEF; }
 TSN2_FN TsnV __tsn2_fs_fchown(TsnV fd, TsnV uid, TsnV gid) { TSN2_NUM_OR_THROW(fchown(tsn2_node_int(fd), (uid_t)tsn2_node_int(uid), (gid_t)tsn2_node_int(gid)), "fchown", TSN2_UNDEF, TSN2_UNDEF); return TSN2_UNDEF; }
@@ -441,13 +555,52 @@ TSN2_FN TsnV __tsn2_fs_dir_close(TsnV h) { if (closedir((DIR *)(uintptr_t)tsn2_t
 TSN2_FN TsnV __tsn2_fs_statfs(TsnV path, TsnV big) {
   char *p = tsn2_node_cstr(path); struct statfs sf; int r = statfs(p, &sf); int e = errno; free(p);
   if (r < 0) { tsn2_node_throw(e, "statfs", path, TSN2_UNDEF); return TSN2_UNDEF; }
+#ifdef __APPLE__
+  uint64_t v[8] = { (uint64_t)sf.f_type, (uint64_t)sf.f_bsize, (uint64_t)sf.f_bsize, sf.f_blocks, sf.f_bfree, sf.f_bavail, sf.f_files, sf.f_ffree };
+#else
   uint64_t v[8] = { (uint64_t)sf.f_type, (uint64_t)sf.f_bsize, (uint64_t)sf.f_frsize, sf.f_blocks, sf.f_bfree, sf.f_bavail, sf.f_files, sf.f_ffree };
+#endif
   TsnV a[8]; for (int i = 0; i < 8; i++) a[i] = TSN2_UNDEF;
   bool b = tsn2_truthy(big);
   for (int i = 0; i < 8; i++) a[i] = b ? tsn2_big_of64(v[i], false) : tsn2_num((double)v[i]);
   return tsn2_new_arr(8, a);
 }
 #define TSN2_NODE_MS(t) ((double)(t).tv_sec * 1e3 + (double)(t).tv_nsec / 1e6)
+#ifdef __APPLE__
+TSN2_FN TsnV tsn2_stat_arr(struct stat *st) {
+  double v[14] = { (double)st->st_dev, (double)st->st_mode, (double)st->st_nlink, (double)st->st_uid, (double)st->st_gid,
+    (double)st->st_rdev, (double)st->st_blksize, (double)st->st_ino, (double)st->st_size, (double)st->st_blocks,
+    TSN2_NODE_MS(st->st_atimespec), TSN2_NODE_MS(st->st_mtimespec), TSN2_NODE_MS(st->st_ctimespec), TSN2_NODE_MS(st->st_birthtimespec) };
+  TsnV a[14]; for (int i = 0; i < 14; i++) a[i] = tsn2_num(v[i]);
+  return tsn2_new_arr(14, a);
+}
+TSN2_FN TsnV tsn2_stat_big(struct stat *st) {
+  uint64_t n[10] = { (uint64_t)st->st_dev, (uint64_t)st->st_mode, (uint64_t)st->st_nlink, (uint64_t)st->st_uid, (uint64_t)st->st_gid,
+    (uint64_t)st->st_rdev, (uint64_t)st->st_blksize, (uint64_t)st->st_ino, (uint64_t)st->st_size, (uint64_t)st->st_blocks };
+  struct timespec ts[4] = { st->st_atimespec, st->st_mtimespec, st->st_ctimespec, st->st_birthtimespec };
+  TsnV a[18]; for (int i = 0; i < 18; i++) a[i] = TSN2_UNDEF;
+  for (int i = 0; i < 10; i++) a[i] = tsn2_big_of64(n[i], false);
+  for (int i = 0; i < 4; i++) {
+    a[10 + i] = tsn2_big_of64((uint64_t)((int64_t)ts[i].tv_sec * 1000LL + (int64_t)ts[i].tv_nsec / 1000000LL), true);
+    a[14 + i] = tsn2_big_of64((uint64_t)((int64_t)ts[i].tv_sec * 1000000000LL + (int64_t)ts[i].tv_nsec), true);
+  }
+  return tsn2_new_arr(18, a);
+}
+TSN2_FN TsnV __tsn2_fs_stat(TsnV path, TsnV follow, TsnV throw_missing, TsnV big) {
+  char *p = tsn2_node_cstr(path); struct stat st; bool fl = tsn2_truthy(follow);
+  int r = fl ? stat(p, &st) : lstat(p, &st); int e = errno; free(p);
+  if (r < 0) {
+    if (!tsn2_truthy(throw_missing) && (e == ENOENT || (e == ENOTDIR && fl))) return TSN2_UNDEF;
+    tsn2_node_throw(e, fl ? "stat" : "lstat", path, TSN2_UNDEF); return TSN2_UNDEF;
+  }
+  return tsn2_truthy(big) ? tsn2_stat_big(&st) : tsn2_stat_arr(&st);
+}
+TSN2_FN TsnV __tsn2_fs_fstat(TsnV fd, TsnV big) {
+  struct stat st; int r = fstat(tsn2_node_int(fd), &st);
+  if (r < 0) { tsn2_node_throw(errno, "fstat", TSN2_UNDEF, TSN2_UNDEF); return TSN2_UNDEF; }
+  return tsn2_truthy(big) ? tsn2_stat_big(&st) : tsn2_stat_arr(&st);
+}
+#else
 TSN2_FN TsnV tsn2_statx_arr(struct statx *sx) {
   double birth = (sx->stx_mask & STATX_BTIME) ? TSN2_NODE_MS(sx->stx_btime) : TSN2_NODE_MS(sx->stx_ctime);
   // Node's order: dev, mode, nlink, uid, gid, rdev, blksize, ino, size, blocks, atimeMs, mtimeMs, ctimeMs, birthtimeMs
@@ -487,6 +640,7 @@ TSN2_FN TsnV __tsn2_fs_fstat(TsnV fd, TsnV big) {
   if (r < 0) { tsn2_node_throw(errno, "fstat", TSN2_UNDEF, TSN2_UNDEF); return TSN2_UNDEF; }
   return tsn2_truthy(big) ? tsn2_statx_big(&sx) : tsn2_statx_arr(&sx);
 }
+#endif
 // times in seconds (fractions kept)
 // seconds as a timespec like libuv's uv__fs_to_timespec: NaN leaves the time alone, ±Infinity is now, microsecond resolution
 TSN2_FN struct timespec tsn2_node_ts(TsnV t) {

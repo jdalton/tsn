@@ -52,4 +52,21 @@
 #define TSN2_I(...) __VA_ARGS__
 #define TSN2_RT_UNIT 1
 #endif
+#ifdef __APPLE__
+#define TSN2_WEAK_REF __attribute__((weak_import))
+#define TSN2_SEC_BOUNDS(ty, name) \
+  extern ty __start_##name[] __asm__("section$start$__DATA$" #name); \
+  extern ty __stop_##name[] __asm__("section$end$__DATA$" #name)
+#define TSN2_SEC_BOUNDS_AS(ty, a, b, sec) \
+  extern ty a[] __asm__("section$start$__DATA$" #sec); \
+  extern ty b[] __asm__("section$end$__DATA$" #sec)
+#else
+#define TSN2_WEAK_REF __attribute__((weak))
+#define TSN2_SEC_BOUNDS(ty, name) \
+  extern ty __start_##name[] __attribute__((weak)); \
+  extern ty __stop_##name[] __attribute__((weak))
+#define TSN2_SEC_BOUNDS_AS(ty, a, b, sec) \
+  extern ty a[] __asm__("__start_" #sec) __attribute__((weak)); \
+  extern ty b[] __asm__("__stop_" #sec) __attribute__((weak))
+#endif
 #endif

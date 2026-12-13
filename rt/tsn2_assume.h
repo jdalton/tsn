@@ -12,7 +12,7 @@ typedef struct TsnAsmP2 {
   TsnHC2 *hc[4]; uint64_t hn[4], hmore;              // objects: hidden classes
   TsnCode2 code[3]; uint64_t cn[3], cmore;           // functions: code
 } TsnAsmP2;
-extern TsnAsmP2 __start_tsn2_asm[] __attribute__((weak)), __stop_tsn2_asm[] __attribute__((weak));
+TSN2_SEC_BOUNDS(TsnAsmP2, tsn2_asm);
 static inline bool tsn2_asm_isi32(double d) { return d >= -2147483648.0 && d <= 2147483647.0 && d == (double)(int32_t)d && !(d == 0 && signbit(d)); }
 TSN2_FN __attribute__((noinline)) void tsn2_asm_note(TsnAsmP2 *p, TsnV v) {
   p->n++;

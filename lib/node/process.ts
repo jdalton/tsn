@@ -34,7 +34,7 @@ const kv = __tsn2_environ();
 for (let i = 0; i + 1 < kv.length; i += 2) env[kv[i]] = kv[i + 1];
 
 export const version = "v24.21.0";
-export const platform = "linux";
+export const platform = __tsn2_uname()[0] === "Darwin" ? "darwin" : "linux";
 // process.versions of Node v24.21.0 (the version a compiled program behaves as), copied from that release in its key order
 // (the same table as v1's lib/node/process.ts)
 export const versions: Record<string, string> = {
@@ -57,7 +57,12 @@ declare function __tsn2_set_exit_hook(fn: unknown): void;
 declare function __tsn2_kill(pid: number, sig: number): number;
 declare function __tsn2_errname(no: number): string;
 type Listener = (...args: any[]) => any;
-const signals: Record<string, number> = {
+const signals: Record<string, number> = platform === "darwin" ? {
+  SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGILL: 4, SIGTRAP: 5, SIGABRT: 6, SIGIOT: 6, SIGEMT: 7, SIGFPE: 8, SIGKILL: 9,
+  SIGBUS: 10, SIGSEGV: 11, SIGSYS: 12, SIGPIPE: 13, SIGALRM: 14, SIGTERM: 15, SIGURG: 16, SIGSTOP: 17, SIGTSTP: 18, SIGCONT: 19,
+  SIGCHLD: 20, SIGTTIN: 21, SIGTTOU: 22, SIGIO: 23, SIGXCPU: 24, SIGXFSZ: 25, SIGVTALRM: 26, SIGPROF: 27, SIGWINCH: 28,
+  SIGINFO: 29, SIGUSR1: 30, SIGUSR2: 31,
+} : {
   SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGILL: 4, SIGTRAP: 5, SIGABRT: 6, SIGIOT: 6, SIGBUS: 7, SIGFPE: 8, SIGKILL: 9, SIGUSR1: 10,
   SIGSEGV: 11, SIGUSR2: 12, SIGPIPE: 13, SIGALRM: 14, SIGTERM: 15, SIGCHLD: 17, SIGSTKFLT: 16, SIGCONT: 18, SIGSTOP: 19, SIGTSTP: 20,
   SIGTTIN: 21, SIGTTOU: 22, SIGURG: 23, SIGXCPU: 24, SIGXFSZ: 25, SIGVTALRM: 26, SIGPROF: 27, SIGWINCH: 28, SIGIO: 29, SIGPOLL: 29,

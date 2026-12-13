@@ -20,7 +20,8 @@ declare function __tsn2_errname(no: number): string;
 declare function __tsn2_errmsg(no: number): string;
 
 const kChunk = 65536;
-const EAGAIN = 11;
+declare function __tsn2_uname(): string[];
+const EAGAIN = __tsn2_uname()[0] === "Darwin" ? 35 : 11;
 const EIO = 5;
 const EPERM = 1;
 

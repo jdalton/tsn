@@ -25,14 +25,14 @@ enum { TSN2_PT_MAGIC = 0x32545054 };
 typedef struct TsnLoc2 TsnLoc2;   // opaque: a byte of a TsnPT2's data
 #define TSN2_LOC(h, k) ((const TsnLoc2 *)(P_##h.d + (k)))
 
-extern const TsnPT2 __start_tsn2_ptab[] __attribute__((weak)), __stop_tsn2_ptab[] __attribute__((weak));
-extern const char __start_tsn2_fnstr[] __attribute__((weak)), __stop_tsn2_fnstr[] __attribute__((weak));
-extern const char tsn2_fnstr_pool[] __attribute__((weak));
-extern const TsnSrcMap2 tsn2_srcmap_tab[] __attribute__((weak));
-extern const uint32_t tsn2_srcmap_n __attribute__((weak));
-extern const TsnLineOv2 tsn2_lineov_tab[] __attribute__((weak));
-extern const uint32_t tsn2_lineov_n __attribute__((weak));
-extern const TsnLz2 tsn2_lineovz __attribute__((weak));
+TSN2_SEC_BOUNDS(const TsnPT2, tsn2_ptab);
+TSN2_SEC_BOUNDS(const char, tsn2_fnstr);
+extern const char tsn2_fnstr_pool[] TSN2_WEAK_REF;
+extern const TsnSrcMap2 tsn2_srcmap_tab[] TSN2_WEAK_REF;
+extern const uint32_t tsn2_srcmap_n TSN2_WEAK_REF;
+extern const TsnLineOv2 tsn2_lineov_tab[] TSN2_WEAK_REF;
+extern const uint32_t tsn2_lineov_n TSN2_WEAK_REF;
+extern const TsnLz2 tsn2_lineovz TSN2_WEAK_REF;
 
 // ---- blob decoding (raw LZMA1 or DEFLATE: tsn2_pack.h) ----
 // out: z->n bytes (+ a terminating NUL); NULL when the blob is malformed

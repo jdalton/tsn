@@ -423,7 +423,14 @@ static inline bool tsn2_re_pre_ok(const TsnReCode2 *c, const uint8_t *buf, int t
 }
 #ifdef TSN2_RE_PROF
 // -DTSN2_RE_PROF: per pattern, the engine's calls, hits, subject units and cycles (rdtsc), printed at exit by cycles
+#if defined(__x86_64__)
 #include <x86intrin.h>
+static inline uint64_t tsn2_re_tsc(void) { return __rdtsc(); }
+#elif defined(__aarch64__)
+static inline uint64_t tsn2_re_tsc(void) { uint64_t v; __asm__ volatile("mrs %0, cntvct_el0" : "=r"(v)); return v; }
+#else
+static inline uint64_t tsn2_re_tsc(void) { return tsn2_gc_ns(); }
+#endif
 typedef struct { TsnReCode2 *c; uint64_t n, hit, units, cyc, pre; } TsnReProf2;
 TSN2_VAR TsnReProf2 tsn2_re_prof[4096]; TSN2_VAR int tsn2_re_prof_n;
 TSN2_FN int tsn2_re_prof_cmp(const void *a, const void *b) { uint64_t x = ((const TsnReProf2 *)a)->cyc, y = ((const TsnReProf2 *)b)->cyc; return x < y ? 1 : x > y ? -1 : 0; }
@@ -439,8 +446,8 @@ TSN2_FN bool tsn2_re_engine_(TsnReCode2 *c, TsnStr2 *f, uint32_t at, int *caps);
 TSN2_FN bool tsn2_re_engine(TsnReCode2 *c, TsnStr2 *f, uint32_t at, int *caps) {
   int i = 0; while (i < tsn2_re_prof_n && tsn2_re_prof[i].c != c) i++;
   if (i == tsn2_re_prof_n) { if (i == 4096) return tsn2_re_engine_(c, f, at, caps); if (!i) atexit(tsn2_re_prof_dump); tsn2_re_prof[tsn2_re_prof_n++].c = c; tsn2_gc_root((TsnV *)(void *)&tsn2_re_prof[i].c); }
-  uint64_t t0 = __rdtsc(); bool r = tsn2_re_engine_(c, f, at, caps); TsnReProf2 *e = &tsn2_re_prof[i];
-  e->cyc += __rdtsc() - t0; e->n++; e->hit += r; e->units += f->len - (at < f->len ? at : f->len);
+  uint64_t t0 = tsn2_re_tsc(); bool r = tsn2_re_engine_(c, f, at, caps); TsnReProf2 *e = &tsn2_re_prof[i];
+  e->cyc += tsn2_re_tsc() - t0; e->n++; e->hit += r; e->units += f->len - (at < f->len ? at : f->len);
   return r;
 }
 #define tsn2_re_engine tsn2_re_engine_

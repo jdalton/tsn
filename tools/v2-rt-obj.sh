@@ -15,8 +15,14 @@
 set -u
 OUTC=${1:?usage: v2-rt-obj.sh <out.c> <gcc flags...>}; shift
 RT=$(cd "$(dirname "$0")/../rt" && pwd)
+OS=$(uname -s)
+if [ "$OS" = Darwin ]; then
+  CC=${CC:-clang}; CC_EXTRA="-ffp-contract=off"; MD5_CMD="md5 -q"
+else
+  CC=gcc; CC_EXTRA=""; MD5_CMD="md5sum"
+fi
 if [ -z "${V2_RTHASH:-}" ]; then
-  V2_RTHASH=$( (cd "$RT" && find . -type f | LC_ALL=C sort | xargs md5sum; gcc --version | head -1) | md5sum | cut -c1-16)
+  V2_RTHASH=$( (cd "$RT" && find . -type f | LC_ALL=C sort | xargs $MD5_CMD; $CC --version | head -1) | $MD5_CMD | cut -c1-16)
 fi
 D=${V2_RTCACHE:-}
 for c in "${TSN_EXE_CACHE:+$TSN_EXE_CACHE/rt-obj}" /data/home/v2-rtcache "$PWD/rtcache"; do
@@ -36,14 +42,14 @@ if [ -n "${V2_RTPGO_GEN:-}" ]; then
   [ -f "$K/rtg.o" ] || exit 1
   echo "$K/rtg.o"; exit 0
 fi
-key=$(echo "$V2_RTHASH $flags $defs" | md5sum | cut -c1-16)
+key=$(echo "$V2_RTHASH $flags $defs" | $MD5_CMD | cut -c1-16)
 o=$D/rt-$key.o
 if [ -f "$o" ]; then
   touch -c "$o" 2>/dev/null
 else
   # (every rt/ change makes new objects: the ones unused for 2 days go)
   find "$D" -maxdepth 1 -name 'rt-*.o*' -mtime +2 -delete 2>/dev/null
-  gcc "$@" $defs -DTSN2_MULTI -DTSN2_RT_IMPL -I "$RT" -c "$RT/tsn2_rt.c" -o "$o.$$" || { rm -f "$o.$$"; exit 1; }
+  $CC $CC_EXTRA "$@" $defs -DTSN2_MULTI -DTSN2_RT_IMPL -I "$RT" -c "$RT/tsn2_rt.c" -o "$o.$$" || { rm -f "$o.$$"; exit 1; }
   mv -f "$o.$$" "$o"
 fi
 echo "$o"
