@@ -9,6 +9,10 @@ TSN2_FN void tsn2_at(const TsnLoc2 *l);   // tsn2_exc.h
 #ifdef TSN2_SITELOC
 #ifdef __APPLE__
 #define TSN2_PICSEC __attribute__((section("__DATA,tsn2_pics")))
+#elif defined(__clang__)
+#define TSN2_PICSEC __attribute__((section("tsn2_pics")))
+#elif defined(__aarch64__) || defined(__arm__)
+#define TSN2_PICSEC __attribute__((section("tsn2_pics,\"aw\",%nobits//")))
 #else
 #define TSN2_PICSEC __attribute__((section("tsn2_pics,\"aw\",@nobits#")))
 #endif

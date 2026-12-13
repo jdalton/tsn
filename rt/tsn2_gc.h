@@ -75,6 +75,10 @@ typedef struct TsnGcHdr2 { uint32_t words; uint8_t kind, mark; uint16_t aux; } T
 // that the conservative scan of .data/.bss skips (tsn2_scan_statics). ("#" ends gcc's own section flags: NOBITS, as .bss)
 #ifdef __APPLE__
 #define TSN2_ICSEC __attribute__((section("__DATA,tsn2_ic")))
+#elif defined(__clang__)
+#define TSN2_ICSEC __attribute__((section("tsn2_ic")))
+#elif defined(__aarch64__) || defined(__arm__)
+#define TSN2_ICSEC __attribute__((section("tsn2_ic,\"aw\",%nobits//")))
 #else
 #define TSN2_ICSEC __attribute__((section("tsn2_ic,\"aw\",@nobits#")))
 #endif
