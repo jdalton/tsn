@@ -92,7 +92,7 @@ Every chart below is generated directly (`tools/gen-readme-charts.py`) from the 
 curl -fsSL https://tsn.build/install.sh | sh
 ```
 
-The installer fetches a prebuilt archive for **Linux x86_64** or **macOS Apple Silicon (arm64)** from GitHub Releases (or falls back to building from source with `git`, Rust `edition = "2024"`, and `gcc`/`clang`) into `~/.tsn` and places the `tsn` launcher in `~/.local/bin`.
+The installer fetches a prebuilt archive for **Linux (x86_64 / arm64)** or **macOS Apple Silicon (arm64)** from GitHub Releases (or falls back to building from source with `git`, Rust `edition = "2024"`, and `gcc`/`clang`) into `~/.tsn` and places the `tsn` launcher in `~/.local/bin`.
 
 <details>
 <summary>Build manually from source</summary>
@@ -188,7 +188,7 @@ Four engineering principles — plus one cultural one — follow from this thesi
 - **Dedicated native backend:** Move beyond C codegen via `gcc` to a purpose-built native backend for faster compile times, tighter GC stack-map/safepoint control, and leaner machine code.
 - **Lightweight de-dynamicizing JIT:** Add a small, targeted JIT layer specifically to specialize residual dynamic sites at runtime — keeping AOT as the core without pulling in a full JS VM.
 - **Ergonomic multithreading:** Explore practical, safe multithreading and concurrency models for native TypeScript services — scaling cleanly across cores without forcing shared-memory footguns or heavyweight VM isolates.
-- **Automated build pipeline & portability:** Streamline incremental builds, prebuilt Linux x86_64 & macOS arm64 GitHub Releases (`v0.x`), and expand portability to Linux ARM64 and Windows.
+- **Automated build pipeline & portability:** Streamline incremental builds, prebuilt Linux (x86_64 & arm64) and macOS arm64 GitHub Releases (`v0.x`), and expand portability to Windows.
 
 ### Compatibility, Ecosystem & Production
 - **Broader TypeScript & Node compatibility:** Continue closing gaps across TypeScript features and Node built-ins wherever it fits cleanly within the static-first, closed-world philosophy.
