@@ -12,7 +12,7 @@
 use super::super::hir::BinOp;
 use super::super::lir::{LExc, LFunc, LOp, LTerm, LTy, LVal, Strings};
 use super::{emit_gc, exc, fname, gname, kname, nmname, site};
-use forge_ir::builder::{FunctionBuilder, SsaState};
+use forge_ir::builder::{FunctionBuilder, SsaState, Variable};
 use forge_ir::{BinaryOp, Block, DataKind, FloatCC, FuncId, Function, IntCC, Linkage, MemFlags, Module, Signature, StackSlot, Symbol, Type, UnaryOp, Value};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::{Mutex, OnceLock};
@@ -83,6 +83,8 @@ pub struct Program {
     fns: Vec<(u64, Lowered)>,
     /// f_<id> compiled by Forge
     pub done: FxHashSet<u64>,
+    /// functions with a receiver contract whose generic body r_<id> Forge compiled (the entry f_<id> stays C)
+    pub rdone: FxHashSet<u64>,
     /// glue statics named through fx_ aliases
     pub refs: FxHashSet<String>,
     /// fxw_<id> words needed
@@ -98,6 +100,8 @@ pub struct Stats {
     pub fns_forge: usize,
     pub insts: usize,
     pub insts_forge: usize,
+    /// instructions of Forge functions done by a C thunk in the glue unit (`Lower::thunk`), by operation
+    pub thunks: FxHashMap<String, usize>,
     pub why: FxHashMap<String, usize>,
 }
 
@@ -123,6 +127,9 @@ pub fn try_function(f: &LFunc, strs: &Strings) {
         Ok(l) => {
             p.stats.fns_forge += 1;
             p.stats.insts_forge += n;
+            for t in &l.thunked {
+                *p.stats.thunks.entry(t.clone()).or_default() += 1;
+            }
             p.done.insert(f.id.0);
             p.fns.push((f.id.0, l));
         }
@@ -161,6 +168,11 @@ fn sig_of(params: &str, ret: char) -> Signature {
 
 struct Lowered {
     module: Module,
+    /// C thunks (definitions) the glue unit adds; the operations they do
+    thunks: Vec<String>,
+    thunked: Vec<String>,
+    /// the generic body r_<id> of a receiver-contract function (not f_<id>)
+    rcon: bool,
     refs: FxHashSet<String>,
     words: FxHashSet<u64>,
 }
@@ -180,6 +192,10 @@ struct Lower<'a> {
     cells: Option<StackSlot>,
     /// iteration records I_[n] (OOp::IterHere): a frame slot each
     iters: FxHashMap<u32, StackSlot>,
+    /// the function's mutable locals (scalar-replaced fields, module variables): builder variables
+    locals: Vec<Variable>,
+    thunks: Vec<String>,
+    thunked: Vec<String>,
     /// an import declared with another signature elsewhere in the program
     sig_clash: Option<String>,
 }
@@ -198,10 +214,13 @@ impl<'a> Lower<'a> {
     fn run(f: &'a LFunc, strs: &'a Strings) -> R<Lowered> {
         precheck(f, strs)?;
         let fr = emit_gc::frame(f);
-        let mut l = Lower { f, strs, fr, m: Module::new(), refs: Default::default(), words: Default::default(), vals: vec![None; f.tys.len()], blocks: vec![], params: vec![], args: None, cells: None, iters: Default::default(), sig_clash: None };
+        let mut l = Lower { f, strs, fr, m: Module::new(), refs: Default::default(), words: Default::default(), vals: vec![None; f.tys.len()], blocks: vec![], params: vec![], args: None, cells: None, iters: Default::default(), locals: vec![], thunks: vec![], thunked: vec![], sig_clash: None };
         let sig = l.fn_sig(&f.ptys, f.rty);
-        let id = l.m.declare_func(&fname(f.id), sig.clone(), Linkage::Hidden);
-        let mut func = Function::new(fname(f.id), sig);
+        // a receiver contract (emit_c.rs rcon_entry): the entry (check, then the clone) stays C, Forge compiles the
+        // generic body r_<id> the entry calls after a failed check
+        let name = if f.rcon.is_some() { format!("r_{:016x}", f.id.0) } else { fname(f.id) };
+        let id = l.m.declare_func(&name, sig.clone(), Linkage::Hidden);
+        let mut func = Function::new(name, sig);
         let nargs = f.blocks.iter().flat_map(|b| &b.insts).map(|i| arg_count(&i.op)).max().unwrap_or(0);
         let ncells = f.blocks.iter().flat_map(|b| &b.insts).map(|i| if let LOp::MakeClosure(_, c) = &i.op { c.len() } else { 0 }).max().unwrap_or(0);
         if nargs > 0 {
@@ -220,6 +239,14 @@ impl<'a> Lower<'a> {
                 ps.push(b.append_block_param(entry, ir_ty(*t)));
             }
             l.params = ps;
+            // locals start zeroed (C leaves them indeterminate; nothing reads one before a store)
+            for t in &f.locals {
+                let ty = ir_ty(*t);
+                let var = b.declare_var(ty);
+                let z = if ty == Type::F64 { b.f64const(0.0) } else { b.iconst(ty, 0) };
+                b.def_var(var, z);
+                l.locals.push(var);
+            }
             for blk in &f.blocks {
                 let nb = b.create_block();
                 for &p in &blk.params {
@@ -244,6 +271,12 @@ impl<'a> Lower<'a> {
                 let blk = &f.blocks[bi];
                 b.switch_to_block(l.blocks[bi]);
                 for i in &blk.insts {
+                    // a type check (lir_typechk.rs): its own way out on the failing side
+                    if let LOp::Opt(super::super::lir_opt::OOp::TyChk(t, x, tf)) = &i.op {
+                        let v = l.tychk(&mut b, i, *t, *x, *tf)?;
+                        l.vals[i.dst as usize] = Some(v);
+                        continue;
+                    }
                     let v = l.inst(&mut b, i)?;
                     // (a runtime signature that disagrees with the LIR's representation: not lowered, never miscompiled)
                     if b.ty(v) != ir_ty(f.tys[i.dst as usize]) {
@@ -262,7 +295,7 @@ impl<'a> Lower<'a> {
         }
         l.m.define_func(id, func);
         forge_ir::verify::verify_module(&l.m).map_err(|e| format!("verify: {e}"))?;
-        Ok(Lowered { module: l.m, refs: l.refs, words: l.words })
+        Ok(Lowered { module: l.m, thunks: l.thunks, thunked: l.thunked, rcon: f.rcon.is_some(), refs: l.refs, words: l.words })
     }
 
     fn fn_sig(&self, ptys: &[LTy], rty: LTy) -> Signature {
@@ -1049,6 +1082,83 @@ impl<'a> Lower<'a> {
                 }
                 self.undef(b)
             }
+            // proof rule (b) (TSN2_PMETHOD): nothing outside TSN2_VERIFY builds (`--check`; those are not Forge's)
+            OOp::MethodChk(..) => self.undef(b),
+            OOp::MethodChkN(o, k, _) => {
+                // a nullish receiver throws as the method load does (TSN2_PMETHODN)
+                let ov = self.v(*o)?;
+                let u = b.icmp_imm(IntCC::Eq, ov, UNDEF);
+                let n = b.icmp_imm(IntCC::Eq, ov, NULL);
+                let nl = b.binary(BinaryOp::Bor, u, n);
+                let cold = b.create_block();
+                let join = b.create_block();
+                b.set_cold(cold);
+                b.brif(nl, cold, &[], join, &[]);
+                b.switch_to_block(cold);
+                let kp = self.key(b, *k);
+                self.rt(b, "tsn2_getk", "vp", 'v', &[ov, kp])?;
+                b.jump(join, &[]);
+                b.switch_to_block(join);
+                self.undef(b)
+            }
+            // an element of what is probably a typed array of kind ek (rt/tsn2_bytes.h; the key's type picks the form)
+            OOp::TaGet(o, k, ek, n) => {
+                let kd = self.ty(*k) == LTy::F64;
+                let (name, ret) = match (*n, kd) {
+                    (0, false) => ("tsn2p_ta_get_i", 'v'),
+                    (0, true) => ("tsn2p_ta_get_d", 'v'),
+                    (1, false) => ("tsn2p_ta_getn_i", 'd'),
+                    (1, true) => ("tsn2p_ta_getn_d", 'd'),
+                    (2, false) => ("tsn2p_ta_geti32", 'i'),
+                    (3, false) => ("tsn2p_ta_getw", 'v'),
+                    _ => return no("TaGet (double key)"),
+                };
+                let (ov, kv) = (self.v(*o)?, self.v(*k)?);
+                let e = b.iconst(Type::I32, *ek as i64);
+                self.rt(b, name, if kd { "vdi" } else { "vvi" }, ret, &[ov, kv, e])?
+            }
+            OOp::TaSet(o, k, x, ek) => {
+                let kd = self.ty(*k) == LTy::F64;
+                let (ov, kv, xv) = (self.v(*o)?, self.v(*k)?, self.v(*x)?);
+                let e = b.iconst(Type::I32, *ek as i64);
+                self.rt(b, if kd { "tsn2p_ta_set_d" } else { "tsn2p_ta_set_i" }, if kd { "vddi" } else { "vvdi" }, '_', &[ov, kv, xv, e])?;
+                self.undef(b)
+            }
+            // a String.prototype method of a proven string with typed arguments (rt/tsn2_strfn.h; lir_opt.rs STR_TYPED)
+            OOp::StrFn(f, rty, o, args) => {
+                let row = super::super::lir_opt::STR_TYPED.iter().find(|r| r.1 == *f).ok_or("StrFn row")?;
+                let mut vs = vec![self.v(*o)?];
+                let mut ps = String::from("v");
+                for (j, k) in row.3.chars().enumerate() {
+                    let x = match args.get(j) {
+                        Some(&(t, x)) => {
+                            let xv = self.v(x)?;
+                            match (k, t) {
+                                ('i', LTy::F64) => self.rt(b, "tsn2p_ti", "d", 'v', &[xv])?,
+                                ('i', LTy::I32) => b.unary(UnaryOp::Sext, Type::I64, xv),
+                                ('i', LTy::I64) | ('v', LTy::V) | ('d', LTy::F64) => xv,
+                                _ => return no(format!("StrFn arg {k} {t:?}")),
+                            }
+                        }
+                        None => match row.4[j] {
+                            "0" => if k == 'd' { b.f64const(0.0) } else { b.iconst(Type::I64, 0) },
+                            "INT64_MAX" => b.iconst(Type::I64, i64::MAX),
+                            "TSN2_UNDEF" => b.iconst(Type::I64, UNDEF),
+                            d => return no(format!("StrFn default {d}")),
+                        },
+                    };
+                    ps.push(if k == 'd' { 'd' } else { 'v' });
+                    vs.push(x);
+                }
+                let ret = match rty { LTy::Bool => 'b', LTy::V | LTy::I64 => 'v', _ => return no("StrFn result") };
+                self.rt(b, f, &ps, ret, &vs)?
+            }
+            OOp::LocalGet(n) => b.use_var(self.locals[*n as usize]),
+            OOp::LocalSet(n, x) => {
+                let xv = self.v(*x)?;
+                b.def_var(self.locals[*n as usize], xv);
+                self.undef(b)
+            }
             OOp::GetM(n, o, k) => {
                 let ov = self.v(*o)?;
                 let kp = self.key(b, *k);
@@ -1546,8 +1656,58 @@ impl<'a> Lower<'a> {
                 self.rt(b, &format!("tsn2p_ns_{h}"), "pvppip", 'v', &[fp, ov, kp, pic, c, a])?
             }
 
-            o => return no(format!("opt:{}", format!("{o:?}").split(['(', ' ', '{']).next().unwrap_or(""))),
+            o => self.thunk(b, o, dst)?,
         })
+    }
+
+    /// An operation this lowering does not do itself: its C (lir_opt.rs `emit`) as a function of the glue unit,
+    /// `fxt_<fn>_<dst>(operands)`, called here. Only an expression that names nothing of the C function's own frame
+    /// (parameters, env, argument / cell / iteration areas, stack objects, other values, locals) qualifies.
+    fn thunk(&mut self, b: &mut FunctionBuilder, op: &super::super::lir_opt::OOp, dst: LVal) -> R<Value> {
+        let what = format!("{op:?}").split(['(', ' ', '{']).next().unwrap_or("").to_string();
+        if matches!(op, super::super::lir_opt::OOp::TyChk(..)) {
+            // (emit_c_exc.rs prints it: a check with its own control flow)
+            return no("opt:TyChk");
+        }
+        let mut xs: Vec<LVal> = Vec::new();
+        for x in super::super::lir_opt::operands(op) {
+            if !xs.contains(&x) {
+                xs.push(x);
+            }
+        }
+        let (f, strs, fr) = (self.f, self.strs, &self.fr);
+        let (e, stmt) = super::super::lir_opt::emit(
+            op,
+            &|v| xs.iter().position(|&x| x == v).map(|i| format!("p{i}")).unwrap_or_else(|| "\u{1}".into()),
+            &|_| "\u{1}".into(),
+            &|n| site(f, n),
+            &|k| kname(&strs.list[k as usize]),
+            &|k| strs.list[k as usize].to_string(),
+            &|d| fname(d),
+            &|v| fr.needs_wb(v),
+            &|v| fr.boxed[v as usize],
+        );
+        if !thunkable(&e) {
+            return no(format!("opt:{what}"));
+        }
+        let name = format!("fxt_{:016x}_{dst}", f.id.0);
+        let ps: Vec<String> = xs.iter().enumerate().map(|(i, &x)| format!("{} p{i}", super::cty(self.ty(x)))).collect();
+        let ps = if ps.is_empty() { "void".to_string() } else { ps.join(", ") };
+        let body = if stmt { format!("{{ {e}; }}") } else { format!("{{ return {e}; }}") };
+        let rty = if stmt { "void" } else { super::cty(f.tys[dst as usize]) };
+        self.thunks.push(format!("__attribute__((visibility(\"hidden\"), noinline)) {rty} {name}({ps}) {body}\n"));
+        self.thunked.push(what);
+        let pt: Vec<Type> = xs.iter().map(|&x| ir_ty(self.ty(x))).collect();
+        let rt: Vec<Type> = if stmt { vec![] } else { vec![ir_ty(f.tys[dst as usize])] };
+        let mut sig = Signature::new(&pt, &rt);
+        for p in sig.params.iter_mut() {
+            if p.ty == Type::I8 {
+                p.ext = forge_ir::ArgExt::Zext;
+            }
+        }
+        let args: Vec<Value> = xs.iter().map(|&x| self.v(x)).collect::<R<_>>()?;
+        let r = self.call(b, &name, sig, &args);
+        Ok(r.unwrap_or_else(|| b.iconst(Type::I64, UNDEF)))
     }
 
     fn vcmp(&mut self, b: &mut FunctionBuilder, op: BinOp, x: LVal, y: LVal) -> R<Value> {
@@ -1625,6 +1785,68 @@ impl<'a> Lower<'a> {
         self.leave(b, &i.exc)?;
         b.switch_to_block(cont);
         Ok(())
+    }
+    /// OOp::TyChk (lir_typechk.rs emit): `x` has one of the kinds `tf`, else tsn2_type_fail and the exception edge; the
+    /// value in representation `t`
+    fn tychk(&mut self, b: &mut FunctionBuilder, i: &super::super::lir::LInst, t: LTy, x: LVal, tf: u8) -> R<Value> {
+        use super::super::predict::{P_BIG, P_BOOL, P_NULL, P_NUM, P_STR, P_UNDEF};
+        let xv = self.v(x)?;
+        let mut ok: Option<Value> = None;
+        let mut or = |b: &mut FunctionBuilder, c: Value| ok = Some(match ok { Some(o) => b.binary(BinaryOp::Bor, o, c), None => c });
+        let top = |b: &mut FunctionBuilder, tag: u64| {
+            let sh = b.iconst(Type::I64, 48);
+            let h = b.ushr(xv, sh);
+            b.icmp_imm(IntCC::Eq, h, tag as i64)
+        };
+        if tf & P_NUM != 0 {
+            let c = b.icmp_imm(IntCC::Ult, xv, (0xFFF9u64 << 48) as i64);
+            or(b, c);
+        }
+        if tf & P_STR != 0 {
+            let c = top(b, 0xFFFB);
+            or(b, c);
+        }
+        if tf & P_BOOL != 0 {
+            let c1 = b.icmp_imm(IntCC::Eq, xv, TRUE);
+            or(b, c1);
+            let c2 = b.icmp_imm(IntCC::Eq, xv, FALSE);
+            or(b, c2);
+        }
+        if tf & P_BIG != 0 {
+            let c = top(b, 0xFFFA);
+            or(b, c);
+        }
+        if tf & P_UNDEF != 0 {
+            let c = b.icmp_imm(IntCC::Eq, xv, UNDEF);
+            or(b, c);
+        }
+        if tf & P_NULL != 0 {
+            let c = b.icmp_imm(IntCC::Eq, xv, NULL);
+            or(b, c);
+        }
+        let Some(ok) = ok else { return no("tychk: no kind") };
+        let fail = b.create_block();
+        b.set_cold(fail);
+        let cont = b.create_block();
+        b.brif(ok, cont, &[], fail, &[]);
+        b.switch_to_block(fail);
+        let loc = match self.loc(b, i.src) {
+            Some(l) => l,
+            None => b.iconst(Type::I64, 0),
+        };
+        let tfv = b.iconst(Type::I32, tf as i64);
+        self.rt(b, "tsn2_type_fail", "vip", '_', &[xv, tfv, loc])?;
+        if matches!(i.exc, LExc::None) {
+            b.jump(cont, &[]);
+        } else {
+            self.leave(b, &i.exc)?;
+        }
+        b.switch_to_block(cont);
+        Ok(match t {
+            LTy::V | LTy::Cell => xv,
+            LTy::Bool => b.icmp_imm(IntCC::Eq, xv, TRUE),
+            _ => self.opt(b, &super::super::lir_opt::OOp::Unbox(t, x), i.dst)?,
+        })
     }
     fn import_data_b(&mut self, b: &mut FunctionBuilder, name: &str) -> Value {
         let d = self.m.declare_data(name, Linkage::Import, DataKind::Writable);
@@ -1745,6 +1967,46 @@ fn arg_count(op: &LOp) -> usize {
     }
 }
 
+/// Whether C text of an operation stands alone outside its function (`Lower::thunk`): no name of the function's frame.
+fn thunkable(e: &str) -> bool {
+    if e.contains('\u{1}') {
+        return false;
+    }
+    let b = e.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        let c = b[i];
+        if c == b'"' || c == b'\'' {
+            // a literal: skip it
+            i += 1;
+            while i < b.len() && b[i] != c {
+                i += if b[i] == b'\\' { 2 } else { 1 };
+            }
+            i += 1;
+            continue;
+        }
+        if c.is_ascii_alphabetic() || c == b'_' {
+            let s = i;
+            while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == b'_') {
+                i += 1;
+            }
+            let id = &e[s..i];
+            // (a member name: `->env`, `.len`)
+            let pre = e[..s].trim_end();
+            if pre.ends_with("->") || pre.ends_with('.') {
+                continue;
+            }
+            let num = |p: &str| id.strip_prefix(p).is_some_and(|r| !r.is_empty() && r.bytes().all(|d| d.is_ascii_digit()));
+            if matches!(id, "env" | "this_" | "nt_" | "A_" | "C_" | "I_" | "KV_" | "goto" | "return") || num("v") || num("a") || num("l") || num("sk") || num("bt") {
+                return false;
+            }
+            continue;
+        }
+        i += 1;
+    }
+    true
+}
+
 fn op_name(op: &LOp) -> String {
     format!("{op:?}").split(['(', ' ']).next().unwrap_or("").to_string()
 }
@@ -1757,11 +2019,8 @@ fn precheck(f: &LFunc, _strs: &Strings) -> R<()> {
     if f.hint.is_some() {
         return no("ago hint");
     }
-    if f.rcon.is_some() {
-        return no("rcon");
-    }
-    if !f.locals.is_empty() {
-        return no("locals");
+    if f.rcon.is_some() && !super::rcon_split() {
+        return no("rcon (unsplit)");
     }
     if super::super::acccount::on() || super::super::acccount::guard_on() || super::super::esccount::on() {
         return no("counting build");
@@ -1786,7 +2045,8 @@ pub fn glue(c: &str, p: &mut Program) -> String {
         }
     }
     p.fns.retain(|(id, _)| defined.contains(id));
-    p.done = p.fns.iter().map(|(id, _)| *id).collect();
+    p.done = p.fns.iter().filter(|(_, l)| !l.rcon).map(|(id, _)| *id).collect();
+    p.rdone = p.fns.iter().filter(|(_, l)| l.rcon).map(|(id, _)| *id).collect();
     p.refs = p.fns.iter().flat_map(|(_, l)| l.refs.iter().cloned()).collect();
     p.words = p.fns.iter().flat_map(|(_, l)| l.words.iter().copied()).collect();
     let mut o = String::with_capacity(c.len() + 4096);
@@ -1808,6 +2068,22 @@ pub fn glue(c: &str, p: &mut Program) -> String {
             if line == "}\n" {
                 skip = false;
             }
+            continue;
+        }
+        // the generic body of a receiver-contract function: its prototype extern (hidden), its definition dropped
+        if let Some(rest) = line.strip_prefix("static __attribute__((cold, noinline)) ")
+            && let Some(at) = rest.find(" r_")
+            && let Ok(id) = u64::from_str_radix(&rest[at + 3..(at + 19).min(rest.len())], 16)
+            && p.rdone.contains(&id)
+            && rest[at + 19..].starts_with('(')
+        {
+            let head = rest.split("//").next().unwrap_or(rest);
+            if head.trim_end().ends_with('{') {
+                skip = true;
+                continue;
+            }
+            o.push_str("extern __attribute__((visibility(\"hidden\"))) ");
+            o.push_str(rest);
             continue;
         }
         if let Some(rest) = line.strip_prefix("TSN2_UFN ")
@@ -1857,6 +2133,12 @@ pub fn glue(c: &str, p: &mut Program) -> String {
     for w in words {
         let _ = std::fmt::Write::write_fmt(&mut o, format_args!("__attribute__((visibility(\"hidden\"))) const uint32_t fx_fxw_{w:016x} = TSN2_FNWORD(cap_{w:016x}, ln_{w:016x});\n"));
     }
+    // the C thunks of operations in Forge functions (Lower::thunk)
+    for (_, l) in &p.fns {
+        for t in &l.thunks {
+            o.push_str(t);
+        }
+    }
     p.ld_extra = ld;
     o
 }
@@ -1890,5 +2172,10 @@ pub fn report(p: &Program) {
     why.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
     for (w, n) in why.iter().take(25) {
         eprintln!("  {n:6} {w}");
+    }
+    let mut th: Vec<_> = s.thunks.iter().collect();
+    th.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
+    if !th.is_empty() {
+        eprintln!("forge-thunks: {} instructions: {}", th.iter().map(|t| t.1).sum::<usize>(), th.iter().take(12).map(|(w, n)| format!("{w} {n}")).collect::<Vec<_>>().join(", "));
     }
 }

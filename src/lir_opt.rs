@@ -2102,7 +2102,7 @@ fn bin(s: &mut Sp, dst: mir::ValId, op: BinOp, a: mir::ValId, b: mir::ValId) -> 
 
 /// String natives with a typed C function (rt/tsn2_strfn.h): its name, result type, what each argument is (`i`: a
 /// number, `v`: any primitive) and the arguments' defaults in C.
-const STR_TYPED: &[(&str, &str, LTy, &str, &[&str])] = &[
+pub(crate) const STR_TYPED: &[(&str, &str, LTy, &str, &[&str])] = &[
     ("tsn2_strp_slice", "tsn2p_slice", LTy::V, "ii", &["0", "INT64_MAX"]),
     ("tsn2_strp_substring", "tsn2p_substring", LTy::V, "ii", &["0", "INT64_MAX"]),
     ("tsn2_strp_charat", "tsn2p_charat", LTy::V, "i", &["0"]),
