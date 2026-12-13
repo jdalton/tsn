@@ -54,9 +54,22 @@ TSN2_FN TsnGFrame2 *tsn2_gframe_new(TsnV (*body)(TsnGFrame2 *, int, TsnV), TsnV 
   TsnAFrame2 *af = (TsnAFrame2 *)tsn2_alloc(TSN2_GK_CONS, offsetof(TsnAFrame2, g) + 8 * tsn2_gframe_words(nparams, nslots));
   return tsn2_gframe_init(&af->g, body, env, this_, nparams, args, nslots);
 }
+static inline __attribute__((always_inline)) void tsn2_gframe_wb(const TsnGFrame2 *fr) {
+#if defined(TSN2_VERIFY) || defined(TSN2_ESC)
+  tsn2_wb_range(fr, fr->nw);
+#else
+  uintptr_t d = (uintptr_t)fr - (uintptr_t)tsn2_gc.lo;
+  if (__builtin_expect(d < TSN2_HEAP_RESERVE, 1)) {
+    uintptr_t c0 = d >> TSN2_CARD_SHIFT;
+    uintptr_t c1 = (d + (size_t)fr->nw * 8 - 1) >> TSN2_CARD_SHIFT;
+    uint8_t *cards = tsn2_gc.cards;
+    do { cards[c0] = 1; } while (++c0 <= c1);
+  }
+#endif
+}
 static inline TsnV tsn2_gframe_run(TsnGFrame2 *fr, int kind, TsnV v) {
   TsnV r = fr->body(fr, kind, v);
-  if (fr->why) tsn2_wb_range(fr, fr->nw);   // (suspended; a completed frame is not read again)
+  if (fr->why) tsn2_gframe_wb(fr);   // (suspended; a completed frame is not read again)
   return r;
 }
 // a C-frame iteration record (src/lir_iter.rs IterHere) that a suspension keeps: its words into the frame's slots, and back
@@ -96,7 +109,7 @@ TSN2_FN TsnV tsn2_iter_result(TsnV v, bool done) {
 }
 
 // ======================= generators (27.5) =======================
-TSN2_VAR TsnHC2 *tsn2_gen_hc; TSN2_VAR TsnHC2 *tsn2_agen_hc; TSN2_VAR TsnHC2 *tsn2_arriter_hc;
+TSN2_VAR TsnHC2 *tsn2_agen_hc; TSN2_VAR TsnHC2 *tsn2_arriter_hc;
 TSN2_FN TsnV tsn2_gen_new(TsnV (*body)(TsnGFrame2 *, int, TsnV), TsnV *env, TsnV this_, uint32_t nparams, const TsnV *args, uint32_t nslots);
 // (a frame made by tsn2_gframe_new: copied into a generator object's block)
 TSN2_FN TsnV tsn2_gen_start(TsnGFrame2 *fr) {
@@ -108,11 +121,15 @@ TSN2_FN TsnV tsn2_gen_start(TsnGFrame2 *fr) {
 // a generator function's call: the generator object with its frame in the same block, after the hidden word that points to it
 TSN2_FN TsnV tsn2_gen_new(TsnV (*body)(TsnGFrame2 *, int, TsnV), TsnV *env, TsnV this_, uint32_t nparams, const TsnV *args, uint32_t nslots) {
   TsnHC2 *h = tsn2_gen_hc;
-  TsnObj2 *o = (TsnObj2 *)tsn2_alloc(TSN2_GK_OBJ, sizeof(TsnObj2) + sizeof(TsnV) * (h->cap + 1) + 8 * tsn2_gframe_words(nparams, nslots));
-  o->hc = h;
-  TsnGFrame2 *fr = (TsnGFrame2 *)(void *)&o->s[h->cap + 1];
-  o->s[h->cap] = (TsnV)(uintptr_t)fr;
-  tsn2_gframe_init(fr, body, env, this_, nparams, args, nslots);
+  uint32_t nw = tsn2_gframe_words(nparams, nslots);
+  TsnObj2 *o = (TsnObj2 *)tsn2_alloc_noinit(TSN2_GK_OBJ, sizeof(TsnObj2) + sizeof(TsnV) * 3 + (size_t)nw * 8);
+  o->hc = h; o->s[0] = 0; o->s[1] = 0;
+  TsnGFrame2 *fr = (TsnGFrame2 *)(void *)&o->s[3];
+  o->s[2] = (TsnV)(uintptr_t)fr;
+  fr->body = body; fr->env = env; fr->this_ = this_;
+  fr->state = 0; fr->why = 0; fr->gstate = 0; fr->nw = nw;
+  if (nslots) memset(fr->s, 0, sizeof(TsnSlot2) * nslots);
+  for (uint32_t i = 0; i < nparams; i++) fr->s[nslots + i].v = args[i];
   return tsn2_ov(o);
 }
 // its inline slots, then the frame as a TSN2_GK_CONS block's words (a frame of its own: tsn2_gen_start)
@@ -121,8 +138,13 @@ TSN2_FN void tsn2_gen_trace(void *p) {
   tsn2_visit_inline(o, cap);
   TsnGFrame2 *fr = (TsnGFrame2 *)tsn2_hidden(o);
   if ((void *)fr != (void *)&o->s[cap + 1]) { tsn2_visit_p((void **)(void *)&o->s[cap]); return; }
+  if (fr->gstate == 3) return;   // completed generator: frame is never read again
+  if (fr->env) tsn2_gc_conservative((uint64_t)(uintptr_t)fr->env);
+  tsn2_visit_v(&fr->this_);
   TsnV *w = (TsnV *)(void *)fr;
-  for (uint32_t i = 0; i < fr->nw; i++) { if (w[i] >> 48) tsn2_visit_v(&w[i]); else tsn2_gc_conservative(w[i]); }
+  for (uint32_t i = (uint32_t)(offsetof(TsnGFrame2, s) / 8); i < fr->nw; i++) {
+    if (w[i] >> 48) tsn2_visit_v(&w[i]); else tsn2_gc_conservative(w[i]);
+  }
 }
 TSN2_GC_KIND(TSN2_K_GEN, tsn2_gen_trace)
 // GeneratorResume / GeneratorResumeAbrupt of a generator object: kind 0 next, 1 throw, 2 return; mk makes the result object
@@ -258,15 +280,18 @@ TSN2_FNS TsnV tsn2_deleg_step_s(TsnV it, double k, TsnV v) {
 }
 
 // Is %GeneratorPrototype%'s iteration protocol (next, throw, return, Symbol.iterator) still the built-in data
-// properties? Cached against tsn2_proto_epoch + gp->hc; the 4 slot pointers are checked directly on the fast path so
+// properties? Cached against tsn2_proto_epoch + gp->hc; the slot pointers are checked directly on the fast path so
 // an in-place overwrite `gp.next = f` (which leaves gp->hc and tsn2_proto_epoch unchanged) is caught immediately.
-TSN2_VAR TsnHC2 *tsn2_gen_phc;
-TSN2_VAR uint64_t tsn2_gen_pep;
-TSN2_VAR TsnV *tsn2_gen_pslot[4];
+typedef struct {
+  TsnHC2 *phc;
+  uint64_t pep;
+  TsnV *pslot[4];
+} TsnGenPlain2;
+TSN2_VAR TsnGenPlain2 tsn2_gen_pc;
 TSN2_VAR TsnV tsn2_gen_pfn[4];
 TSN2_FN TSN2_RCOLD bool tsn2_gen_proto_plain_slow(void) {
   TsnObj2 *gp = tsn2_gen_protos[0];
-  tsn2_gen_phc = NULL;
+  tsn2_gen_pc.phc = NULL;
   if (!gp || !tsn2_gen_hc || tsn2_gen_hc->proto != gp || (gp->hc->oflags & TSN2_HC_DICT)) return false;
   TsnStr2 *ks[4] = { tsn2_k_next, tsn2_k_throw, tsn2_k_return, tsn2_k_symiter };
   for (int k = 0; k < 4; k++) {
@@ -274,20 +299,104 @@ TSN2_FN TSN2_RCOLD bool tsn2_gen_proto_plain_slow(void) {
     if (j < 0 || (tsn2_hc_attr(gp->hc, (uint32_t)j) & TSN2_A_ACC)) return false;
     TsnV *s = tsn2_slot(gp, (uint32_t)j);
     if (*s != tsn2_gen_pfn[k]) return false;
-    tsn2_gen_pslot[k] = s;
+    tsn2_gen_pc.pslot[k] = s;
   }
-  tsn2_gen_phc = gp->hc;
-  tsn2_gen_pep = tsn2_proto_epoch;
+  tsn2_gen_pc.phc = gp->hc;
+  tsn2_gen_pc.pep = tsn2_proto_epoch;
   return true;
 }
-static inline __attribute__((always_inline)) bool tsn2_gen_proto_plain(void) {
+static inline __attribute__((always_inline)) bool tsn2_gen_iter_plain(void) {
   TsnObj2 *gp = tsn2_gen_protos[0];
-  if (__builtin_expect(gp && gp->hc == tsn2_gen_phc && tsn2_proto_epoch == tsn2_gen_pep, 1)
-      && __builtin_expect(*tsn2_gen_pslot[0] == tsn2_gen_pfn[0] && *tsn2_gen_pslot[1] == tsn2_gen_pfn[1]
-                          && *tsn2_gen_pslot[2] == tsn2_gen_pfn[2] && *tsn2_gen_pslot[3] == tsn2_gen_pfn[3], 1))
+  if (__builtin_expect(gp && gp->hc == tsn2_gen_pc.phc && tsn2_proto_epoch == tsn2_gen_pc.pep, 1)
+      && __builtin_expect(*tsn2_gen_pc.pslot[0] == tsn2_gen_pfn[0] && *tsn2_gen_pc.pslot[3] == tsn2_gen_pfn[3], 1))
     return true;
   return tsn2_gen_proto_plain_slow();
 }
+static inline __attribute__((always_inline)) bool tsn2_gen_proto_plain(void) {
+  TsnObj2 *gp = tsn2_gen_protos[0];
+  if (__builtin_expect(gp && gp->hc == tsn2_gen_pc.phc && tsn2_proto_epoch == tsn2_gen_pc.pep, 1)
+      && __builtin_expect(*tsn2_gen_pc.pslot[0] == tsn2_gen_pfn[0] && *tsn2_gen_pc.pslot[1] == tsn2_gen_pfn[1]
+                          && *tsn2_gen_pc.pslot[2] == tsn2_gen_pfn[2] && *tsn2_gen_pc.pslot[3] == tsn2_gen_pfn[3], 1))
+    return true;
+  return tsn2_gen_proto_plain_slow();
+}
+// IteratorClose on a TSN2_IT_GEN record: when the generator and %GeneratorPrototype% are still plain, run return(undefined)
+// directly without looking up `return` or allocating {value, done}; false falls back to tsn2_iter_generic_close.
+TSN2_FN bool tsn2_gen_close_fast(TsnV g) {
+  if (__builtin_expect(tsn2_o(g)->hc != tsn2_gen_hc || !tsn2_gen_proto_plain(), 0)) return false;
+  TsnGFrame2 *fr = (TsnGFrame2 *)(uintptr_t)tsn2_o(g)->s[2];
+  if (fr->gstate == 2) { tsn2_raise(TSN2_E_TYPE, "Generator is already running"); return true; }
+  if (fr->gstate == 0) { fr->gstate = 3; return true; }
+  if (fr->gstate == 3) return true;
+  fr->gstate = 2;
+  (void)tsn2_gframe_run(fr, 2, TSN2_UNDEF);
+  if (tsn2_pend) { fr->gstate = 3; return true; }
+  fr->gstate = fr->why == 1 ? 1 : 3;
+  return true;
+}
+TSN2_FN TsnV tsn2_get_iterator(TsnV v) {
+  if (tsn2_isarr(v)) return tsn2_iter_new(v, TSN2_IT_ARRAY);
+  if (tsn2_isstr(v)) return tsn2_iter_new(v, TSN2_IT_STRING);
+  if (tsn2_isobj(v)) {
+    if (tsn2_o(v)->hc == tsn2_gen_hc && tsn2_gen_iter_plain()) return tsn2_iter_new(v, TSN2_IT_GEN);
+    TsnV ci = tsn2_coll_iterable(v);
+    if (ci != TSN2_UNDEF) return tsn2_iter_new(ci, TSN2_IT_COLL);
+    return tsn2_iter_generic(v);
+  }
+  tsn2_throw_type_r("%s is not iterable (cannot read property Symbol(Symbol.iterator))", tsn2_str_cstr(tsn2_s(tsn2_tostr(v))));
+  return TSN2_UNDEF;
+}
+TSN2_HOT TsnV tsn2_get_iterator_at(TsnIter2 *it, TsnV v) {
+  if (tsn2_isobj(v)) {
+    TsnHC2 *h = tsn2_o(v)->hc;
+    if (h == tsn2_gen_hc && tsn2_gen_iter_plain()) { TsnV r = tsn2_iter_init(it, v, TSN2_IT_GEN); it->stk = 1; return r; }
+    if (h == tsn2_arr_root || h->kind == TSN2_K_ARRAY) { TsnV r = tsn2_iter_init(it, v, TSN2_IT_ARRAY); it->stk = 1; return r; }
+    TsnV ci = tsn2_coll_iterable(v);
+    if (ci != TSN2_UNDEF) { TsnV r = tsn2_iter_init(it, ci, TSN2_IT_COLL); it->stk = 1; return r; }
+    return tsn2_iter_generic_in(it, v);
+  }
+  if (tsn2_isstr(v)) { TsnV r = tsn2_iter_init(it, v, TSN2_IT_STRING); it->stk = 1; return r; }
+  return tsn2_get_iterator(v);
+}
+static inline __attribute__((always_inline)) bool tsn2_iter_step_in(TsnV itv) {
+  TsnIter2 *it = TSN2_IT(itv);
+  if (__builtin_expect(!it->done, 1)) {
+    uint8_t k = it->kind;
+    if (k == TSN2_IT_GEN) {
+      TsnGFrame2 *fr = (TsnGFrame2 *)(uintptr_t)tsn2_o(it->src)->s[2];
+      if (__builtin_expect(fr->gstate >= 2, 0)) {
+        if (fr->gstate == 2) tsn2_raise(TSN2_E_TYPE, "Generator is already running");
+        it->done = 1; it->cur = TSN2_UNDEF; return false;
+      }
+      fr->gstate = 2;
+      TsnV r = tsn2_gframe_run(fr, 0, TSN2_UNDEF);
+      it = TSN2_IT(itv);
+      if (!tsn2_pend && fr->why == 1) {
+        fr->gstate = 1;
+        it->cur = r;
+        if (!it->stk && tsn2_isheapv(r)) tsn2_wb(&it->cur);
+        return true;
+      }
+      fr->gstate = 3;
+      it->done = 1; it->cur = TSN2_UNDEF;
+      return false;
+    }
+    if (k == TSN2_IT_ARRAY) {
+      TsnArr2 *a = (TsnArr2 *)tsn2_o(it->src);
+      uint32_t i = it->i;
+      if (i >= a->len) { it->done = 1; it->cur = TSN2_UNDEF; return false; }
+      TsnV v = tsn2_arr_get(a, i);
+      if (__builtin_expect(v == TSN2_HOLE, 0)) return tsn2_iter_step_any(itv);
+      it->i = i + 1;
+      it->cur = v;
+      if (!it->stk && tsn2_isheapv(v)) tsn2_wb(&it->cur);
+      return true;
+    }
+  }
+  return tsn2_iter_step_any(itv);
+}
+TSN2_HOT bool tsn2_iter_step_c(TsnV itv) { return tsn2_iter_step_in(itv); }
+TSN2_HOT TsnV tsn2_iter_step(TsnV it) { return tsn2_bool(tsn2_iter_step_in(it)); }
 
 // ======================= promises (27.2) =======================
 typedef struct TsnThen2 {

@@ -55,6 +55,10 @@ TSN2_FN TsnV tsn2_afs_continue(TsnV r, TsnV rec, bool close_on_rej) {
 }
 TSN2_FN TsnV tsn2_afs_next(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) {
   (void)f; TsnV rec = tsn2_afs_rec(t), it = TSN2_IT(rec)->src;
+  if (TSN2_IT(rec)->kind == TSN2_IT_GEN) {
+    TsnV r = tsn2_gen_resume(it, 0, argc ? argv[0] : TSN2_UNDEF, "Generator.prototype.next"); if (tsn2_pend) return tsn2_rejected();
+    return tsn2_afs_continue(r, rec, true);
+  }
   if (TSN2_IT(rec)->kind != TSN2_IT_GENERIC) {   // a built-in iterable's record
     bool more = tsn2_iter_step_c(rec); if (tsn2_pend) return tsn2_rejected();
     return tsn2_afs_continue(tsn2_iter_result(more ? TSN2_IT(rec)->cur : TSN2_UNDEF, !more), rec, true);

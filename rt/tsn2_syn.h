@@ -146,6 +146,10 @@ TSN2_FN int tsn2_own_prop_enum(TsnV v, TsnStr2 *k);   // tsn2_proxy.h
 #define TSN2_IT_COLL 3  // Map / Set / their iterators
 #define TSN2_IT_OWNKEYS 5  // for-in over a plain object that inherits no enumerable key: the keys of its class, whose address is `keys`
 #define TSN2_IT_GENERIC 4  // Symbol.iterator (tsn2_iter_lib.h): src = the iterator object, keys = its next method
+#define TSN2_IT_GEN 7      // plain generator object (tsn2_async.h): skips Symbol.iterator / next / return lookups
+TSN2_VAR TsnHC2 *tsn2_gen_hc;
+TSN2_FN bool tsn2_gen_step(TsnV g, TsnV *out);
+TSN2_FN bool tsn2_gen_close_fast(TsnV g);
 TSN2_FN TsnV tsn2_coll_iterable(TsnV v);              // tsn2_coll.h: a Map / Set iterator for v, or undefined
 TSN2_FN bool tsn2_colliter_step(TsnV it, TsnV *out);  // tsn2_coll.h
 // Cached for-in own enumerable string keys of a non-dictionary plain hidden class (stored in h->rare->enumc).
@@ -169,28 +173,8 @@ TSN2_FN TsnV tsn2_iter_generic(TsnV v);              // tsn2_iter_lib.h
 TSN2_FN TsnV tsn2_iter_generic_in(TsnIter2 *at, TsnV v);   // tsn2_iter_lib.h
 TSN2_FN bool tsn2_iter_generic_step(TsnV itv);       // tsn2_iter_lib.h
 TSN2_FN void tsn2_iter_generic_close(TsnV itv);      // tsn2_iter_lib.h
-TSN2_FN TsnV tsn2_get_iterator(TsnV v) {
-  if (tsn2_isarr(v)) return tsn2_iter_new(v, TSN2_IT_ARRAY);
-  if (tsn2_isstr(v)) return tsn2_iter_new(v, TSN2_IT_STRING);
-  if (tsn2_isobj(v)) {
-    TsnV ci = tsn2_coll_iterable(v);
-    if (ci != TSN2_UNDEF) return tsn2_iter_new(ci, TSN2_IT_COLL);
-    return tsn2_iter_generic(v);
-  }
-  tsn2_throw_type_r("%s is not iterable (cannot read property Symbol(Symbol.iterator))", tsn2_str_cstr(tsn2_s(tsn2_tostr(v))));
-  return TSN2_UNDEF;
-}
-// the same with the record at `it`, in the C frame that uses it (OOp::IterHere)
-TSN2_FN TsnV tsn2_get_iterator_at(TsnIter2 *it, TsnV v) {
-  if (tsn2_isarr(v)) { TsnV r = tsn2_iter_init(it, v, TSN2_IT_ARRAY); it->stk = 1; return r; }
-  if (tsn2_isstr(v)) { TsnV r = tsn2_iter_init(it, v, TSN2_IT_STRING); it->stk = 1; return r; }
-  if (tsn2_isobj(v)) {
-    TsnV ci = tsn2_coll_iterable(v);
-    if (ci != TSN2_UNDEF) { TsnV r = tsn2_iter_init(it, ci, TSN2_IT_COLL); it->stk = 1; return r; }
-    return tsn2_iter_generic_in(it, v);
-  }
-  return tsn2_get_iterator(v);
-}
+TSN2_FN TsnV tsn2_get_iterator(TsnV v);              // defined in tsn2_async.h (inlines tsn2_gen_proto_plain)
+TSN2_HOT TsnV tsn2_get_iterator_at(TsnIter2 *it, TsnV v);
 TSN2_FN void tsn2_iter_setcur(TsnV itv, TsnV v) { TsnIter2 *it = TSN2_IT(itv); it->cur = v; if (!it->stk && tsn2_isheapv(v)) tsn2_wb(&it->cur); }
 // IteratorStep: may collect (a getter on the prototype for a hole, a new string, HasProperty); the caller re-derives
 // the record from its own rooted value
@@ -204,21 +188,7 @@ static inline TsnV tsn2_iter_arr(TsnIter2 *it) {
   if (v != TSN2_HOLE) it->i++;
   return v;
 }
-TSN2_FN bool tsn2_iter_step_c(TsnV itv) {
-  TsnIter2 *it = TSN2_IT(itv);
-  if (__builtin_expect(it->kind == TSN2_IT_ARRAY && !it->done, 1)) {
-    TsnArr2 *a = (TsnArr2 *)tsn2_o(it->src);
-    uint32_t i = it->i;
-    if (i >= a->len) { it->done = 1; it->cur = TSN2_UNDEF; return false; }
-    TsnV v = tsn2_arr_get(a, i);
-    if (__builtin_expect(v == TSN2_HOLE, 0)) return tsn2_iter_step_any(itv);
-    it->i = i + 1;
-    it->cur = v;
-    if (!it->stk && tsn2_isheapv(v)) tsn2_wb(&it->cur);
-    return true;
-  }
-  return tsn2_iter_step_any(itv);
-}
+TSN2_HOT bool tsn2_iter_step_c(TsnV itv);            // defined in tsn2_async.h (inlines tsn2_gen_step)
 TSN2_FN __attribute__((noinline)) bool tsn2_iter_step_any(TsnV itv) {
   if (TSN2_IT(itv)->done) return false;
   switch (TSN2_IT(itv)->kind) {
@@ -244,6 +214,12 @@ TSN2_FN __attribute__((noinline)) bool tsn2_iter_step_any(TsnV itv) {
   case TSN2_IT_COLL: {  // a live Map / Set iterator (tsn2_coll.h): entries added during iteration are visited
     TsnV v;
     if (!tsn2_colliter_step(TSN2_IT(itv)->src, &v)) break;
+    tsn2_iter_setcur(itv, v);
+    return true;
+  }
+  case TSN2_IT_GEN: {
+    TsnV v;
+    if (!tsn2_gen_step(TSN2_IT(itv)->src, &v)) break;
     tsn2_iter_setcur(itv, v);
     return true;
   }
@@ -279,7 +255,7 @@ TSN2_FN __attribute__((noinline)) bool tsn2_iter_step_any(TsnV itv) {
   TSN2_IT(itv)->done = 1; TSN2_IT(itv)->cur = TSN2_UNDEF;
   return false;
 }
-TSN2_FN TsnV tsn2_iter_step(TsnV it) { return tsn2_bool(tsn2_iter_step_c(it)); }
+TSN2_HOT TsnV tsn2_iter_step(TsnV it);                 // defined in tsn2_async.h
 TSN2_FN TsnV tsn2_forin_step(TsnV itv) {
   TsnIter2 *it = TSN2_IT(itv);
   if (__builtin_expect(it->kind == TSN2_IT_OWNKEYS && !it->done, 1)) {
@@ -302,7 +278,7 @@ TSN2_FN TsnV tsn2_forin_step(TsnV itv) {
   return tsn2_bool(tsn2_iter_step_any(itv));
 }
 TSN2_FN TsnV tsn2_iter_value(TsnV it) { return TSN2_IT(it)->cur; }
-TSN2_FN TsnV tsn2_iter_next_or_undef(TsnV it) {
+TSN2_HOT TsnV tsn2_iter_next_or_undef(TsnV it) {
   TsnV v = tsn2_iter_arr(TSN2_IT(it));
   if (__builtin_expect(v != TSN2_HOLE, 1)) return v;
   return tsn2_iter_step_any(it) ? TSN2_IT(it)->cur : TSN2_UNDEF;
@@ -318,12 +294,14 @@ TSN2_FN TsnV tsn2_iter_rest(TsnV it) {
 TSN2_FN TsnV tsn2_iter_close(TsnV it) {
   if (TSN2_IT(it)->done) return TSN2_UNDEF;
   TSN2_IT(it)->done = 1;
-  if (TSN2_IT(it)->kind == TSN2_IT_GENERIC) tsn2_iter_generic_close(it);
+  uint8_t k = TSN2_IT(it)->kind;
+  if (k == TSN2_IT_GEN) { if (!tsn2_gen_close_fast(TSN2_IT(it)->src)) tsn2_iter_generic_close(it); }
+  else if (k == TSN2_IT_GENERIC) tsn2_iter_generic_close(it);
   return TSN2_UNDEF;
 }
 static inline TsnV tsn2p_iter_close(TsnV it) {
   TsnIter2 *p = TSN2_IT(it);
-  if (__builtin_expect(p->done || p->kind != TSN2_IT_GENERIC, 1)) { p->done = 1; return TSN2_UNDEF; }
+  if (__builtin_expect(p->done || (p->kind != TSN2_IT_GENERIC && p->kind != TSN2_IT_GEN), 1)) { p->done = 1; return TSN2_UNDEF; }
   return tsn2_iter_close(it);
 }
 
