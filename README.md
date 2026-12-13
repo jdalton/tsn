@@ -13,7 +13,9 @@
   <a href="docs/guide/README.md">Docs</a>
 </p>
 
-`tsn` is a language carved out of TypeScript and an ahead-of-time compiler written in Rust. Its front end is [tsrs](https://github.com/oxc-project/tsrs) (the Rust port of the TypeScript 7 checker); its back end lowers whole-program typed IR to portable C, which `gcc` compiles into a standalone native executable.
+Write expressive TypeScript — without paying the JavaScript VM runtime tax or rewriting your application in a systems language.
+
+`tsn` is a static subset of TypeScript and an ahead-of-time compiler written in Rust. Its front end is [tsrs](https://github.com/oxc-project/tsrs) (the Rust port of the TypeScript 7 checker); its back end lowers whole-program typed IR to portable C, which `gcc` compiles into a standalone native executable.
 
 ---
 
@@ -132,16 +134,20 @@ Or copy [skills/tsn/SKILL.md](skills/tsn/SKILL.md) directly into your agent's sk
 
 ## Design Philosophy
 
-Most "compile JS/TS to a single executable" tools pack a full JavaScript engine (V8 or JavaScriptCore) alongside your script. You keep the 100+ MB runtime, the cold-start penalty, and the JIT memory overhead.
+### Keep TypeScript's ergonomics — fix the runtime cost in the compiler
 
-`tsn` takes the opposite bet: **real-world TypeScript programs are overwhelmingly static.** If you carve away the tiny dynamic corner of JavaScript that prevents ahead-of-time reasoning (`eval`, arbitrary runtime code loading, mutating built-in prototypes after startup) and keep the full TypeScript type checker in the compiler, you don't need a JS VM at all.
+Teams rarely rewrite a working TypeScript application in Rust or Go because TypeScript couldn't express their logic. For application code, CLIs, backend services, and AI-assisted development, TypeScript's structural type system, calling conventions, and npm ecosystem are hard to beat — both humans and coding agents move fastest in it.
+
+The reason people pay the rewrite tax is almost always **the JavaScript runtime**: multi-hundred-millisecond cold starts, high memory overhead, JIT warm-up, and 100+ MB "single-file" executables that ship an entire V8 or JavaScriptCore engine alongside your script. Moving high-level application logic into a systems language just to escape a JS VM trades away expressiveness and adds cognitive overhead where it does not belong. Systems languages shine for kernels, databases, and compilers — which is why `tsn` itself is written in Rust.
+
+**`tsn` takes a different path: keep writing TypeScript, and solve the runtime footprint ahead of time.** Real-world TypeScript programs are overwhelmingly static. If you carve away only the small dynamic corner of JavaScript that blocks ahead-of-time reasoning (`eval`, arbitrary runtime code loading, mutating built-in prototypes after startup) and keep the real TypeScript type checker inside the compiler, you can drop the JS VM entirely and compile everyday TypeScript into small, fast, Go-class native executables.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
   <img alt="tsn ahead-of-time compilation pipeline" src="docs/assets/architecture-light.svg" width="100%">
 </picture>
 
-Four principles guide the language and compiler:
+Four engineering principles follow from this thesis:
 
 1. **Static first.** `tsn` embeds no JavaScript interpreter, bytecode VM, or JIT. Modules whose top level only defines things are evaluated at compile time and emitted directly as static data (`src/modeval.rs`). See [docs/design-v2-ir.md](docs/design-v2-ir.md) §10.
 2. **Closed world.** The compiler sees the entire program and every npm dependency at build time. That enables whole-program analysis, devirtualization, dead-code elimination, and sealed built-in prototypes and globals — while keeping explicit, documented escape hatches where real libraries need them. See [Language & Semantics](docs/language/README.md).
