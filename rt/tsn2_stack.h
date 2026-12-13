@@ -111,7 +111,8 @@ TSN2_FN void *tsn2_bt_capture_n(uint32_t cap) {
 // ---- the executable's symbols and line table (loaded once, on the first symbolization) ----
 typedef struct { uint64_t lo, hi, id; char p; } TsnSymF2;      // a function's code range (link-time addresses); p: the
                                                                 // prefix of a generated one, 0 for the others
-typedef struct { uint64_t addr; uint32_t line, cu; } TsnRow2;  // a line-table row of a generated source file
+typedef struct { uint64_t addr; uint32_t line, cu; } TsnRow2;
+#define TSN2_DW_FORGE 0xFFFFFFFEu   // TsnRow2.cu of a Forge function's row: line = its location index + 1  // a line-table row of a generated source file
 TSN2_VAR struct {
   bool loaded, ok, has_pcloc;
   uint64_t bias, plain_ctor;
@@ -246,7 +247,12 @@ TSN2_FN void tsn2_dw_lines(TsnSec2 dl, TsnSec2 str, TsnSec2 lstr) {
     const char *pp = prim < nfile ? fpath[prim] : NULL;
     size_t lpp = pp ? strlen(pp) : 0;
     bool gen = pp && lpp > 2 && !strcmp(pp + lpp - 2, ".c");
-    for (uint32_t k = 0; k < nfile; k++) fmap[k] = gen && fpath[k] && fdir[k] == fdir[prim] && !strcmp(fpath[k], pp) ? cuno : UINT32_MAX;
+    for (uint32_t k = 0; k < nfile; k++) {
+      fmap[k] = gen && fpath[k] && fdir[k] == fdir[prim] && !strcmp(fpath[k], pp) ? cuno : UINT32_MAX;
+      // code of --backend=forge (src/emit_forge.rs): `<fn>.forge`, whose line n is location n - 1 of the function's table
+      size_t lf = fpath[k] ? strlen(fpath[k]) : 0;
+      if (lf > 6 && !strcmp(fpath[k] + lf - 6, ".forge")) fmap[k] = TSN2_DW_FORGE;
+    }
     cuno++;
     // the line program (DWARF 5 §6.2.5)
     p = prog;
@@ -604,6 +610,12 @@ TSN2_FN bool tsn2_dw_find_pt(uint64_t a, const TsnSymF2 *f, const TsnPT2 **pt_ou
   if (!lo) return false;
   const TsnRow2 *r = &tsn2_dw.row[lo - 1];
   if (r->addr < f->lo) return false;
+  if (r->cu == TSN2_DW_FORGE) {
+    const TsnPT2 *ft = f->p ? tsn2_pt_byid(f->id) : NULL;
+    if (!ft || !r->line || r->line - 1 >= ft->nloc) return false;
+    *pt_out = ft; *k_out = r->line - 1;
+    return true;
+  }
   const TsnPT2 *t = f->p ? tsn2_pt_byid(f->id) : NULL;
   int64_t k = t ? tsn2_pt_cline(t, r->line) : -1;
   if (k < 0) {

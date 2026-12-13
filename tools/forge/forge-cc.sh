@@ -10,5 +10,5 @@ LIBS=$(bash "$TSN/tools/v2-libs.sh" "$OUTC")
 defs=$(grep -E '^#define TSN2_[A-Z0-9_]+ 1$' "$OUTC" | awk '{ print "-D" $2 "=1" }' | LC_ALL=C sort -u | tr '\n' ' ')
 A=$("$TSN/tools/forge/build-rt.sh" $defs)
 G=${OBJ%.o}.glue.o
-gcc -O2 -w "$@" -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -c -o "$G" "$OUTC"
+gcc -O2 -g1 -w "$@" -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -c -o "$G" "$OUTC"
 exec gcc -o "$EXE" "$G" "$OBJ" "$OBJ.ld" "$A" $LIBS -lm -Wl,--gc-sections

@@ -296,6 +296,8 @@ impl<'a> Lower<'a> {
                     // (the instruction as emit_c emits it in this block: emit_c_cold.rs)
                     let ic = cold.inst(i0, bi);
                     let i: &super::super::lir::LInst = &ic;
+                    let at = b.func.insts.len();
+                    let k = f.locs.iter().position(|l| l.off == i.src);
                     // a type check (lir_typechk.rs): its own way out on the failing side
                     if let LOp::Opt(super::super::lir_opt::OOp::TyChk(t, x, tf)) = &i.op {
                         let v = l.tychk(&mut b, i, *t, *x, *tf)?;
@@ -309,6 +311,18 @@ impl<'a> Lower<'a> {
                     }
                     l.vals[i.dst as usize] = Some(v);
                     l.check(&mut b, i)?;
+                    // Error.stack: the instructions of this one stand for its location k (line k + 1 of `<fn>.forge`;
+                    // rt/tsn2_stack.h reads such rows as indices into the function's position table)
+                    if let Some(k) = k {
+                        let n = b.func.insts.len();
+                        if b.func.locs.len() < n {
+                            b.func.locs.resize(n, 0);
+                        }
+                        let loc = forge_ir::pack_loc(0, k as u32 + 1, 0);
+                        for j in at..n {
+                            b.func.locs[j] = loc;
+                        }
+                    }
                 }
                 l.term(&mut b, &blk.term)?;
             }
@@ -319,6 +333,13 @@ impl<'a> Lower<'a> {
             return no(format!("sig:{n}"));
         }
         l.m.define_func(id, func);
+        l.m.decls.debug = Some(Box::new(forge_ir::DebugInfo {
+            producer: "tsn".into(),
+            name: format!("{}.forge", fname(f.id)),
+            comp_dir: String::new(),
+            files: vec![format!("{}.forge", fname(f.id))],
+            funcs: vec![forge_ir::DebugFunc { func: id, name: f.name.clone(), linkage_name: fname(f.id), file: 0, line: 1 }],
+        }));
         forge_ir::verify::verify_module(&l.m).map_err(|e| format!("verify: {e}"))?;
         Ok(Lowered { module: l.m, thunks: l.thunks, thunked: l.thunked, rcon: f.rcon.is_some(), refs: l.refs, words: l.words })
     }
