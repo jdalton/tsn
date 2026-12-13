@@ -11,17 +11,6 @@
 #ifndef TSN2_CENSUS_H
 #define TSN2_CENSUS_H
 #if TSN2_RT_UNIT   // the runtime unit only (tsn2_linkage.h): file-local helpers
-#ifdef __APPLE__
-void tsn2_census_report(void) {}
-#else
-#include <malloc.h>
-#include <unistd.h>
-#include <elf.h>
-#include <fcntl.h>
-#include <sys/mman.h>
-
-typedef struct TsnCensusRow2 { const char *name; size_t n, bytes; } TsnCensusRow2;
-enum { TSN2_CEN_MAX = 96 };
 TSN2_FN const char *tsn2_census_kname(uint32_t k) {
   switch (k) {
   case 0: return "plain object"; case 1: return "function"; case 2: return "array"; case 3: return "accessor pair";
@@ -33,6 +22,17 @@ TSN2_FN const char *tsn2_census_kname(uint32_t k) {
   default: return NULL;
   }
 }
+#ifdef __APPLE__
+void tsn2_census_report(void) {}
+#else
+#include <malloc.h>
+#include <unistd.h>
+#include <elf.h>
+#include <fcntl.h>
+#include <sys/mman.h>
+
+typedef struct TsnCensusRow2 { const char *name; size_t n, bytes; } TsnCensusRow2;
+enum { TSN2_CEN_MAX = 96 };
 
 // object categories: 0..63 by class kind, then the function / plain splits
 enum { TSN2_CEN_FN_USER = 64, TSN2_CEN_FN_CLOSURE, TSN2_CEN_FN_CLASS, TSN2_CEN_FN_RT, TSN2_CEN_PROTO, TSN2_CEN_OTHERKIND, TSN2_CEN_NCAT };
