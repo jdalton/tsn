@@ -242,7 +242,7 @@ def gen_hero_banner(theme_name: str, th: dict[str, str]) -> str:
     out.append(f'  <text x="512" y="114" class="mono" font-size="11.5" font-weight="600" letter-spacing="3.2" fill="{th["subtle"]}">BY TYPENOON</text>')
 
     # Tagline
-    out.append(f'  <text x="460" y="158" text-anchor="middle" class="sans" font-size="15.5" font-weight="500" fill="{th["muted"]}">TypeScript compiled ahead-of-time to native executables — zero JS VM, zero JIT</text>')
+    out.append(f'  <text x="460" y="158" text-anchor="middle" class="sans" font-size="15.5" font-weight="500" fill="{th["muted"]}">Native executables from real TypeScript — Go-class footprint, faster than Node and Bun</text>')
 
     # Compact status strip pills
     pills = [
@@ -594,7 +594,7 @@ def gen_arch_diagram(theme_name: str, th: dict[str, str]) -> str:
 
     out.append(f'  <rect x="26" y="18" width="102" height="20" rx="10" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
     out.append(f'  <text x="77" y="31.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="{th["accent_text"]}">ARCHITECTURE</text>')
-    out.append(f'  <text x="138" y="33" class="sans" font-size="17" font-weight="700" fill="{th["text"]}">Ahead-of-Time Pipeline (Zero JS VM · Zero JIT)</text>')
+    out.append(f'  <text x="138" y="33" class="sans" font-size="17" font-weight="700" fill="{th["text"]}">TypeScript-First Native Compilation Pipeline</text>')
     out.append(f'  <text x="26" y="53" class="sans" font-size="12" fill="{th["muted"]}">Whole-program static types &amp; closed-world facts erase dynamic checks and boxing before emitting portable C</text>')
 
     boxes = [

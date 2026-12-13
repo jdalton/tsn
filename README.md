@@ -22,7 +22,7 @@ Write expressive TypeScript — without paying the JavaScript VM runtime tax or 
 
 ## Why tsn?
 
-- **Faster than Node and Bun — with zero JIT warm-up.** Across 41 real-world benchmark programs (28 unchanged upstream npm libraries, no PGO), `tsn` runs in **0.69×** Node's time and **0.85×** Bun's time with byte-identical stdout.
+- **Faster than Node and Bun — straight from cold start.** Across 41 real-world benchmark programs (28 unchanged upstream npm libraries, no PGO), `tsn` runs in **0.69×** Node's time and **0.85×** Bun's time with byte-identical stdout.
 - **Tiny, instant-start native executables.** A stripped Hello World binary is **0.94 MB** (smaller than Go's 2.3 MB, **116× smaller** than `bun build --compile`'s 109 MB), boots in **1.05 ms**, and uses **5.2 MiB** peak RSS.
 - **Compiles real-world Node projects as they are.** `tsn` compiles the unmodified [`pi` coding agent](bench/results/pitable-2026-12-13.txt) into a **67.8 MB** native binary that matches Node on **40/40** end-to-end tests while cutting CPU time by **10–38×** and peak memory by **3–4×**.
 - **Built for both humans and AI coding agents.** Deterministic JSON diagnostics (`--format json`), exact auto-fix edits, built-in `tsn explain TSNxxxx` rewrite guides, and a ready-to-install [Agent Skill](skills/tsn/SKILL.md).
@@ -150,7 +150,7 @@ The reason people pay the rewrite tax is almost always **the JavaScript runtime*
 
 Four engineering principles — plus one cultural one — follow from this thesis:
 
-1. **Static first.** `tsn` embeds no JavaScript interpreter, bytecode VM, or JIT. Modules whose top level only defines things are evaluated at compile time and emitted directly as static data (`src/modeval.rs`). See [docs/design-v2-ir.md](docs/design-v2-ir.md) §10.
+1. **TypeScript first.** Instead of erasing TypeScript types before execution, `tsn` treats the real TypeScript checker (`tsrs`) as a first-class compiler input. Ahead-of-time native compilation is the foundation, and static modules are evaluated at compile time into static data (`src/modeval.rs`). See [docs/design-v2-ir.md](docs/design-v2-ir.md) §10.
 2. **Closed world.** The compiler sees the entire program and every npm dependency at build time. That enables whole-program analysis, devirtualization, dead-code elimination, and sealed built-in prototypes and globals — while keeping explicit, documented escape hatches where real libraries need them. See [Language & Semantics](docs/language/README.md).
 3. **One object model, unboxed on hot paths.** Every heap object starts with a hidden-class pointer (`rt/tsn2_obj.h`). Static types and whole-program facts erase dynamic checks, specialize generics, and unbox numbers/structs on hot paths, with entry contracts guarding dynamic boundaries. See [docs/design-v2-ir.md](docs/design-v2-ir.md) §1 and §11.
 4. **A small, pay-as-you-go runtime.** Every executable links only a small C runtime with a precise-heap / conservative-stack generational mark-region garbage collector ([docs/design-v2-ir.md](docs/design-v2-ir.md) §8). Heavier subsystems (`Intl` via `icu/`, TLS/HTTP/SQLite via `net/`) are linked only when your program actually imports them.

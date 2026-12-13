@@ -5,7 +5,7 @@ description: Compile, type-check, debug, and optimize TypeScript/Node projects i
 
 # tsn — Native Ahead-of-Time TypeScript Compiler
 
-`tsn` compiles a closed-world subset of TypeScript directly to native executables via C (no JS VM, no JIT). Programs compiled by `tsn` aim for byte-identical behavior with Node while running faster than Node and Bun with small standalone binaries and ~1 ms startup.
+`tsn` compiles a closed-world subset of TypeScript directly to native executables via C (no JS VM). Programs compiled by `tsn` aim for byte-identical behavior with Node while running faster than Node and Bun with small standalone binaries and ~1 ms startup.
 
 ## Core Workflow
 

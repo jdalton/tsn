@@ -53,7 +53,7 @@
   </g>
   <text x="394" y="114" class="sans" font-size="64" font-weight="800" letter-spacing="-2.5" fill="#FDF9F1">ts<tspan fill="#F5A623">n</tspan></text>
   <text x="512" y="114" class="mono" font-size="11.5" font-weight="600" letter-spacing="3.2" fill="#71717A">BY TYPENOON</text>
-  <text x="460" y="158" text-anchor="middle" class="sans" font-size="15.5" font-weight="500" fill="#A1A09A">TypeScript compiled ahead-of-time to native executables — zero JS VM, zero JIT</text>
+  <text x="460" y="158" text-anchor="middle" class="sans" font-size="15.5" font-weight="500" fill="#A1A09A">Native executables from real TypeScript — Go-class footprint, faster than Node and Bun</text>
   <rect x="114.2" y="178" width="167.0" height="24" rx="12" fill="#241D0C" stroke="#6B4F12" />
   <text x="197.8" y="193.5" text-anchor="middle" class="mono" font-size="10.8" font-weight="700" fill="#FFD76A">0.69× Node · 0.85× Bun</text>
   <rect x="291.2" y="178" width="186.5" height="24" rx="12" fill="#141519" stroke="#242730" />
