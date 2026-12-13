@@ -148,12 +148,13 @@ The reason people pay the rewrite tax is almost always **the JavaScript runtime*
   <img alt="tsn ahead-of-time compilation pipeline" src="docs/assets/architecture-light.svg" width="100%">
 </picture>
 
-Four engineering principles follow from this thesis:
+Four engineering principles — plus one cultural one — follow from this thesis:
 
 1. **Static first.** `tsn` embeds no JavaScript interpreter, bytecode VM, or JIT. Modules whose top level only defines things are evaluated at compile time and emitted directly as static data (`src/modeval.rs`). See [docs/design-v2-ir.md](docs/design-v2-ir.md) §10.
 2. **Closed world.** The compiler sees the entire program and every npm dependency at build time. That enables whole-program analysis, devirtualization, dead-code elimination, and sealed built-in prototypes and globals — while keeping explicit, documented escape hatches where real libraries need them. See [Language & Semantics](docs/language/README.md).
 3. **One object model, unboxed on hot paths.** Every heap object starts with a hidden-class pointer (`rt/tsn2_obj.h`). Static types and whole-program facts erase dynamic checks, specialize generics, and unbox numbers/structs on hot paths, with entry contracts guarding dynamic boundaries. See [docs/design-v2-ir.md](docs/design-v2-ir.md) §1 and §11.
 4. **A small, pay-as-you-go runtime.** Every executable links only a small C runtime with a precise-heap / conservative-stack generational mark-region garbage collector ([docs/design-v2-ir.md](docs/design-v2-ir.md) §8). Heavier subsystems (`Intl` via `icu/`, TLS/HTTP/SQLite via `net/`) are linked only when your program actually imports them.
+5. **Move fast.** Language toolchains stall when legacy weight makes fundamental fixes untouchable. `tsn` is built to iterate rapidly — driven by real-world codebases, automated gates, and AI-assisted compiler engineering — so missing features, performance bottlenecks, and design improvements land in days, not years.
 
 ---
 
