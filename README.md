@@ -141,7 +141,7 @@ Teams rarely rewrite a working TypeScript application in Rust or Go because Type
 
 The reason people pay the rewrite tax is almost always **the JavaScript runtime**: multi-hundred-millisecond cold starts, high memory overhead, JIT warm-up, and 100+ MB "single-file" executables that ship an entire V8 or JavaScriptCore engine alongside your script. Moving high-level application logic into a systems language just to escape a JS VM trades away expressiveness and adds cognitive overhead where it does not belong. Systems languages shine for kernels, databases, and compilers — which is why `tsn` itself is written in Rust.
 
-**`tsn` takes a different path: keep writing TypeScript, and solve the runtime footprint ahead of time.** Real-world TypeScript programs are overwhelmingly static. If you carve away only the small dynamic corner of JavaScript that blocks ahead-of-time reasoning (`eval`, arbitrary runtime code loading, mutating built-in prototypes after startup) and keep the real TypeScript type checker inside the compiler, you can drop the JS VM entirely and compile everyday TypeScript into small, fast, Go-class native executables.
+**`tsn` aims for the operational sweet spot of a modern, richly typed Go — written in TypeScript.** Keep TypeScript's expressiveness and ecosystem, and solve the runtime footprint at the compiler layer. Real-world TypeScript programs are overwhelmingly static: carve away only the small dynamic corner of JavaScript that blocks ahead-of-time reasoning (`eval`, arbitrary runtime code loading, mutating built-in prototypes after startup), keep the real TypeScript type checker inside the compiler, and compile everyday TypeScript into small, fast, Go-class native executables for CLIs, daemons, agents, and backend services.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
@@ -167,6 +167,7 @@ Four engineering principles — plus one cultural one — follow from this thesi
 - **Self-hosting (bootstrapping):** Begin compiling parts of the `tsn` toolchain with `tsn` itself, dogfooding the compiler on a real, complex codebase.
 - **Dedicated native backend:** Move beyond C codegen via `gcc` to a purpose-built native backend for faster compile times, tighter GC stack-map/safepoint control, and leaner machine code.
 - **Lightweight de-dynamicizing JIT:** Add a small, targeted JIT layer specifically to specialize residual dynamic sites at runtime — keeping AOT as the core without pulling in a full JS VM.
+- **Ergonomic multithreading:** Explore practical, safe multithreading and concurrency models for native TypeScript services — scaling cleanly across cores without forcing shared-memory footguns or heavyweight VM isolates.
 - **Automated build pipeline:** Streamline incremental builds, dependency packaging, and cross-platform prebuilt releases.
 
 ### Compatibility, Ecosystem & Production
@@ -178,7 +179,7 @@ Four engineering principles — plus one cultural one — follow from this thesi
 - **A `tsn` superset language:** Much like Hack evolved alongside PHP — preserving compatibility while introducing stronger static guarantees and systems-level constructs — explore a future superset of `tsn` under Type Noon that goes beyond what JavaScript's dynamic heritage allows.
 
 ### Scope & Phase-1 Non-Goals
-- **Target workloads:** CLI tools, developer tooling, AI agents, daemons, backend services, and container/edge binaries — anywhere shipping a standalone JavaScript VM carries real startup, memory, and footprint cost.
+- **Target sweet spot (a modern, richly typed Go):** CLI tools, developer tooling, AI agents, daemons, backend services, and container/edge binaries — anywhere Go's single-binary deployment, millisecond startup, and low memory shine, but you want TypeScript's type system and ergonomics.
 - **Not a Phase-1 goal (browser frontend & WebAssembly):** Browsers already ship a built-in JavaScript engine, so compiling frontend code to native or targeting WebAssembly has far less leverage early on and is intentionally out of scope for Phase 1.
 
 ---
