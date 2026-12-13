@@ -32,6 +32,15 @@ const ITER_SIZE: u32 = 40;
 const NUM_FAST: &[&str] = &["tsn2_number_call", "tsn2_number_isinteger", "tsn2_number_isnan", "tsn2_number_isfinite", "tsn2_global_isnan", "tsn2_global_isfinite"];
 /// the element size of a `pics_<id>` array (TsnPIC2 *, emit_c_site.rs): asserted by the glue
 const PIC_SIZE: usize = 8;
+/// TsnPICE2 (rt/tsn2_opt.h): hc, p, ep, off
+const PICE_P: i32 = 8;
+const PICE_EP: i32 = 16;
+const PICE_OFF: i32 = 24;
+/// TsnArr2.el
+const ARR_EL: i32 = 24;
+/// TsnHC2.kind
+const HC_KIND: i32 = 8;
+const HOLE: i64 = (0xFFF9u64 << 48 | 5) as i64;
 /// offsetof(TsnPT2, d) (rt/tsn2_srcpos.h, without TSN2_SITELOC): asserted by the glue
 const PT_D: i32 = 32;
 
@@ -337,6 +346,15 @@ impl<'a> Lower<'a> {
         self.m.declare_func(name, sig, Linkage::Import)
     }
     fn call(&mut self, b: &mut FunctionBuilder, name: &str, sig: Signature, args: &[Value]) -> Option<Value> {
+        if prof_on() {
+            // TSN_FORGE_PROF=1: a counter per callee (the glue prints them at exit)
+            let k = prof_index(name);
+            let d = self.m.declare_data("fxprof", Linkage::Import, DataKind::Writable);
+            let a = b.symbol_addr(Symbol::Data(d), 8 * k as i32);
+            let n = b.load(Type::I64, MemFlags::trusted(), a, 0);
+            let n = b.iadd_imm(n, 1);
+            b.store(MemFlags::trusted(), n, a, 0);
+        }
         let has_ret = !sig.returns.is_empty();
         let rt: Vec<Type> = sig.returns.iter().map(|r| r.ty).collect();
         let id = self.import_fn(name, sig);
@@ -378,7 +396,93 @@ impl<'a> Lower<'a> {
         b.select(x, t, f)
     }
     fn toi32(&mut self, b: &mut FunctionBuilder, x: Value) -> R<Value> {
-        self.rt(b, "tsn2_toi32", "d", 'i', &[x])
+        if !inline_on() {
+            return self.rt(b, "tsn2_toi32", "d", 'i', &[x]);
+        }
+        // (rt/tsn2.h tsn2_toi32: the conversion to int64 is exact below 2^63 in magnitude, its low 32 bits ToInt32; Forge's
+        // conversion saturates, so INT64_MIN / INT64_MAX are the out-of-range ones, NaN gives 0 = ToInt32(NaN))
+        let i = b.unary(UnaryOp::FToSSat, Type::I64, x);
+        let m = b.iadd_imm(i, -i64::MAX);
+        let ok = b.icmp_imm(IntCC::Ugt, m, 1);
+        self.guarded(b, ok, Type::I32, |_, b| Ok(b.unary(UnaryOp::Trunc, Type::I32, i)), |l, b| l.rt(b, "tsn2_toi32", "d", 'i', &[x]))
+    }
+    /// `cond ? fast : slow` as blocks (the slow side out of line)
+    fn guarded(&mut self, b: &mut FunctionBuilder, cond: Value, ty: Type, fast: impl FnOnce(&mut Self, &mut FunctionBuilder) -> R<Value>, slow: impl FnOnce(&mut Self, &mut FunctionBuilder) -> R<Value>) -> R<Value> {
+        let fb = b.create_block();
+        let sb = b.create_block();
+        b.set_cold(sb);
+        let join = b.create_block();
+        let r = b.append_block_param(join, ty);
+        b.brif(cond, fb, &[], sb, &[]);
+        b.switch_to_block(fb);
+        let v = fast(self, b)?;
+        b.jump(join, &[v]);
+        b.switch_to_block(sb);
+        let v = slow(self, b)?;
+        b.jump(join, &[v]);
+        b.switch_to_block(join);
+        Ok(r)
+    }
+    fn isnum(&self, b: &mut FunctionBuilder, v: Value) -> Value {
+        b.icmp_imm(IntCC::Ult, v, (0xFFF9u64 << 48) as i64)
+    }
+    /// a number's double (tsn2_tonum / tsn2_tonum_mix / tsn2p_tonum: `slow` for anything else)
+    fn tonum_inline(&mut self, b: &mut FunctionBuilder, v: Value, slow: &str) -> R<Value> {
+        if !inline_on() {
+            return self.rt(b, slow, "v", 'd', &[v]);
+        }
+        let c = self.isnum(b, v);
+        self.guarded(b, c, Type::F64, |_, b| Ok(b.unary(UnaryOp::Bitcast, Type::F64, v)), |l, b| l.rt(b, slow, "v", 'd', &[v]))
+    }
+    /// tsn2p_get_elem_at (rt/tsn2_elemfast.h): element `d` of an ordinary array, else to `slow`
+    fn elem_at(&mut self, b: &mut FunctionBuilder, ov: Value, d: Value, slow: Block, join: Block) {
+        let sh = b.iconst(Type::I64, 48);
+        let top = b.ushr(ov, sh);
+        let isobj = b.icmp_imm(IntCC::Eq, top, 0xFFFC);
+        let t1 = b.create_block();
+        b.brif(isobj, t1, &[], slow, &[]);
+        b.switch_to_block(t1);
+        let p = self.obj(b, ov);
+        let hc = b.load(Type::I64, MemFlags::trusted(), p, 0);
+        let kind = b.load(Type::I16, MemFlags::trusted(), hc, HC_KIND);
+        let isarr = b.icmp_imm(IntCC::Eq, kind, 2);
+        let i = b.unary(UnaryOp::FToSSat, Type::I64, d);
+        let back = b.unary(UnaryOp::SToF, Type::F64, i);
+        let exact = b.fcmp(FloatCC::Eq, back, d);
+        let len = b.load(Type::I32, MemFlags::trusted(), p, ARR_LEN);
+        let len = b.unary(UnaryOp::Uext, Type::I64, len);
+        let inb = b.icmp(IntCC::Ult, i, len);
+        let c = b.band(isarr, exact);
+        let c = b.band(c, inb);
+        let t2 = b.create_block();
+        b.brif(c, t2, &[], slow, &[]);
+        b.switch_to_block(t2);
+        let el = b.load(Type::I64, MemFlags::trusted(), p, ARR_EL);
+        let s3 = b.iconst(Type::I64, 3);
+        let off = b.ishl(i, s3);
+        let at = b.iadd(el, off);
+        let v = b.load(Type::I64, MemFlags::trusted(), at, 0);
+        let hole = b.icmp_imm(IntCC::Eq, v, HOLE);
+        b.brif(hole, slow, &[], join, &[v]);
+    }
+    /// tsn2p_get_elema / tsn2p_get_elemv inline (`num`: the key is known a number)
+    fn get_elem_inline(&mut self, b: &mut FunctionBuilder, ov: Value, kv: Value, num: bool) -> R<Value> {
+        let join = b.create_block();
+        let r = b.append_block_param(join, Type::I64);
+        let slow = b.create_block();
+        if !num {
+            let c = self.isnum(b, kv);
+            let t = b.create_block();
+            b.brif(c, t, &[], slow, &[]);
+            b.switch_to_block(t);
+        }
+        let d = b.unary(UnaryOp::Bitcast, Type::F64, kv);
+        self.elem_at(b, ov, d, slow, join);
+        b.switch_to_block(slow);
+        let v = if num { self.rt(b, "tsn2p_get_elemn", "vv", 'v', &[ov, kv])? } else { self.rt(b, "tsn2_get_elem", "vv", 'v', &[ov, kv])? };
+        b.jump(join, &[v]);
+        b.switch_to_block(join);
+        Ok(r)
     }
     fn i2d(&self, b: &mut FunctionBuilder, x: Value) -> Value {
         b.unary(UnaryOp::SToF, Type::F64, x)
@@ -425,11 +529,11 @@ impl<'a> Lower<'a> {
             }
             LOp::ToNumV(a) => {
                 let a = self.v(*a)?;
-                self.rt(b, "tsn2_tonum", "v", 'd', &[a])?
+                self.tonum_inline(b, a, "tsn2_tonum")?
             }
             LOp::ToNumMixV(a) => {
                 let a = self.v(*a)?;
-                self.rt(b, "tsn2_tonum_mix", "v", 'd', &[a])?
+                self.tonum_inline(b, a, "tsn2_tonum_mix")?
             }
             LOp::BoolToF64(a) => {
                 let a = self.v(*a)?;
@@ -515,7 +619,25 @@ impl<'a> Lower<'a> {
             LOp::VAdd(x, y) => match super::mixed(&self.fr, *x, *y) {
                 Some((d, o, swap)) => {
                     let (d, o) = (self.v(d)?, self.v(o)?);
-                    if swap { self.rt(b, "tsn2_add_vd", "vd", 'v', &[o, d])? } else { self.rt(b, "tsn2_add_dv", "dv", 'v', &[d, o])? }
+                    if inline_on() {
+                        // (tsn2_add_vd / tsn2_add_dv: a number operand adds as doubles; the sum boxes without a test)
+                        let c = self.isnum(b, o);
+                        self.guarded(
+                            b,
+                            c,
+                            Type::I64,
+                            |_, b| {
+                                let od = b.unary(UnaryOp::Bitcast, Type::F64, o);
+                                let s = if swap { b.binary(BinaryOp::Fadd, od, d) } else { b.binary(BinaryOp::Fadd, d, od) };
+                                Ok(b.unary(UnaryOp::Bitcast, Type::I64, s))
+                            },
+                            |l, b| if swap { l.rt(b, "tsn2_add_vd", "vd", 'v', &[o, d]) } else { l.rt(b, "tsn2_add_dv", "dv", 'v', &[d, o]) },
+                        )?
+                    } else if swap {
+                        self.rt(b, "tsn2_add_vd", "vd", 'v', &[o, d])?
+                    } else {
+                        self.rt(b, "tsn2_add_dv", "dv", 'v', &[d, o])?
+                    }
                 }
                 None => {
                     let (x, y) = (self.v(*x)?, self.v(*y)?);
@@ -766,6 +888,9 @@ impl<'a> Lower<'a> {
                     return self.thunk_lop(b, i);
                 }
                 let (ov, kv) = (self.v(*o)?, self.v(*k)?);
+                if inline_on() && !(super::dual() && super::dualk() != 1) {
+                    return self.get_elem_inline(b, ov, kv, self.fr.boxed[*k as usize]);
+                }
                 let nm = format!("tsn2p_get_elem{}{}", if self.fr.boxed[*k as usize] { "a" } else { "v" }, if super::dual() && super::dualk() != 1 { "2" } else { "" });
                 self.rt(b, &nm, "vv", 'v', &[ov, kv])?
             }
@@ -1052,6 +1177,11 @@ impl<'a> Lower<'a> {
                 let n = b.load(Type::I32, MemFlags::trusted(), p, ARR_LEN);
                 b.unary(UnaryOp::Uext, Type::I64, n)
             }
+            OOp::ArrGet(o, k, false) if inline_on() && dty == LTy::V && matches!(self.ty(*k), LTy::I64 | LTy::I32) => {
+                let (ov, kv) = (self.v(*o)?, self.v(*k)?);
+                let kv = if self.ty(*k) == LTy::I32 { b.unary(UnaryOp::Sext, Type::I64, kv) } else { kv };
+                self.arr_geti_inline(b, ov, kv)?
+            }
             OOp::ArrGet(o, k, c) => self.call_typed(b, &format!("tsn2p_arr_geti{}", if *c { "c" } else { "" }), &[*o, *k], Some(dty))?,
             OOp::ArrGetD(o, k, c) => self.call_typed(b, &format!("tsn2p_arr_getd{}", if *c { "c" } else { "" }), &[*o, *k], Some(dty))?,
             OOp::ArrGetShr(o, k) => self.call_typed(b, "tsn2p_shr_getd", &[*o, *k], Some(dty))?,
@@ -1170,8 +1300,12 @@ impl<'a> Lower<'a> {
                 let ov = self.v(*o)?;
                 let kp = self.key(b, *k);
                 let pic = self.ic(b, "pic", *n);
-                let nm = if self.strs.list[*k as usize] == "length" { "tsn2p_get_len" } else { "tsn2p_getm" };
-                self.rt(b, nm, "vpp", 'v', &[ov, kp, pic])?
+                if self.strs.list[*k as usize] == "length" || !inline_on() {
+                    let nm = if self.strs.list[*k as usize] == "length" { "tsn2p_get_len" } else { "tsn2p_getm" };
+                    self.rt(b, nm, "vpp", 'v', &[ov, kp, pic])?
+                } else {
+                    self.getm_inline(b, ov, kp, pic)?
+                }
             }
             OOp::CallM(n, o, k, args) if !special_callm(&self.strs.list[*k as usize], args.len()) => {
                 let ov = self.v(*o)?;
@@ -1821,6 +1955,89 @@ impl<'a> Lower<'a> {
         b.switch_to_block(cont);
         Ok(())
     }
+    /// tsn2p_getm (rt/tsn2_opt.h) inline: entry 0 of the site's cache, an own slot (and with TSN2_GETM_PROTO a prototype's
+    /// value of the current epoch); anything else tsn2p_getm_o
+    fn getm_inline(&mut self, b: &mut FunctionBuilder, ov: Value, kp: Value, pic: Value) -> R<Value> {
+        let join = b.create_block();
+        let r = b.append_block_param(join, Type::I64);
+        let slow = b.create_block();
+        let c = b.load(Type::I64, MemFlags::trusted(), pic, 0);
+        let sh = b.iconst(Type::I64, 48);
+        let top = b.ushr(ov, sh);
+        let isobj = b.icmp_imm(IntCC::Eq, top, 0xFFFC);
+        let nz = b.icmp_imm(IntCC::Ne, c, 0);
+        let ok = b.band(isobj, nz);
+        let t1 = b.create_block();
+        b.brif(ok, t1, &[], slow, &[]);
+        b.switch_to_block(t1);
+        let p = self.obj(b, ov);
+        let hc = b.load(Type::I64, MemFlags::trusted(), p, 0);
+        let e0 = b.load(Type::I64, MemFlags::trusted(), c, 0);
+        let same = b.icmp(IntCC::Eq, hc, e0);
+        let t2 = b.create_block();
+        b.brif(same, t2, &[], slow, &[]);
+        b.switch_to_block(t2);
+        let off = b.load(Type::I32, MemFlags::trusted(), c, PICE_OFF);
+        let pos = b.icmp_imm(IntCC::Sgt, off, 0);
+        let own = b.create_block();
+        let proto = b.create_block();
+        b.brif(pos, own, &[], if getm_proto() { proto } else { slow }, &[]);
+        b.switch_to_block(own);
+        let o64 = b.unary(UnaryOp::Sext, Type::I64, off);
+        let a = b.iadd(p, o64);
+        let v = b.load(Type::I64, MemFlags::trusted(), a, 0);
+        b.jump(join, &[v]);
+        b.switch_to_block(proto);
+        if getm_proto() {
+            let z = b.icmp_imm(IntCC::Eq, off, 0);
+            let t3 = b.create_block();
+            b.brif(z, t3, &[], slow, &[]);
+            b.switch_to_block(t3);
+            let ep = b.load(Type::I64, MemFlags::trusted(), c, PICE_EP);
+            let g = self.import_data_b(b, "tsn2_proto_epoch");
+            let cur = b.load(Type::I64, MemFlags::trusted(), g, 0);
+            let eq = b.icmp(IntCC::Eq, ep, cur);
+            let t4 = b.create_block();
+            b.brif(eq, t4, &[], slow, &[]);
+            b.switch_to_block(t4);
+            let pp = b.load(Type::I64, MemFlags::trusted(), c, PICE_P);
+            let v = b.load(Type::I64, MemFlags::trusted(), pp, 0);
+            b.jump(join, &[v]);
+        } else {
+            b.trap(1);
+        }
+        b.switch_to_block(slow);
+        let v = self.rt(b, "tsn2p_getm_o", "vpp", 'v', &[ov, kp, pic])?;
+        b.jump(join, &[v]);
+        b.switch_to_block(join);
+        Ok(r)
+    }
+    /// tsn2p_arr_geti (rt/tsn2_opt.h; no elements kinds) inline: an index below the length, not a hole; else the generic read
+    fn arr_geti_inline(&mut self, b: &mut FunctionBuilder, ov: Value, kv: Value) -> R<Value> {
+        let join = b.create_block();
+        let r = b.append_block_param(join, Type::I64);
+        let slow = b.create_block();
+        let a = self.obj(b, ov);
+        let len = b.load(Type::I32, MemFlags::trusted(), a, ARR_LEN);
+        let len = b.unary(UnaryOp::Uext, Type::I64, len);
+        let inb = b.icmp(IntCC::Ult, kv, len);
+        let t1 = b.create_block();
+        b.brif(inb, t1, &[], slow, &[]);
+        b.switch_to_block(t1);
+        let el = b.load(Type::I64, MemFlags::trusted(), a, ARR_EL);
+        let sh = b.iconst(Type::I64, 3);
+        let off = b.ishl(kv, sh);
+        let at = b.iadd(el, off);
+        let v = b.load(Type::I64, MemFlags::trusted(), at, 0);
+        let hole = b.icmp_imm(IntCC::Eq, v, HOLE);
+        b.brif(hole, slow, &[], join, &[v]);
+        b.switch_to_block(slow);
+        let kd = b.unary(UnaryOp::SToF, Type::F64, kv);
+        let v = self.rt(b, "tsn2p_get_elem_slow", "vd", 'v', &[ov, kd])?;
+        b.jump(join, &[v]);
+        b.switch_to_block(join);
+        Ok(r)
+    }
     /// OOp::TyChk (lir_typechk.rs emit): `x` has one of the kinds `tf`, else tsn2_type_fail and the exception edge; the
     /// value in representation `t`
     fn tychk(&mut self, b: &mut FunctionBuilder, i: &super::super::lir::LInst, t: LTy, x: LVal, tf: u8) -> R<Value> {
@@ -2046,6 +2263,45 @@ fn op_name(op: &LOp) -> String {
     format!("{op:?}").split(['(', ' ']).next().unwrap_or("").to_string()
 }
 
+fn prof_on() -> bool {
+    static M: OnceLock<bool> = OnceLock::new();
+    *M.get_or_init(|| std::env::var("TSN_FORGE_PROF").is_ok_and(|v| v == "1"))
+}
+fn prof_names() -> &'static Mutex<Vec<String>> {
+    static S: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
+    S.get_or_init(Default::default)
+}
+fn prof_index(name: &str) -> usize {
+    let mut v = prof_names().lock().unwrap();
+    v.iter().position(|x| x == name).unwrap_or_else(|| {
+        v.push(name.to_string());
+        v.len() - 1
+    })
+}
+/// the glue's counters and their report (stderr at exit, most calls first)
+fn prof_glue() -> String {
+    let v = prof_names().lock().unwrap();
+    let names: Vec<String> = v.iter().map(|n| format!("\"{n}\"")).collect();
+    format!(
+        "__attribute__((visibility(\"hidden\"))) uint64_t fxprof[{n}];\nstatic const char *const fxprof_n[{n}] = {{{}}};\n\
+static int fxprof_cmp(const void *a, const void *b) {{ uint64_t x = fxprof[*(const int *)a], y = fxprof[*(const int *)b]; return x < y ? 1 : x > y ? -1 : 0; }}\n\
+__attribute__((destructor)) static void fxprof_dump(void) {{ static int ix[{n}]; for (int i = 0; i < {n}; i++) ix[i] = i; qsort(ix, {n}, sizeof ix[0], fxprof_cmp);\n\
+  for (int i = 0; i < {n} && i < 60 && fxprof[ix[i]]; i++) fprintf(stderr, \"fxprof %12llu %s\\n\", (unsigned long long)fxprof[ix[i]], fxprof_n[ix[i]]); }}\n",
+        names.join(", "),
+        n = v.len().max(1)
+    )
+}
+
+/// Inline templates of the hot runtime fast paths (TSN_FORGE_INLINE=0: the runtime's calls instead)
+fn inline_on() -> bool {
+    static M: OnceLock<bool> = OnceLock::new();
+    *M.get_or_init(|| std::env::var("TSN_FORGE_INLINE").map_or(true, |v| v != "0"))
+}
+/// rt/tsn2_opt.h TSN2_GETM_PROTO as lir_opt.rs `prelude` sets it
+fn getm_proto() -> bool {
+    std::env::var_os("TSN_V2_SPLIT").is_none_or(|d| d.is_empty()) && std::env::var("TSN_V2_GETMP").map_or(true, |v| v != "0")
+}
+
 /// What this lowering does not cover at all (whole-function fallback before any work).
 fn precheck(f: &LFunc, _strs: &Strings) -> R<()> {
     if exc::Machine::new(f).is_some() {
@@ -2056,6 +2312,15 @@ fn precheck(f: &LFunc, _strs: &Strings) -> R<()> {
     }
     if f.rcon.is_some() && !super::rcon_split() {
         return no("rcon (unsplit)");
+    }
+    // a function whose innermost loops emit_c copies into fast loops (emit_c_fast.rs: loop versioning, bounds and kind
+    // checks hoisted) stays C until Forge has the same (TSN_FORGE_FASTLOOP=1: Forge anyway)
+    if std::env::var("TSN_FORGE_FASTLOOP").map_or(true, |v| v != "1") {
+        let fr = emit_gc::frame(f);
+        let sw = super::switch::Switches::new(f);
+        if !super::fast::plan(f, &fr, _strs, &sw).text.is_empty() {
+            return no("fast loop");
+        }
     }
     if super::super::acccount::on() || super::super::acccount::guard_on() || super::super::esccount::on() {
         return no("counting build");
@@ -2140,7 +2405,7 @@ pub fn glue(c: &str, p: &mut Program) -> String {
         o.push_str(line);
     }
     o.push_str("\n// ---- --backend=forge glue (src/emit_forge.rs) ----\n#include <stddef.h>\n");
-    o.push_str("_Static_assert(offsetof(TsnPT2, d) == 32, \"emit_forge.rs PT_D\");\n_Static_assert(sizeof(TsnIter2) == 40, \"emit_forge.rs ITER_SIZE\");\n_Static_assert(offsetof(TsnArr2, len) == 16, \"emit_forge.rs ARR_LEN\");\n_Static_assert(offsetof(TsnObj2, s) == 8, \"emit_forge.rs OBJ_S\");\n_Static_assert(offsetof(TsnFn2, env) == 64, \"emit_forge.rs FN_ENV\");\n");
+    o.push_str("_Static_assert(offsetof(TsnPT2, d) == 32, \"emit_forge.rs PT_D\");\n_Static_assert(sizeof(TsnIter2) == 40, \"emit_forge.rs ITER_SIZE\");\n_Static_assert(offsetof(TsnArr2, len) == 16, \"emit_forge.rs ARR_LEN\");\n_Static_assert(offsetof(TsnObj2, s) == 8, \"emit_forge.rs OBJ_S\");\n_Static_assert(offsetof(TsnFn2, env) == 64, \"emit_forge.rs FN_ENV\");\n_Static_assert(offsetof(TsnArr2, el) == 24 && offsetof(TsnPICE2, p) == 8 && offsetof(TsnPICE2, ep) == 16 && offsetof(TsnPICE2, off) == 24 && offsetof(TsnHC2, kind) == 8 && TSN2_K_ARRAY == 2, \"emit_forge.rs PICE / ARR_EL / HC_KIND\");\n#ifdef TSN2_EK\n#error \"emit_forge.rs arr_geti_inline: no elements kinds\"\n#endif\n");
     let mut refs: Vec<&String> = p.refs.iter().collect();
     refs.sort();
     let mut bases: FxHashSet<&str> = FxHashSet::default();
@@ -2167,6 +2432,9 @@ pub fn glue(c: &str, p: &mut Program) -> String {
     words.sort();
     for w in words {
         let _ = std::fmt::Write::write_fmt(&mut o, format_args!("__attribute__((visibility(\"hidden\"))) const uint32_t fx_fxw_{w:016x} = TSN2_FNWORD(cap_{w:016x}, ln_{w:016x});\n"));
+    }
+    if prof_on() {
+        o.push_str(&prof_glue());
     }
     // the C thunks of operations in Forge functions (Lower::thunk)
     for (_, l) in &p.fns {

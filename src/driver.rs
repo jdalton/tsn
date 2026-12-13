@@ -63,14 +63,16 @@ struct Opts {
     verbose: bool,
     /// diagnostic options handed to the compiler (`--format`, `--max-errors`, `--color`)
     diag_args: Vec<String>,
+    /// `--backend=forge`: the functions Forge covers compiled by Forge (src/emit_forge.rs), the rest as C (feature `forge`)
+    forge: bool,
     project: String,
     prog_args: Vec<String>,
 }
 
-const USAGE: &str = "usage: tsn run [--watch] [--no-cache] [--cc-flag F]... [--format json] [--max-errors N] [-v] <entry.ts | tsconfig.json | dir> [--] [args...]\n       tsn build [--no-cache] [--cc-flag F]... [-v] <entry.ts | tsconfig.json | dir> -o <executable>";
+const USAGE: &str = "usage: tsn run [--watch] [--no-cache] [--cc-flag F]... [--backend c|forge] [--format json] [--max-errors N] [-v] <entry.ts | tsconfig.json | dir> [--] [args...]\n       tsn build [--no-cache] [--cc-flag F]... [--backend c|forge] [-v] <entry.ts | tsconfig.json | dir> -o <executable>";
 
 fn parse(args: &[String], is_run: bool) -> Result<Opts, String> {
-    let mut o = Opts { cache: true, watch: false, out: None, cc_flags: vec![], verbose: false, diag_args: vec![], project: String::new(), prog_args: vec![] };
+    let mut o = Opts { cache: true, watch: false, out: None, cc_flags: vec![], verbose: false, diag_args: vec![], forge: false, project: String::new(), prog_args: vec![] };
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -86,6 +88,16 @@ fn parse(args: &[String], is_run: bool) -> Result<Opts, String> {
             "--watch" | "-w" if is_run => o.watch = true,
             "--no-cache" => o.cache = false,
             "-v" | "--verbose" => o.verbose = true,
+            "--backend=c" => o.forge = false,
+            "--backend=forge" => o.forge = true,
+            "--backend" => {
+                i += 1;
+                match args.get(i).map(String::as_str) {
+                    Some("c") => o.forge = false,
+                    Some("forge") => o.forge = true,
+                    _ => return Err("--backend needs c or forge".into()),
+                }
+            }
             "--format" | "--max-errors" | "--color" => {
                 i += 1;
                 o.diag_args.push(a.to_string());
@@ -169,7 +181,7 @@ fn version_key(home: &Path) -> String {
             stamp(&mut h, &p);
         }
     }
-    for f in ["tools/v2-rtpgo-cc.sh", "tools/v2-libs.sh", "net/target/release/libtsn_net.a", "icu/target/release/libtsn_icu.a"] {
+    for f in ["tools/v2-rtpgo-cc.sh", "tools/v2-libs.sh", "tools/forge/build-rt.sh", "tools/forge/forge-cc.sh", "net/target/release/libtsn_net.a", "icu/target/release/libtsn_icu.a"] {
         stamp(&mut h, &home.join(f));
     }
     h.hex()
@@ -309,6 +321,9 @@ fn options_key(o: &Opts, config: &Path) -> String {
     for f in &o.cc_flags {
         h.field(f.as_bytes());
     }
+    if o.forge {
+        h.field(b"backend=forge");
+    }
     let mut env: Vec<(String, String)> = std::env::vars().filter(|(k, _)| k.starts_with("TSN_") && !matches!(k.as_str(), "TSN_CACHE_DIR" | "TSN_HOME")).collect();
     env.sort();
     for (k, v) in env {
@@ -405,6 +420,24 @@ fn build(o: &Opts, c: &Ctx) -> Result<Built, BuildErr> {
         let _ = std::io::stderr().flush();
     }
     let mut cmd = Command::new(&exe);
+    let forge_obj = tmp.join("out.o");
+    if o.forge {
+        if !cfg!(feature = "forge") {
+            eprintln!("tsn: --backend=forge: this tsn was built without the Forge backend (cargo feature `forge`)");
+            return cleanup(2, vec![], "other_err".into(), vec![], None);
+        }
+        // the runtime archive's symbols (tools/forge/build-rt.sh: cached by configuration) tell the lowering which runtime
+        // functions it may call and under which name
+        let a = Command::new("bash").arg(c.home.join("tools/forge/build-rt.sh")).args(["-DTSN2_CTR=1", "-DTSN2_GETM_PROTO=1"]).output();
+        let a = match a {
+            Ok(a) if a.status.success() => String::from_utf8_lossy(&a.stdout).trim().to_string(),
+            _ => {
+                eprintln!("tsn: --backend=forge: cannot build the runtime archive (tools/forge/build-rt.sh)");
+                return cleanup(2, vec![], "other_err".into(), vec![], None);
+            }
+        };
+        cmd.env("TSN_BACKEND", "forge").env("TSN_FORGE_OBJ", &forge_obj).env("TSN_FORGE_RTSYMS", format!("{a}.syms"));
+    }
     cmd.arg("build")
         .args(&o.diag_args)
         .arg(&c.config)
@@ -441,7 +474,12 @@ fn build(o: &Opts, c: &Ctx) -> Result<Built, BuildErr> {
         eprint!("\r\x1b[K\x1b[2m[tsn] linking native binary...\x1b[0m");
         let _ = std::io::stderr().flush();
     }
-    let st = Command::new("bash").arg(c.home.join("tools/v2-rtpgo-cc.sh")).arg(&out_c).arg(&prog).args(&o.cc_flags).status();
+    let st = if o.forge {
+        // the glue unit + Forge's object + the runtime archive (tools/forge/forge-cc.sh)
+        Command::new("bash").arg(c.home.join("tools/forge/forge-cc.sh")).arg(&out_c).arg(&forge_obj).arg(&prog).args(&o.cc_flags).status()
+    } else {
+        Command::new("bash").arg(c.home.join("tools/v2-rtpgo-cc.sh")).arg(&out_c).arg(&prog).args(&o.cc_flags).status()
+    };
     if tty_prog {
         eprint!("\r\x1b[K");
         let _ = std::io::stderr().flush();
@@ -533,7 +571,7 @@ pub fn main(args: &[String]) -> i32 {
     let is_run = args[1] == "run";
     let cmd_name = if is_run { "run" } else { "build" };
     if args.len() < 3 || args[2] == "--help" || args[2] == "-h" {
-        println!("{USAGE}\n\n  --watch     rebuild and rerun when a source file changes\n  --no-cache  always rebuild\n  --cc-flag F pass F to the C compiler\n  -v          say what the driver does\nCache: $TSN_CACHE_DIR or ~/.cache/tsn (executables by content fingerprint; at most 64 kept)");
+        println!("{USAGE}\n\n  --watch     rebuild and rerun when a source file changes\n  --no-cache  always rebuild\n  --cc-flag F pass F to the C compiler\n  --backend B c (default) or forge (Forge object code; built with cargo feature `forge`)\n  -v          say what the driver does\nCache: $TSN_CACHE_DIR or ~/.cache/tsn (executables by content fingerprint; at most 64 kept)");
         return if args.len() < 3 { 2 } else { 0 };
     }
     let o = match parse(&args[2..], is_run) {
