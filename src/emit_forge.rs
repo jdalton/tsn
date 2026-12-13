@@ -673,6 +673,31 @@ impl<'a> Lower<'a> {
                 b.switch_to_block(join);
                 r
             }
+            // typeof x === "object" / "function" (rt/tsn2_opt.h): the object's kind; a proxy (callable or not) the runtime's
+            "tsn2p_tyobj" | "tsn2p_tyfn" => {
+                let join = b.create_block();
+                let r = b.append_block_param(join, Type::I8);
+                let (isobj, slow) = (b.create_block(), b.create_block());
+                let t = top(b);
+                let o = b.icmp_imm(IntCC::Eq, t, 0xFFFC);
+                let no = if name == "tsn2p_tyobj" { b.icmp_imm(IntCC::Eq, v, NULL) } else { b.iconst(Type::I8, 0) };
+                b.brif(o, isobj, &[], join, &[no]);
+                b.switch_to_block(isobj);
+                let p = self.obj(b, v);
+                let hc = b.load(Type::I64, MemFlags::trusted(), p, 0);
+                let k = b.load(Type::I16, MemFlags::trusted(), hc, HC_KIND);
+                let px = b.icmp_imm(IntCC::Eq, k, 8);
+                let fast = b.create_block();
+                b.brif(px, slow, &[], fast, &[]);
+                b.switch_to_block(fast);
+                let f = b.icmp_imm(if name == "tsn2p_tyobj" { IntCC::Ne } else { IntCC::Eq }, k, 1);
+                b.jump(join, &[f]);
+                b.switch_to_block(slow);
+                let s = self.call(b, &rt_sym(name).ok_or(format!("rt:{name}"))?, sig_of("v", 'b'), &[v]).unwrap();
+                b.jump(join, &[s]);
+                b.switch_to_block(join);
+                r
+            }
             _ => return Ok(None),
         }))
     }
@@ -713,6 +738,26 @@ impl<'a> Lower<'a> {
             let zero = b.iconst(Type::I8, 0);
             b.brif(need, slow, &[], join, &[zero]);
             b.switch_to_block(slow);
+            // two strings of different lengths, or both interned, are different (rt/tsn2.h tsn2_stricteq); else the
+            // runtime's out-of-line compare
+            if let Some(sl) = rt_sym("tsn2_stricteq_slow") {
+                let (strs, cmp) = (b.create_block(), b.create_block());
+                b.brif(sx, strs, &[], cmp, &[]);
+                b.switch_to_block(strs);
+                let (px, py) = (self.obj(b, x), self.obj(b, y));
+                let (lx, ly) = (b.load(Type::I32, MemFlags::trusted(), px, 0), b.load(Type::I32, MemFlags::trusted(), py, 0));
+                let (ix, iy) = (b.load(Type::I8, MemFlags::trusted(), px, 5), b.load(Type::I8, MemFlags::trusted(), py, 5));
+                let dl = b.icmp(IntCC::Ne, lx, ly);
+                let bi = b.band(ix, iy);
+                let bi = b.icmp_imm(IntCC::Ne, bi, 0);
+                let ne = b.bor(dl, bi);
+                b.brif(ne, join, &[zero], cmp, &[]);
+                b.switch_to_block(cmp);
+                let s = self.call(b, &sl, sig_of("vv", 'b'), &[x, y]).unwrap();
+                b.jump(join, &[s]);
+                b.switch_to_block(join);
+                return Ok(r);
+            }
         }
         let s = self.call(b, &sym, sig_of("vv", 'b'), &[x, y]).unwrap();
         b.jump(join, &[s]);
@@ -1260,7 +1305,17 @@ impl<'a> Lower<'a> {
                 b.unary(UnaryOp::SToF, Type::F64, rk)
             }
             LOp::ResumeVal => self.gs.as_ref().ok_or("resume value outside a resumable body")?.rv,
-            LOp::DelegateIter(_) | LOp::DelegateStep(..) => return no("generator delegation"),
+            // yield* (emit_c_exc.rs: the delegate's iterator, one step of it)
+            LOp::DelegateIter(v) => {
+                let x = self.v(*v)?;
+                let ag = b.iconst(Type::I32, matches!(self.f.gk, crate::hir::GenKind::AsyncGen) as i64);
+                self.rt(b, "tsn2_deleg_iter", "vi", 'v', &[x, ag])?
+            }
+            LOp::DelegateStep(it, k, v) => {
+                let (itv, kv, vv) = (self.v(*it)?, self.v(*k)?, self.v(*v)?);
+                let name = if matches!(self.f.gk, crate::hir::GenKind::AsyncGen) { "tsn2_deleg_step" } else { "tsn2_deleg_step_s" };
+                self.rt(b, name, "vdv", 'v', &[itv, kv, vv])?
+            }
             LOp::Opt(o) => self.opt(b, o, i.dst)?,
         })
     }
@@ -2848,7 +2903,7 @@ pub fn glue(c: &str, p: &mut Program) -> String {
         o.push_str(line);
     }
     o.push_str("\n// ---- --backend=forge glue (src/emit_forge.rs) ----\n#include <stddef.h>\n");
-    o.push_str("_Static_assert(offsetof(TsnPT2, d) == 32, \"emit_forge.rs PT_D\");\n_Static_assert(sizeof(TsnIter2) == 40, \"emit_forge.rs ITER_SIZE\");\n_Static_assert(offsetof(TsnArr2, len) == 16, \"emit_forge.rs ARR_LEN\");\n_Static_assert(offsetof(TsnObj2, s) == 8, \"emit_forge.rs OBJ_S\");\n_Static_assert(offsetof(TsnFn2, env) == 64, \"emit_forge.rs FN_ENV\");\n_Static_assert(offsetof(TsnGFrame2, env) == 8 && offsetof(TsnGFrame2, this_) == 16 && offsetof(TsnGFrame2, state) == 24 && offsetof(TsnGFrame2, why) == 28 && offsetof(TsnGFrame2, s) == 40 && sizeof(TsnSlot2) == 8, \"emit_forge.rs GF_*\");\n_Static_assert(offsetof(TsnArr2, el) == 24 && offsetof(TsnPICE2, p) == 8 && offsetof(TsnPICE2, ep) == 16 && offsetof(TsnPICE2, off) == 24 && offsetof(TsnHC2, kind) == 8 && TSN2_K_ARRAY == 2, \"emit_forge.rs PICE / ARR_EL / HC_KIND\");\n#ifdef TSN2_EK\n#error \"emit_forge.rs arr_geti_inline: no elements kinds\"\n#endif\n");
+    o.push_str("_Static_assert(offsetof(TsnPT2, d) == 32, \"emit_forge.rs PT_D\");\n_Static_assert(sizeof(TsnIter2) == 40, \"emit_forge.rs ITER_SIZE\");\n_Static_assert(offsetof(TsnArr2, len) == 16, \"emit_forge.rs ARR_LEN\");\n_Static_assert(offsetof(TsnObj2, s) == 8, \"emit_forge.rs OBJ_S\");\n_Static_assert(offsetof(TsnFn2, env) == 64, \"emit_forge.rs FN_ENV\");\n_Static_assert(offsetof(TsnStr2, len) == 0 && offsetof(TsnStr2, interned) == 5 && offsetof(TsnHC2, kind) == 8 && TSN2_K_FUNC == 1 && TSN2_K_PROXY == 8, \"emit_forge.rs stricteq / tyobj\");\n_Static_assert(offsetof(TsnGFrame2, env) == 8 && offsetof(TsnGFrame2, this_) == 16 && offsetof(TsnGFrame2, state) == 24 && offsetof(TsnGFrame2, why) == 28 && offsetof(TsnGFrame2, s) == 40 && sizeof(TsnSlot2) == 8, \"emit_forge.rs GF_*\");\n_Static_assert(offsetof(TsnArr2, el) == 24 && offsetof(TsnPICE2, p) == 8 && offsetof(TsnPICE2, ep) == 16 && offsetof(TsnPICE2, off) == 24 && offsetof(TsnHC2, kind) == 8 && TSN2_K_ARRAY == 2, \"emit_forge.rs PICE / ARR_EL / HC_KIND\");\n#ifdef TSN2_EK\n#error \"emit_forge.rs arr_geti_inline: no elements kinds\"\n#endif\n");
     let mut refs: Vec<&String> = p.refs.iter().collect();
     refs.sort();
     let mut bases: FxHashSet<&str> = FxHashSet::default();
