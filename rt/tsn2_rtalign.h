@@ -4,7 +4,7 @@
 // condition that defines it. Only with -DTSN2_RTALIGN, one-file build only (pool-22, RUNS=7, 29 table programs, ORDER=alt:
 // 0.990 of the time, .text +2.0%; docs/REPORT-v2ago.md round 5). Rerun after adding or renaming runtime functions (a
 // function without a line is only not aligned; a line whose function is gone fails to compile).
-#if defined(TSN2_RTALIGN) && !defined(TSN2_RTHEAT) && !defined(TSN2_MULTI) && !defined(TSN2_VERIFY) && !defined(TSN2_ACC) \
+#if defined(TSN2_RTALIGN) && !defined(__APPLE__) && !defined(TSN2_RTHEAT) && !defined(TSN2_MULTI) && !defined(TSN2_VERIFY) && !defined(TSN2_ACC) \
     && !defined(TSN2_ASM) && !defined(TSN2_GCOUNT) && !defined(TSN2_ACCINIT) && !defined(TSN2_ESC) && !defined(TSN2_ORG)
 #ifndef TSN2_RTA_ALIGN
 #define TSN2_RTA_ALIGN 64
@@ -514,11 +514,18 @@ TSN2_RTA(tsn2p_cm_get_o) TSN2_RTA(tsn2p_cm_has) TSN2_RTA(tsn2p_cm_has_o) TSN2_RT
 TSN2_RTA(tsn2p_cm_set) TSN2_RTA(tsn2p_cm_set_o) TSN2_RTA(tsn2p_cmd_del) TSN2_RTA(tsn2p_cmd_get) TSN2_RTA(tsn2p_cmd_has)
 TSN2_RTA(tsn2p_cmd_sadd) TSN2_RTA(tsn2p_cmd_set) TSN2_RTA(tsn2p_coll_del) TSN2_RTA(tsn2p_coll_get) TSN2_RTA(tsn2p_coll_has)
 TSN2_RTA(tsn2p_coll_hit) TSN2_RTA(tsn2p_coll_sadd) TSN2_RTA(tsn2p_coll_set) TSN2_RTA(tsn2p_cu_fast) TSN2_RTA(tsn2p_dbits)
-TSN2_RTA(tsn2p_endswith) TSN2_RTA(tsn2p_eq_converts) TSN2_RTA(tsn2p_eqnum) TSN2_RTA(tsn2p_fcall_get) TSN2_RTA(tsn2p_fcall_set)
+TSN2_RTA(tsn2p_endswith) TSN2_RTA(tsn2p_eq_converts) TSN2_RTA(tsn2p_eqnum)
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__APPLE__) && !defined(__AVX__) && !defined(TSN2_NO_PCALL)
+TSN2_RTA(tsn2p_fcall_get) TSN2_RTA(tsn2p_fcall_set)
+#endif
 TSN2_RTA(tsn2p_floor) TSN2_RTA(tsn2p_floordiv) TSN2_RTA(tsn2p_fmax) TSN2_RTA(tsn2p_fmin) TSN2_RTA(tsn2p_fmod)
 TSN2_RTA(tsn2p_fround) TSN2_RTA(tsn2p_get_elem_at) TSN2_RTA(tsn2p_get_elem_s) TSN2_RTA(tsn2p_get_elem_slow) TSN2_RTA(tsn2p_get_elem_slow_u)
 TSN2_RTA(tsn2p_get_elema) TSN2_RTA(tsn2p_get_elema2) TSN2_RTA(tsn2p_get_elema2_o) TSN2_RTA(tsn2p_get_elemn) TSN2_RTA(tsn2p_get_elemv)
-TSN2_RTA(tsn2p_get_elemv2) TSN2_RTA(tsn2p_get_elemv2_o) TSN2_RTA(tsn2p_get_elemv_o) TSN2_RTA(tsn2p_get_fast) TSN2_RTA(tsn2p_get_len)
+TSN2_RTA(tsn2p_get_elemv2) TSN2_RTA(tsn2p_get_elemv2_o) TSN2_RTA(tsn2p_get_elemv_o)
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__APPLE__) && !defined(__AVX__) && !defined(TSN2_NO_PCALL)
+TSN2_RTA(tsn2p_get_fast)
+#endif
+TSN2_RTA(tsn2p_get_len)
 TSN2_RTA(tsn2p_getlen) TSN2_RTA(tsn2p_getlen2) TSN2_RTA(tsn2p_getlen2_o) TSN2_RTA(tsn2p_getm) TSN2_RTA(tsn2p_getm_any)
 TSN2_RTA(tsn2p_getm_o) TSN2_RTA(tsn2p_getm_slow) TSN2_RTA(tsn2p_getm_slow0) TSN2_RTA(tsn2p_getmp) TSN2_RTA(tsn2p_getn_cold)
 TSN2_RTA(tsn2p_getn_slow) TSN2_RTA(tsn2p_getn_slow_u) TSN2_RTA(tsn2p_imul) TSN2_RTA(tsn2p_includes) TSN2_RTA(tsn2p_index_of)
@@ -534,7 +541,10 @@ TSN2_RTA(tsn2p_math_sign) TSN2_RTA(tsn2p_math_sin) TSN2_RTA(tsn2p_math_sinh) TSN
 TSN2_RTA(tsn2p_needle) TSN2_RTA(tsn2p_new_inst) TSN2_RTA(tsn2p_new_inst_g) TSN2_RTA(tsn2p_new_inst_g_slow) TSN2_RTA(tsn2p_new_inst_slow)
 TSN2_RTA(tsn2p_new_inst_stk) TSN2_RTA(tsn2p_ns_arr) TSN2_RTA(tsn2p_ns_arr_o) TSN2_RTA(tsn2p_ns_date) TSN2_RTA(tsn2p_ns_date_o)
 TSN2_RTA(tsn2p_ns_num) TSN2_RTA(tsn2p_ns_num_o) TSN2_RTA(tsn2p_ns_regexp) TSN2_RTA(tsn2p_ns_regexp_o) TSN2_RTA(tsn2p_ns_str)
-TSN2_RTA(tsn2p_ns_str_o) TSN2_RTA(tsn2p_ns_stru) TSN2_RTA(tsn2p_ns_stru_o) TSN2_RTA(tsn2p_pcall3) TSN2_RTA(tsn2p_pcall_tramp)
+TSN2_RTA(tsn2p_ns_str_o) TSN2_RTA(tsn2p_ns_stru) TSN2_RTA(tsn2p_ns_stru_o) TSN2_RTA(tsn2p_pcall3)
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__APPLE__) && !defined(__AVX__) && !defined(TSN2_NO_PCALL)
+TSN2_RTA(tsn2p_pcall_tramp)
+#endif
 TSN2_RTA(tsn2p_pic_new) TSN2_RTA(tsn2p_pic_own) TSN2_RTA(tsn2p_pic_slot) TSN2_RTA(tsn2p_pic_xi) TSN2_RTA(tsn2p_pic_xnew)
 TSN2_RTA(tsn2p_pred_fail) TSN2_RTA(tsn2p_priv_fill) TSN2_RTA(tsn2p_priv_get) TSN2_RTA(tsn2p_priv_get_o) TSN2_RTA(tsn2p_priv_get_slow)
 TSN2_RTA(tsn2p_priv_set) TSN2_RTA(tsn2p_priv_set_o) TSN2_RTA(tsn2p_priv_set_slow) TSN2_RTA(tsn2p_priv_slot) TSN2_RTA(tsn2p_push_slow_u)
@@ -542,7 +552,11 @@ TSN2_RTA(tsn2p_rel) TSN2_RTA(tsn2p_round) TSN2_RTA(tsn2p_rxc_cap) TSN2_RTA(tsn2p
 TSN2_RTA(tsn2p_rxc_groups) TSN2_RTA(tsn2p_rxc_index) TSN2_RTA(tsn2p_rxd_exec) TSN2_RTA(tsn2p_rxd_exec_c) TSN2_RTA(tsn2p_rxd_is)
 TSN2_RTA(tsn2p_rxd_match) TSN2_RTA(tsn2p_rxd_match_c) TSN2_RTA(tsn2p_rxd_replace) TSN2_RTA(tsn2p_rxd_run) TSN2_RTA(tsn2p_rxd_subj)
 TSN2_RTA(tsn2p_rxd_test) TSN2_RTA(tsn2p_set_elem_at) TSN2_RTA(tsn2p_set_elem_slow) TSN2_RTA(tsn2p_set_elem_slow_u) TSN2_RTA(tsn2p_set_elema)
-TSN2_RTA(tsn2p_set_elemn) TSN2_RTA(tsn2p_set_elemv) TSN2_RTA(tsn2p_set_elemv_o) TSN2_RTA(tsn2p_set_fast) TSN2_RTA(tsn2p_shadow_of)
+TSN2_RTA(tsn2p_set_elemn) TSN2_RTA(tsn2p_set_elemv) TSN2_RTA(tsn2p_set_elemv_o)
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__APPLE__) && !defined(__AVX__) && !defined(TSN2_NO_PCALL)
+TSN2_RTA(tsn2p_set_fast)
+#endif
+TSN2_RTA(tsn2p_shadow_of)
 TSN2_RTA(tsn2p_shape_hc) TSN2_RTA(tsn2p_shape_hcv) TSN2_RTA(tsn2p_sign) TSN2_RTA(tsn2p_slice) TSN2_RTA(tsn2p_sqrt)
 TSN2_RTA(tsn2p_startswith) TSN2_RTA(tsn2p_str_elem_at) TSN2_RTA(tsn2p_strelem) TSN2_RTA(tsn2p_strelem_in) TSN2_RTA(tsn2p_strelem_is)
 TSN2_RTA(tsn2p_substring) TSN2_RTA(tsn2p_ta_get_d) TSN2_RTA(tsn2p_ta_get_i) TSN2_RTA(tsn2p_ta_get_slow) TSN2_RTA(tsn2p_ta_geti32)

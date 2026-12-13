@@ -179,6 +179,9 @@ static inline __attribute__((always_inline)) void tsn2_arr_put(TsnArr2 *a, uint3
 // tsn2_arr_append and the hole test by general registers only, for the functions that save no register (tsn2p_set_fast /
 // tsn2p_get_fast, tsn2_opt.h: no xmm register may be touched there, so no double is converted — a number's bits are read).
 #define TSN2_GR __attribute__((always_inline, target("general-regs-only")))
+#else
+#define TSN2_GR __attribute__((always_inline))
+#endif
 // v's bits are those of an int32 that is not -0: its value
 static inline TSN2_GR bool tsn2_bits_i32(uint64_t b, int32_t *out) {
   if (!b) { *out = 0; return true; }
@@ -217,7 +220,6 @@ static inline TSN2_GR bool tsn2_arr_hole_gr(const TsnArr2 *a, uint32_t i) {
   uint32_t k = a->hc->ekind;
   return k <= TSN2_AK_VP ? a->el[i] == TSN2_HOLE : k == TSN2_AK_DH && a->el[i] == TSN2_HOLE_F64;
 }
-#endif
 // every element of a is a number (and, with elements kinds, the buffer holds tagged values): the fast loops' entry check
 TSN2_FN __attribute__((noinline, cold)) bool tsn2_arr_allnum_slow(TsnArr2 *a) {
   TsnGcHdr2 *h = TSN2_HDR(a);

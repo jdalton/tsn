@@ -22,6 +22,7 @@
 #include <mach-o/getsect.h>
 #include <mach-o/ldsyms.h>
 #include <setjmp.h>
+#include <unistd.h>
 #endif
 
 #define TSN2_PTRMASK 0x0000FFFFFFFFFFFFull
