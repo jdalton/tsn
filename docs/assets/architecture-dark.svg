@@ -1,84 +1,84 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="920" height="224" viewBox="0 0 920 224" role="img">
   <defs>
     <pattern id="grid-arch-dark" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.6" opacity="0.45" />
-      <circle cx="0" cy="0" r="1" fill="#1E293B" opacity="0.7" />
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1D2028" stroke-width="0.6" opacity="0.45" />
+      <circle cx="0" cy="0" r="1" fill="#262934" opacity="0.7" />
     </pattern>
     <linearGradient id="grad-tsn-arch-dark" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#FF6B2B" />
-      <stop offset="100%" stop-color="#FF9E44" />
+      <stop offset="0%" stop-color="#F5A623" />
+      <stop offset="100%" stop-color="#FEC945" />
     </linearGradient>
     <linearGradient id="grad-tsn-v-arch-dark" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FF9E44" />
-      <stop offset="100%" stop-color="#FF6B2B" />
+      <stop offset="0%" stop-color="#FEC945" />
+      <stop offset="100%" stop-color="#F5A623" />
     </linearGradient>
     <linearGradient id="grad-bun-arch-dark" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#3B82F6" />
-      <stop offset="100%" stop-color="#60A5FA" />
+      <stop offset="0%" stop-color="#7D8FA8" />
+      <stop offset="100%" stop-color="#9BAAC0" />
     </linearGradient>
     <linearGradient id="grad-bunc-arch-dark" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#6366F1" />
-      <stop offset="100%" stop-color="#A5B4FC" />
+      <stop offset="0%" stop-color="#5E6E85" />
+      <stop offset="100%" stop-color="#7889A1" />
     </linearGradient>
     <linearGradient id="grad-go-arch-dark" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#10B981" />
-      <stop offset="100%" stop-color="#34D399" />
+      <stop offset="0%" stop-color="#4BA696" />
+      <stop offset="100%" stop-color="#6BC4B4" />
     </linearGradient>
     <radialGradient id="glow-arch-dark" cx="50%" cy="0%" r="70%">
-      <stop offset="0%" stop-color="#FF6B2B" stop-opacity="0.14" />
-      <stop offset="100%" stop-color="#FF6B2B" stop-opacity="0" />
+      <stop offset="0%" stop-color="#FEC945" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#FEC945" stop-opacity="0" />
     </radialGradient>
   </defs>
   <style>
     .sans { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif; }
     .mono { font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace; }
   </style>
-  <rect x="0.5" y="0.5" width="919" height="223" rx="14" fill="#0B0F17" stroke="#1F2937" />
+  <rect x="0.5" y="0.5" width="919" height="223" rx="14" fill="#0C0D10" stroke="#242730" />
   <rect x="1" y="1" width="918" height="222" rx="13.5" fill="url(#grid-arch-dark)" />
   <rect x="1" y="1" width="918" height="220" rx="13.5" fill="url(#glow-arch-dark)" />
-  <rect x="26" y="18" width="102" height="20" rx="10" fill="#24140D" stroke="#7C2D12" />
-  <text x="77" y="31.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#FF9760">ARCHITECTURE</text>
-  <text x="138" y="33" class="sans" font-size="17" font-weight="700" fill="#F8FAFC">Ahead-of-Time Pipeline (Zero JS VM · Zero JIT)</text>
-  <text x="26" y="53" class="sans" font-size="12" fill="#94A3B8">Whole-program static types &amp; closed-world facts erase dynamic checks and boxing before emitting portable C</text>
-  <rect x="26" y="74" width="156" height="92" rx="11" fill="#111722" stroke="#334155" stroke-width="1.1" />
-  <text x="38" y="92" class="mono" font-size="9.5" font-weight="700" fill="#64748B">01</text>
-  <text x="104.0" y="113" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#F8FAFC">TypeScript + npm</text>
-  <text x="104.0" y="132" text-anchor="middle" class="sans" font-size="11" fill="#94A3B8">Source &amp; deps</text>
-  <text x="104.0" y="151" text-anchor="middle" class="mono" font-size="10" fill="#64748B">Closed-world graph</text>
-  <line x1="185" y1="120.0" x2="199" y2="120.0" stroke="#94A3B8" stroke-width="1.8" />
-  <polygon points="199,116.0 204,120.0 199,124.0" fill="#94A3B8" />
-  <rect x="204" y="74" width="156" height="92" rx="11" fill="#111722" stroke="#334155" stroke-width="1.1" />
-  <text x="216" y="92" class="mono" font-size="9.5" font-weight="700" fill="#64748B">02</text>
-  <text x="282.0" y="113" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#F8FAFC">tsrs Front End</text>
-  <text x="282.0" y="132" text-anchor="middle" class="sans" font-size="11" fill="#94A3B8">Rust TS7 checker</text>
-  <text x="282.0" y="151" text-anchor="middle" class="mono" font-size="10" fill="#64748B">Full static types</text>
-  <line x1="363" y1="120.0" x2="377" y2="120.0" stroke="#94A3B8" stroke-width="1.8" />
-  <polygon points="377,116.0 382,120.0 377,124.0" fill="#94A3B8" />
-  <rect x="382" y="74" width="156" height="92" rx="11" fill="#24140D" stroke="#FF6B2B" stroke-width="1.6" />
-  <text x="394" y="92" class="mono" font-size="9.5" font-weight="700" fill="#FF9760">03</text>
-  <text x="460.0" y="113" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#FF9760">HIR → MIR → LIR</text>
-  <text x="460.0" y="132" text-anchor="middle" class="sans" font-size="11" fill="#94A3B8">Static eval &amp; opts</text>
-  <text x="460.0" y="151" text-anchor="middle" class="mono" font-size="10" fill="#64748B">Monomorph · Unbox</text>
-  <line x1="541" y1="120.0" x2="555" y2="120.0" stroke="#FF6B2B" stroke-width="1.8" />
-  <polygon points="555,116.0 560,120.0 555,124.0" fill="#FF6B2B" />
-  <rect x="560" y="74" width="156" height="92" rx="11" fill="#111722" stroke="#334155" stroke-width="1.1" />
-  <text x="572" y="92" class="mono" font-size="9.5" font-weight="700" fill="#64748B">04</text>
-  <text x="638.0" y="113" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#F8FAFC">C + Small Runtime</text>
-  <text x="638.0" y="132" text-anchor="middle" class="sans" font-size="11" fill="#94A3B8">One object model</text>
-  <text x="638.0" y="151" text-anchor="middle" class="mono" font-size="10" fill="#64748B">Mark-region GC</text>
-  <line x1="719" y1="120.0" x2="733" y2="120.0" stroke="#94A3B8" stroke-width="1.8" />
-  <polygon points="733,116.0 738,120.0 733,124.0" fill="#94A3B8" />
-  <rect x="738" y="74" width="156" height="92" rx="11" fill="#24140D" stroke="#FF6B2B" stroke-width="1.6" />
-  <text x="750" y="92" class="mono" font-size="9.5" font-weight="700" fill="#FF9760">05</text>
-  <text x="816.0" y="113" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#FF9760">Native Binary</text>
-  <text x="816.0" y="132" text-anchor="middle" class="sans" font-size="11" fill="#94A3B8">gcc -O2</text>
-  <text x="816.0" y="151" text-anchor="middle" class="mono" font-size="10" fill="#64748B">~1 MB · ~1 ms boot</text>
-  <rect x="26.0" y="184" width="208.0" height="24" rx="12" fill="#111722" stroke="#1F2937" />
-  <text x="130.0" y="199.5" text-anchor="middle" class="mono" font-size="10" fill="#94A3B8">Compile-time module eval</text>
-  <rect x="246.0" y="184" width="208.0" height="24" rx="12" fill="#111722" stroke="#1F2937" />
-  <text x="350.0" y="199.5" text-anchor="middle" class="mono" font-size="10" fill="#94A3B8">Sealed built-in prototypes</text>
-  <rect x="466.0" y="184" width="208.0" height="24" rx="12" fill="#111722" stroke="#1F2937" />
-  <text x="570.0" y="199.5" text-anchor="middle" class="mono" font-size="10" fill="#94A3B8">Pay-as-you-go icu/ &amp; net/</text>
-  <rect x="686.0" y="184" width="208.0" height="24" rx="12" fill="#111722" stroke="#1F2937" />
-  <text x="790.0" y="199.5" text-anchor="middle" class="mono" font-size="10" fill="#94A3B8">TS stack traces in stripped bins</text>
+  <rect x="26" y="18" width="102" height="20" rx="10" fill="#241D0C" stroke="#6B4F12" />
+  <text x="77" y="31.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#FFD76A">ARCHITECTURE</text>
+  <text x="138" y="33" class="sans" font-size="17" font-weight="700" fill="#FDF9F1">Ahead-of-Time Pipeline (Zero JS VM · Zero JIT)</text>
+  <text x="26" y="53" class="sans" font-size="12" fill="#A1A09A">Whole-program static types &amp; closed-world facts erase dynamic checks and boxing before emitting portable C</text>
+  <rect x="26" y="74" width="156" height="92" rx="11" fill="#141519" stroke="#363A47" stroke-width="1.1" />
+  <text x="38" y="92" class="mono" font-size="9.5" font-weight="700" fill="#71717A">01</text>
+  <text x="104.0" y="113" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#FDF9F1">TypeScript + npm</text>
+  <text x="104.0" y="132" text-anchor="middle" class="sans" font-size="11" fill="#A1A09A">Source &amp; deps</text>
+  <text x="104.0" y="151" text-anchor="middle" class="mono" font-size="10" fill="#71717A">Closed-world graph</text>
+  <line x1="185" y1="120.0" x2="199" y2="120.0" stroke="#9B9A94" stroke-width="1.8" />
+  <polygon points="199,116.0 204,120.0 199,124.0" fill="#9B9A94" />
+  <rect x="204" y="74" width="156" height="92" rx="11" fill="#141519" stroke="#363A47" stroke-width="1.1" />
+  <text x="216" y="92" class="mono" font-size="9.5" font-weight="700" fill="#71717A">02</text>
+  <text x="282.0" y="113" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#FDF9F1">tsrs Front End</text>
+  <text x="282.0" y="132" text-anchor="middle" class="sans" font-size="11" fill="#A1A09A">Rust TS7 checker</text>
+  <text x="282.0" y="151" text-anchor="middle" class="mono" font-size="10" fill="#71717A">Full static types</text>
+  <line x1="363" y1="120.0" x2="377" y2="120.0" stroke="#9B9A94" stroke-width="1.8" />
+  <polygon points="377,116.0 382,120.0 377,124.0" fill="#9B9A94" />
+  <rect x="382" y="74" width="156" height="92" rx="11" fill="#241D0C" stroke="#F5A623" stroke-width="1.6" />
+  <text x="394" y="92" class="mono" font-size="9.5" font-weight="700" fill="#FFD76A">03</text>
+  <text x="460.0" y="113" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#FFD76A">HIR → MIR → LIR</text>
+  <text x="460.0" y="132" text-anchor="middle" class="sans" font-size="11" fill="#A1A09A">Static eval &amp; opts</text>
+  <text x="460.0" y="151" text-anchor="middle" class="mono" font-size="10" fill="#71717A">Monomorph · Unbox</text>
+  <line x1="541" y1="120.0" x2="555" y2="120.0" stroke="#F5A623" stroke-width="1.8" />
+  <polygon points="555,116.0 560,120.0 555,124.0" fill="#F5A623" />
+  <rect x="560" y="74" width="156" height="92" rx="11" fill="#141519" stroke="#363A47" stroke-width="1.1" />
+  <text x="572" y="92" class="mono" font-size="9.5" font-weight="700" fill="#71717A">04</text>
+  <text x="638.0" y="113" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#FDF9F1">C + Small Runtime</text>
+  <text x="638.0" y="132" text-anchor="middle" class="sans" font-size="11" fill="#A1A09A">One object model</text>
+  <text x="638.0" y="151" text-anchor="middle" class="mono" font-size="10" fill="#71717A">Mark-region GC</text>
+  <line x1="719" y1="120.0" x2="733" y2="120.0" stroke="#9B9A94" stroke-width="1.8" />
+  <polygon points="733,116.0 738,120.0 733,124.0" fill="#9B9A94" />
+  <rect x="738" y="74" width="156" height="92" rx="11" fill="#241D0C" stroke="#F5A623" stroke-width="1.6" />
+  <text x="750" y="92" class="mono" font-size="9.5" font-weight="700" fill="#FFD76A">05</text>
+  <text x="816.0" y="113" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#FFD76A">Native Binary</text>
+  <text x="816.0" y="132" text-anchor="middle" class="sans" font-size="11" fill="#A1A09A">gcc -O2</text>
+  <text x="816.0" y="151" text-anchor="middle" class="mono" font-size="10" fill="#71717A">~1 MB · ~1 ms boot</text>
+  <rect x="26.0" y="184" width="208.0" height="24" rx="12" fill="#141519" stroke="#242730" />
+  <text x="130.0" y="199.5" text-anchor="middle" class="mono" font-size="10" fill="#A1A09A">Compile-time module eval</text>
+  <rect x="246.0" y="184" width="208.0" height="24" rx="12" fill="#141519" stroke="#242730" />
+  <text x="350.0" y="199.5" text-anchor="middle" class="mono" font-size="10" fill="#A1A09A">Sealed built-in prototypes</text>
+  <rect x="466.0" y="184" width="208.0" height="24" rx="12" fill="#141519" stroke="#242730" />
+  <text x="570.0" y="199.5" text-anchor="middle" class="mono" font-size="10" fill="#A1A09A">Pay-as-you-go icu/ &amp; net/</text>
+  <rect x="686.0" y="184" width="208.0" height="24" rx="12" fill="#141519" stroke="#242730" />
+  <text x="790.0" y="199.5" text-anchor="middle" class="mono" font-size="10" fill="#A1A09A">TS stack traces in stripped bins</text>
 </svg>
