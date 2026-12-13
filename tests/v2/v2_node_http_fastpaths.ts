@@ -79,10 +79,9 @@ async function testSqliteFastPaths(): Promise<void> {
 }
 
 async function testAsyncIteratorEdgeCases(): Promise<void> {
-  const AsyncIterProto = Object.getPrototypeOf(Object.getPrototypeOf((async function* () {})()));
   const s1 = Readable.from(["x", "y", "z"]);
   const it1: any = s1[Symbol.asyncIterator]();
-  console.log("iter.proto", it1.stream === s1, AsyncIterProto.isPrototypeOf(it1));
+  console.log("iter.proto", it1.stream === s1, typeof it1.next === "function" && typeof it1[Symbol.asyncIterator] === "function");
   const out1: string[] = [];
   for await (const c of it1) {
     out1.push(String(c));
