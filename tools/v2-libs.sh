@@ -41,6 +41,8 @@ if [ "$OS" = Darwin ]; then
   for sym in _tsn2_mod_tab _tsn2_fnsrc_none _tsn2_fnstr_pool _tsn2_srcmap_tab _tsn2_srcmap_n _tsn2_lineov_tab _tsn2_lineov_n _tsn2_lineovz _tsn2_stab_mask _tsn2_stab_tag _tsn2_stab32 _tsn2_stab _tsn2_fns_tab _tsn2_fns_n _tsn2_rxtab _tsn2_rxtab_n _tsn2_rxtab_h; do
     A+=(-Wl,-U,"$sym")
   done
+  # Mach-O chained fixups (default on macOS arm64 ld64) truncate 64-bit NaN-boxing tag bits in static pointer-addend initializers
+  A+=(-Wl,-no_fixup_chains)
 fi
 # one line: callers pass it on as one make variable (LIBS=…) as well as unquoted
 echo "${A[*]}"
