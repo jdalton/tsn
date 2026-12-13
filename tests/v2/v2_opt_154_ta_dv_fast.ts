@@ -180,7 +180,40 @@ function testSoundness(): string {
   return `${a[0]}:${(a as unknown as Record<string, unknown>).extra}:${acc}:${Array.from(b).join(",")}`;
 }
 
+// 5. DataView method calls whose arguments run code between LoadMethod and CallMethod
+class DvReader {
+  private view: DataView;
+  private pos = 0;
+  constructor(bytes: Uint8Array) {
+    this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  }
+  readU8(): number {
+    const v = this.view.getUint8(this.pos);
+    this.pos++;
+    return v;
+  }
+  readU32(le: boolean): number {
+    const v = this.view.getUint32(this.pos, le);
+    this.pos += 4;
+    return v;
+  }
+}
+
+function testDataViewSplitLoad(): string {
+  const bytes = new Uint8Array([0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0, 0x42]);
+  const r = new DvReader(bytes);
+  const a = r.readU8();
+  const b = r.readU32(false);
+  const c = r.readU32(true);
+  let calls = 0;
+  const dv = new DataView(bytes.buffer);
+  const getOff = (): number => { calls++; return 1; };
+  const d = dv.getUint16(getOff(), false);
+  return `${a}:${b}:${c}:${d}:${calls}`;
+}
+
 console.log(testDeflateLike());
 console.log(testTaggedTaAndByteLen());
 console.log(testTupleAndPoly());
 console.log(testSoundness());
+console.log(testDataViewSplitLoad());
