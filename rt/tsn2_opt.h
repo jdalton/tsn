@@ -381,25 +381,6 @@ static inline TsnV tsn2p_getm_slow0(TsnV o, TsnStr2 *k, TsnPIC2 **cp) {
   return tsn2_getc_val(g, o);
 }
 TSN2_FN __attribute__((noinline)) TsnV tsn2p_getm_slow(TsnV o, TsnStr2 *k, TsnPIC2 **cp) { TsnV v = tsn2p_getm_slow0(o, k, cp); TSN2_RAISED_AT(cp); return v; }
-TSN2_FN __attribute__((noinline, cold)) void tsn2p_pic_swap_e(TsnPIC2 *c, int n) {
-  TsnPICE2 tmp = c->e[n]; c->e[n] = c->e[0]; c->e[0] = tmp;
-}
-static inline __attribute__((always_inline)) void tsn2p_pic_promote_e(TsnPIC2 *c, int n) {
-  if (__builtin_expect((++c->miss & 31u) == 0, 0)) tsn2p_pic_swap_e(c, n);
-}
-#if TSN2_PIC_XN > 0
-TSN2_FN __attribute__((noinline, cold)) void tsn2p_pic_swap_x(TsnPIC2 *c, TsnPICE2 *e) {
-  TsnPICE2 hit = *e;
-  e->hc = NULL;
-  TsnPICE2 drop = c->e[TSN2_PIC_N - 1];
-  for (int k = TSN2_PIC_N - 1; k > 0; k--) c->e[k] = c->e[k - 1];
-  c->e[0] = hit;
-  if (drop.hc) c->x[tsn2p_pic_xi(drop.hc)] = drop;
-}
-static inline __attribute__((always_inline)) void tsn2p_pic_promote_x(TsnPIC2 *c, TsnPICE2 *e) {
-  if (__builtin_expect((++c->miss & 31u) == 0, 0)) tsn2p_pic_swap_x(c, e);
-}
-#endif
 static inline __attribute__((always_inline)) TsnV tsn2p_getm_any(TsnV o, TsnStr2 *k, TsnPIC2 **cp) {
   TsnPIC2 *c = *cp;
   if (__builtin_expect(c && tsn2_isobj(o), 1)) {
@@ -416,9 +397,9 @@ static inline __attribute__((always_inline)) TsnV tsn2p_getm_any(TsnV o, TsnStr2
       TsnPICE2 *e = &c->e[n];
       if (h == e->hc) {
         int32_t off = e->off;
-        if (__builtin_expect(off > 0, 1)) { tsn2p_pic_promote_e(c, n); return *(TsnV *)(void *)((char *)p + off); }
-        if (off < 0) { uint64_t idx = e->ep; tsn2p_pic_promote_e(c, n); return ((TsnV *)(uintptr_t)p->s[-off - 1])[idx]; }
-        if (__builtin_expect(e->ep == tsn2_proto_epoch, 1)) { TsnV *sp = e->p; tsn2p_pic_promote_e(c, n); return *sp; }
+        if (__builtin_expect(off > 0, 1)) return *(TsnV *)(void *)((char *)p + off);
+        if (off < 0) return ((TsnV *)(uintptr_t)p->s[-off - 1])[e->ep];
+        if (__builtin_expect(e->ep == tsn2_proto_epoch, 1)) return *e->p;
         return tsn2p_getm_slow(o, k, cp);
       }
     }
@@ -427,9 +408,9 @@ static inline __attribute__((always_inline)) TsnV tsn2p_getm_any(TsnV o, TsnStr2
       TsnPICE2 *e = &c->x[tsn2p_pic_xi(h)];
       if (h == e->hc) {
         int32_t off = e->off;
-        if (off > 0) { if (c->xs < 64) c->xs += TSN2_PIC_XUP; tsn2p_pic_promote_x(c, e); return *(TsnV *)(void *)((char *)p + off); }
-        if (off < 0) { uint64_t idx = e->ep; if (c->xs < 64) c->xs += TSN2_PIC_XUP; tsn2p_pic_promote_x(c, e); return ((TsnV *)(uintptr_t)p->s[-off - 1])[idx]; }
-        if (e->ep == tsn2_proto_epoch) { TsnV *sp = e->p; if (c->xs < 64) c->xs += TSN2_PIC_XUP; tsn2p_pic_promote_x(c, e); return *sp; }
+        if (off > 0) { if (c->xs < 64) c->xs += TSN2_PIC_XUP; return *(TsnV *)(void *)((char *)p + off); }
+        if (off < 0) { if (c->xs < 64) c->xs += TSN2_PIC_XUP; return ((TsnV *)(uintptr_t)p->s[-off - 1])[e->ep]; }
+        if (e->ep == tsn2_proto_epoch) { if (c->xs < 64) c->xs += TSN2_PIC_XUP; return *e->p; }
       }
       if (!--c->xs) { c->x = NULL; c->xs = TSN2_PIC_XDEAD; }
     }
@@ -523,9 +504,9 @@ static inline __attribute__((always_inline)) TsnV tsn2p_callm_any(TsnV o, TsnStr
       TsnPICE2 *e = &c->e[n];
       if (h == e->hc) {
         int32_t off = e->off;
-        if (__builtin_expect(off > 0, 1)) { f = *(TsnV *)(void *)((char *)p + off); tsn2p_pic_promote_e(c, n); goto have_f; }
-        if (off < 0) { f = ((TsnV *)(uintptr_t)p->s[-off - 1])[e->ep]; tsn2p_pic_promote_e(c, n); goto have_f; }
-        if (__builtin_expect(e->ep == tsn2_proto_epoch, 1)) { f = *e->p; tsn2p_pic_promote_e(c, n); goto have_f; }
+        if (__builtin_expect(off > 0, 1)) { f = *(TsnV *)(void *)((char *)p + off); goto have_f; }
+        if (off < 0) { f = ((TsnV *)(uintptr_t)p->s[-off - 1])[e->ep]; goto have_f; }
+        if (__builtin_expect(e->ep == tsn2_proto_epoch, 1)) { f = *e->p; goto have_f; }
         break;
       }
     }
@@ -534,9 +515,9 @@ static inline __attribute__((always_inline)) TsnV tsn2p_callm_any(TsnV o, TsnStr
       TsnPICE2 *e = &c->x[tsn2p_pic_xi(h)];
       if (h == e->hc) {
         int32_t off = e->off;
-        if (off > 0) { if (c->xs < 64) c->xs += TSN2_PIC_XUP; f = *(TsnV *)(void *)((char *)p + off); tsn2p_pic_promote_x(c, e); goto have_f; }
-        if (off < 0) { if (c->xs < 64) c->xs += TSN2_PIC_XUP; f = ((TsnV *)(uintptr_t)p->s[-off - 1])[e->ep]; tsn2p_pic_promote_x(c, e); goto have_f; }
-        if (e->ep == tsn2_proto_epoch) { if (c->xs < 64) c->xs += TSN2_PIC_XUP; f = *e->p; tsn2p_pic_promote_x(c, e); goto have_f; }
+        if (off > 0) { if (c->xs < 64) c->xs += TSN2_PIC_XUP; f = *(TsnV *)(void *)((char *)p + off); goto have_f; }
+        if (off < 0) { if (c->xs < 64) c->xs += TSN2_PIC_XUP; f = ((TsnV *)(uintptr_t)p->s[-off - 1])[e->ep]; goto have_f; }
+        if (e->ep == tsn2_proto_epoch) { if (c->xs < 64) c->xs += TSN2_PIC_XUP; f = *e->p; goto have_f; }
       }
       if (!--c->xs) { c->x = NULL; c->xs = TSN2_PIC_XDEAD; }
     }
