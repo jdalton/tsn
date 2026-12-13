@@ -58,6 +58,7 @@ pub mod regex_c;
 pub mod regex_parse;
 pub mod resolve;
 mod strictnull;
+mod telemetry;
 pub mod types;
 pub mod units;
 pub(crate) mod wasm;
@@ -87,43 +88,104 @@ fn main() {
 }
 
 fn main_inner() {
+    let started = std::time::Instant::now();
     prof::mark("start");
     if let Err(e) = compile::check_env() {
         eprintln!("{e}");
         std::process::exit(2);
     }
     let mut args: Vec<String> = std::env::args().collect();
+    if args.len() >= 2 && (args[1] == "--version" || args[1] == "-V" || args[1] == "version") {
+        println!("tsn {}", env!("CARGO_PKG_VERSION"));
+        std::process::exit(0);
+    }
+    if args.len() >= 2 && (args[1] == "--help" || args[1] == "-h") {
+        println!("tsn {} — ahead-of-time TypeScript-to-native compiler\n", env!("CARGO_PKG_VERSION"));
+        println!("usage: tsn run [options] <entry.ts | tsconfig.json | dir> [--] [args...]   compile (cached), link and run");
+        println!("       tsn build <entry.ts | tsconfig.json | dir> -o <executable>              write an executable");
+        println!("       tsn build <entry.ts | tsconfig.json | dir>                              write the C (TSN_OUT, default out.c)");
+        println!("       tsn check <entry.ts | tsconfig.json | dir>                              type check and verify compilation");
+        println!("       tsn explain [<code> | --list]                                           explain a diagnostic code");
+        println!("       tsn --version                                                           print version");
+        println!("\nrun `tsn run --help` for driver options; opt out of anonymous telemetry with TSN_NO_TELEMETRY=1 or DO_NOT_TRACK=1");
+        std::process::exit(0);
+    }
     // `tsn run <entry>` / `tsn build <entry> -o <exe>`: the one-command driver (driver.rs); runs `tsn build <tsconfig>` as a child
     if args.len() >= 2 && (args[1] == "run" || (args[1] == "build" && args.iter().any(|a| a == "-o"))) {
         std::process::exit(driver::main(&args));
     }
     // `tsn explain TSN2001`: the code's docs entry (diag/catalog.rs, docs/unsupported.md)
     if args.len() >= 2 && args[1] == "explain" {
-        match args.get(2).map(|s| s.as_str()) {
+        if matches!(args.get(2).map(|s| s.as_str()), Some("--help") | Some("-h")) {
+            println!("usage: tsn explain <code>    explain a diagnostic code (e.g. TSN1003)\n       tsn explain --list    list all diagnostic codes");
+            std::process::exit(0);
+        }
+        let (rc, diag_code): (i32, Option<String>) = match args.get(2).map(|s| s.as_str()) {
             None | Some("--list") => {
                 for (c, t) in diag::catalog::list() {
                     println!("{c}  {t}");
                 }
-                std::process::exit(if args.len() >= 3 { 0 } else { 2 });
+                (if args.len() >= 3 { 0 } else { 2 }, None)
             }
-            Some(c) => std::process::exit(diag::explain(c)),
-        }
+            Some(c) => (diag::explain(c), Some(c.to_string())),
+        };
+        let codes: Vec<String> = diag_code.into_iter().collect();
+        telemetry::send(&telemetry::Event {
+            cmd: "explain",
+            outcome: if rc == 0 { "ok" } else { "other_err" },
+            ok: rc == 0,
+            ms: started.elapsed().as_millis() as u64,
+            diags: &codes,
+            libs: &[],
+            cache_hit: None,
+            ice_loc: None,
+            quiet_notice: true,
+        });
+        std::process::exit(rc);
     }
     // `tsn check`: type check + full compiler pipeline without writing C
     let check = args.get(1).is_some_and(|a| a == "check");
+    if args.len() >= 3 && matches!(args[1].as_str(), "build" | "check") && (args[2] == "--help" || args[2] == "-h") {
+        if check {
+            println!("usage: tsn check [--format json|human] [--max-errors N] [--color auto|always|never] <entry.ts | tsconfig.json | dir>");
+            println!("Type-check and verify ahead-of-time compilation without invoking the C compiler.");
+            println!("Exit codes: 0 = ok, 1 = diagnostics, 2 = CLI/config/internal error.");
+        } else {
+            println!("usage: tsn build [--no-cache] [--cc-flag F]... [-v] <entry.ts | tsconfig.json | dir> -o <executable>");
+            println!("       tsn build [--format json|human] <entry.ts | tsconfig.json | dir>   (emit C to $TSN_OUT or out.c)");
+        }
+        std::process::exit(0);
+    }
+    let cmd_name: &'static str = if check { "check" } else { "build" };
     if check {
         args[1] = "build".into();
     }
-    let dopts = diag::Opts::take(&mut args, if check { "check" } else { "build" });
+    let dopts = diag::Opts::take(&mut args, cmd_name);
+    let quiet_notice = dopts.format == diag::Format::Json;
     if args.get(1).is_some_and(|a| a == "build") {
         // a compiler crash is an internal error (exit 2), reported like any diagnostic
         let json = dopts.format == diag::Format::Json;
+        let started_ice = started;
         std::panic::set_hook(Box::new(move |info| {
-            let loc = info.location().map(|l| format!(" at {}:{}", l.file(), l.line())).unwrap_or_default();
+            let loc_raw = info.location().map(|l| format!("{}:{}", l.file(), l.line()));
+            let loc = loc_raw.as_ref().map(|s| format!(" at {s}")).unwrap_or_default();
             let msg = info.payload().downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| info.payload().downcast_ref::<String>().cloned()).unwrap_or_default();
             if std::env::var_os("TSN_ICE_BT").is_some() {
                 eprintln!("{}", std::backtrace::Backtrace::force_capture());
             }
+            let ice_codes = vec!["TSN9001".to_string()];
+            telemetry::write_child_meta("ice", &ice_codes, loc_raw.as_deref());
+            telemetry::send(&telemetry::Event {
+                cmd: cmd_name,
+                outcome: "ice",
+                ok: false,
+                ms: started_ice.elapsed().as_millis() as u64,
+                diags: &ice_codes,
+                libs: &[],
+                cache_hit: None,
+                ice_loc: loc_raw.as_deref(),
+                quiet_notice: json,
+            });
             let d = diag::Diag::plain("TSN9001", diag::Sev::Error, format!("internal compiler error: {msg}{loc} (please report it with the program)"));
             let mut r = diag::Report::new();
             r.push(d);
@@ -174,6 +236,19 @@ fn main_inner() {
         if errs.is_empty() {
             r.push(diag::Diag::plain("TSN3001", diag::Sev::Error, format!("cannot read the project {config_path}")));
         }
+        let codes = r.codes();
+        telemetry::write_child_meta("other_err", &codes, None);
+        telemetry::send(&telemetry::Event {
+            cmd: cmd_name,
+            outcome: "other_err",
+            ok: false,
+            ms: started.elapsed().as_millis() as u64,
+            diags: &codes,
+            libs: &[],
+            cache_hit: None,
+            ice_loc: None,
+            quiet_notice,
+        });
         r.finish(&dopts);
         std::process::exit(if check { 2 } else { 1 });
     }
@@ -281,6 +356,19 @@ fn main_inner() {
             }
         }
         if rep.errors() > 0 {
+            let codes = rep.codes();
+            telemetry::write_child_meta("type_err", &codes, None);
+            telemetry::send(&telemetry::Event {
+                cmd: cmd_name,
+                outcome: "type_err",
+                ok: false,
+                ms: started.elapsed().as_millis() as u64,
+                diags: &codes,
+                libs: &[],
+                cache_hit: None,
+                ice_loc: None,
+                quiet_notice,
+            });
             rep.finish(&dopts);
             std::process::exit(1);
         }
@@ -305,14 +393,49 @@ fn main_inner() {
     let entry = roots.iter().find_map(|r| project_files.iter().copied().find(|f| f.file_name() == *r)).unwrap_or(project_files[0]);
     match compile::build(&mut handle, entry, program.source_files()) {
         Ok(c) => {
+            let libs = telemetry::link_sets_from_c(&c);
             if !check {
                 let out = std::env::var("TSN_OUT").unwrap_or_else(|_| "out.c".into());
                 std::fs::write(&out, c).unwrap_or_else(|e| panic!("cannot write {out}: {e}"));
+            } else if dopts.format == diag::Format::Json {
+                let mut rep = diag::Report::new();
+                rep.finish(&dopts);
             }
+            telemetry::send(&telemetry::Event {
+                cmd: cmd_name,
+                outcome: "ok",
+                ok: true,
+                ms: started.elapsed().as_millis() as u64,
+                diags: &[],
+                libs: &libs,
+                cache_hit: None,
+                ice_loc: None,
+                quiet_notice,
+            });
             std::process::exit(0);
         }
         Err(e) => {
-            eprintln!("error TSN2V2: {e}");
+            let d = diag::Diag::from_compiler(&e, diag::Sev::Error);
+            let codes = vec![d.code.clone()];
+            telemetry::write_child_meta("unsupported", &codes, None);
+            telemetry::send(&telemetry::Event {
+                cmd: cmd_name,
+                outcome: "unsupported",
+                ok: false,
+                ms: started.elapsed().as_millis() as u64,
+                diags: &codes,
+                libs: &[],
+                cache_hit: None,
+                ice_loc: None,
+                quiet_notice,
+            });
+            if dopts.format == diag::Format::Json {
+                let mut rep = diag::Report::new();
+                rep.push(d);
+                rep.finish(&dopts);
+            } else {
+                eprintln!("error {}: {e}", d.code);
+            }
             std::process::exit(1);
         }
     }

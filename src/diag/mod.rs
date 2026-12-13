@@ -362,6 +362,19 @@ impl Report {
         self.diags.iter().filter(|d| d.sev == Sev::Error).count()
     }
 
+    pub fn codes(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for d in &self.diags {
+            if d.sev == Sev::Error && !out.iter().any(|c| c == &d.code) {
+                out.push(d.code.clone());
+                if out.len() >= 16 {
+                    break;
+                }
+            }
+        }
+        out
+    }
+
     /// Deduplicate, sort, cap, print. Returns (errors, warnings) counted before the cap.
     pub fn finish(&mut self, o: &Opts) -> (usize, usize) {
         let mut seen = std::collections::HashSet::new();

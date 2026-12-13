@@ -10,6 +10,7 @@
 #   SPLIT=1 (TSN_V2_SPLIT: one C file per module + the generated Makefile, built with make -j; src/emit_c_split.rs); for parallel runs: CLAIM=<dir> (each test runs in whichever process mkdir's CLAIM/<name> first),
 #   CACHE=<dir> (the emission cache, default cache; one per process), SKIP_SETUP=1 (the node_modules links already exist).
 # Prints `PASS <name>` / `FAIL <name> (<why>)` + the first lines of the difference or error, then `v2: N passed, M failed`.
+export TSN_NO_TELEMETRY=1
 NODE=node; [ -x /data/home/node24/bin/node ] && NODE=/data/home/node24/bin/node
 OS=$(uname -s)
 if [ "$OS" = Darwin ]; then

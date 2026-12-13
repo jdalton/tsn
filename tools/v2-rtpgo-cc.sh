@@ -37,17 +37,19 @@ key=$(echo "$defs" | md5sum | cut -c1-12)
 P=${V2_RTPROF:-$RT/prof}/$key.gcda; [ -f "$P" ] || P=${V2_RTPROF:-$RT/prof}/rt.gcda
 # (rt.gcda holds the runtime's functions of every link set; the diagnostic configurations — TSN2_VERIFY, the counting builds —
 # change the functions' bodies: one file)
-for d in $defs; do case $d in -DTSN2_CTR=1|-DTSN2_ICU=1|-DTSN2_ICUSEG=1|-DTSN2_NET=1|-DTSN2_ZLIB=1|-DTSN2_HTTP=1|-DTSN2_WASM=1|-DTSN2_SQLITE=1|-DTSN2_OSSL=1) ;; *) P=/nonexistent;; esac; done
-# the profile is only read by the gcc release that wrote it (the gcda header's version, e.g. `B42*` = 14.2; another release ignores it
-# and -fprofile-use's own unrolling and peeling would only add code): another gcc builds as one file
+ONEFILE=0
+[ "${V2_RTPGO:-1}" = 0 ] && ONEFILE=1
+for d in $defs; do case $d in -DTSN2_CTR=1|-DTSN2_ICU=1|-DTSN2_ICUSEG=1|-DTSN2_NET=1|-DTSN2_ZLIB=1|-DTSN2_HTTP=1|-DTSN2_WASM=1|-DTSN2_SQLITE=1|-DTSN2_OSSL=1) ;; *) ONEFILE=1;; esac; done
+for f in $LIBS "$@"; do case $f in -m*|-fsanitize*|-flto*|-pg|-O0|-Og|-fprofile*|-fno-inline-functions) ONEFILE=1;; esac; done
+# the profile is only read by the gcc release that wrote it (the gcda header's version, e.g. `B42*` = 14.2);
+# on other gcc releases we still cache a prebuilt multi-unit runtime object (without -fprofile-use) so iterative
+# builds link in ~1s instead of recompiling the entire runtime every time.
 gv=$(gcc -dumpfullversion 2>/dev/null); gmaj=${gv%%.*}; gmin=${gv#*.}; gmin=${gmin%%.*}
 want="*$gmin$((gmaj % 10))$(printf "\\$(printf %o $((65 + gmaj / 10)))")"
 [ -f "$P" ] && [ "$(od -An -c -j4 -N4 "$P" | tr -d ' \n')" != "$want" ] && P=/nonexistent
-for f in $LIBS "$@"; do case $f in -m*|-fsanitize*|-flto*|-pg|-O0|-Og|-fprofile*|-fno-inline-functions) P=/nonexistent;; esac; done
-if [ "${V2_RTPGO:-1}" = 0 ] || [ ! -f "$P" ]; then
+if [ "$ONEFILE" = 1 ]; then
   [ -n "${V2_RTPGO_SAY:-}" ] && echo none > "$V2_RTPGO_SAY"
-  # (the release path's one-file fallback takes the training's alignment list, rt/tsn2_rtheat.h; V2_RTPGO=0 — the build
-  # without anything from the training, the contract column — does not)
+  # (V2_RTPGO=0 — the build without anything from the training, the contract column — leaves out TSN2_RTHEAT)
   H=-DTSN2_RTHEAT; [ "${V2_RTPGO:-1}" = 0 ] && H=
   exec gcc -O2 -w $H "$@" -I "$RT" -o "$EXE" "$OUTC" $LIBS -lm
 fi
@@ -57,27 +59,31 @@ for c in "${TSN_EXE_CACHE:+$TSN_EXE_CACHE/rtpgo}" "${TSN_CACHE_DIR:+$TSN_CACHE_D
   [ -n "$c" ] && mkdir -p "$c" 2>/dev/null && [ -w "$c" ] && D=$c
 done
 mkdir -p "$D"
-# The runtime unit's flags besides the profile (docs/REPORT-v2ago.md round 3, pool-22 under the lock): no
-# -fprofile-partial-training — the functions no training workload entered are compiled for size and kept apart from the hot
-# ones (0.989 of the time with it, .text -0.8 points) — and -falign-functions=64, which gcc applies to the functions it does
-# not optimize for size, i.e. the ones the training entered (0.992 on top, +1.7 points): together 0.98 of the previous default
-# (partial training, no loop peeling) at +0.9 points of .text, twice. V2_RTBASE replaces them (V2_RTBASE="-fprofile-partial-training
-# -fno-peel-loops": the previous default, never-entered functions at -O2), V2_RTOPT adds to them.
 RTF="${V2_RTBASE--falign-functions=64} ${V2_RTOPT:-}"
-h=$( (cd "$RT" && find . -type f ! -name '*.gcda' ! -path './prof/*' | LC_ALL=C sort | xargs md5sum; md5sum < "$P"; gcc --version | head -1; echo "$defs $RTF") | md5sum | cut -c1-16)
+if [ -f "$P" ]; then
+  ph=$(md5sum < "$P")
+else
+  ph="noprof"
+fi
+h=$( (cd "$RT" && find . -type f ! -name '*.gcda' ! -path './prof/*' | LC_ALL=C sort | xargs md5sum; echo "$ph"; gcc --version | head -1; echo "$defs $RTF") | md5sum | cut -c1-16)
 o=$D/rt-$h.o
 if [ ! -f "$o" ]; then
   ( flock 9
     [ -f "$o" ] && exit 0
     find "$D" -maxdepth 1 -name 'rt-*.o' -atime +2 -delete 2>/dev/null
     t=$(mktemp -d "$D/b.XXXXXX") || exit 1
-    # (compiled as v2/tsn2_rt.c -> rt.o next to rt.gcda, as the training compiles it: gcc keys the profile of a static function by
-    # the file name as written and the output's name)
-    cp "$P" "$t/rt.gcda"; ln -s "$RT" "$t/v2"
-    (cd "$t" && gcc -O2 -g1 $RTF -w $defs -DTSN2_MULTI -DTSN2_RT_IMPL -I v2 -ffunction-sections -fdata-sections -fprofile-use -fprofile-correction \
-        -Wno-missing-profile -Wno-error=coverage-mismatch -c v2/tsn2_rt.c -o rt.o) || { rm -rf "$t"; exit 1; }
+    ln -s "$RT" "$t/v2"
+    if [ -f "$P" ]; then
+      # (compiled as v2/tsn2_rt.c -> rt.o next to rt.gcda, as the training compiles it: gcc keys the profile of a static function by
+      # the file name as written and the output's name)
+      cp "$P" "$t/rt.gcda"
+      (cd "$t" && gcc -O2 -g1 $RTF -w $defs -DTSN2_MULTI -DTSN2_RT_IMPL -I v2 -ffunction-sections -fdata-sections -fprofile-use -fprofile-correction \
+          -Wno-missing-profile -Wno-error=coverage-mismatch -c v2/tsn2_rt.c -o rt.o) || { rm -rf "$t"; exit 1; }
+    else
+      (cd "$t" && gcc -O2 -g1 $RTF -w $defs -DTSN2_MULTI -DTSN2_RT_IMPL -I v2 -ffunction-sections -fdata-sections -c v2/tsn2_rt.c -o rt.o) || { rm -rf "$t"; exit 1; }
+    fi
     mv -f "$t/rt.o" "$o"; rm -rf "$t" ) 9> "$D/rt-$h.lock" || exit 1
   rm -f "$D/rt-$h.lock"
 fi
-[ -n "${V2_RTPGO_SAY:-}" ] && echo "$P" > "$V2_RTPGO_SAY"
+[ -n "${V2_RTPGO_SAY:-}" ] && echo "$([ -f "$P" ] && echo "$P" || echo none)" > "$V2_RTPGO_SAY"
 exec gcc -O2 -w "$@" -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -o "$EXE" "$OUTC" "$o" $LIBS -lm -Wl,--gc-sections

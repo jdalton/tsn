@@ -17,6 +17,7 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  TSN_NO_TELEMETRY: "1"
 
 jobs:
   build-and-test:
@@ -68,12 +69,18 @@ jobs:
 
       - name: CLI & native smoke tests
         run: |
+          ./target/release/tsn --version
+          ./target/release/tsn --help >/dev/null
+          ./target/release/tsn build --help >/dev/null
+          ./target/release/tsn check --help >/dev/null
+          ./target/release/tsn explain --help >/dev/null
           ./target/release/tsn explain --list | head -n 10
           cat > /tmp/hello.ts <<'EOF'
           function fib(n: number): number { return n <= 1 ? n : fib(n - 1) + fib(n - 2); }
           console.log(`fib(20) = ${fib(20)}`);
           EOF
           ./target/release/tsn check /tmp/hello.ts
+          ./target/release/tsn check --format json /tmp/hello.ts | python3 -c 'import sys,json; d=json.load(sys.stdin); assert d["errors"]==0 and d["diagnostics"]==[]'
           ./target/release/tsn run /tmp/hello.ts
           ./target/release/tsn build /tmp/hello.ts -o /tmp/hello_bin
           test "$(/tmp/hello_bin)" = "fib(20) = 6765"

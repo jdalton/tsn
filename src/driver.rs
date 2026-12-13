@@ -218,6 +218,11 @@ pub fn project_config(arg: &str) -> Result<PathBuf, String> {
             base = Some(c);
             break;
         }
+        // Stop at the project boundary (package.json or .git) so an unrelated ancestor
+        // tsconfig (e.g. /tmp/tsconfig.json) is never picked up silently.
+        if dir.join("package.json").is_file() || dir.join(".git").exists() {
+            break;
+        }
         d = dir.parent();
     }
     // The generated tsconfig lives in the cache, so the automatic `node_modules/@types` lookup (relative to the tsconfig's directory)
@@ -255,7 +260,7 @@ pub fn project_config(arg: &str) -> Result<PathBuf, String> {
             json_str(&name)
         ),
         None => format!(
-            "{{ \"compilerOptions\": {{ \"strict\": true, \"target\": \"esnext\", \"module\": \"nodenext\", \"noEmit\": true{type_roots} }}, \"files\": [{}] }}\n",
+            "{{ \"compilerOptions\": {{ \"strict\": true, \"target\": \"esnext\", \"module\": \"nodenext\", \"allowImportingTsExtensions\": true, \"noEmit\": true{type_roots} }}, \"files\": [{}] }}\n",
             json_str(&name)
         ),
     };
@@ -362,65 +367,102 @@ fn cached(c: &Ctx) -> Option<PathBuf> {
 struct Built {
     exe: PathBuf,
     deps: Vec<PathBuf>,
+    cache_hit: bool,
+    libs: Vec<String>,
+}
+
+struct BuildErr {
+    code: i32,
+    deps: Vec<PathBuf>,
+    outcome: String,
+    diags: Vec<String>,
+    ice_loc: Option<String>,
 }
 
 /// Compile + link. On failure the compiler's / C compiler's messages have already gone to stderr; returns the dependency list
 /// (for --watch) when the compiler got as far as loading the program.
-fn build(o: &Opts, c: &Ctx) -> Result<Built, (i32, Vec<PathBuf>)> {
+fn build(o: &Opts, c: &Ctx) -> Result<Built, BuildErr> {
     let cache = cache_dir();
     let tmp = cache.join("tmp").join(format!("{}-{}", std::process::id(), SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
     if let Err(e) = std::fs::create_dir_all(&tmp) {
         eprintln!("tsn: {}: {e}", tmp.display());
-        return Err((2, vec![]));
+        return Err(BuildErr { code: 2, deps: vec![], outcome: "other_err".into(), diags: vec![], ice_loc: None });
     }
-    let cleanup = |code: i32, deps: Vec<PathBuf>| {
+    let cleanup = |code: i32, deps: Vec<PathBuf>, outcome: String, diags: Vec<String>, ice_loc: Option<String>| {
         let _ = std::fs::remove_dir_all(&tmp);
-        Err((code, deps))
+        Err(BuildErr { code, deps, outcome, diags, ice_loc })
     };
     let started = SystemTime::now();
     let out_c = tmp.join("out.c");
     let depfile = tmp.join("deps");
+    let metafile = tmp.join("tmeta");
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("tsn"));
+    let tty_prog = !o.verbose && !o.diag_args.windows(2).any(|w| w[0] == "--format" && w[1] == "json") && std::io::IsTerminal::is_terminal(&std::io::stderr());
     if o.verbose {
         eprintln!("tsn: compiling {}", c.config.display());
+    } else if tty_prog {
+        eprint!("\r\x1b[K\x1b[2m[tsn] compiling {}...\x1b[0m", o.project);
+        let _ = std::io::stderr().flush();
     }
     let mut cmd = Command::new(&exe);
-    cmd.arg("build").args(&o.diag_args).arg(&c.config).env("TSN_OUT", &out_c).env("TSN_DEPFILE", &depfile).env("TSN_QUIET", "1");
+    cmd.arg("build")
+        .args(&o.diag_args)
+        .arg(&c.config)
+        .env("TSN_OUT", &out_c)
+        .env("TSN_DEPFILE", &depfile)
+        .env("TSN_QUIET", "1")
+        .env("TSN_TELEMETRY_CHILD", "1")
+        .env("TSN_TELEMETRY_META", &metafile);
     let st = match cmd.status() {
         Ok(s) => s,
         Err(e) => {
+            if tty_prog { eprint!("\r\x1b[K"); let _ = std::io::stderr().flush(); }
             eprintln!("tsn: cannot run {}: {e}", exe.display());
-            return cleanup(2, vec![]);
+            return cleanup(2, vec![], "other_err".into(), vec![], None);
         }
     };
     let deps = read_deps(&depfile).unwrap_or_default();
     if !st.success() {
-        return cleanup(st.code().unwrap_or(2).clamp(1, 2), deps);
+        if tty_prog { eprint!("\r\x1b[K"); let _ = std::io::stderr().flush(); }
+        let meta = crate::telemetry::read_child_meta(&metafile);
+        let (outcome, diags, ice_loc) = match meta {
+            Some(m) => (m.outcome, m.diags, m.ice_loc),
+            None => ("other_err".into(), vec![], None),
+        };
+        return cleanup(st.code().unwrap_or(2).clamp(1, 2), deps, outcome, diags, ice_loc);
     }
+    let libs = crate::telemetry::link_sets_from_file(&out_c);
     let prog = tmp.join("prog");
     // tools/v2-rtpgo-cc.sh compiles the program with the prebuilt profile-optimized runtime unit of its configuration when a
     // profile is shipped for it (rt/prof/, the object cached under ~/.cache/tsn/rtpgo), else as one file with the runtime's headers.
     if o.verbose {
         eprintln!("tsn: linking (v2 runtime)");
+    } else if tty_prog {
+        eprint!("\r\x1b[K\x1b[2m[tsn] linking native binary...\x1b[0m");
+        let _ = std::io::stderr().flush();
     }
     let st = Command::new("bash").arg(c.home.join("tools/v2-rtpgo-cc.sh")).arg(&out_c).arg(&prog).args(&o.cc_flags).status();
+    if tty_prog {
+        eprint!("\r\x1b[K");
+        let _ = std::io::stderr().flush();
+    }
     match st {
         Ok(s) if s.success() => {}
         Ok(_) => {
             eprintln!("tsn: the C compiler failed on the generated code (a tsn bug: please report it with the program); generated C kept at {}", out_c.display());
-            return Err((2, deps));
+            return Err(BuildErr { code: 2, deps, outcome: "cc_err".into(), diags: vec![], ice_loc: None });
         }
         Err(e) => {
             eprintln!("tsn: cannot run the C compiler: {e}");
-            return cleanup(2, deps);
+            return cleanup(2, deps, "cc_err".into(), vec![], None);
         }
     }
-    store(o, c, &tmp, prog, deps, started)
+    store(o, c, &tmp, prog, deps, libs, started)
 }
 
 /// Store the fresh executable under the fingerprint, unless a dependency changed while compiling (then the binary may not match the
 /// files on disk).
-fn store(o: &Opts, c: &Ctx, tmp: &Path, prog: PathBuf, deps: Vec<PathBuf>, started: SystemTime) -> Result<Built, (i32, Vec<PathBuf>)> {
+fn store(o: &Opts, c: &Ctx, tmp: &Path, prog: PathBuf, deps: Vec<PathBuf>, libs: Vec<String>, started: SystemTime) -> Result<Built, BuildErr> {
     let cache = cache_dir();
     let changed = deps.iter().any(|d| std::fs::metadata(d).and_then(|m| m.modified()).map(|t| t > started).unwrap_or(true));
     if o.cache && !changed && let Some(fp) = fingerprint(&c.version, &c.options, &deps) {
@@ -433,11 +475,11 @@ fn store(o: &Opts, c: &Ctx, tmp: &Path, prog: PathBuf, deps: Vec<PathBuf>, start
             let _ = write_atomic(&c.manifest, list.as_bytes());
             let _ = std::fs::remove_dir_all(tmp);
             prune(&bindir, 64);
-            return Ok(Built { exe: bin, deps });
+            return Ok(Built { exe: bin, deps, cache_hit: false, libs });
         }
     }
     // not cached: keep the temp executable (one per process; removed by the next prune of tmp/)
-    Ok(Built { exe: prog, deps })
+    Ok(Built { exe: prog, deps, cache_hit: false, libs })
 }
 
 /// Keep at most `keep` executables in the cache (least recently used removed; a cache hit touches its file).
@@ -468,7 +510,7 @@ fn touch(p: &Path) {
 }
 
 /// Cached executable or a fresh build.
-fn obtain(o: &Opts, c: &Ctx) -> Result<Built, (i32, Vec<PathBuf>)> {
+fn obtain(o: &Opts, c: &Ctx) -> Result<Built, BuildErr> {
     if o.cache
         && let Some(bin) = cached(c)
     {
@@ -476,18 +518,20 @@ fn obtain(o: &Opts, c: &Ctx) -> Result<Built, (i32, Vec<PathBuf>)> {
             eprintln!("tsn: up to date ({})", bin.display());
         }
         touch(&bin);
-        return Ok(Built { exe: bin, deps: read_deps(&c.manifest).unwrap_or_default() });
+        return Ok(Built { exe: bin, deps: read_deps(&c.manifest).unwrap_or_default(), cache_hit: true, libs: vec![] });
     }
     build(o, c)
 }
 
 /// `tsn run …` / `tsn build … -o …`: returns the process exit code.
 pub fn main(args: &[String]) -> i32 {
+    let started = std::time::Instant::now();
     if let Err(e) = crate::compile::check_env() {
         eprintln!("{e}");
         return 2;
     }
     let is_run = args[1] == "run";
+    let cmd_name = if is_run { "run" } else { "build" };
     if args.len() < 3 || args[2] == "--help" || args[2] == "-h" {
         println!("{USAGE}\n\n  --watch     rebuild and rerun when a source file changes\n  --no-cache  always rebuild\n  --cc-flag F pass F to the C compiler\n  -v          say what the driver does\nCache: $TSN_CACHE_DIR or ~/.cache/tsn (executables by content fingerprint; at most 64 kept)");
         return if args.len() < 3 { 2 } else { 0 };
@@ -499,6 +543,7 @@ pub fn main(args: &[String]) -> i32 {
             return 2;
         }
     };
+    let quiet_notice = o.diag_args.windows(2).any(|w| w[0] == "--format" && w[1] == "json");
     let c = match ctx(&o) {
         Ok(c) => c,
         Err(e) => {
@@ -514,6 +559,17 @@ pub fn main(args: &[String]) -> i32 {
                     if o.verbose {
                         eprintln!("tsn: wrote {out}");
                     }
+                    crate::telemetry::send(&crate::telemetry::Event {
+                        cmd: cmd_name,
+                        outcome: "ok",
+                        ok: true,
+                        ms: started.elapsed().as_millis() as u64,
+                        diags: &[],
+                        libs: &b.libs,
+                        cache_hit: Some(b.cache_hit),
+                        ice_loc: None,
+                        quiet_notice,
+                    });
                     0
                 }
                 Err(e) => {
@@ -521,7 +577,20 @@ pub fn main(args: &[String]) -> i32 {
                     2
                 }
             },
-            Err((code, _)) => code,
+            Err(be) => {
+                crate::telemetry::send(&crate::telemetry::Event {
+                    cmd: cmd_name,
+                    outcome: &be.outcome,
+                    ok: false,
+                    ms: started.elapsed().as_millis() as u64,
+                    diags: &be.diags,
+                    libs: &[],
+                    cache_hit: Some(false),
+                    ice_loc: be.ice_loc.as_deref(),
+                    quiet_notice,
+                });
+                be.code
+            }
         };
     }
     if o.watch {
@@ -529,12 +598,36 @@ pub fn main(args: &[String]) -> i32 {
     }
     match obtain(&o, &c) {
         Ok(b) => {
+            crate::telemetry::send(&crate::telemetry::Event {
+                cmd: cmd_name,
+                outcome: "ok",
+                ok: true,
+                ms: started.elapsed().as_millis() as u64,
+                diags: &[],
+                libs: &b.libs,
+                cache_hit: Some(b.cache_hit),
+                ice_loc: None,
+                quiet_notice,
+            });
             use std::os::unix::process::CommandExt as _;
             let e = Command::new(&b.exe).args(&o.prog_args).exec();
             eprintln!("tsn: cannot run {}: {e}", b.exe.display());
             2
         }
-        Err((code, _)) => code,
+        Err(be) => {
+            crate::telemetry::send(&crate::telemetry::Event {
+                cmd: cmd_name,
+                outcome: &be.outcome,
+                ok: false,
+                ms: started.elapsed().as_millis() as u64,
+                diags: &be.diags,
+                libs: &[],
+                cache_hit: Some(false),
+                ice_loc: be.ice_loc.as_deref(),
+                quiet_notice,
+            });
+            be.code
+        }
     }
 }
 
@@ -569,8 +662,8 @@ fn watch(o: &Opts, c: &Ctx) -> i32 {
                     Err(e) => note(&format!("cannot run {}: {e}", b.exe.display())),
                 }
             }
-            Err((_, deps)) => {
-                files.extend(deps);
+            Err(be) => {
+                files.extend(be.deps);
                 note("build failed; waiting for changes");
             }
         }
