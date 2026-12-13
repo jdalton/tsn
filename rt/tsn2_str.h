@@ -605,7 +605,13 @@ TSN2_FN TsnStr2 *tsn2_intern_str0(TsnStr2 *s) {
     if (e->hash == h && tsn2_str_eq(e, f)) return e;
     j = (j + 1) & (tsn2_icap - 1);
   }
-  f->interned = 1;   // strings are immutable: the flat string itself becomes the interned one
+  if (tsn2_gc_isnursery(f)) {
+    size_t bytes = sizeof(TsnStr2) + (f->kind == TSN2_S2 ? 2 * (size_t)f->len + 2 : (size_t)f->len + 1);
+    TsnStr2 *o = (TsnStr2 *)tsn2_alloc_old(TSN2_GK_STR, bytes, false);
+    memcpy(o, f, bytes);
+    f = o;
+  }
+  f->interned = 1;   // strings are immutable: the flat string itself becomes the interned one (always in non-moving old space)
   tsn2_itab[j] = f; tsn2_in++;
   return f;
 }
@@ -626,7 +632,7 @@ TSN2_FN TsnStr2 *tsn2_intern_perm(TsnStr2 *s) {   // s: a fresh flat heap string
     for (uint32_t j = h & (tsn2_icap - 1); tsn2_itab[j]; j = (j + 1) & (tsn2_icap - 1)) {
       TsnStr2 *f = tsn2_itab[j];
       if (!tsn2_str_eq(f, s)) continue;
-      if (f->interned == 1 && (uintptr_t)f - (uintptr_t)tsn2_gc.lo < (uintptr_t)(tsn2_gc.hi - tsn2_gc.lo)) {
+      if (f->interned == 1 && (tsn2_gc_isold(f) || tsn2_gc_isnursery(f))) {
         f->interned = 2;
         if (tsn2_npinned == tsn2_cpinned) {
           if (!tsn2_cpinned) tsn2_gc_tracer(tsn2_pinned_trace, NULL);
@@ -665,7 +671,10 @@ TSN2_FN void tsn2_intern_sweep(bool (*alive)(const void *)) {
   uint32_t dead = 0;
   if (tsn2_icache) memset(tsn2_icache, 0, 2 * TSN2_ICACHE * sizeof(TsnStr2 *));   // fresh strings may be freed now
 #if TSN2_SUBCACHE
-  if (tsn2_subc.tab) for (uint32_t i = 0; i < TSN2_SUBCACHE; i++) if (tsn2_subc.tab[i].s && !alive(tsn2_subc.tab[i].s)) tsn2_subc.tab[i].s = NULL;
+  if (tsn2_subc.tab) for (uint32_t i = 0; i < TSN2_SUBCACHE; i++) if (tsn2_subc.tab[i].s) {
+    if (!alive(tsn2_subc.tab[i].s)) tsn2_subc.tab[i].s = NULL;
+    else tsn2_subc.tab[i].s = (TsnStr2 *)tsn2_gc_fwd_of(tsn2_subc.tab[i].s);
+  }
 #endif
   for (uint32_t i = 0; i < tsn2_icap; i++) if (tsn2_itab[i] && !alive(tsn2_itab[i])) { tsn2_itab[i] = NULL; dead++; }
   if (!dead) return;

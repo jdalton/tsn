@@ -36,7 +36,7 @@ TSN2_VAR uint64_t tsn2_gc_cnt[12];   // (TSN2_GC_STATS: the `gc: counts` line) y
 #endif
 
 TSN2_FN void tsn2_gc_die(const char *m) { tsn2_flush(); fprintf(stderr, "tsn: gc: %s\n", m); abort(); }
-static inline bool tsn2_gc_isheap(const void *p) { return (uintptr_t)p - (uintptr_t)tsn2_gc.lo < (uintptr_t)(tsn2_gc.hi - tsn2_gc.lo); }
+static inline bool tsn2_gc_isheap(const void *p) { return tsn2_gc_isold(p) || tsn2_gc_isnursery(p); }
 TSN2_FN uint64_t tsn2_gc_ns(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec; }
 
 TSN2_FN void *tsn2_gc_map(size_t n) {
@@ -60,21 +60,39 @@ TSN2_FN size_t tsn2_gc_envsize(const char *n, size_t def) {
 TSN2_VAR bool tsn2_turn_on, tsn2_turn_pend, tsn2_turn_miss;   // minor collections at turn boundaries (tsn2_gc_turn, below)
 TSN2_VAR size_t tsn2_nursery_max;   // the nursery size TSN2_GC_NURSERY fixes, or 0
 TSN2_VAR size_t tsn2_gc_next_span, tsn2_gc_idle_span;   // heap span (hi - lo) triggers for major / idle-major collection
+TSN2_VAR size_t tsn2_gc_next_pin_pages;                 // dynamic pinned-nursery-page threshold for major GC
 TSN2_VAR void *tsn2_gc_big_tail[TSN2_NBIN];             // tail pointers for big[] so high-address blocks go to the back
 TSN2_VAR size_t tsn2_gc_mid_bytes;                      // free bytes in large-buffer bins [TSN2_MID_LO, TSN2_MID_HI) (32..256 KiB)
 #define TSN2_MID_LO 20u                                 // tsn2_bin(4096)  = 32 KiB
 #define TSN2_MID_HI 32u                                 // tsn2_bin(32768) = 256 KiB
-// Transparent huge pages for the heap (REPORT-v2gc2 round 4): a fresh or released page costs a fault per 4 KiB, and the minor
-// sweep walks the whole nursery; with 2 MiB pages p-queue had 4x fewer faults and yaml / minisearch / p-queue ran 8..15 % faster.
-// While the program waits (tsn2_gc_idle.h) the heap is NOHUGEPAGE: idle releases free pages 4 KiB at a time, and khugepaged must
-// not collapse those regions full again behind its back. The next collection turns it back on. TSN2_GC_THP=0: never.
-TSN2_VAR bool tsn2_thp_on, tsn2_thp_off;
-TSN2_FN void tsn2_gc_thp(bool on) {
+#define TSN2_MID_CAP (16u << 20)                        // drain 32..256 KiB bins before carving >= 256 KiB once surplus exceeds 16 MiB
+// Transparent huge pages: reserve MADV_HUGEPAGE for the contiguous dedicated nursery so transient churn runs on 2 MiB
+// pages with minimal TLB/page-fault overhead; keep old space under MADV_NOHUGEPAGE so 4 KiB interior page releases
+// return RSS cleanly without khugepaged re-collapsing fragmented runs. While idle, nursery also switches to NOHUGEPAGE
+// so free nursery pages can be released cleanly. TSN2_GC_THP=0 disables THP everywhere.
+TSN2_VAR bool tsn2_thp_on, tsn2_nur_thp_on, tsn2_thp_off, tsn2_old_frag;
+TSN2_FN void tsn2_gc_old_thp(bool on) {
   if (tsn2_thp_off || tsn2_thp_on == on) return;
   tsn2_thp_on = on;
 #ifdef MADV_HUGEPAGE
   madvise(tsn2_gc.lo, TSN2_HEAP_RESERVE, on ? MADV_HUGEPAGE : MADV_NOHUGEPAGE);
 #endif
+}
+TSN2_FN void tsn2_gc_nur_thp(bool on) {
+  if (tsn2_thp_off || !tsn2_gc.nlo || tsn2_nur_thp_on == on) return;
+  tsn2_nur_thp_on = on;
+#ifdef MADV_HUGEPAGE
+  madvise(tsn2_gc.nlo, tsn2_gc.nreserve, on ? MADV_HUGEPAGE : MADV_NOHUGEPAGE);
+#endif
+}
+TSN2_FN void tsn2_gc_thp(bool on) {
+  if (!on) { tsn2_gc_old_thp(false); tsn2_gc_nur_thp(false); }
+  else {
+    tsn2_gc_nur_thp(true);
+    // Keep unfragmented old space on THP so >= 32 KiB buffers & dense promotion get 2 MiB pages; switch old space
+    // to MADV_NOHUGEPAGE only once fragmented (`tsn2_old_frag`) so 4 KiB page releases stay un-collapsed.
+    if (!tsn2_old_frag) tsn2_gc_old_thp(true);
+  }
 }
 TSN2_FN TSN2_RCOLD void tsn2_gc_init(void) {
   tsn2_gc.inited = 1;
@@ -90,7 +108,22 @@ TSN2_FN TSN2_RCOLD void tsn2_gc_init(void) {
   tsn2_gc.verify = tsn2_gc.stress > 0 || (e && *e && *e != '0');
   tsn2_gc.lo = tsn2_gc.hi = tsn2_gc.fresh = (char *)tsn2_gc_map(TSN2_HEAP_RESERVE);
   { const char *t = getenv("TSN2_GC_THP"); tsn2_thp_off = t && t[0] == '0'; }
-  tsn2_gc_thp(true);
+#ifndef TSN2_ESC
+  {
+    size_t nres = TSN2_NURSERY_DEF_RESERVE;
+    if (tsn2_nursery_max && tsn2_nursery_max * 2 > nres)
+      nres = (tsn2_nursery_max * 2 + (2u << 20) - 1) & ~(size_t)((2u << 20) - 1);
+    tsn2_gc.nlo = tsn2_gc.nhi = tsn2_gc.nfresh = (char *)tsn2_gc_map(nres);
+    tsn2_gc.nreserve = nres;
+    tsn2_gc.nnpages = nres >> TSN2_NPAGE_SHIFT;
+    tsn2_gc.npage = (uint8_t *)tsn2_gc_map(tsn2_gc.nnpages);
+    tsn2_gc.nstarts = (uint64_t *)tsn2_gc_map(nres >> 6);
+  }
+  tsn2_gc_nur_thp(true);
+  tsn2_gc_old_thp(true);
+#else
+  tsn2_gc_old_thp(true);
+#endif
   tsn2_gc.cards = (uint8_t *)tsn2_gc_map(TSN2_HEAP_RESERVE >> TSN2_CARD_SHIFT);
   tsn2_gc.starts = (uint64_t *)tsn2_gc_map(TSN2_HEAP_RESERVE >> 6);
   tsn2_gc.ymap = (uint8_t *)tsn2_gc_map(TSN2_HEAP_RESERVE >> 12);
@@ -100,14 +133,71 @@ TSN2_FN TSN2_RCOLD void tsn2_gc_init(void) {
   tsn2_gc.old_min = tsn2_gc_envsize("TSN2_GC_OLD_MIN", 8u << 20);
   tsn2_gc.next_major = tsn2_gc.old_min;
   tsn2_gc_next_span = tsn2_gc_idle_span = tsn2_gc.old_min * 4;
+  tsn2_gc_next_pin_pages = (16u << 20) >> TSN2_NPAGE_SHIFT;
   { const char *g = getenv("TSN2_GC_GROWTH"); tsn2_gc.growth = g && atof(g) > 1 ? atof(g) : 2.0; }
   tsn2_gc.epoch = 1;
+  tsn2_gc.reloc_seq = 1;
+  tsn2_gc.reloc_major_seq = 1;
   if (!tsn2_gc.stack_base) tsn2_gc.stack_base = (char *)__builtin_frame_address(0);   // no main of ours: best effort
 }
 
-// ---- block starts bitmap, free lists, holes ----
+// ---- block starts bitmap, free lists, holes, nursery pages & dense promotion cursor ----
 static inline size_t tsn2_gi(const char *h) { return (size_t)(h - tsn2_gc.lo) >> 3; }
 static inline void tsn2_start_clr(const char *h) { size_t g = tsn2_gi(h); tsn2_gc.starts[g >> 6] &= ~(1ull << (g & 63)); }
+static inline size_t tsn2_ngi(const char *h) { return (size_t)(h - tsn2_gc.nlo) >> 3; }
+TSN2_FN void tsn2_nstarts_clear(const char *a, const char *b) {
+  size_t g0 = tsn2_ngi(a), g1 = tsn2_ngi(b);
+  if (g0 >= g1) return;
+  size_t w0 = g0 >> 6, w1 = (g1 - 1) >> 6;
+  uint64_t m0 = ~0ull << (g0 & 63), m1 = ((g1 & 63) ? (1ull << (g1 & 63)) - 1 : ~0ull);
+  if (w0 == w1) { tsn2_gc.nstarts[w0] &= ~(m0 & m1); return; }
+  tsn2_gc.nstarts[w0] &= ~m0;
+  if (w1 > w0 + 1) memset(&tsn2_gc.nstarts[w0 + 1], 0, (w1 - w0 - 1) * 8);
+  tsn2_gc.nstarts[w1] &= ~m1;
+}
+// Header of the nursery block containing address `a` (NULL if none). Every active/pinned nursery page span has a
+// start bit at its beginning and every <= TSN2_NCHUNK_BYTES inside active runs, so walking is bounded by 32 KiB.
+TSN2_FN char *tsn2_nblock_at(const char *a) {
+  size_t g = tsn2_ngi(a), w = g >> 6;
+  uint64_t m = tsn2_gc.nstarts[w] & (((g & 63) == 63) ? ~0ull : ((1ull << ((g & 63) + 1)) - 1));
+  while (!m) { if (!w) return NULL; m = tsn2_gc.nstarts[--w]; }
+  char *h = tsn2_gc.nlo + ((w * 64 + 63 - (size_t)__builtin_clzll(m)) << 3);
+  char *lim = tsn2_gc.nlo + tsn2_gc.nreserve;
+  for (;;) {
+    char *e = h + ((size_t)((TsnGcHdr2 *)(void *)h)->words + 1) * 8;
+    if (e > a) return h;
+    if (e >= lim || e <= h) return NULL;
+    h = e;
+    tsn2_nstart_set(h);
+    tsn2_gc.n_walk++;
+  }
+}
+TSN2_FN void tsn2_gc_pin_interior(const void *p) {
+  if (!p || !tsn2_gc_isnursery(p)) return;
+  char *h = tsn2_nblock_at((const char *)p);
+  if (h && ((TsnGcHdr2 *)(void *)h)->kind != TSN2_GK_FREE) ((TsnGcHdr2 *)(void *)h)->mark |= TSN2_M_PIN;
+}
+#define TSN2_M_NCONS 32u   // nursery block already recorded in tsn2_gc.ncons[] for Phase 1 pre-pinning
+TSN2_FN void tsn2_gc_note_cons(void *p) {
+  if (!p || !tsn2_gc_isheap(p)) return;
+  TsnGcHdr2 *hd = TSN2_HDR(p);
+  if (tsn2_gc_isnursery(p)) hd->mark |= TSN2_M_PIN;
+  if (hd->mark & TSN2_M_NCONS) return;
+  hd->mark |= TSN2_M_NCONS;
+  if (tsn2_gc.nncons == tsn2_gc.cncons) {
+    tsn2_gc.cncons = tsn2_gc.cncons ? tsn2_gc.cncons * 2 : 64;
+    tsn2_gc.ncons = (void **)realloc(tsn2_gc.ncons, sizeof(void *) * tsn2_gc.cncons);
+    if (!tsn2_gc.ncons) tsn2_oom();
+  }
+  tsn2_gc.ncons[tsn2_gc.nncons++] = p;
+}
+TSN2_FN void tsn2_gc_note_cons_interior(const void *p) {
+  if (!p || !tsn2_gc_isnursery(p)) return;
+  size_t pg = (size_t)((const char *)p - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+  if (tsn2_gc.npage[pg] == 2) return;   // already quarantined: Phase 1 scans all quarantined CONS/GEN blocks
+  char *h = tsn2_nblock_at((const char *)p);
+  if (h && ((TsnGcHdr2 *)(void *)h)->kind != TSN2_GK_FREE) tsn2_gc_note_cons(h + 8);
+}
 // header of the block containing heap address a (blocks tile [lo, hi) while the collector runs).
 // Start bits are exact for old and free blocks. Blocks bumped through a hole since the last collection have none (the
 // fast path does not set them; the sweep sets them for the survivors: REPORT-v2gc round 3 item 3), but every bit that is
@@ -207,15 +297,13 @@ TSN2_FN char *tsn2_top_take(size_t g) {
   return h;
 }
 // a free block of exactly g granules for a medium allocation (1..32 KiB) that did not fit in the active bump hole:
-// prefer 1..32 KiB bins, then >=256 KiB coalesced blocks, then smallest-first surplus 32..256 KiB, else top_take.
+// prefer 1..32 KiB bins, drain 32..256 KiB whenever mid_bytes exceeds TSN2_MID_CAP BEFORE carving >=256 KiB blocks,
+// then >=256 KiB coalesced blocks, then remaining 32..256 KiB, else top_take.
 TSN2_FN char *tsn2_med_take(size_t g) {
   char *h = tsn2_bin_take_lim(g, 0, TSN2_MID_LO);
+  if (!h && tsn2_gc_mid_bytes > TSN2_MID_CAP) h = tsn2_bin_take_lim(g, TSN2_MID_LO, TSN2_MID_HI);
   if (!h) h = tsn2_bin_take(g, TSN2_MID_HI);
-  if (!h) {
-    size_t spare = (tsn2_gc.used - tsn2_gc.young_bytes) / 2;
-    if (spare > 32u << 20) spare = 32u << 20;
-    if (tsn2_gc_mid_bytes > spare + (8u << 20)) h = tsn2_bin_take_lim(g, TSN2_MID_LO, TSN2_MID_HI);
-  }
+  if (!h) h = tsn2_bin_take_lim(g, TSN2_MID_LO, TSN2_MID_HI);
   if (!h) return tsn2_top_take(g);
   size_t have = (size_t)((TsnGcHdr2 *)(void *)h)->words + 1;
   if (have > g) tsn2_free_put(h + g * 8, have - g);
@@ -258,11 +346,15 @@ TSN2_FN char *tsn2_hole_take(size_t g, size_t *have) {
     if (m) { unsigned o = (63 - (unsigned)__builtin_clzll(m)) & ~3u; b = o + (unsigned)__builtin_ctzll(m >> o); }
     else if ((m = tsn2_gc.bigmap[0] & ((1ull << b_4k) - 1))) {                                 // 1 KiB .. < 4 KiB (bins 0..7)
       unsigned o = (63 - (unsigned)__builtin_clzll(m)) & ~3u; b = o + (unsigned)__builtin_ctzll(m >> o);
+    } else if (tsn2_gc_mid_bytes > TSN2_MID_CAP
+               && (m = tsn2_gc.bigmap[0] & (((1ull << TSN2_MID_HI) - 1) & ~((1ull << TSN2_MID_LO) - 1)))) {
+      b = (unsigned)__builtin_ctzll(m);                                                        // drain surplus 32..256 KiB before carving >= 256 KiB
     } else b = tsn2_bin_next(TSN2_MID_HI);                                                     // >= 256 KiB (bins 32..127)
     if (b < TSN2_NBIN) h = tsn2_bin_unlink(b, &tsn2_gc.big[b]);
   } else {
     for (size_t f = TSN2_HOLE_GRANULES / 2; !h && f >= TSN2_HOLE_GRANULES / 8; f /= 2) h = tsn2_bin_take_lim(g, tsn2_bin(f), TSN2_MID_LO);
     for (size_t f = TSN2_HOLE_GRANULES / 16; !h && f >= TSN2_NBUCKET; f /= 2) h = tsn2_bin_take_lim(g, tsn2_bin(f), b_4k);
+    if (!h && tsn2_gc_mid_bytes > TSN2_MID_CAP) h = tsn2_bin_take_lim(g, TSN2_MID_LO, TSN2_MID_HI);
     if (!h) h = tsn2_bin_take(g, TSN2_MID_HI);
   }
   if (!h && g < TSN2_NBUCKET && tsn2_gc.smallg * 8 > spare + (4u << 20)) for (size_t w = TSN2_NBUCKET / 64; w-- > 0;)
@@ -273,10 +365,10 @@ TSN2_FN char *tsn2_hole_take(size_t g, size_t *have) {
       TSN2_CNT(6, 1); TSN2_CNT(8, b * 8);
       return tsn2_bucket_take(b);
     }
-  if (!h && tsn2_gc_mid_bytes > spare + (8u << 20)) {
+  if (!h) {
     uint64_t m = tsn2_gc.bigmap[0] & (((1ull << TSN2_MID_HI) - 1) & ~((1ull << TSN2_MID_LO) - 1));
     if (m) {
-      unsigned b = (unsigned)__builtin_ctzll(m);   // smallest 32..256 KiB bin first: preserve 96..256 KiB blocks for large allocs
+      unsigned b = (unsigned)__builtin_ctzll(m);
       h = tsn2_bin_unlink(b, &tsn2_gc.big[b]);
     }
   }
@@ -298,12 +390,154 @@ TSN2_FN void tsn2_young_log(char *a, char *b) {
   tsn2_gc.used += (size_t)(b - a);
   if (tsn2_gc.used > tsn2_gc.peak) tsn2_gc.peak = tsn2_gc.used;
 }
-// close the current hole: log what was allocated in it. A large rest is a free block again; a small one counts as allocated
-// and dead, so that the sweep joins it with the garbage before it (as a free block of its own it would stay apart until the
-// next major collection, and every collection would leave the hole in more and smaller pieces).
+// Helper: pop the largest block from bucket[max(g, TSN2_HOLE_MIN)..127] into *have, or NULL if none.
+static inline char *tsn2_promo_bucket_take(size_t g, size_t *have) {
+  if (g >= TSN2_NBUCKET) return NULL;
+  for (size_t w = TSN2_NBUCKET / 64; w-- > 0;)
+    if (tsn2_gc.bktmap[w]) {
+      size_t b = w * 64 + 63 - (size_t)__builtin_clzll(tsn2_gc.bktmap[w]);
+      if (b < g || b < TSN2_HOLE_MIN) break;
+      *have = b;
+      return tsn2_bucket_take(b);
+    }
+  return NULL;
+}
+// Dense sequential old-space promotion cursor: drains surplus 32..256 KiB first, then reuses 1..32 KiB
+// and resident bucket holes before carving >=256 KiB or extending hi, keeping old span compact.
+TSN2_FN char *tsn2_promo_chunk_take(size_t g, size_t *have) {
+  size_t want = g > TSN2_PROMO_GRANULES ? g : TSN2_PROMO_GRANULES;
+  char *h = NULL;
+  if (tsn2_gc_mid_bytes > (4u << 20)) h = tsn2_bin_take_lim(g, TSN2_MID_LO, TSN2_MID_HI);
+  if (!h && g <= TSN2_HOLE_MAX) {
+    unsigned b_4k = tsn2_bin(TSN2_HOLE_GRANULES / 8);   // bin 8 (4 KiB)
+    if (g < TSN2_NBUCKET) {
+      uint64_t m = tsn2_gc.bigmap[0] & (((1ull << TSN2_MID_LO) - 1) & ~((1ull << b_4k) - 1));
+      if (m) { unsigned o = (63 - (unsigned)__builtin_clzll(m)) & ~3u; unsigned b = o + (unsigned)__builtin_ctzll(m >> o); h = tsn2_bin_unlink(b, &tsn2_gc.big[b]); }
+      else if ((m = tsn2_gc.bigmap[0] & ((1ull << b_4k) - 1))) {
+        unsigned o = (63 - (unsigned)__builtin_clzll(m)) & ~3u; unsigned b = o + (unsigned)__builtin_ctzll(m >> o);
+        h = tsn2_bin_unlink(b, &tsn2_gc.big[b]);
+      }
+    } else {
+      for (size_t f = TSN2_HOLE_GRANULES / 2; !h && f >= TSN2_HOLE_GRANULES / 8; f /= 2) h = tsn2_bin_take_lim(g, tsn2_bin(f), TSN2_MID_LO);
+      for (size_t f = TSN2_HOLE_GRANULES / 16; !h && f >= TSN2_NBUCKET; f /= 2) h = tsn2_bin_take_lim(g, tsn2_bin(f), b_4k);
+    }
+  }
+  if (!h && tsn2_gc.smallg * 8 > (2u << 20)) {
+    char *bh = tsn2_promo_bucket_take(g > 16 ? g : 16, have);
+    if (bh) return bh;
+  }
+  if (!h) h = tsn2_bin_take_lim(g, TSN2_MID_LO, TSN2_MID_HI);
+  if (!h) h = tsn2_bin_take(g, TSN2_MID_HI);
+  if (!h) {
+    char *bh = tsn2_promo_bucket_take(g, have);
+    if (bh) return bh;
+  }
+  if (h) {
+    size_t n = (size_t)((TsnGcHdr2 *)(void *)h)->words + 1;
+    if (n >= want + TSN2_HOLE_GRANULES) { tsn2_free_put(h + want * 8, n - want); n = want; }
+    *have = n;
+    return h;
+  }
+  *have = want;
+  return tsn2_top_take(want);
+}
+static inline void tsn2_promo_seal(void) {
+  if (tsn2_gc.promo_top && tsn2_gc.promo_end > tsn2_gc.promo_top) {
+    size_t g = (size_t)(tsn2_gc.promo_end - tsn2_gc.promo_top) >> 3;
+    TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)tsn2_gc.promo_top;
+    hd->words = (uint32_t)(g - 1); hd->kind = TSN2_GK_FREE; hd->mark = 0; hd->aux = 0;
+    tsn2_start_set(tsn2_gc.promo_top);
+  }
+}
+TSN2_FN char *tsn2_promo_alloc(size_t g) {
+  if (g < TSN2_NBUCKET && tsn2_gc.smallg * 8 > (2u << 20)) {
+    if (tsn2_gc.bucket[g]) return tsn2_bucket_take(g);
+    if (tsn2_gc.smallg * 8 > (4u << 20) && g + TSN2_HOLE_MIN < TSN2_NBUCKET) {
+      unsigned minb = (unsigned)(g + TSN2_HOLE_MIN);
+      for (unsigned w = minb >> 6; w < TSN2_NBUCKET / 64; w++) {
+        uint64_t m = tsn2_gc.bktmap[w];
+        if (w == minb >> 6) m &= ~0ull << (minb & 63);
+        if (m) {
+          unsigned b = w * 64 + (unsigned)__builtin_ctzll(m);
+          char *h = tsn2_bucket_take(b);
+          tsn2_free_put(h + g * 8, b - g);
+          return h;
+        }
+      }
+    }
+  }
+  size_t bytes = g * 8;
+  if (!tsn2_gc.promo_top || tsn2_gc.promo_top + bytes > tsn2_gc.promo_end) {
+    if (tsn2_gc.promo_top && tsn2_gc.promo_end > tsn2_gc.promo_top) {
+      size_t rem = (size_t)(tsn2_gc.promo_end - tsn2_gc.promo_top) >> 3;
+      tsn2_free_put(tsn2_gc.promo_top, rem);
+    }
+    size_t have;
+    char *s = tsn2_promo_chunk_take(g, &have);
+    tsn2_gc.promo_top = s;
+    tsn2_gc.promo_end = s + have * 8;
+    if (tsn2_gc.hi > tsn2_gc.fresh) tsn2_gc.fresh = tsn2_gc.hi;
+  }
+  char *h = tsn2_gc.promo_top;
+  tsn2_gc.promo_top = h + bytes;
+  tsn2_start_set(h);
+  tsn2_promo_seal();   // keep [lo, hi) validly tiled even during tsn2_scan_cards()
+  return h;
+}
+// Allocate a pointer-free non-moving block directly in old space (interned strings, symbols, private names, wasm memory).
+// Marked with current epoch (old) immediately; never triggers GC during collection, never enters nursery.
+TSN2_FN void *tsn2_alloc_old(uint8_t kind, size_t bytes, bool zero) {
+  if (!tsn2_gc.inited) tsn2_gc_init();
+  size_t w = (bytes + 7) >> 3;
+  if (!w) w = 1;
+  size_t g = w + 1, sz = g * 8;
+  char *h;
+  if (g > TSN2_HOLE_MAX) {
+    h = tsn2_old_take(g);
+    if (tsn2_gc.hi > tsn2_gc.fresh) tsn2_gc.fresh = tsn2_gc.hi;
+  } else {
+    h = tsn2_promo_alloc(g);
+    tsn2_promo_seal();
+  }
+  if (zero) memset(h + 8, 0, w * 8);
+  TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)h;
+  hd->words = (uint32_t)w; hd->kind = kind; hd->mark = tsn2_gc.epoch; hd->aux = 0;
+  tsn2_gc.used += sz;
+  tsn2_gc.alloc_bytes += sz;
+  if (tsn2_gc.used > tsn2_gc.peak) tsn2_gc.peak = tsn2_gc.used;
+  return hd + 1;
+}
+// Close the current bump run (active nursery run, or old-space hole under TSN2_ESC).
 TSN2_FN void tsn2_hole_retire(void) {
   if (!tsn2_gc.hole_end) return;
-  // (the blocks bumped through it get no start bits: tsn2_block_at walks their headers; the sweep sets the survivors')
+  if (tsn2_gc.nlo && tsn2_gc_isnursery(tsn2_gc.hole_start)) {
+    char *a = tsn2_gc.hole_start, *b = tsn2_gc.top;
+    if (b > a) {
+      char *pe = (char *)(((uintptr_t)b + TSN2_NPAGE_BYTES - 1) & ~(uintptr_t)(TSN2_NPAGE_BYTES - 1));
+      size_t p0 = (size_t)(a - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+      size_t p1 = (size_t)(pe - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+      memset(tsn2_gc.npage + p0, 1, p1 - p0);
+      if (b < pe) {
+        size_t g = (size_t)(pe - b) >> 3;
+        TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)b;
+        hd->words = (uint32_t)(g - 1); hd->kind = TSN2_GK_FREE; hd->mark = 0; hd->aux = 0;
+        tsn2_nstart_set(b);
+      }
+      if (tsn2_gc.nnruns == tsn2_gc.cnruns) {
+        tsn2_gc.cnruns = tsn2_gc.cnruns ? tsn2_gc.cnruns * 2 : 64;
+        tsn2_gc.nruns = (TsnRange2 *)realloc(tsn2_gc.nruns, sizeof(TsnRange2) * tsn2_gc.cnruns);
+        if (!tsn2_gc.nruns) tsn2_oom();
+      }
+      tsn2_gc.nruns[tsn2_gc.nnruns++] = (TsnRange2){ a, b };
+      tsn2_gc.nursery_bytes += (size_t)(b - a);
+      if (pe > tsn2_gc.nhi) tsn2_gc.nhi = pe;
+      if (pe > tsn2_gc.nfresh) tsn2_gc.nfresh = pe;
+      tsn2_gc.nscan = p1;
+    }
+    tsn2_gc.top = tsn2_gc.lim = tsn2_gc.hole_start = tsn2_gc.hole_end = NULL;
+    return;
+  }
+  // Old-space hole path (used under TSN2_ESC)
   char *end = tsn2_gc.top;
   size_t g = (size_t)(tsn2_gc.hole_end - end) >> 3;
   if (g >= TSN2_NBUCKET) { TSN2_CNT(10, 1); tsn2_free_put(end, g); }
@@ -339,10 +573,19 @@ TSN2_FN void tsn2_gc_bad(const void *p, const char *what) {
   fputs(")\n", stderr);
   abort();
 }
-// verification: p must be the payload of an allocated block
+// verification: p must be the payload of a live allocated block (in old space or on a quarantined pinned nursery page)
 TSN2_FN __attribute__((noinline, cold)) void tsn2_gc_check(void *p) {
   TsnGcHdr2 *h = TSN2_HDR(p);
-  if ((char *)tsn2_block_at((char *)p - 8) != (char *)h || h->kind == TSN2_GK_FREE) tsn2_gc_bad(p, "heap reference to a freed or invalid block (missing write barrier?)");
+  if (tsn2_gc_isnursery(p)) {
+    size_t pg = (size_t)((const char *)h - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+    if (tsn2_gc.npage[pg] != 2) tsn2_gc_bad(p, "dangling reference into freed or active nursery page");
+    if (h->mark & TSN2_M_FWD) tsn2_gc_bad(p, "stale forwarding pointer left in live graph");
+    if (tsn2_nblock_at((const char *)h) != (char *)h || h->kind == TSN2_GK_FREE || (h->mark & TSN2_M_EPOCH) != tsn2_gc.epoch)
+      tsn2_gc_bad(p, "reference to invalid or dead pinned nursery block");
+    return;
+  }
+  if ((char *)tsn2_block_at((char *)p - 8) != (char *)h || h->kind == TSN2_GK_FREE || (h->mark & TSN2_M_EPOCH) != tsn2_gc.epoch)
+    tsn2_gc_bad(p, "heap reference to a freed or invalid block (missing write barrier?)");
 }
 // The major sweep reads bitmaps, not headers (REPORT-v2bun round 7): a block marked by a major collection sets its bit in
 // tsn2_live (one bit per 16 bytes: a block is at least 16 bytes, so no two blocks share a bit — but a 1-granule free block, whose
@@ -350,10 +593,12 @@ TSN2_FN __attribute__((noinline, cold)) void tsn2_gc_check(void *p) {
 // blocks have start bits, and so has whatever follows an old block (an old or free block, the first block of a hole or a block of
 // its own); a young block (bumped since the last minor collection: no start bit) sets its own and that of the block after it. So
 // the next start bit after a live block is its end, and the sweep walks the start bits alone: a run of starts that are not live is
-// one free block. (It walked every block's header, live and dead: minisearch's 190 MiB heap a major collection, ~12 ms each, at
-// memory bandwidth.) The bitmap is heap / 128 bytes, given back after each sweep.
+// one free block. The bitmap is heap / 128 bytes, given back after each sweep.
 TSN2_VAR uint64_t *tsn2_live;
 TSN2_VAR size_t tsn2_live_bytes, tsn2_live_raw;
+// Newly-pinned nursery block headers discovered during the current minor GC
+TSN2_VAR char **tsn2_npin_v; TSN2_VAR size_t tsn2_npin_n, tsn2_npin_c;
+TSN2_VAR size_t tsn2_promo_bytes;   // bytes promoted (copied) from nursery to old space during the current minor GC
 TSN2_FN __attribute__((noinline)) void tsn2_live_note(TsnGcHdr2 *h, bool young) {
   size_t u = (size_t)((char *)h - tsn2_gc.lo) >> 4, sz = ((size_t)h->words + 1) * 8;
   tsn2_live[u >> 6] |= 1ull << (u & 63);
@@ -364,14 +609,91 @@ TSN2_FN __attribute__((noinline)) void tsn2_live_note(TsnGcHdr2 *h, bool young) 
   tsn2_live_bytes += sz;
   if (h->kind == TSN2_GK_RAW) tsn2_live_raw += sz;
 }
+static inline bool tsn2_nursery_must_pin(const TsnGcHdr2 *hd) {
+  if (hd->mark & (TSN2_M_PIN | TSN2_M_TPIN)) return true;
+  if (hd->kind == TSN2_GK_CONS) return true;
+  if (hd->kind == TSN2_GK_OBJ) {
+    TsnHC2 *hc = ((const TsnObj2 *)(const void *)(hd + 1))->hc;
+    if (hc && (hc->kind == 0x47 /* TSN2_K_GEN */ || (hc->oflags & TSN2_HC_PROTO))) return true;
+  }
+  return false;
+}
+TSN2_FN void tsn2_nursery_pin_mark(char *h, uint8_t pin_bit) {
+  TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)h;
+  if (hd->kind == TSN2_GK_FREE) return;
+  if (__builtin_expect((hd->mark & TSN2_M_FWD) != 0, 0)) tsn2_gc_bad(h + 8, "attempt to pin an already-forwarded nursery block");
+  hd->mark |= pin_bit;
+  if ((hd->mark & TSN2_M_EPOCH) == tsn2_gc.cur) return;
+  hd->mark = (uint8_t)((hd->mark & (TSN2_M_PIN | TSN2_M_TPIN)) | tsn2_gc.cur);
+  if (tsn2_npin_n == tsn2_npin_c) {
+    tsn2_npin_c = tsn2_npin_c ? tsn2_npin_c * 2 : 128;
+    tsn2_npin_v = (char **)realloc(tsn2_npin_v, sizeof(char *) * tsn2_npin_c);
+    if (!tsn2_npin_v) tsn2_oom();
+  }
+  tsn2_npin_v[tsn2_npin_n++] = h;
+  tsn2_gc.n_pinned_evac++;
+  void *p = h + 8;
+  if (hd->kind == TSN2_GK_OBJ || hd->kind == TSN2_GK_VALS || hd->kind == TSN2_GK_CONS || hd->kind == TSN2_GK_REFS
+      || (hd->kind == TSN2_GK_STR && ((TsnStr2 *)p)->kind == TSN2_SROPE))
+    tsn2_grey_push(p);
+}
+// Evacuate (copy) an unpinned nursery block sequentially into dense old space (phase 1: npage==1, phase 2: npage==2),
+// or keep/mark it in place if pinned (permanent TSN2_M_PIN, active transient TSN2_M_TPIN, or non-relocatable layout).
+TSN2_FN void *tsn2_nursery_evac(void *p, bool push_grey) {
+  TsnGcHdr2 *hd = TSN2_HDR(p);
+  if (hd->mark & TSN2_M_FWD) return *(void **)p;
+  if (__builtin_expect(hd->kind == TSN2_GK_FREE, 0)) tsn2_gc_bad(p, "heap reference to a freed nursery block");
+  if (tsn2_nursery_must_pin(hd)) {
+    if (tsn2_gc.phase == 1) tsn2_nursery_pin_mark((char *)hd, 0);
+    else if ((hd->mark & TSN2_M_EPOCH) != tsn2_gc.cur) {
+      hd->mark = (uint8_t)((hd->mark & (TSN2_M_PIN | TSN2_M_TPIN)) | tsn2_gc.cur);
+      size_t sz = ((size_t)hd->words + 1) * 8;
+      tsn2_live_bytes += sz;
+      if (hd->kind == TSN2_GK_RAW) tsn2_live_raw += sz;
+      if (push_grey && (hd->kind == TSN2_GK_OBJ || hd->kind == TSN2_GK_VALS || hd->kind == TSN2_GK_CONS || hd->kind == TSN2_GK_REFS
+          || (hd->kind == TSN2_GK_STR && ((TsnStr2 *)p)->kind == TSN2_SROPE)))
+        tsn2_grey_push(p);
+    }
+    return p;
+  }
+  size_t g = (size_t)hd->words + 1, sz = g * 8;
+  char *nh = tsn2_promo_alloc(g);
+  memcpy(nh, hd, sz);
+  TsnGcHdr2 *nhd = (TsnGcHdr2 *)(void *)nh;
+  nhd->mark = tsn2_gc.cur;
+  hd->mark = TSN2_M_FWD;
+  void *np = nh + 8;
+  *(void **)p = np;
+  if (tsn2_gc.phase == 2) tsn2_live_note(nhd, false);
+  else tsn2_promo_bytes += sz;
+  tsn2_gc.n_promoted++;
+  if (push_grey && (nhd->kind == TSN2_GK_OBJ || nhd->kind == TSN2_GK_VALS || nhd->kind == TSN2_GK_REFS
+      || (nhd->kind == TSN2_GK_STR && ((TsnStr2 *)np)->kind == TSN2_SROPE)))
+    tsn2_grey_push(np);
+  return np;
+}
+TSN2_FN void *tsn2_gc_fwd_of(void *p) {
+  if (p && tsn2_gc_isnursery(p) && (TSN2_HDR(p)->mark & TSN2_M_FWD)) return *(void **)p;
+  return p;
+}
+static inline void tsn2_gc_update_v(TsnV *s) {
+  TsnV v = *s, t = v >> 48;
+  if (t != TSN2_STR && t != TSN2_OBJ && t != TSN2_BIG && t != TSN2_SYM) return;
+  void *p = (void *)(uintptr_t)(v & TSN2_PTRMASK);
+  void *np = tsn2_gc_fwd_of(p);
+  if (np != p) *s = (v & ~TSN2_PTRMASK) | (uintptr_t)np;
+}
 static inline void tsn2_gc_mark_now(void *p) {
   TsnGcHdr2 *h = TSN2_HDR(p);
-  if (h->mark == tsn2_gc.cur) return;   // marked in this collection, or old during a minor collection
+  if ((h->mark & TSN2_M_EPOCH) == tsn2_gc.cur) return;   // marked in this collection, or old during a minor collection
   if (__builtin_expect(h->kind == TSN2_GK_FREE, 0)) tsn2_gc_bad(p, "heap reference to a freed block (missing write barrier?)");
-  uint8_t was = h->mark;
-  h->mark = tsn2_gc.cur;
-  if (tsn2_gc.phase == 1) tsn2_start_set((char *)h);   // young (old blocks returned above): the minor sweep finds the survivors by their start bits
-  else if (tsn2_gc.phase == 2) tsn2_live_note(h, !was);
+  uint8_t was = h->mark & TSN2_M_EPOCH;
+  h->mark = (uint8_t)((h->mark & (TSN2_M_PIN | TSN2_M_TPIN)) | tsn2_gc.cur);
+  if (tsn2_gc.phase == 1) tsn2_start_set((char *)h);   // old-space >= 32 KiB young block
+  else if (tsn2_gc.phase == 2) {
+    if (tsn2_gc_isold(p)) tsn2_live_note(h, !was);
+    else { size_t sz = ((size_t)h->words + 1) * 8; tsn2_live_bytes += sz; if (h->kind == TSN2_GK_RAW) tsn2_live_raw += sz; }
+  }
   if (h->kind == TSN2_GK_OBJ || h->kind == TSN2_GK_VALS || h->kind == TSN2_GK_CONS || h->kind == TSN2_GK_REFS || (h->kind == TSN2_GK_STR && ((TsnStr2 *)p)->kind == TSN2_SROPE)) tsn2_grey_push(p);
 }
 // a precise reference to the block at p (a payload address); outside the heap: not ours (interned strings, malloc'd data).
@@ -381,10 +703,15 @@ static inline void tsn2_gc_mark(void *p) {
   if (tsn2_esc_walk) { tsn2_esc_child(p); return; }   // the escape census walks a block's references (tsn2_esc.h)
 #endif
   if (!tsn2_gc_isheap(p)) return;
-  // a minor collection: most references met on dirty cards are to old blocks, whose headers need not be fetched
-  if (tsn2_gc.phase == 1) { if (!tsn2_gc.ymap[(size_t)((char *)p - 8 - tsn2_gc.lo) >> 12]) return; }
-  else if (__builtin_expect(tsn2_gc.phase == 3, 0)) { tsn2_gc_check(p); return; }
-  else {   // (a major collection: its bits in tsn2_live_note)
+  if (__builtin_expect(tsn2_gc.phase == 3, 0)) { tsn2_gc_check(p); return; }
+  if (tsn2_gc.phase == 1) {
+    if (tsn2_gc_isnursery(p)) {
+      if (tsn2_gc.npage[(size_t)((const char *)p - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT] == 1)
+        tsn2_nursery_pin_mark((char *)TSN2_HDR(p), TSN2_M_PIN);   // by-value mark into active nursery must pin
+      return;
+    }
+    if (!tsn2_gc.nyoung || !tsn2_gc.ymap[(size_t)((char *)p - 8 - tsn2_gc.lo) >> 12]) return;
+  } else if (tsn2_gc_isold(p)) {   // major collection in old space: prefetch tsn2_live & starts
     size_t g = (size_t)((char *)p - 8 - tsn2_gc.lo) >> 3;
     __builtin_prefetch(&tsn2_live[g >> 7], 1); __builtin_prefetch(&tsn2_gc.starts[g >> 6], 1);
   }
@@ -395,36 +722,94 @@ static inline void tsn2_gc_mark(void *p) {
   tsn2_gc.mq[i] = p;
   if (q) tsn2_gc_mark_now(q);
 }
-// a tagged slot
+// a tagged slot (updates *s in place if an unpinned nursery target is promoted during minor GC)
 static inline void tsn2_visit_v(TsnV *s) {
   TsnV v = *s, t = v >> 48;
   if (t != TSN2_STR && t != TSN2_OBJ && t != TSN2_BIG && t != TSN2_SYM) return;
+  void *p = (void *)(uintptr_t)(v & TSN2_PTRMASK);
 #ifdef TSN2_VERIFY
-  if (t == TSN2_OBJ && !tsn2_gc_isheap((void *)(uintptr_t)(v & TSN2_PTRMASK))) tsn2_stk_visitchk(v);   // tsn2_stk.h
+  if (t == TSN2_OBJ && !tsn2_gc_isheap(p)) tsn2_stk_visitchk(v);   // tsn2_stk.h
 #endif
-  tsn2_gc_mark((void *)(uintptr_t)(v & TSN2_PTRMASK));
+  if (tsn2_gc_isnursery(p)) {
+    uint8_t st = tsn2_gc.npage[(size_t)((const char *)p - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT];
+    if (tsn2_gc.phase == 1) {
+      if (st == 1) {
+        void *np = tsn2_nursery_evac(p, true);
+        if (np != p) *s = (v & ~TSN2_PTRMASK) | (uintptr_t)np;
+      }
+      return;
+    } else if (tsn2_gc.phase == 2 && st == 2) {
+      void *np = tsn2_nursery_evac(p, true);
+      if (np != p) *s = (v & ~TSN2_PTRMASK) | (uintptr_t)np;
+      return;
+    }
+  } else if (tsn2_gc.phase == 1 && !tsn2_gc.nyoung) return;
+  tsn2_gc_mark(p);
 }
-// a raw block-pointer slot (cell, overflow array, element buffer); NULL allowed
-static inline void tsn2_visit_p(void **s) { if (*s) tsn2_gc_mark(*s); }
-// mark a block without tracing its contents (a weak table's arrays: their entries are handled by the table's weak step)
-static inline void tsn2_gc_keep(void *p) {
+// a raw block-pointer slot (cell, overflow array, element buffer); NULL allowed (updates *s in place if promoted)
+static inline void tsn2_visit_p(void **s) {
+  void *p = *s;
+  if (!p) return;
+  if (tsn2_gc_isnursery(p)) {
+    uint8_t st = tsn2_gc.npage[(size_t)((const char *)p - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT];
+    if (tsn2_gc.phase == 1) {
+      if (st == 1) {
+        void *np = tsn2_nursery_evac(p, true);
+        if (np != p) *s = np;
+      }
+      return;
+    } else if (tsn2_gc.phase == 2 && st == 2) {
+      void *np = tsn2_nursery_evac(p, true);
+      if (np != p) *s = np;
+      return;
+    }
+  } else if (tsn2_gc.phase == 1 && !tsn2_gc.nyoung) return;
+  tsn2_gc_mark(p);
+}
+// mark/promote a block without tracing its contents (a weak table's arrays: their entries are handled by the table's weak step)
+static inline void tsn2_gc_keep_p(void **s) {
 #ifdef TSN2_ESC
   if (tsn2_esc_walk) return;
 #endif
-  if (!p || !tsn2_gc_isheap(p) || tsn2_gc.phase == 3) return;
+  void *p = *s;
+  if (!p || tsn2_gc.phase == 3) return;
+  if (tsn2_gc_isnursery(p)) {
+    uint8_t st = tsn2_gc.npage[(size_t)((const char *)p - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT];
+    if ((tsn2_gc.phase == 1 && st == 1) || (tsn2_gc.phase == 2 && st == 2)) {
+      void *np = tsn2_nursery_evac(p, false);
+      if (np != p) *s = np;
+    }
+    return;
+  }
+  if (!tsn2_gc_isheap(p)) return;
   TsnGcHdr2 *h = TSN2_HDR(p);
-  if (h->mark == tsn2_gc.cur) return;
-  uint8_t was = h->mark;
-  h->mark = tsn2_gc.cur;
+  if ((h->mark & TSN2_M_EPOCH) == tsn2_gc.cur) return;
+  uint8_t was = h->mark & TSN2_M_EPOCH;
+  h->mark = (uint8_t)((h->mark & (TSN2_M_PIN | TSN2_M_TPIN)) | tsn2_gc.cur);
   if (tsn2_gc.phase == 1) tsn2_start_set((char *)h);
-  else if (tsn2_gc.phase == 2) tsn2_live_note(h, !was);
+  else if (tsn2_gc.phase == 2) {
+    if (tsn2_gc_isold(p)) tsn2_live_note(h, !was);
+    else { size_t sz = ((size_t)h->words + 1) * 8; tsn2_live_bytes += sz; if (h->kind == TSN2_GK_RAW) tsn2_live_raw += sz; }
+  }
 }
-// is v alive in the collection being run (not a heap pointer, marked, or old during a minor collection)?
+static inline void tsn2_gc_keep(void *p) { void *q = p; tsn2_gc_keep_p(&q); }
+static inline bool tsn2_gc_alive_p_inline(const void *p) {
+  if (!p) return true;
+  if (tsn2_gc_isnursery(p)) {
+    uint8_t st = tsn2_gc.npage[(size_t)((const char *)p - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT];
+    if (st == 0) return false;
+    if (tsn2_gc.phase == 1 && st == 2) return true;
+    uint8_t m = TSN2_HDR(p)->mark;
+    return (m & TSN2_M_FWD) != 0 || (m & TSN2_M_EPOCH) == tsn2_gc.cur;
+  }
+  if (!tsn2_gc_isold(p)) return true;
+  return (TSN2_HDR(p)->mark & TSN2_M_EPOCH) == tsn2_gc.cur;
+}
+// is v alive in the collection being run (not a heap pointer, marked/forwarded, or old during a minor collection)?
 static inline bool tsn2_gc_is_live(TsnV v) {
   TsnV t = v >> 48;
   if (t != TSN2_STR && t != TSN2_OBJ && t != TSN2_BIG && t != TSN2_SYM) return true;
-  void *p = (void *)(uintptr_t)(v & TSN2_PTRMASK);
-  return !tsn2_gc_isheap(p) || TSN2_HDR(p)->mark == tsn2_gc.cur;
+  return tsn2_gc_alive_p_inline((void *)(uintptr_t)(v & TSN2_PTRMASK));
 }
 // a weak object met while marking (see TsnWeak2); not during verification
 TSN2_FN void tsn2_gc_weak(void *obj, bool (*step)(void *), void (*clear)(void *)) {
@@ -434,17 +819,59 @@ TSN2_FN void tsn2_gc_weak(void *obj, bool (*step)(void *), void (*clear)(void *)
   if (tsn2_gc.nweak == tsn2_gc.cweak) { tsn2_gc.cweak = tsn2_gc.cweak ? tsn2_gc.cweak * 2 : 64; tsn2_gc.weak = (TsnWeak2 *)realloc(tsn2_gc.weak, sizeof(TsnWeak2) * tsn2_gc.cweak); }
   tsn2_gc.weak[tsn2_gc.nweak++] = (TsnWeak2){ obj, step, clear };
 }
-// a word of the stack or of a register: a tagged pointer or a raw (possibly interior) pointer into an allocated block pins it
-static inline void tsn2_gc_conservative(uint64_t w) {
+// Phase 1 pre-pin only (sets TSN2_M_PIN without marking live: used for active-nursery CONS/GEN blocks so dead ones don't retain)
+TSN2_FN void tsn2_gc_pin_only(uint64_t w) {
   uint64_t t = w >> 48;
   if (t == TSN2_STR || t == TSN2_OBJ || t == TSN2_BIG || t == TSN2_SYM) w &= TSN2_PTRMASK;
   else if (t) return;
-  if (!tsn2_gc_isheap((void *)(uintptr_t)w)) return;
-  // a minor collection pins young blocks only: a word into a page no young range overlaps is not looked up (a young block's
-  // pages are all in ymap, interior words too). The .data/.bss scan meets mostly old blocks: a daemon's 2 MB of statics,
-  // ~15k old pointers a collection, each a start-bit search, were half its collector time (REPORT-v2bun round 6)
-  if (tsn2_gc.phase == 1 && !tsn2_gc.ymap[(size_t)((char *)(uintptr_t)w - tsn2_gc.lo) >> 12]) return;
-  char *h = tsn2_block_at((const char *)(uintptr_t)w);
+  const char *a = (const char *)(uintptr_t)w;
+  if (!tsn2_gc_isnursery(a)) return;
+  size_t pg = (size_t)(a - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+  uint8_t st = tsn2_gc.npage[pg];
+  if (st != 1 && st != 2) return;
+  char *h = tsn2_nblock_at(a);
+  if (!h || ((TsnGcHdr2 *)(void *)h)->kind == TSN2_GK_FREE) return;
+  ((TsnGcHdr2 *)(void *)h)->mark |= TSN2_M_PIN;
+}
+// a word of the stack, statics, tmp roots, or CONS block: a tagged or raw (possibly interior) pointer pins its block
+// pin_bit: TSN2_M_TPIN (transient stack/static/tmp scan) or TSN2_M_PIN (permanent CONS/GEN raw word)
+static inline void tsn2_gc_conservative_ex(uint64_t w, uint8_t pin_bit) {
+  uint64_t t = w >> 48;
+  if (t == TSN2_STR || t == TSN2_OBJ || t == TSN2_BIG || t == TSN2_SYM) w &= TSN2_PTRMASK;
+  else if (t) return;
+  const char *a = (const char *)(uintptr_t)w;
+  if (tsn2_gc_isnursery(a)) {
+    size_t pg = (size_t)(a - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+    uint8_t st = tsn2_gc.npage[pg];
+    if (tsn2_gc.phase == 1) {
+      if (st == 1) {
+        char *h = tsn2_nblock_at(a);
+        if (!h || ((TsnGcHdr2 *)(void *)h)->kind == TSN2_GK_FREE) return;
+        tsn2_gc.stack_hits++;
+        tsn2_nursery_pin_mark(h, pin_bit);
+        return;
+      }
+      if (st != 2 || !(pin_bit & TSN2_M_PIN)) return;
+      char *h = tsn2_nblock_at(a);
+      if (!h || ((TsnGcHdr2 *)(void *)h)->kind == TSN2_GK_FREE) return;
+      ((TsnGcHdr2 *)(void *)h)->mark |= pin_bit;
+      tsn2_gc.stack_hits++;
+      tsn2_gc_mark(h + 8);
+      return;
+    }
+    if (st != 2) return;
+    char *h = tsn2_nblock_at(a);
+    if (!h || ((TsnGcHdr2 *)(void *)h)->kind == TSN2_GK_FREE) return;
+    if (__builtin_expect((((TsnGcHdr2 *)(void *)h)->mark & TSN2_M_FWD) != 0, 0))
+      tsn2_gc_bad(h + 8, "conservative pointer to an already-forwarded nursery block");
+    ((TsnGcHdr2 *)(void *)h)->mark |= pin_bit;
+    tsn2_gc.stack_hits++;
+    tsn2_gc_mark(h + 8);
+    return;
+  }
+  if (!tsn2_gc_isold(a)) return;
+  if (tsn2_gc.phase == 1 && (!tsn2_gc.nyoung || !tsn2_gc.ymap[(size_t)(a - tsn2_gc.lo) >> 12])) return;
+  char *h = tsn2_block_at(a);
   if (((TsnGcHdr2 *)(void *)h)->kind == TSN2_GK_FREE) return;
 #ifdef TSN2_ESC
   if (tsn2_esc_walk) { tsn2_esc_child(h + 8); return; }
@@ -452,6 +879,7 @@ static inline void tsn2_gc_conservative(uint64_t w) {
   tsn2_gc.stack_hits++;
   tsn2_gc_mark(h + 8);
 }
+static inline void tsn2_gc_conservative(uint64_t w) { tsn2_gc_conservative_ex(w, TSN2_M_PIN); }
 // the inline slots of an object: slot cap-1 is the overflow array's pointer when the class has more keys than slots
 TSN2_FN void tsn2_visit_inline(TsnObj2 *o, uint32_t cap) {
   TsnHC2 *hc = o->hc;
@@ -469,8 +897,8 @@ TSN2_FN void tsn2_trace_block(void *p) {
   case TSN2_GK_STR: {   // a rope: its two parts (the right one is NULL once flattened)
     TsnStr2 *r = (TsnStr2 *)p;
     if (r->kind == TSN2_SROPE) {
-      if (r->pad == TSN2_SLICE && tsn2_ropep(r)[1] && tsn2_gc.phase != 3) tsn2_sl_seen(r);   // (copied out after the collection: tsn2_str.h)
       tsn2_visit_p((void **)(void *)&tsn2_ropep(r)[0]); tsn2_visit_p((void **)(void *)&tsn2_ropep(r)[1]);
+      if (r->pad == TSN2_SLICE && tsn2_ropep(r)[1] && tsn2_gc.phase != 3) tsn2_sl_seen(r);   // (copied out after the collection: tsn2_str.h)
     }
     return;
   }
@@ -481,7 +909,7 @@ TSN2_FN void tsn2_trace_block(void *p) {
   }
   case TSN2_GK_REFS: {
     TsnV *s = (TsnV *)p;
-    for (uint32_t i = 0; i < h->words; i++) { if (s[i] >> 48) tsn2_visit_v(&s[i]); else tsn2_gc_mark((void *)(uintptr_t)s[i]); }
+    for (uint32_t i = 0; i < h->words; i++) { if (s[i] >> 48) tsn2_visit_v(&s[i]); else tsn2_visit_p((void **)(void *)&s[i]); }
     return;
   }
   case TSN2_GK_OBJ: {
@@ -549,10 +977,26 @@ static inline bool tsn2_gc_maybe(uint64_t w, uintptr_t lo, uintptr_t n) {
   uint64_t t = w >> 48;
   return (t == 0 || t - TSN2_BIG <= 3) && (uintptr_t)(w & TSN2_PTRMASK) - lo < n;   // (TSN2_BIG .. 0xFFFD: BigInt, string, object, symbol)
 }
+static inline bool tsn2_gc_maybe2(uint64_t w, uintptr_t lo, uintptr_t n, uintptr_t nlo, uintptr_t nn) {
+  uint64_t t = w >> 48;
+  if (t != 0 && t - TSN2_BIG > 3) return false;
+  uintptr_t a = (uintptr_t)(w & TSN2_PTRMASK);
+  return (a - lo < n) || (a - nlo < nn);
+}
 TSN2_FN void tsn2_scan_range(const char *a, const char *b) {
+  uintptr_t nlo = (uintptr_t)tsn2_gc.nlo, nn = tsn2_gc.nlo ? (uintptr_t)(tsn2_gc.nhi - tsn2_gc.nlo) : 0;
+  const uint64_t *p = (const uint64_t *)(((uintptr_t)a + 7) & ~(uintptr_t)7);
+  const uint64_t *e = (const uint64_t *)((uintptr_t)b & ~(uintptr_t)7);
+  if (tsn2_gc.phase == 1 && !tsn2_gc.nyoung && nn) {
+    for (; p < e; p++) if (__builtin_expect(tsn2_gc_maybe(*p, nlo, nn), 0)) tsn2_gc_conservative_ex(*p, TSN2_M_TPIN);
+    return;
+  }
   uintptr_t lo = (uintptr_t)tsn2_gc.lo, n = (uintptr_t)(tsn2_gc.hi - tsn2_gc.lo);
-  for (const uint64_t *p = (const uint64_t *)(((uintptr_t)a + 7) & ~(uintptr_t)7), *e = (const uint64_t *)((uintptr_t)b & ~(uintptr_t)7); p < e; p++)
-    if (__builtin_expect(tsn2_gc_maybe(*p, lo, n), 0)) tsn2_gc_conservative(*p);
+  if (nn) {
+    for (; p < e; p++) if (__builtin_expect(tsn2_gc_maybe2(*p, lo, n, nlo, nn), 0)) tsn2_gc_conservative_ex(*p, TSN2_M_TPIN);
+  } else {
+    for (; p < e; p++) if (__builtin_expect(tsn2_gc_maybe(*p, lo, n), 0)) tsn2_gc_conservative_ex(*p, TSN2_M_TPIN);
+  }
 }
 TSN2_SEC_BOUNDS(char, tsn2_ic);
 TSN2_SEC_BOUNDS(char, tsn2_pics);
@@ -616,13 +1060,40 @@ TSN2_FN void tsn2_scan_statics(void) {
 TSN2_FN __attribute__((noinline)) void tsn2_scan_stack(void) {
   uintptr_t a = ((uintptr_t)__builtin_frame_address(0)) & ~(uintptr_t)7, b = (uintptr_t)tsn2_gc.stack_base;
   uintptr_t lo = (uintptr_t)tsn2_gc.lo, n = (uintptr_t)(tsn2_gc.hi - tsn2_gc.lo);
-  for (; a < b; a += 8) { uint64_t w = *(volatile uint64_t *)a; if (tsn2_gc_maybe(w, lo, n)) tsn2_gc_conservative(w); }
+  uintptr_t nlo = (uintptr_t)tsn2_gc.nlo, nn = tsn2_gc.nlo ? (uintptr_t)(tsn2_gc.nhi - tsn2_gc.nlo) : 0;
+  if (tsn2_gc.phase == 1 && !tsn2_gc.nyoung && nn) {
+    for (; a < b; a += 8) { uint64_t w = *(volatile uint64_t *)a; if (tsn2_gc_maybe(w, nlo, nn)) tsn2_gc_conservative_ex(w, TSN2_M_TPIN); }
+  } else if (nn) {
+    for (; a < b; a += 8) { uint64_t w = *(volatile uint64_t *)a; if (tsn2_gc_maybe2(w, lo, n, nlo, nn)) tsn2_gc_conservative_ex(w, TSN2_M_TPIN); }
+  } else {
+    for (; a < b; a += 8) { uint64_t w = *(volatile uint64_t *)a; if (tsn2_gc_maybe(w, lo, n)) tsn2_gc_conservative_ex(w, TSN2_M_TPIN); }
+  }
 }
 // hidden classes (malloc'd, never collected): their prototypes, and the key each class added (a class's other keys are
 // its ancestors' added keys: every key string a class uses stays alive)
 // A class's proto and key are set when the class is made and never changed, and a collection marks them (sticky: old),
 // so a minor collection visits only the classes made since the previous collection (tsn2_hcs_seen); a major one, all.
 TSN2_VAR size_t tsn2_hcs_seen;
+TSN2_FN void tsn2_pin_hcs(void) {
+  for (size_t i = tsn2_hcs_seen; i < tsn2_nhcs; i++) {
+    TsnHC2 *h = tsn2_hc_at(i);
+    if (h->proto && tsn2_gc_isnursery(h->proto)) {
+      TsnObj2 *pr = h->proto;
+      if (tsn2_gc.npage[(size_t)((const char *)pr - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT] == 1)
+        tsn2_nursery_pin_mark((char *)TSN2_HDR(pr), TSN2_M_PIN);
+      if (pr->hc->nkeys > pr->hc->cap && pr->hc->cap) {
+        void *ovf = (void *)(uintptr_t)pr->s[pr->hc->cap - 1];
+        if (ovf && tsn2_gc_isnursery(ovf) && tsn2_gc.npage[(size_t)((const char *)ovf - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT] == 1)
+          tsn2_nursery_pin_mark((char *)TSN2_HDR(ovf), TSN2_M_PIN);
+      }
+    }
+    for (uint32_t j = h->parent ? h->parent->nkeys : 0; j < h->nkeys; j++) {
+      TsnStr2 *k = h->keys[j];
+      if (k && tsn2_gc_isnursery(k) && tsn2_gc.npage[(size_t)((const char *)k - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT] == 1)
+        tsn2_nursery_pin_mark((char *)TSN2_HDR(k), TSN2_M_TPIN);
+    }
+  }
+}
 TSN2_FN void tsn2_visit_hcs(void) {
   for (size_t i = tsn2_gc.phase == 1 ? tsn2_hcs_seen : 0; i < tsn2_nhcs; i++) {
     TsnHC2 *h = tsn2_hc_at(i);
@@ -630,7 +1101,7 @@ TSN2_FN void tsn2_visit_hcs(void) {
     for (uint32_t j = h->parent ? h->parent->nkeys : 0; j < h->nkeys; j++) tsn2_visit_p((void **)(void *)&h->keys[j]);   // the keys it added
   }
 }
-TSN2_FN bool tsn2_gc_alive_p(const void *p) { return !tsn2_gc_isheap(p) || TSN2_HDR(p)->mark == tsn2_gc.cur; }
+TSN2_FN bool tsn2_gc_alive_p(const void *p) { return tsn2_gc_alive_p_inline(p); }
 // GC roots registered by data: the program's module variables (section tsn2_roots: TsnV *) and function-object caches
 // (tsn2_oroots: TsnObj2 **), src/emit_c_consts.rs
 TSN2_SEC_BOUNDS(TsnV *const, tsn2_roots);
@@ -639,10 +1110,29 @@ TSN2_FN void tsn2_visit_sec_roots(void) {
   if (__start_tsn2_roots) for (TsnV *const *r = __start_tsn2_roots; r < __stop_tsn2_roots; r++) tsn2_visit_v(*r);
   if (__start_tsn2_oroots) for (struct TsnObj2 **const *r = __start_tsn2_oroots; r < __stop_tsn2_oroots; r++) tsn2_visit_p((void **)(void *)*r);
 }
-TSN2_FN void tsn2_visit_roots(void) {
-  tsn2_scan_stack();
-  tsn2_scan_statics();
-  for (TsnTmpRoots2 *t = tsn2_gc.tmps; t; t = t->prev) tsn2_scan_range((const char *)t->a, (const char *)t->a + t->n * 8);
+// Scan conservative (raw non-tagged) words of a CONS or embedded-frame GEN block during minor Phase 1
+TSN2_FN void tsn2_cons_pin_words(void *p, bool mark_live) {
+  TsnGcHdr2 *hd = TSN2_HDR(p);
+  const TsnV *w = NULL;
+  uint32_t nw = 0;
+  if (hd->kind == TSN2_GK_CONS) {
+    w = (const TsnV *)p; nw = hd->words;
+  } else if (hd->kind == TSN2_GK_OBJ && ((TsnObj2 *)p)->hc->kind == 0x47 /* TSN2_K_GEN */) {
+    TsnObj2 *o = (TsnObj2 *)p;
+    uint32_t cap = o->hc->cap;
+    void *fr = (void *)(uintptr_t)o->s[cap];
+    if (fr == (void *)&o->s[cap + 1]) {
+      w = (const TsnV *)fr;
+      // nw sits in TsnGFrame2; bound conservatively by remaining words in block
+      uint32_t rem = hd->words > (1 + cap + 1) ? hd->words - (1 + cap + 1) : 0;
+      nw = rem;
+    }
+  }
+  for (uint32_t i = 0; i < nw; i++) {
+    if (!(w[i] >> 48)) { if (mark_live) tsn2_gc_conservative(w[i]); else tsn2_gc_pin_only(w[i]); }
+  }
+}
+TSN2_FN void tsn2_visit_exact_roots(void) {
   for (uint32_t i = 0; i < tsn2_gc.nroots; i++) tsn2_visit_v(tsn2_gc.roots[i]);
   for (uint32_t i = 0; i < tsn2_gc.noroots; i++) tsn2_visit_p((void **)(void *)tsn2_gc.oroots[i]);
   tsn2_visit_sec_roots();
@@ -657,6 +1147,12 @@ TSN2_FN void tsn2_visit_roots(void) {
 #endif
   tsn2_visit_hcs();
   for (uint32_t i = 0; i < tsn2_gc.ntracers; i++) tsn2_gc.tracers[i].fn(tsn2_gc.tracers[i].data);
+}
+TSN2_FN void tsn2_visit_roots(void) {
+  tsn2_scan_stack();
+  tsn2_scan_statics();
+  for (TsnTmpRoots2 *t = tsn2_gc.tmps; t; t = t->prev) tsn2_scan_range((const char *)t->a, (const char *)t->a + t->n * 8);
+  tsn2_visit_exact_roots();
 }
 // The barrier does not tell old from young blocks, so initialising stores into young blocks (pushes into a fresh array,
 // stores into a new object after a call) dirty cards of the young ranges too. Those cards hold no old block: clear them
@@ -681,56 +1177,83 @@ TSN2_FN void tsn2_cards_clear_young(void) {
 typedef uint64_t __attribute__((may_alias)) TsnWord2;
 #include "tsn2_gchist.h"
 TSN2_FN void tsn2_run_sort(TsnWord2 *v, size_t n, size_t w);
-TSN2_FN void tsn2_scan_cards(void) {
-  tsn2_run_sort((TsnWord2 *)(void *)tsn2_gc.young, tsn2_gc.nyoung, 2);
-  tsn2_cards_clear_young();
+// Gather dirty old-space cards once (clearing them); in Phase 1 pin conservative targets of old CONS/GEN blocks on them.
+TSN2_FN void tsn2_cards_gather_and_pin(void) {
+  if (tsn2_gc.nyoung) {
+    tsn2_run_sort((TsnWord2 *)(void *)tsn2_gc.young, tsn2_gc.nyoung, 2);
+    tsn2_cards_clear_young();
+  }
+  tsn2_gc.ndcards = 0;
   char *top = tsn2_gc.hi;
   size_t ncards = ((size_t)(top - tsn2_gc.lo) + TSN2_CARD_BYTES - 1) >> TSN2_CARD_SHIFT;
-  char *lh = NULL, *lend = NULL;   // the last block walked (cards are visited in address order)
-  size_t yr = 0;                   // the first young range (sorted by address) that ends after the current card
-  // The dirty cards are gathered a batch at a time and then visited in address order: the block under a dirty card is
-  // rarely in the cache (p-queue: ~70 ns a card waiting for its header), so the start bits of a card are asked for when
-  // it is found and the header they lead to four cards before its turn.
-  size_t batch[64], c = 0;
-  while (c < ncards) {
-    unsigned nb = 0;
-    for (; c < ncards && nb < 64; c++) {
-      if ((c & 7) == 0 && c + 8 <= ncards) { uint64_t w; memcpy(&w, tsn2_gc.cards + c, 8); if (!w) { c += 7; continue; } }
-      if (!tsn2_gc.cards[c]) continue;
-      tsn2_gc.cards[c] = 0;
-      __builtin_prefetch(&tsn2_gc.starts[c << (TSN2_CARD_SHIFT - 3) >> 6]);
-      batch[nb++] = c;
+  for (size_t c = 0; c < ncards; c++) {
+    if ((c & 7) == 0 && c + 8 <= ncards) { uint64_t w; memcpy(&w, tsn2_gc.cards + c, 8); if (!w) { c += 7; continue; } }
+    if (!tsn2_gc.cards[c]) continue;
+    tsn2_gc.cards[c] = 0;
+    if (tsn2_gc.ndcards == tsn2_gc.cdcards) {
+      tsn2_gc.cdcards = tsn2_gc.cdcards ? tsn2_gc.cdcards * 2 : 256;
+      tsn2_gc.dcards = (size_t *)realloc(tsn2_gc.dcards, sizeof(size_t) * tsn2_gc.cdcards);
+      if (!tsn2_gc.dcards) tsn2_oom();
     }
-    tsn2_gc.n_cards += nb;
-    for (unsigned bi = 0; bi < nb; bi++) {
-      if (bi + 4 < nb) {   // (the nearest start bit at or below the card's first granule, when this word or the one before has it)
-        size_t g = batch[bi + 4] << (TSN2_CARD_SHIFT - 3), w = g >> 6;
-        uint64_t m = tsn2_gc.starts[w] & (((g & 63) == 63) ? ~0ull : ((1ull << ((g & 63) + 1)) - 1));
-        if (!m && w) m = tsn2_gc.starts[--w];
-        if (m) { const char *ph = tsn2_gc.lo + ((w * 64 + 63 - (size_t)__builtin_clzll(m)) << 3); __builtin_prefetch(ph); __builtin_prefetch(ph + 64); }
-        __builtin_prefetch(tsn2_gc.lo + (g << 3)); __builtin_prefetch(tsn2_gc.lo + (g << 3) + 64);   // (and the card: the slots of a large array's inside)
+    tsn2_gc.dcards[tsn2_gc.ndcards++] = c;
+  }
+  tsn2_gc.n_cards += tsn2_gc.ndcards;
+  if (!tsn2_gc.nlo || !tsn2_gc.ndcards) return;
+  // Phase 1 pass over dirty old cards: pin conservative raw-word targets of old CONS and embedded-frame GEN blocks
+  char *lh = NULL, *lend = NULL;
+  size_t yr = 0;
+  for (size_t i = 0; i < tsn2_gc.ndcards; i++) {
+    size_t cc = tsn2_gc.dcards[i];
+    char *cs = tsn2_gc.lo + (cc << TSN2_CARD_SHIFT), *ce = cs + TSN2_CARD_BYTES < top ? cs + TSN2_CARD_BYTES : top;
+    while (yr < tsn2_gc.nyoung && tsn2_gc.young[yr].b <= cs) yr++;
+    char *h = lh && cs < lend ? lh
+            : yr < tsn2_gc.nyoung && tsn2_gc.young[yr].a <= cs ? tsn2_gc.young[yr].b
+            : tsn2_block_at(cs);
+    while (h < ce) {
+      TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)h;
+      char *end = h + ((size_t)hd->words + 1) * 8;
+      if ((hd->mark & TSN2_M_EPOCH) == tsn2_gc.epoch && hd->kind != TSN2_GK_FREE && h != lh) {
+        if (hd->kind == TSN2_GK_CONS || (hd->kind == TSN2_GK_OBJ && ((TsnObj2 *)(void *)(h + 8))->hc->kind == 0x47))
+          tsn2_cons_pin_words(h + 8, true);
       }
-      size_t cc = batch[bi];
-      char *cs = tsn2_gc.lo + (cc << TSN2_CARD_SHIFT), *ce = cs + TSN2_CARD_BYTES < top ? cs + TSN2_CARD_BYTES : top;
-      while (yr < tsn2_gc.nyoung && tsn2_gc.young[yr].b <= cs) yr++;
-      char *h = lh && cs < lend ? lh
-              : yr < tsn2_gc.nyoung && tsn2_gc.young[yr].a <= cs ? tsn2_gc.young[yr].b   // a young range's last card: its old part
-              : tsn2_block_at(cs);
-      while (h < ce) {
-        TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)h;
-        char *end = h + ((size_t)hd->words + 1) * 8;
-        if (hd->mark == tsn2_gc.epoch && hd->kind != TSN2_GK_FREE) {   // old (young blocks are traced when reached)
+      lh = h; lend = end; h = end;
+    }
+  }
+}
+// Phase 2 pass over gathered dirty old cards: trace all old blocks overlapping them (relocating unpinned nursery targets)
+TSN2_FN void tsn2_scan_cards(void) {
+  char *top = tsn2_gc.hi;
+  char *lh = NULL, *lend = NULL;
+  size_t yr = 0, nb = tsn2_gc.ndcards;
+  const size_t *batch = tsn2_gc.dcards;
+  for (size_t bi = 0; bi < nb; bi++) {
+    if (bi + 4 < nb) {
+      size_t g = batch[bi + 4] << (TSN2_CARD_SHIFT - 3), w = g >> 6;
+      uint64_t m = tsn2_gc.starts[w] & (((g & 63) == 63) ? ~0ull : ((1ull << ((g & 63) + 1)) - 1));
+      if (!m && w) m = tsn2_gc.starts[--w];
+      if (m) { const char *ph = tsn2_gc.lo + ((w * 64 + 63 - (size_t)__builtin_clzll(m)) << 3); __builtin_prefetch(ph); __builtin_prefetch(ph + 64); }
+      __builtin_prefetch(tsn2_gc.lo + (g << 3)); __builtin_prefetch(tsn2_gc.lo + (g << 3) + 64);
+    }
+    size_t cc = batch[bi];
+    char *cs = tsn2_gc.lo + (cc << TSN2_CARD_SHIFT), *ce = cs + TSN2_CARD_BYTES < top ? cs + TSN2_CARD_BYTES : top;
+    while (yr < tsn2_gc.nyoung && tsn2_gc.young[yr].b <= cs) yr++;
+    char *h = lh && cs < lend ? lh
+            : yr < tsn2_gc.nyoung && tsn2_gc.young[yr].a <= cs ? tsn2_gc.young[yr].b
+            : tsn2_block_at(cs);
+    while (h < ce) {
+      TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)h;
+      char *end = h + ((size_t)hd->words + 1) * 8;
+      if ((hd->mark & TSN2_M_EPOCH) == tsn2_gc.epoch && hd->kind != TSN2_GK_FREE) {
 #ifdef TSN2_GC_PHASES
-          if (__builtin_expect(tsn2_gc.stats > 1, 0)) tsn2_cardhist_note(h, h != lh);
+        if (__builtin_expect(tsn2_gc.stats > 1, 0)) tsn2_cardhist_note(h, h != lh);
 #endif
-          if (hd->kind == TSN2_GK_VALS) {
-            TsnV *a = (TsnV *)(void *)(h + 8 > cs ? h + 8 : cs), *b = (TsnV *)(void *)(end < ce ? end : ce);
-            for (; a < b; a++) tsn2_visit_v(a);
-          } else if ((hd->kind == TSN2_GK_OBJ || hd->kind == TSN2_GK_CONS || hd->kind == TSN2_GK_REFS || hd->kind == TSN2_GK_STR) && h != lh) { tsn2_gc_vblock = h; tsn2_trace_block(h + 8); tsn2_gc_vblock = NULL; }
-        }
-        lh = h; lend = end;
-        h = end;
+        if (hd->kind == TSN2_GK_VALS) {
+          TsnV *a = (TsnV *)(void *)(h + 8 > cs ? h + 8 : cs), *b = (TsnV *)(void *)(end < ce ? end : ce);
+          for (; a < b; a++) tsn2_visit_v(a);
+        } else if ((hd->kind == TSN2_GK_OBJ || hd->kind == TSN2_GK_CONS || hd->kind == TSN2_GK_REFS || hd->kind == TSN2_GK_STR) && h != lh) { tsn2_gc_vblock = h; tsn2_trace_block(h + 8); tsn2_gc_vblock = NULL; }
       }
+      lh = h; lend = end;
+      h = end;
     }
   }
 }
@@ -827,43 +1350,204 @@ TSN2_VAR uint64_t tsn2_gc_ph[6];
 #else
 #define TSN2_PH(i, t) do { (void)(t); } while (0)
 #endif
+// Tile contiguous spans of pinned nursery pages (for sorted live block headers blks[0..nblks)):
+// marks their 4 KiB pages npage=2, clears & rebuilds nstarts, and formats all gaps as TSN2_GK_FREE blocks.
+// Returns total live bytes in blks[0..nblks).
+TSN2_FN size_t tsn2_pin_tile_pages(char **blks, size_t nblks, size_t *new_pages_out) {
+  size_t total_bytes = 0, npg = 0;
+  size_t i = 0;
+  while (i < nblks) {
+    char *h0 = blks[i];
+    size_t sz0 = ((size_t)((TsnGcHdr2 *)(void *)h0)->words + 1) * 8;
+    size_t sp0 = (size_t)(h0 - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+    size_t sp1 = (size_t)(h0 + sz0 - 1 - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+    size_t j = i + 1;
+    while (j < nblks) {
+      char *hj = blks[j];
+      size_t szj = ((size_t)((TsnGcHdr2 *)(void *)hj)->words + 1) * 8;
+      size_t pj0 = (size_t)(hj - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+      size_t pj1 = (size_t)(hj + szj - 1 - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+      if (pj0 > sp1) break;
+      if (pj1 > sp1) sp1 = pj1;
+      j++;
+    }
+    for (size_t pg = sp0; pg <= sp1; pg++) {
+      if (tsn2_gc.npage[pg] != 2) { tsn2_gc.npage[pg] = 2; npg++; }
+    }
+    char *span_a = tsn2_gc.nlo + (sp0 << TSN2_NPAGE_SHIFT);
+    char *span_b = tsn2_gc.nlo + ((sp1 + 1) << TSN2_NPAGE_SHIFT);
+    tsn2_nstarts_clear(span_a, span_b);
+    char *cur = span_a;
+    for (size_t k = i; k < j; k++) {
+      char *h = blks[k];
+      TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)h;
+      size_t sz = ((size_t)hd->words + 1) * 8;
+      total_bytes += sz;
+      if (h < cur) tsn2_gc_bad(h + 8, "overlapping pinned nursery block");
+      if (h > cur) {
+        size_t gg = (size_t)(h - cur) >> 3;
+        TsnGcHdr2 *fhd = (TsnGcHdr2 *)(void *)cur;
+        fhd->words = (uint32_t)(gg - 1); fhd->kind = TSN2_GK_FREE; fhd->mark = 0; fhd->aux = 0;
+        tsn2_nstart_set(cur);
+        if (tsn2_gc.verify && gg > 2) memset(cur + 16, 0xDB, (gg - 2) * 8);
+      }
+      tsn2_nstart_set(h);
+      cur = h + sz;
+    }
+    if (cur < span_b) {
+      size_t gg = (size_t)(span_b - cur) >> 3;
+      TsnGcHdr2 *fhd = (TsnGcHdr2 *)(void *)cur;
+      fhd->words = (uint32_t)(gg - 1); fhd->kind = TSN2_GK_FREE; fhd->mark = 0; fhd->aux = 0;
+      tsn2_nstart_set(cur);
+      if (tsn2_gc.verify && gg > 2) memset(cur + 16, 0xDB, (gg - 2) * 8);
+    }
+    i = j;
+  }
+  if (new_pages_out) *new_pages_out = npg;
+  return total_bytes;
+}
+TSN2_FN void tsn2_pinned_classify(char *h) {
+  TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)h;
+  if (hd->kind == TSN2_GK_RAW) return;
+  if (hd->kind == TSN2_GK_STR && ((TsnStr2 *)(void *)(h + 8))->kind != TSN2_SROPE) return;
+  if (tsn2_gc.npinned_refs == tsn2_gc.cpinned_refs) {
+    tsn2_gc.cpinned_refs = tsn2_gc.cpinned_refs ? tsn2_gc.cpinned_refs * 2 : 128;
+    tsn2_gc.pinned_refs = (char **)realloc(tsn2_gc.pinned_refs, sizeof(char *) * tsn2_gc.cpinned_refs);
+    if (!tsn2_gc.pinned_refs) tsn2_oom();
+  }
+  tsn2_gc.pinned_refs[tsn2_gc.npinned_refs++] = h;
+  if (hd->kind == TSN2_GK_CONS || (hd->kind == TSN2_GK_OBJ && ((TsnObj2 *)(void *)(h + 8))->hc->kind == 0x47)) {
+    if (tsn2_gc.npinned_cons == tsn2_gc.cpinned_cons) {
+      tsn2_gc.cpinned_cons = tsn2_gc.cpinned_cons ? tsn2_gc.cpinned_cons * 2 : 64;
+      tsn2_gc.pinned_cons = (char **)realloc(tsn2_gc.pinned_cons, sizeof(char *) * tsn2_gc.cpinned_cons);
+      if (!tsn2_gc.pinned_cons) tsn2_oom();
+    }
+    tsn2_gc.pinned_cons[tsn2_gc.npinned_cons++] = h;
+  }
+}
+// Register a quarantined (npage == 2) nursery block in pinned_refs[] when its header kind transitions RAW -> VALS.
+TSN2_FN void tsn2_gc_note_pinned_refs(void *p) {
+  if (!p || !tsn2_gc_isnursery(p)) return;
+  size_t pg = (size_t)((const char *)p - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+  if (tsn2_gc.npage[pg] != 2) return;
+  char *h = (char *)TSN2_HDR(p);
+  for (size_t i = tsn2_gc.npinned_refs; i-- > 0;) if (tsn2_gc.pinned_refs[i] == h) return;
+  if (tsn2_gc.npinned_refs == tsn2_gc.cpinned_refs) {
+    tsn2_gc.cpinned_refs = tsn2_gc.cpinned_refs ? tsn2_gc.cpinned_refs * 2 : 128;
+    tsn2_gc.pinned_refs = (char **)realloc(tsn2_gc.pinned_refs, sizeof(char *) * tsn2_gc.cpinned_refs);
+    if (!tsn2_gc.pinned_refs) tsn2_oom();
+  }
+  tsn2_gc.pinned_refs[tsn2_gc.npinned_refs++] = h;
+}
 TSN2_FN void tsn2_minor(void) {
   uint64_t t0 = tsn2_gc.stats ? tsn2_gc_ns() : 0, tp = t0;
   tsn2_gc.phase = 1;
   tsn2_gc.cur = tsn2_gc.epoch;
-  tsn2_ymap_set(1);
-  tsn2_visit_roots();
+  uint64_t prev_prom = tsn2_gc.n_promoted;
+  tsn2_npin_n = 0;
+  tsn2_promo_bytes = 0;
+  if (tsn2_gc.nyoung) tsn2_ymap_set(1);
+
+  // ---- Phase 1 (Pin First): scan ALL conservative / non-relocatable sources before copying anything ----
+  tsn2_gc.minor_stage = 1;
+  tsn2_scan_stack();
+  tsn2_scan_statics();
+  for (TsnTmpRoots2 *t = tsn2_gc.tmps; t; t = t->prev) tsn2_scan_range((const char *)t->a, (const char *)t->a + t->n * 8);
+  if (tsn2_gc.nlo) {
+    tsn2_pin_hcs();
+    // Quarantined old CONS/GEN blocks on npage == 2 pages: pin & mark their conservative raw targets
+    for (size_t i = 0; i < tsn2_gc.npinned_cons; i++) {
+      TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)tsn2_gc.pinned_cons[i];
+      if (hd->kind == TSN2_GK_CONS || (hd->kind == TSN2_GK_OBJ && ((TsnObj2 *)(void *)(hd + 1))->hc->kind == 0x47))
+        tsn2_cons_pin_words(hd + 1, true);
+    }
+    // Active-nursery CONS / suspended GEN blocks: pre-pin their conservative raw targets WITHOUT marking them live
+    for (size_t i = 0; i < tsn2_gc.nncons; i++) tsn2_cons_pin_words(tsn2_gc.ncons[i], false);
+  }
   TSN2_PH(0, tp);
+  tsn2_cards_gather_and_pin();
+
+  // ---- Phase 2 (Copy & Forward): relocate all unpinned live nursery blocks sequentially into old space ----
+  tsn2_gc.minor_stage = 2;
+  tsn2_visit_exact_roots();
+  // Quarantined old pointer-bearing pinned nursery blocks (remembered set for mutations into pinned nursery pages)
+  size_t prev_pinned_refs = tsn2_gc.npinned_refs;
+  for (size_t i = 0; i < prev_pinned_refs; i++) {
+    char *h = tsn2_gc.pinned_refs[i];
+    TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)h;
+    if (hd->kind == TSN2_GK_RAW) continue;
+    tsn2_gc_vblock = h; tsn2_trace_block(h + 8); tsn2_gc_vblock = NULL;
+  }
   tsn2_scan_cards();
   TSN2_PH(1, tp);
   tsn2_drain();
   tsn2_gc_weak_done();
+  if (tsn2_gc.n_promoted != prev_prom) { tsn2_gc.reloc_seq++; tsn2_gc.reloc_major_seq++; }
   TSN2_PH(2, tp);
   if (tsn2_gc.stats > 1) tsn2_gchist_walk(true);
-  tsn2_ymap_set(0);
-  // sweep the young ranges: survivors stay where they are (now old); runs of garbage become free blocks. The survivors are
-  // found by their start bits (set when they were marked): a range's set bits are block starts, of a survivor or of a dead block
-  // (a hole's first block, one tsn2_block_at walked over), which the header's mark tells apart; the dead blocks between them are
-  // not read. (Before: the survivors were listed, and sorted when few; when many — yaml, p-queue — the sweep walked
-  // every young block's header, 6 % of yaml's time. REPORT-v2bun round 4.)
+  tsn2_promo_seal();
+  if (tsn2_gc.nyoung) tsn2_ymap_set(0);
+
+  // ---- Phase 3: quarantine newly-pinned nursery pages, wipe & reset unpinned nursery pages, sweep old young[] ----
+  size_t new_pinned_bytes = 0;
+  if (tsn2_gc.nlo) {
+    if (tsn2_npin_n) {
+      tsn2_run_sort((TsnWord2 *)(void *)tsn2_npin_v, tsn2_npin_n, 1);
+      size_t added_pages = 0;
+      new_pinned_bytes = tsn2_pin_tile_pages(tsn2_npin_v, tsn2_npin_n, &added_pages);
+      tsn2_gc.npinned_pages += added_pages;
+      tsn2_gc.pinned_bytes += new_pinned_bytes;
+      if (tsn2_gc.npinned + tsn2_npin_n > tsn2_gc.cpinned) {
+        size_t nc = tsn2_gc.cpinned ? tsn2_gc.cpinned * 2 : 256;
+        while (nc < tsn2_gc.npinned + tsn2_npin_n) nc *= 2;
+        tsn2_gc.pinned = (char **)realloc(tsn2_gc.pinned, sizeof(char *) * nc);
+        if (!tsn2_gc.pinned) tsn2_oom();
+        tsn2_gc.cpinned = nc;
+      }
+      memcpy(tsn2_gc.pinned + tsn2_gc.npinned, tsn2_npin_v, sizeof(char *) * tsn2_npin_n);
+      tsn2_gc.npinned += tsn2_npin_n;
+      for (size_t i = 0; i < tsn2_npin_n; i++) tsn2_pinned_classify(tsn2_npin_v[i]);
+    }
+    // Reset all unpinned active nursery pages (npage == 1 -> 0) in O(active pages)
+    size_t min_free_pg = tsn2_gc.nnpages;
+    for (size_t r = 0; r < tsn2_gc.nnruns; r++) {
+      char *a = tsn2_gc.nruns[r].a;
+      char *pe = (char *)(((uintptr_t)tsn2_gc.nruns[r].b + TSN2_NPAGE_BYTES - 1) & ~(uintptr_t)(TSN2_NPAGE_BYTES - 1));
+      size_t p0 = (size_t)(a - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+      size_t p1 = (size_t)(pe - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+      for (size_t pg = p0; pg < p1; pg++) {
+        if (tsn2_gc.npage[pg] == 1) {
+          tsn2_gc.npage[pg] = 0;
+          if (pg < min_free_pg) min_free_pg = pg;
+          memset(&tsn2_gc.nstarts[pg << (TSN2_NPAGE_SHIFT - 9)], 0, TSN2_NPAGE_BYTES >> 6);
+          if (tsn2_gc.verify) memset(tsn2_gc.nlo + (pg << TSN2_NPAGE_SHIFT), 0xDB, TSN2_NPAGE_BYTES);
+        }
+      }
+    }
+    size_t survived_nursery = tsn2_promo_bytes + new_pinned_bytes;
+    tsn2_gc.used += survived_nursery;
+    if (tsn2_gc.used > tsn2_gc.peak) tsn2_gc.peak = tsn2_gc.used;
+    if (tsn2_gc.nursery_bytes > survived_nursery) tsn2_gc.freed_minor += tsn2_gc.nursery_bytes - survived_nursery;
+    if (min_free_pg < tsn2_gc.nfirst_free) tsn2_gc.nfirst_free = min_free_pg;
+    tsn2_gc.nscan = tsn2_gc.nfirst_free;
+    tsn2_gc.nnruns = 0;
+    tsn2_gc.nncons = 0;
+    tsn2_gc.nursery_bytes = 0;
+  }
   size_t freed = 0;
   TSN2_CNT(0, tsn2_gc.nyoung);
-  // Sweep young ranges in reverse address order so LIFO free lists pop lowest addresses first, packing survivors toward lo.
   for (size_t r = tsn2_gc.nyoung; r-- > 0;) {
     char *a = tsn2_gc.young[r].a, *b = tsn2_gc.young[r].b, *cur = a;
-    // (the headers read are known ahead: fetched for the first word of the range three on, and for the bits two words on)
     if (r >= 3) {
       size_t pg = tsn2_gi(tsn2_gc.young[r - 3].a);
       for (uint64_t t = tsn2_gc.starts[pg >> 6] & (~0ull << (pg & 63)); t; t &= t - 1) __builtin_prefetch(tsn2_gc.lo + (((pg & ~(size_t)63) + (size_t)__builtin_ctzll(t)) << 3));
     }
-    // a range that is one block (a block of its own: fflate's buffers, 190 000 a run): its header says, and no start bit is
-    // inside it to look for or clear (its bitmap words were read and cleared one by one: 2048 a MiB)
     { TsnGcHdr2 *ha = (TsnGcHdr2 *)(void *)a;
       if (a + ((size_t)ha->words + 1) * 8 == b) {
-        if (ha->kind != TSN2_GK_FREE && ha->mark == tsn2_gc.epoch) continue;
+        if (ha->kind != TSN2_GK_FREE && (ha->mark & TSN2_M_EPOCH) == tsn2_gc.epoch) continue;
         size_t g = (size_t)(b - a) >> 3;
         freed += (size_t)(b - a); TSN2_CNT(b - a < 128 ? 1 : b - a < 1024 ? 2 : 3, 1);
-        if (tsn2_gc.verify && g > 2) memset(a + 16, 0xDB, (g - 2) * 8);   // TSN2_POISON
+        if (tsn2_gc.verify && g > 2) memset(a + 16, 0xDB, (g - 2) * 8);
         tsn2_free_put(a, g);
         continue;
       } }
@@ -871,11 +1555,11 @@ TSN2_FN void tsn2_minor(void) {
       size_t w = g >> 6;
       if (w + 2 <= (g1 - 1) >> 6) for (uint64_t t = tsn2_gc.starts[w + 2]; t; t &= t - 1) __builtin_prefetch(tsn2_gc.lo + (((w + 2) * 64 + (size_t)__builtin_ctzll(t)) << 3));
       uint64_t m = tsn2_gc.starts[w] & (~0ull << (g & 63));
-      if (w == g1 >> 6) m &= (1ull << (g1 & 63)) - 1;   // (g1 & 63 is not 0 here: g < g1 in the same word)
+      if (w == g1 >> 6) m &= (1ull << (g1 & 63)) - 1;
       for (; m; m &= m - 1) {
         char *s = tsn2_gc.lo + ((w * 64 + (size_t)__builtin_ctzll(m)) << 3);
         TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)s;
-        if (hd->mark != tsn2_gc.epoch) continue;
+        if ((hd->mark & TSN2_M_EPOCH) != tsn2_gc.epoch) continue;
         if (s < cur) tsn2_gc_bad(s, "young survivor inside another block");
         if (s > cur) { freed += (size_t)(s - cur); TSN2_CNT(s - cur < 128 ? 1 : s - cur < 1024 ? 2 : 3, 1); tsn2_free_run(cur, s, false); }
         cur = s + ((size_t)hd->words + 1) * 8;
@@ -888,23 +1572,44 @@ TSN2_FN void tsn2_minor(void) {
   TSN2_PH(3, tp);
   tsn2_gc.used -= freed;
   tsn2_gc.freed_minor += freed;
+  tsn2_gc.ndcards = 0;
+  tsn2_gc.minor_stage = 0;
   tsn2_gc.phase = 0;
   tsn2_gc.n_minor++;
   if (tsn2_gc.stats) { uint64_t d = tsn2_gc_ns() - t0; tsn2_gc.ns_minor += d; if (d > tsn2_gc.max_minor) tsn2_gc.max_minor = d; }
 }
 TSN2_FN void tsn2_major(void) {
   uint64_t t0 = tsn2_gc.stats ? tsn2_gc_ns() : 0, tp = t0;
+  // Release any reserved promotion tail into [lo, hi) so the major sweep coalesces it and can retract hi
+  tsn2_promo_seal();
+  tsn2_gc.promo_top = tsn2_gc.promo_end = NULL;
   tsn2_gc.phase = 2;
   tsn2_gc.cur = (uint8_t)(3 - tsn2_gc.epoch);
   if (!tsn2_live) tsn2_live = (uint64_t *)tsn2_gc_map(TSN2_HEAP_RESERVE >> 7);
+  uint64_t prev_prom = tsn2_gc.n_promoted;
   tsn2_live_bytes = tsn2_live_raw = 0;
+  // Clear transient pins on npage==2 blocks, then scan ALL conservative sources first before exact evacuation
+  if (tsn2_gc.nlo) {
+    for (size_t i = 0; i < tsn2_gc.npinned; i++) ((TsnGcHdr2 *)(void *)tsn2_gc.pinned[i])->mark &= (uint8_t)~TSN2_M_TPIN;
+    tsn2_cards_gather_and_pin();
+    tsn2_gc.ndcards = 0;
+    for (size_t i = 0; i < tsn2_gc.npinned_cons; i++) {
+      TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)tsn2_gc.pinned_cons[i];
+      if (hd->kind == TSN2_GK_CONS || (hd->kind == TSN2_GK_OBJ && ((TsnObj2 *)(void *)(hd + 1))->hc->kind == 0x47))
+        tsn2_cons_pin_words(hd + 1, false);
+    }
+  }
   tsn2_visit_roots();
   tsn2_drain();
   tsn2_gc_weak_done();
+  if (tsn2_gc.n_promoted != prev_prom) { tsn2_gc.reloc_seq++; tsn2_gc.reloc_major_seq++; }
+  // Seal any promotion chunk populated by evacuating unpinned npage==2 blocks before sweeping [lo, hi)
+  tsn2_promo_seal();
+  tsn2_gc.promo_top = tsn2_gc.promo_end = NULL;
   TSN2_PH(4, tp);
   if (tsn2_gc.stats > 1) tsn2_gchist_walk(true);
-  // sweep: blocks not marked in this collection and free neighbours coalesce into one free block; free lists are rebuilt
-  // in ascending address order (tail-append) so subsequent allocations pack toward lo and allow hi to retract
+  // sweep old space: blocks not marked in this collection and free neighbours coalesce into one free block; free lists
+  // are rebuilt in ascending address order (tail-append) so subsequent allocations pack toward lo and allow hi to retract
   memset(tsn2_gc.bucket, 0, sizeof tsn2_gc.bucket);
   tsn2_gc.smallg = 0;
   memset(tsn2_gc.bktmap, 0, sizeof tsn2_gc.bktmap);
@@ -916,18 +1621,16 @@ TSN2_FN void tsn2_major(void) {
   for (unsigned i = 0; i < TSN2_NBUCKET; i++) bkt_tail[i] = &tsn2_gc.bucket[i];
   size_t live = tsn2_live_bytes, raw = tsn2_live_raw;
   char *top = tsn2_gc.hi, *run = NULL;
-  // (each set start bit outside the young ranges is an old block — its tsn2_live bit — or the start of something dead or free; when
-  // the other granule of its 16 bytes is a start too, the bit may be that one's: the header says)
   for (size_t w = 0, w1 = (tsn2_gi(top) + 63) >> 6; w < w1; w++) {
     uint64_t m = tsn2_gc.starts[w];
     if (!m) continue;
-    uint64_t lv = tsn2_live[w >> 1] >> ((w & 1) << 5);   // the live bits of these 64 granules (32 of them)
+    uint64_t lv = tsn2_live[w >> 1] >> ((w & 1) << 5);
     for (; m; m &= m - 1) {
       unsigned b = (unsigned)__builtin_ctzll(m);
       char *s = tsn2_gc.lo + ((w * 64 + b) << 3);
       if (s >= top) break;
       bool lb = lv >> (b >> 1) & 1;
-      if (lb && (tsn2_gc.starts[w] >> (b ^ 1) & 1)) { TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)s; lb = hd->kind != TSN2_GK_FREE && hd->mark == tsn2_gc.cur; }
+      if (lb && (tsn2_gc.starts[w] >> (b ^ 1) & 1)) { TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)s; lb = hd->kind != TSN2_GK_FREE && (hd->mark & TSN2_M_EPOCH) == tsn2_gc.cur; }
       if (lb) {
         if (run) {
           size_t g = (size_t)(s - run) >> 3;
@@ -953,41 +1656,139 @@ TSN2_FN void tsn2_major(void) {
       else if (!run) { run = s; __builtin_prefetch(s, 1); }
     }
   }
+  // Sweep quarantined pinned nursery pages: reclaim any npage == 2 page whose pinned blocks all died.
+  // Only re-tile pages that actually lost a dead block (avoids O(pinned_pages) re-tiling/poisoning when all survive).
+  if (tsn2_gc.nlo && tsn2_gc.npinned) {
+    size_t old_np = tsn2_gc.npinned, kept = 0;
+    for (size_t i = 0; i < old_np; i++) {
+      char *h = tsn2_gc.pinned[i];
+      TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)h;
+      if (hd->kind != TSN2_GK_FREE && !(hd->mark & TSN2_M_FWD) && (hd->mark & TSN2_M_EPOCH) == tsn2_gc.cur) tsn2_gc.pinned[kept++] = h;
+      else {
+        size_t sz = ((size_t)hd->words + 1) * 8;
+        size_t p0 = (size_t)(h - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+        size_t p1 = (size_t)(h + sz - 1 - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+        for (size_t pg = p0; pg <= p1; pg++) if (tsn2_gc.npage[pg] == 2) tsn2_gc.npage[pg] = 3;   // page had a death
+      }
+    }
+    if (kept < old_np) {
+      tsn2_gc.npinned = kept;
+      tsn2_gc.npinned_refs = 0;
+      tsn2_gc.npinned_cons = 0;
+      // Propagate npage == 3 across any surviving multi-page block straddling a death-touched page so its
+      // entire page span is cleanly re-tiled together (never leaving a neighbor on a shared page un-tiled).
+      for (bool prop = true; prop;) {
+        prop = false;
+        for (size_t i = 0; i < kept; i++) {
+          char *h = tsn2_gc.pinned[i];
+          size_t sz = ((size_t)((TsnGcHdr2 *)(void *)h)->words + 1) * 8;
+          size_t p0 = (size_t)(h - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+          size_t p1 = (size_t)(h + sz - 1 - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+          if (p0 == p1) continue;
+          bool has3 = false, has2 = false;
+          for (size_t pg = p0; pg <= p1; pg++) { if (tsn2_gc.npage[pg] == 3) has3 = true; else if (tsn2_gc.npage[pg] == 2) has2 = true; }
+          if (has3 && has2) { for (size_t pg = p0; pg <= p1; pg++) tsn2_gc.npage[pg] = 3; prop = true; }
+        }
+      }
+      // Collect only surviving blocks on death-touched (npage == 3) pages to re-tile, plus rebuild refs/cons lists
+  tsn2_npin_n = 0;
+      size_t live_bytes_pin = 0;
+      for (size_t i = 0; i < kept; i++) {
+        char *h = tsn2_gc.pinned[i];
+        TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)h;
+        size_t sz = ((size_t)hd->words + 1) * 8;
+        live_bytes_pin += sz;
+        tsn2_pinned_classify(h);
+        size_t p0 = (size_t)(h - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+        size_t p1 = (size_t)(h + sz - 1 - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+        bool touched = false;
+        for (size_t pg = p0; pg <= p1; pg++) if (tsn2_gc.npage[pg] == 3) { touched = true; break; }
+        if (touched) {
+          if (tsn2_npin_n == tsn2_npin_c) {
+            tsn2_npin_c = tsn2_npin_c ? tsn2_npin_c * 2 : 128;
+            tsn2_npin_v = (char **)realloc(tsn2_npin_v, sizeof(char *) * tsn2_npin_c);
+            if (!tsn2_npin_v) tsn2_oom();
+          }
+          tsn2_npin_v[tsn2_npin_n++] = h;
+        }
+      }
+      tsn2_gc.pinned_bytes = live_bytes_pin;
+      if (tsn2_npin_n) {
+        tsn2_run_sort((TsnWord2 *)(void *)tsn2_npin_v, tsn2_npin_n, 1);
+        tsn2_pin_tile_pages(tsn2_npin_v, tsn2_npin_n, NULL);
+      }
+      size_t np_hi = (size_t)(tsn2_gc.nhi - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+      size_t min_free = tsn2_gc.nfirst_free, freed_pages = 0;
+      for (size_t pg = 0; pg < np_hi; pg++) {
+        if (tsn2_gc.npage[pg] == 3) {
+          tsn2_gc.npage[pg] = 0;
+          freed_pages++;
+          if (pg < min_free) min_free = pg;
+          memset(&tsn2_gc.nstarts[pg << (TSN2_NPAGE_SHIFT - 9)], 0, TSN2_NPAGE_BYTES >> 6);
+          if (tsn2_gc.verify) memset(tsn2_gc.nlo + (pg << TSN2_NPAGE_SHIFT), 0xDB, TSN2_NPAGE_BYTES);
+        }
+      }
+      tsn2_gc.npinned_pages -= freed_pages;
+      tsn2_gc.nfirst_free = min_free;
+      tsn2_gc.nscan = min_free;
+    }
+    size_t np_next = tsn2_gc.npinned_pages * 2;
+    size_t np_min = (16u << 20) >> TSN2_NPAGE_SHIFT;
+    tsn2_gc_next_pin_pages = np_next > np_min ? np_next : np_min;
+  }
 #ifdef __APPLE__
   memset(tsn2_live, 0, ((size_t)(top - tsn2_gc.lo) >> 7) + 8);
 #endif
-  tsn2_gc_release_min((char *)tsn2_live, (char *)tsn2_live + ((size_t)(top - tsn2_gc.lo) >> 7) + 4096, 0);   // (zero again, and out of the RSS: p-queue's peak +2 MB if kept)
-  tsn2_cards_zero(tsn2_gc.cards, ((size_t)(top - tsn2_gc.lo) >> TSN2_CARD_SHIFT) + 1);   // every survivor is old: no young block left
+  tsn2_gc_release_min((char *)tsn2_live, (char *)tsn2_live + ((size_t)(top - tsn2_gc.lo) >> 7) + 4096, 0);
+  tsn2_cards_zero(tsn2_gc.cards, ((size_t)(top - tsn2_gc.lo) >> TSN2_CARD_SHIFT) + 1);
   tsn2_gc.epoch = tsn2_gc.cur;
   tsn2_gc.used = live;
   tsn2_gc.live_major = live;
   tsn2_gc.raw_major = raw;
   size_t grow = (size_t)((double)live * tsn2_gc.growth);
+  if (tsn2_gc.growth == 2.0 && live > (32u << 20)) {
+    size_t smooth = live + live / 3 + (8u << 20);
+    if (smooth < grow) grow = smooth;
+  }
   tsn2_gc.next_major = grow > tsn2_gc.old_min ? grow : tsn2_gc.old_min;
   // Retract hi over any free tail first so span_after reflects actual committed heap span.
-  size_t keep = tsn2_gc.next_major > live ? tsn2_gc.next_major - live : 0;
   if (run) {
     tsn2_starts_clear(run, top);
     tsn2_gc.hi = run;
   }
   size_t span_after = (size_t)(tsn2_gc.hi - tsn2_gc.lo);
-  size_t span_goal = tsn2_gc.next_major * 2 + tsn2_gc.young_budget;
-  bool frag = span_after > (128u << 20) && span_after > tsn2_gc.next_major * 4;
-  // Pages back to the system, with hysteresis (REPORT-v2gc round 3 item 1): lowest-address free blocks stay resident up to
-  // `keep`; excess interior blocks and any retracted tail go back. When fragmented below a pinned survivor, release >=64 KiB
-  // interior free runs even under THP so RSS does not ratchet upward on trapped <2 MiB holes.
+  size_t span_goal = tsn2_gc.next_major + tsn2_gc.next_major / 6 + tsn2_gc.young_budget;
+  // Lower frag trigger to span_after > next_major + young_budget (for heaps > 32 MiB so small THP heaps don't thrash);
+  // keep fragmented old-space under MADV_NOHUGEPAGE and release >= 4 KiB pure-free interior runs, applying `keep` to
+  // top/largest reuse chunks first so hot working-set memory stays resident while stale interior holes are unmapped.
+  bool frag = span_after > (32u << 20) && span_after > tsn2_gc.next_major + tsn2_gc.young_budget;
+  if (tsn2_gc.nlo && span_after > (32u << 20)) { tsn2_old_frag = true; tsn2_gc_old_thp(false); }
+  size_t keep = tsn2_gc.next_major > live ? tsn2_gc.next_major - live : 0;
+  size_t max_keep = frag ? (4u << 20) : (24u << 20);
+  if (keep > max_keep) keep = max_keep;
   if (!tsn2_gc.verify) {   // (verification keeps the poison in freed memory)
-    for (unsigned l = 0; l < TSN2_NBIN; l++) for (char *b = (char *)tsn2_gc.big[l]; b; b = *(char **)(void *)(b + 8)) {
+    if (frag) { tsn2_old_frag = true; tsn2_gc_old_thp(false); }
+    else if (!tsn2_gc.nlo && span_after <= tsn2_gc.next_major) tsn2_old_frag = false;
+    else if (span_after <= (32u << 20)) tsn2_old_frag = false;
+    if (run && (size_t)(top - run) > keep) {
+      if (frag) tsn2_gc_release_min(run + keep, top, 4096);
+      else tsn2_gc_release(run + keep, top);
+      keep = 0;
+    } else if (run) keep -= (size_t)(top - run);
+    for (unsigned l = TSN2_NBIN; l-- > 8;) for (char *b = (char *)tsn2_gc.big[l]; b; b = *(char **)(void *)(b + 8)) {
       size_t sz = ((size_t)((TsnGcHdr2 *)(void *)b)->words + 1) * 8;
       if (sz <= keep) { keep -= sz; continue; }
-      if (frag) tsn2_gc_release_min(b + 16 + keep, b + sz, 64u << 10);
+      if (frag) tsn2_gc_release_min(b + 16 + keep, b + sz, 4096);
       else tsn2_gc_release(b + 16 + keep, b + sz);
       keep = 0;
     }
-    if (run && (size_t)(top - run) > keep) tsn2_gc_release(run + keep, top);
   }
-  size_t span_pad = tsn2_gc.next_major > (16u << 20) ? tsn2_gc.next_major : (16u << 20);
-  tsn2_gc_next_span = span_after + span_pad > span_goal ? span_after + span_pad : span_goal;
+  // Cap next_span to max(span_goal, live * 1.5 + young_budget + 12 MiB) instead of ratcheting span_after + next_major;
+  // if span_after already exceeds the cap (pinned high-address survivor), give modest headroom so we don't thrash.
+  size_t span_cap = live + live / 2 + (12u << 20) + tsn2_gc.young_budget;
+  if (span_goal > span_cap) span_cap = span_goal;
+  size_t span_pad = tsn2_gc.next_major / 2 > (16u << 20) ? tsn2_gc.next_major / 2 : (16u << 20);
+  tsn2_gc_next_span = span_after <= span_cap ? span_cap : span_after + span_pad;
   size_t idle_pad = live / 4 + (16u << 20);
   tsn2_gc_idle_span = span_after + idle_pad > span_goal ? span_after + idle_pad : span_goal;
   TSN2_PH(5, tp);
@@ -995,8 +1796,8 @@ TSN2_FN void tsn2_major(void) {
   tsn2_gc.n_major++;
   if (tsn2_gc.stats) { uint64_t d = tsn2_gc_ns() - t0; tsn2_gc.ns_major += d; if (d > tsn2_gc.max_major) tsn2_gc.max_major = d; }
 }
-// Heap verification (after a collection): blocks tile the heap, every allocated block is old (no young block survives a
-// collection unswept), and every reference from an allocated block's slots or from a root is to an allocated block.
+// Heap verification (after a collection): old space and quarantined pinned nursery pages are cleanly tiled, zero active
+// nursery pages remain, every live block has current epoch (and no forwarding flag), and every reference is valid.
 TSN2_FN void tsn2_gc_verify(void) {
   tsn2_gc.phase = 3;
   char *h = tsn2_gc.lo;
@@ -1008,7 +1809,7 @@ TSN2_FN void tsn2_gc_verify(void) {
     for (char *q = h + 8; q < end && q < h + 4096; q += 8)
       if (tsn2_gc.starts[tsn2_gi(q) >> 6] & (1ull << (tsn2_gi(q) & 63))) tsn2_gc_bad(q, "start bit inside a block");
     if (hd->kind != TSN2_GK_FREE) {
-      if (hd->mark != tsn2_gc.epoch) tsn2_gc_bad(h, "unswept young block after a collection");
+      if ((hd->mark & TSN2_M_EPOCH) != tsn2_gc.epoch || (hd->mark & TSN2_M_FWD)) tsn2_gc_bad(h, "unswept or forwarded block in old space");
       if (hd->kind == TSN2_GK_VALS || hd->kind == TSN2_GK_CONS || hd->kind == TSN2_GK_REFS || hd->kind == TSN2_GK_OBJ) {
         tsn2_gc_vblock = h;
         for (uint32_t i = 0; i < hd->words; i++)
@@ -1019,6 +1820,36 @@ TSN2_FN void tsn2_gc_verify(void) {
       tsn2_gc_vblock = NULL;
     }
     h = end;
+  }
+  // Verify nursery: no npage == 1 active pages remain; every npage == 2 span is cleanly tiled with valid live blocks
+  if (tsn2_gc.nlo) {
+    size_t np_hi = (size_t)(tsn2_gc.nhi - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT;
+    for (size_t pg = 0; pg < np_hi;) {
+      if (tsn2_gc.npage[pg] == 1) tsn2_gc_bad(tsn2_gc.nlo + (pg << TSN2_NPAGE_SHIFT), "unwiped active nursery page after collection");
+      if (tsn2_gc.npage[pg] != 2) { pg++; continue; }
+      size_t pg1 = pg + 1;
+      while (pg1 < np_hi && tsn2_gc.npage[pg1] == 2) pg1++;
+      char *nh = tsn2_gc.nlo + (pg << TSN2_NPAGE_SHIFT), *nend = tsn2_gc.nlo + (pg1 << TSN2_NPAGE_SHIFT);
+      while (nh < nend) {
+        if (!(tsn2_gc.nstarts[tsn2_ngi(nh) >> 6] & (1ull << (tsn2_ngi(nh) & 63)))) tsn2_gc_bad(nh, "pinned nursery block without a start bit");
+        TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)nh;
+        char *end = nh + ((size_t)hd->words + 1) * 8;
+        if (end > nend) tsn2_gc_bad(nh, "pinned nursery block beyond pinned span");
+        if (hd->kind != TSN2_GK_FREE) {
+          if ((hd->mark & TSN2_M_EPOCH) != tsn2_gc.epoch || (hd->mark & TSN2_M_FWD)) tsn2_gc_bad(nh, "invalid mark on pinned nursery block");
+          if (hd->kind == TSN2_GK_VALS || hd->kind == TSN2_GK_CONS || hd->kind == TSN2_GK_REFS || hd->kind == TSN2_GK_OBJ) {
+            tsn2_gc_vblock = nh;
+            for (uint32_t i = 0; i < hd->words; i++)
+              if (((const uint64_t *)(void *)(nh + 8))[i] == TSN2_POISON) tsn2_gc_bad(nh + 8 + 8 * i, "unwritten word in pinned nursery block");
+          }
+          tsn2_gc_vblock = nh;
+          tsn2_trace_block(nh + 8);
+          tsn2_gc_vblock = NULL;
+        }
+        nh = end;
+      }
+      pg = pg1;
+    }
   }
   for (uint32_t i = 0; i < tsn2_gc.nroots; i++) tsn2_visit_v(tsn2_gc.roots[i]);
   for (uint32_t i = 0; i < tsn2_gc.noroots; i++) tsn2_visit_p((void **)(void *)tsn2_gc.oroots[i]);
@@ -1039,8 +1870,6 @@ TSN2_FN void tsn2_gc_verify(void) {
 // noinline with the registers spilled into this frame: the stack scan (called below it) sees every register value
 TSN2_FN size_t tsn2_nursery_cap(void) {
   if (tsn2_nursery_max) return tsn2_nursery_max;   // fixed by TSN2_GC_NURSERY
-  // (less the raw data that survived the last major collection: a 32 MiB buffer is not old space a minor collection has to
-  // protect, and it made noble-hashes' nursery 64 MiB, RSS over Node's; REPORT-v2gc2 round 5)
   size_t raw = tsn2_gc.raw_major < tsn2_gc.next_major ? tsn2_gc.raw_major : tsn2_gc.next_major;
   size_t c = (tsn2_gc.next_major - raw) / 2;
   return c < (16u << 20) ? 16u << 20 : c > (64u << 20) ? 64u << 20 : c;
@@ -1054,20 +1883,30 @@ TSN2_FN __attribute__((noinline)) void tsn2_gc_collect(bool major) {
   __builtin_unwind_init();
 #endif
   tsn2_hole_retire();
-  tsn2_gc.alloc_bytes += tsn2_gc.young_bytes;
-  if (major || tsn2_gc.used - tsn2_gc.young_bytes > tsn2_gc.next_major
-      || (tsn2_gc_next_span && (size_t)(tsn2_gc.hi - tsn2_gc.lo) > tsn2_gc_next_span)) major = true;   // old bytes or fragmented span over threshold
+  tsn2_gc.alloc_bytes += tsn2_gc.young_bytes + tsn2_gc.nursery_bytes;
+  size_t old_used = tsn2_gc.used > tsn2_gc.young_bytes ? tsn2_gc.used - tsn2_gc.young_bytes : 0;
+  if (major || old_used > tsn2_gc.next_major
+      || (tsn2_gc_next_span && (size_t)(tsn2_gc.hi - tsn2_gc.lo) > tsn2_gc_next_span)
+      || (tsn2_gc.nreserve && tsn2_gc.npinned_pages > tsn2_gc_next_pin_pages)) major = true;
   tsn2_turn_pend = false;
-  if (major) tsn2_major(); else tsn2_minor();
-  if (!tsn2_thp_on) tsn2_gc_thp(true);   // (off while idle)
+  if (major) {
+    // Evacuate active nursery first so major GC sweeps old space + quarantined pinned pages cleanly
+    if (tsn2_gc.nnruns > 0 || tsn2_gc.nyoung > 0) {
+      tsn2_minor();
+      tsn2_gc.nyoung = 0;
+      tsn2_gc.young_bytes = 0;
+      if (!tsn2_sl_busy) tsn2_sln = 0;   // major GC will re-collect only truly live slices
+    }
+    tsn2_major();
+  } else {
+    tsn2_minor();
+  }
+  tsn2_gc_thp(true);   // keep nursery on THP (and old space NOHUGEPAGE when nursery is enabled)
   tsn2_hcs_seen = tsn2_nhcs;
-  // The growth limit follows the old space (REPORT-v2gc2 round 3): next_major / 2 between 16 and 64 MiB, so a small heap
-  // (pi idle, a short run) keeps the 16 MiB nursery and a large one promotes less of what dies soon after
   if (!major && tsn2_gc.young_budget < tsn2_nursery_cap()) tsn2_gc.young_budget *= 2;
   tsn2_gc.nyoung = 0;
   tsn2_gc.young_bytes = 0;
-  // verification walks the whole heap: after every major collection, and after a minor one every 16th time
-  if (tsn2_gc.verify && (major || tsn2_gc.n_minor % 16 == 0)) tsn2_gc_verify();
+  if (tsn2_gc.verify && (major || !tsn2_gc.stress || tsn2_gc.n_minor % 16 == 0)) tsn2_gc_verify();
   tsn2_sl_detach();
 }
 #include "tsn2_gc_idle.h"
@@ -1104,11 +1943,37 @@ TSN2_FN void tsn2_gc_turn(void) {
   tsn2_turn_n++;
   tsn2_gc_collect(false);
 }
+// Find a contiguous run of FREE (npage == 0) nursery pages of length [need_pages, want_pages].
+TSN2_FN bool tsn2_nursery_take_run(size_t need_pages, size_t want_pages, char **out_a, char **out_b) {
+  size_t np = tsn2_gc.nnpages, start = tsn2_gc.nscan;
+  if (start < tsn2_gc.nfirst_free) start = tsn2_gc.nfirst_free;
+  for (int pass = 0; pass < 2; pass++) {
+    size_t i = pass == 0 ? start : tsn2_gc.nfirst_free, lim = pass == 0 ? np : start;
+    while (i < lim) {
+      if (tsn2_gc.npage[i] != 0) { i++; continue; }
+      size_t j = i + 1;
+      while (j < lim && j - i < want_pages && tsn2_gc.npage[j] == 0) j++;
+      if (j - i >= need_pages) {
+        if (pass == 0 && i > tsn2_gc.nfirst_free && start == tsn2_gc.nfirst_free) tsn2_gc.nfirst_free = i;
+        tsn2_gc.nscan = j;
+        *out_a = tsn2_gc.nlo + (i << TSN2_NPAGE_SHIFT);
+        *out_b = tsn2_gc.nlo + (j << TSN2_NPAGE_SHIFT);
+        return true;
+      }
+      i = j;
+    }
+  }
+  return false;
+}
 TSN2_FN void *tsn2_gc_slow(uint8_t kind, size_t w, bool zero) {
   if (!tsn2_gc.inited) tsn2_gc_init();
   size_t g = w + 1, bytes = g * 8;
+  // Keep nfresh >= top so fast-path advances past nfresh are tracked before zeroing decisions
+  if (tsn2_gc.nlo && tsn2_gc.hole_start && tsn2_gc_isnursery(tsn2_gc.hole_start) && tsn2_gc.top > tsn2_gc.nfresh)
+    tsn2_gc.nfresh = tsn2_gc.top;
   if (!tsn2_gc.inhibit && !tsn2_stress_tick()) {
-    size_t young = tsn2_gc.young_bytes + (size_t)(tsn2_gc.top - tsn2_gc.hole_start);
+    size_t open = tsn2_gc.hole_start && tsn2_gc.top > tsn2_gc.hole_start ? (size_t)(tsn2_gc.top - tsn2_gc.hole_start) : 0;
+    size_t young = tsn2_gc.young_bytes + tsn2_gc.nursery_bytes + open;
     if (young + bytes > tsn2_gc.young_budget) {
       if (tsn2_turn_on && !tsn2_turn_miss && young + bytes <= tsn2_gc.young_budget + (tsn2_gc.young_budget / 2 < tsn2_turn_slack ? tsn2_gc.young_budget / 2 : tsn2_turn_slack)) tsn2_turn_pend = true;
       else {
@@ -1118,39 +1983,81 @@ TSN2_FN void *tsn2_gc_slow(uint8_t kind, size_t w, bool zero) {
     }
   }
   char *h;
-  // (a small block never takes a free block of its own size: each would be a trip through this slow path and a young range
-  // to sort and sweep; superstruct spent 30 % of its time on that. Small free blocks wait for a neighbour to join.)
-  if (g > TSN2_HOLE_MAX) {   // a block of its own (>= 32 KiB)
+  bool in_nursery = false;
+  if (g > TSN2_HOLE_MAX) {   // large block (>= 32 KiB): allocated directly in old space
     h = tsn2_old_take(g);
     tsn2_young_log(h, h + bytes);
+  } else if (tsn2_gc.nlo) {   // dedicated contiguous nursery for all < 32 KiB allocations
+    if (tsn2_gc.hole_end && tsn2_gc.top + bytes <= tsn2_gc.hole_end) {
+      h = tsn2_gc.top;
+      tsn2_gc.top = h + bytes;
+      tsn2_nstart_set(h);   // 32 KiB start-bit stride for bounded conservative lookup
+      in_nursery = true;
+    } else {
+      tsn2_hole_retire();
+      size_t need_pg = (bytes + TSN2_NPAGE_BYTES - 1) >> TSN2_NPAGE_SHIFT;
+      size_t used_y = tsn2_gc.young_bytes + tsn2_gc.nursery_bytes;
+      size_t rem_y = tsn2_gc.young_budget > used_y ? tsn2_gc.young_budget - used_y : 0;
+      size_t want_pg = (rem_y + bytes + TSN2_NPAGE_BYTES - 1) >> TSN2_NPAGE_SHIFT;
+      if (want_pg < need_pg) want_pg = need_pg;
+      if (want_pg < 16) want_pg = 16;   // at least 64 KiB run
+      char *ra, *rb;
+      bool got = tsn2_nursery_take_run(need_pg, want_pg, &ra, &rb);
+      if (!got && !tsn2_gc.inhibit) {
+        tsn2_gc_collect(true);   // reclaim dead pinned nursery pages
+        got = tsn2_nursery_take_run(need_pg, want_pg, &ra, &rb);
+      }
+      if (got) {
+        tsn2_gc.hole_start = tsn2_gc.top = ra;
+        tsn2_gc.hole_end = rb;
+        if (rb > tsn2_gc.nhi) tsn2_gc.nhi = rb;
+        tsn2_nstart_set(ra);
+        h = ra;
+        tsn2_gc.top = h + bytes;
+        in_nursery = true;
+      } else {
+        // Pathological fallback if nursery is 100% live-pinned: allocate in old space
+        h = tsn2_old_take(g);
+        tsn2_young_log(h, h + bytes);
+      }
+    }
+    if (in_nursery) {
+      char *cl = tsn2_gc.top + TSN2_NCHUNK_BYTES;
+      if (cl > tsn2_gc.hole_end) cl = tsn2_gc.hole_end;
+      tsn2_gc.lim = (tsn2_gc.stress > 0 || cl <= tsn2_gc.top + TSN2_ZERO_SLACK) ? NULL : cl - TSN2_ZERO_SLACK;
+    }
   } else if (g >= TSN2_NBUCKET && tsn2_gc.hole_end && tsn2_gc.top + bytes > tsn2_gc.hole_end
              && (size_t)(tsn2_gc.hole_end - tsn2_gc.top) >= TSN2_NBUCKET * 8) {
-    // Medium object (1..32 KiB) doesn't fit in the active bump hole (>=1 KiB left): allocate of its own instead of
-    // retiring the bump hole and breaking off a 1..31 KiB uncoalescable shard into big[].
     h = tsn2_med_take(g);
     tsn2_young_log(h, h + bytes);
   } else {
-    if (!tsn2_gc.hole_end || tsn2_gc.top + bytes > tsn2_gc.hole_end) {   // a new hole (not zeroed: blocks zero themselves)
+    if (!tsn2_gc.hole_end || tsn2_gc.top + bytes > tsn2_gc.hole_end) {
       tsn2_hole_retire();
       size_t have;
       char *s = tsn2_hole_take(g, &have);
       tsn2_gc.hole_start = tsn2_gc.top = s;
       tsn2_gc.hole_end = s + have * 8;
-      // (a hole between survivors is not a stream the processor follows: its first lines are asked for here)
       for (size_t o = 64, n = have * 8 < 512 ? have * 8 : 512; o < n; o += 64) __builtin_prefetch(s + o, 1);
     }
     h = tsn2_gc.top;
     tsn2_gc.top = h + bytes;
-    tsn2_gc.lim = tsn2_gc.stress > 0 ? NULL : tsn2_gc.hole_end - TSN2_ZERO_SLACK;   // (holes are >= 128 bytes)
+    tsn2_gc.lim = tsn2_gc.stress > 0 ? NULL : tsn2_gc.hole_end - TSN2_ZERO_SLACK;
   }
-  if (zero) tsn2_zero(h + 8, h + bytes);
-  else if (tsn2_gc.verify) memset(h + 8, 0xDB, w * 8);
-  if (tsn2_gc.hi > tsn2_gc.fresh) tsn2_gc.fresh = tsn2_gc.hi;
+  if (in_nursery) {
+    if (zero) {
+      char *zb = h + bytes < tsn2_gc.nfresh ? h + bytes : tsn2_gc.nfresh;
+      if (zb > h + 8) memset(h + 8, 0, (size_t)(zb - (h + 8)));
+    } else if (tsn2_gc.verify) memset(h + 8, 0xDB, w * 8);
+    if (h + bytes > tsn2_gc.nfresh) tsn2_gc.nfresh = h + bytes;
+  } else {
+    if (zero) tsn2_zero(h + 8, h + bytes);
+    else if (tsn2_gc.verify) memset(h + 8, 0xDB, w * 8);
+    if (tsn2_gc.hi > tsn2_gc.fresh) tsn2_gc.fresh = tsn2_gc.hi;
+  }
   TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)h;
   hd->words = (uint32_t)w; hd->kind = kind; hd->mark = 0; hd->aux = 0;
-  // (no start bit to set: a hole's first block and a block of its own begin where a free block or the top began, which has
-  // one; a block further into the hole needs none. Setting it anyway was a read of a cold bitmap word: 4.6 % of yaml's samples)
-  if (tsn2_gc.verify && (g > TSN2_HOLE_MAX || h == tsn2_gc.hole_start) && !(tsn2_gc.starts[tsn2_gi(h) >> 6] & (1ull << (tsn2_gi(h) & 63))))
+  if (tsn2_gc.nlo && kind == TSN2_GK_CONS) tsn2_gc_note_cons(hd + 1);
+  if (tsn2_gc.verify && !in_nursery && (g > TSN2_HOLE_MAX || h == tsn2_gc.hole_start) && !(tsn2_gc.starts[tsn2_gi(h) >> 6] & (1ull << (tsn2_gi(h) & 63))))
     tsn2_gc_bad(h + 8, "a hole or a block of its own without a start bit");
   return hd + 1;
 }
@@ -1169,7 +2076,8 @@ TSN2_FN bool tsn2_gc_try_extend(void *p, size_t nw) {
   char *e = h + (ow + 1) * 8;
   size_t need = (nw - ow) * 8;
   if (tsn2_gc.hole_end && e >= tsn2_gc.hole_start && e < tsn2_gc.hole_end) return false;
-  bool young = hd->mark != tsn2_gc.epoch;
+  if (tsn2_gc.promo_top && e == tsn2_gc.promo_top) return false;
+  bool young = (hd->mark & TSN2_M_EPOCH) != tsn2_gc.epoch;
   TsnRange2 *yr = NULL;
   if (young) {   // the range this block was logged with ends at e (searched from the newest)
     for (size_t r = tsn2_gc.nyoung; r-- > 0;) if (tsn2_gc.young[r].b == e) { yr = &tsn2_gc.young[r]; break; }
@@ -1225,11 +2133,13 @@ static inline TsnFn2 *tsn2_alloc_fn(TsnHC2 *h, TsnCode2 code, uint32_t nenv) {
 }
 TSN2_FN void tsn2_gc_report(void) {
   if (!tsn2_gc.stats) return;
-  size_t pending = tsn2_gc.young_bytes + (size_t)(tsn2_gc.top - tsn2_gc.hole_start);
-  fprintf(stderr, "gc: %llu minor (%.1f ms), %llu major (%.1f ms); allocated %.1f MiB, freed by minor %.1f MiB, heap peak %.1f MiB, stack hits %llu, dirty cards %llu, header steps %llu\n",
+  size_t open = tsn2_gc.hole_start && tsn2_gc.top > tsn2_gc.hole_start ? (size_t)(tsn2_gc.top - tsn2_gc.hole_start) : 0;
+  size_t pending = tsn2_gc.young_bytes + tsn2_gc.nursery_bytes + open;
+  fprintf(stderr, "gc: %llu minor (%.1f ms), %llu major (%.1f ms); allocated %.1f MiB, freed by minor %.1f MiB, heap peak %.1f MiB, stack hits %llu, dirty cards %llu, header steps %llu, promoted %llu, pinned %llu (%zu pages)\n",
           (unsigned long long)tsn2_gc.n_minor, tsn2_gc.ns_minor / 1e6, (unsigned long long)tsn2_gc.n_major, tsn2_gc.ns_major / 1e6,
           (tsn2_gc.alloc_bytes + pending + 0.0) / 1048576, tsn2_gc.freed_minor / 1048576.0, tsn2_gc.peak / 1048576.0,
-          (unsigned long long)tsn2_gc.stack_hits, (unsigned long long)tsn2_gc.n_cards, (unsigned long long)tsn2_gc.n_walk);
+          (unsigned long long)tsn2_gc.stack_hits, (unsigned long long)tsn2_gc.n_cards, (unsigned long long)tsn2_gc.n_walk,
+          (unsigned long long)tsn2_gc.n_promoted, (unsigned long long)tsn2_gc.n_pinned_evac, tsn2_gc.npinned_pages);
   struct rusage ru; getrusage(RUSAGE_SELF, &ru);
 #ifdef __APPLE__
   fprintf(stderr, "gc: page faults %ld; conservative .data/.bss scan %.1f ms (%.1f MB)\n", ru.ru_minflt, tsn2_ns_statics / 1e6, (double)tsn2_statics_bytes() / 1e6);

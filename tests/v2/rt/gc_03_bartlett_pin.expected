@@ -1,0 +1,7 @@
+conservative pins intact: yes
+register pin intact: yes
+unpinned promoted densely: yes
+old-to-young dirty card promoted: yes
+dead pinned page reclaimed: yes
+transient pinned compacted on major: yes
+exit 0

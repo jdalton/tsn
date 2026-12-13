@@ -284,6 +284,7 @@ TSN2_FN __attribute__((noinline)) void tsn2_obj_add_ovf(TsnV ov, TsnHC2 *c, TsnV
     if (__builtin_expect((h->order & 64) != 0, 0)) tsn2_lit_grow(h);
     ovf = (TsnV *)tsn2_alloc(TSN2_GK_VALS, sizeof(TsnV) * 8);
     o = tsn2_o(ov);
+    if (c->oflags & TSN2_HC_PROTO) tsn2_gc_pin(ovf);
     ovf[0] = o->s[cap - 1];
     o->s[cap - 1] = (TsnV)(uintptr_t)ovf; tsn2_wb(&o->s[cap - 1]);
   } else {
@@ -292,6 +293,7 @@ TSN2_FN __attribute__((noinline)) void tsn2_obj_add_ovf(TsnV ov, TsnHC2 *c, TsnV
     if (__builtin_expect(used >= have, 0)) {
       TsnV *n = (TsnV *)tsn2_alloc(TSN2_GK_VALS, sizeof(TsnV) * have * 2);
       o = tsn2_o(ov);
+      if (c->oflags & TSN2_HC_PROTO) tsn2_gc_pin(n);
       ovf = (TsnV *)(uintptr_t)o->s[cap - 1];
       memcpy(n, ovf, sizeof(TsnV) * used);
       ovf = n;

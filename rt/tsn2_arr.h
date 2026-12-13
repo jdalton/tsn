@@ -130,7 +130,9 @@ TSN2_FN __attribute__((noinline)) void tsn2_arr_to(TsnArr2 *a, uint32_t to) {
     }
     if (to <= TSN2_AK_VP && k > TSN2_AK_VP) {   // numbers become tagged values: holes, then the block kind
       if (k == TSN2_AK_DH) for (uint32_t i = 0; i < n; i++) if (a->el[i] == TSN2_HOLE_F64) a->el[i] = TSN2_HOLE;
-      TSN2_HDR(a->el)->kind = TSN2_GK_VALS;   // numbers only so far: no barrier needed
+      TSN2_HDR(a->el)->kind = TSN2_GK_VALS;   // numbers only so far: no barrier needed, unless on a quarantined nursery page
+      if (tsn2_gc_isnursery(a->el) && tsn2_gc.npage[(size_t)((const char *)a->el - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT] == 2)
+        tsn2_gc_note_pinned_refs(a->el);
     }
   }
   a->hc = tsn2_hc_with_ekind(a->hc, to);

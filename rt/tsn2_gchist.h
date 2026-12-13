@@ -5,20 +5,26 @@
 #define TSN2_GCHIST_H
 typedef struct TsnGcHist2 { uint64_t n, b, sn, sb; } TsnGcHist2;
 TSN2_VAR TsnGcHist2 *tsn2_gchist;   // [kind][sub]: objects by hc->kind, strings by representation, the rest by words (127: more)
+TSN2_FN void tsn2_gchist_range(char *h, char *b, bool marked) {
+  while (h < b) {
+    TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)h;
+    size_t sz = ((size_t)hd->words + 1) * 8;
+    if (hd->kind != TSN2_GK_FREE && hd->kind < 8) {
+      bool fwd = marked && (hd->mark & TSN2_M_FWD);
+      void *pl = fwd ? *(void **)(void *)(h + 8) : (void *)(h + 8);
+      uint32_t sub = hd->kind == TSN2_GK_OBJ ? ((TsnObj2 *)pl)->hc->kind : hd->kind == TSN2_GK_STR ? ((TsnStr2 *)pl)->kind : hd->words;
+      TsnGcHist2 *x = &tsn2_gchist[hd->kind * 128 + (sub < 127 ? sub : 127)];
+      x->n++; x->b += sz;
+      if (marked && (fwd || (hd->mark & TSN2_M_EPOCH) == tsn2_gc.cur)) { x->sn++; x->sb += sz; }
+    }
+    h += sz;
+  }
+}
 TSN2_FN __attribute__((noinline, cold)) void tsn2_gchist_walk(bool marked) {
   if (!tsn2_gchist) tsn2_gchist = (TsnGcHist2 *)calloc(8 * 128, sizeof(TsnGcHist2));
-  for (size_t r = 0; tsn2_gchist && r < tsn2_gc.nyoung; r++)
-    for (char *h = tsn2_gc.young[r].a, *b = tsn2_gc.young[r].b; h < b;) {
-      TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)h;
-      size_t sz = ((size_t)hd->words + 1) * 8;
-      if (hd->kind != TSN2_GK_FREE && hd->kind < 8) {
-        uint32_t sub = hd->kind == TSN2_GK_OBJ ? ((TsnObj2 *)(void *)(h + 8))->hc->kind : hd->kind == TSN2_GK_STR ? ((TsnStr2 *)(void *)(h + 8))->kind : hd->words;
-        TsnGcHist2 *x = &tsn2_gchist[hd->kind * 128 + (sub < 127 ? sub : 127)];
-        x->n++; x->b += sz;
-        if (marked && hd->mark == tsn2_gc.cur) { x->sn++; x->sb += sz; }
-      }
-      h += sz;
-    }
+  if (!tsn2_gchist) return;
+  for (size_t r = 0; r < tsn2_gc.nyoung; r++) tsn2_gchist_range(tsn2_gc.young[r].a, tsn2_gc.young[r].b, marked);
+  for (size_t r = 0; r < tsn2_gc.nnruns; r++) tsn2_gchist_range(tsn2_gc.nruns[r].a, tsn2_gc.nruns[r].b, marked);
 }
 TSN2_FN const char *tsn2_census_kname(uint32_t k);   // tsn2_census.h
 #ifdef TSN2_GC_PHASES

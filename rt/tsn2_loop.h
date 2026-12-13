@@ -286,7 +286,7 @@ TSN2_FN TSN2_LP_O2 void tsn2_io_poll(double timeout_ms) {
   int ms = timeout_ms < 0 ? -1 : (int)ceil(timeout_ms);
   if (ms != 0 && tsn2_on) tsn2_flush();   // what console.log buffered is out before the process waits (Node writes at once)
   int n;
-  if ((ms < 0 || ms > 2 * TSN2_IDLE_MS) && tsn2_gc_idle_due()) {   // a long wait: after a while, memory back to the system
+  if ((ms < 0 || ms > TSN2_IDLE_MS) && tsn2_gc_idle_due()) {   // a long wait: after a while, memory back to the system
     uint64_t t0 = tsn2_gc_ns();
     n = tsn2_kq_wait(ev, 64, TSN2_IDLE_MS);
     if (n == 0) {
@@ -326,7 +326,7 @@ TSN2_FN TSN2_LP_O2 void tsn2_io_poll(double timeout_ms) {
   int ms = timeout_ms < 0 ? -1 : (int)ceil(timeout_ms);
   if (ms != 0 && tsn2_on) tsn2_flush();   // what console.log buffered is out before the process waits (Node writes at once)
   int n;
-  if ((ms < 0 || ms > 2 * TSN2_IDLE_MS) && tsn2_gc_idle_due()) {   // a long wait: after a while, memory back to the system
+  if ((ms < 0 || ms > TSN2_IDLE_MS) && tsn2_gc_idle_due()) {   // a long wait: after a while, memory back to the system
     uint64_t t0 = tsn2_gc_ns();
     n = epoll_wait(tsn2_epfd, ev, 64, TSN2_IDLE_MS);
     if (n == 0) {

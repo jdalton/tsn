@@ -174,6 +174,7 @@ TSN2_FN void tsn2_dict_add(TsnV ov, TsnStr2 *k, TsnV v, uint8_t a) {
     uint32_t have = TSN2_HDR(ovf)->words;
     TsnV *nv = (TsnV *)tsn2_alloc(TSN2_GK_VALS, sizeof(TsnV) * have * 2);
     o = tsn2_o(ov); d = tsn2_dict_of(o->hc);
+    if (d->h.oflags & TSN2_HC_PROTO) tsn2_gc_pin(nv);
     ovf = (TsnV *)(uintptr_t)o->s[cap - 1];
     memcpy(nv, ovf, sizeof(TsnV) * at_ovf);
     ovf = nv; o->s[cap - 1] = (TsnV)(uintptr_t)ovf; tsn2_wb(&o->s[cap - 1]);

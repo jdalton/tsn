@@ -30,7 +30,10 @@ int main(int argc, char **argv) {
   for (int i = 0; i < 1000; i++) tsn2_arr_push(NULL, arr, 1, (TsnV[]){ tsn2_num(i) });   // growth: copy + zeroed tail
   volatile uintptr_t inner = (uintptr_t)&keep[7]->s[2];   // an interior pointer into a young block (no start bit yet)
   TsnObj2 *k7 = keep[7]; keep[7] = NULL;
-  printf("young block start bit: %s\n", (tsn2_gc.starts[((char *)k7 - 8 - tsn2_gc.lo) >> 9] >> ((((char *)k7 - 8 - tsn2_gc.lo) >> 3) & 63) & 1) && !tsn2_gc.stress ? "set (unexpected)" : "none");
+  bool sb = tsn2_gc_isnursery(k7)
+    ? ((tsn2_gc.nstarts[((char *)k7 - 8 - tsn2_gc.nlo) >> 9] >> ((((char *)k7 - 8 - tsn2_gc.nlo) >> 3) & 63)) & 1)
+    : ((tsn2_gc.starts[((char *)k7 - 8 - tsn2_gc.lo) >> 9] >> ((((char *)k7 - 8 - tsn2_gc.lo) >> 3) & 63)) & 1);
+  printf("young block start bit: %s\n", sb && !tsn2_gc.stress ? "set (unexpected)" : "none");
   k7 = NULL;
   tsn2_gc_collect(false);
   dirty();

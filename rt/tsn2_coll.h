@@ -24,6 +24,7 @@ typedef struct TsnColl2 {
   uint32_t first;          // no entry before this one is live
   uint64_t *idx;           // hash << 32 | entry position + 1; 0 = empty slot
   TsnCollEp2 *ep;          // the current epoch; NULL: never iterated
+  uint64_t obj_seq;        // reloc_seq when nursery object keys were hashed (rehashed on GC relocation)
 } TsnColl2;
 #define TSN2_CK(c, e) ((c)->keys[(size_t)(e) * (c)->st])        // entry e: its key
 #define TSN2_CV(c, e) ((c)->keys[(size_t)(e) * 2 + 1])            // its value (a Map's)
@@ -35,7 +36,7 @@ TSN2_VAR TsnObj2 *tsn2_reiter_proto;    // %RegExpStringIteratorPrototype%: matc
 TSN2_FN bool tsn2_arriter_step(TsnCollIter2 *it, TsnV *out);   // tsn2_lib2.h: Array Iterators (kind 4..6, the array in c)
 TSN2_VAR TsnHC2 *tsn2_map_root; TSN2_VAR TsnHC2 *tsn2_set_root; TSN2_VAR TsnHC2 *tsn2_colliter_root; TSN2_VAR TsnHC2 *tsn2_setiter_root; TSN2_VAR TsnHC2 *tsn2_reiter_root;
 
-TSN2_FN uint32_t tsn2_svz_hash(TsnV k) {
+static inline __attribute__((always_inline)) uint32_t tsn2_svz_hash_in(TsnV k) {
   uint64_t x;
   if (tsn2_isnum(k)) {
     double d = tsn2_d(k);
@@ -54,6 +55,7 @@ TSN2_FN uint32_t tsn2_svz_hash(TsnV k) {
   x ^= x >> 33; x *= 0xff51afd7ed558ccdull; x ^= x >> 33; x *= 0xc4ceb9fe1a85ec53ull; x ^= x >> 33;
   return (uint32_t)x;
 }
+TSN2_FN uint32_t tsn2_svz_hash(TsnV k) { return tsn2_svz_hash_in(k); }
 static inline TsnV tsn2_coll_key(TsnV k) { return k << 1 == 0 ? 0 : k; }   // keys hold no -0 (as a key it is +0)
 // the next slot to probe (CPython's dict): the first ones after h & m are in a row only while the hash's upper bits do not
 // differ (p: the bits of h not used yet)
@@ -91,8 +93,43 @@ TSN2_FN int64_t tsn2_coll_at(TsnColl2 *c, TsnV k, uint32_t h) {
   int64_t j = tsn2_coll_slot(c, k, h);
   return j < 0 ? -1 : (int64_t)(uint32_t)c->idx[j] - 1;
 }
+static inline void tsn2_coll_index(uint64_t *idx, uint32_t m, uint32_t h, uint32_t e);
+#define TSN2_COLL_MAJ_BIT (1ull << 63)
+// Return 0 if key cannot move, reloc_seq if it is in active nursery (npage==1), or M|reloc_major_seq if transient-pinned (npage==2).
+static inline uint64_t tsn2_coll_key_seq(TsnV k) {
+  if (!tsn2_isobj(k)) return 0;
+  void *p = tsn2_o(k);
+  if (!tsn2_gc_isnursery(p)) return 0;
+  if (TSN2_HDR(p)->mark & TSN2_M_PIN) return 0;
+  uint8_t st = tsn2_gc.npage[(size_t)((const char *)p - tsn2_gc.nlo) >> TSN2_NPAGE_SHIFT];
+  if (st <= 1) return tsn2_gc.reloc_seq;
+  return TSN2_COLL_MAJ_BIT | tsn2_gc.reloc_major_seq;
+}
+static inline bool tsn2_coll_needs_sync(const TsnColl2 *c) {
+  uint64_t s = c->obj_seq;
+  if (!s) return false;
+  return (s & TSN2_COLL_MAJ_BIT) ? ((s & ~TSN2_COLL_MAJ_BIT) != tsn2_gc.reloc_major_seq) : (s != tsn2_gc.reloc_seq);
+}
+// Rehash c->idx in place after any GC that relocated nursery object keys to old space (no pinning needed)
+TSN2_FN __attribute__((cold, noinline)) void tsn2_coll_rehash_sync(TsnColl2 *c) {
+  if (!c->icap) { c->obj_seq = 0; return; }
+  memset(c->idx, 0, sizeof(uint64_t) * c->icap);
+  uint64_t next_seq = 0;
+  for (uint32_t e = 0; e < c->used; e++) {
+    TsnV k = TSN2_CK(c, e);
+    if (k == TSN2_DELETED) continue;
+    uint64_t ks = tsn2_coll_key_seq(k);
+    if (ks && (!next_seq || !(ks & TSN2_COLL_MAJ_BIT))) next_seq = ks;
+    tsn2_coll_index(c->idx, c->icap - 1, tsn2_svz_hash_in(k), e);
+  }
+  c->obj_seq = next_seq;
+}
+static inline void tsn2_coll_sync(TsnColl2 *c) {
+  if (__builtin_expect(tsn2_coll_needs_sync(c), 0)) tsn2_coll_rehash_sync(c);
+}
 TSN2_HOT int64_t tsn2_coll_find(TsnColl2 *c, TsnV k) {
   if (!c->icap) return -1;
+  tsn2_coll_sync(c);
   if (__builtin_expect(tsn2_isstr(k), 1)) {
     TsnStr2 *s = tsn2_s(k);
     uint32_t h = s->hash ? s->hash : tsn2_str_hash(s), hc = TSN2_CH(h);
@@ -124,7 +161,7 @@ TSN2_HOT int64_t tsn2_coll_find(TsnColl2 *c, TsnV k) {
       return x & TSN2_CPASS ? tsn2_coll_at(c, k, h) : -1;
     }
   }
-  return tsn2_coll_at(c, k, tsn2_svz_hash(k));
+  return tsn2_coll_at(c, k, tsn2_svz_hash_in(k));
 }
 static inline void tsn2_coll_index(uint64_t *idx, uint32_t m, uint32_t h, uint32_t e) {
   h = TSN2_CH(h);
@@ -136,12 +173,24 @@ static inline void tsn2_coll_index(uint64_t *idx, uint32_t m, uint32_t h, uint32
 TSN2_FN void tsn2_coll_reindex(TsnColl2 *c, uint32_t icap, bool kept) {
   // the index is a GC block of raw words (zeroed); the table arrays are value blocks; c may be old: barriers on the pointers
   uint64_t *idx = (uint64_t *)tsn2_alloc(TSN2_GK_RAW, sizeof(uint64_t) * icap);
+  if (tsn2_coll_needs_sync(c)) kept = false;
   if (kept) {
     for (uint32_t i = 0; i < c->icap; i++) {
       uint64_t x = c->idx[i];
       if (x && !TSN2_CISTOMB(x) && TSN2_CK(c, (uint32_t)x - 1) != TSN2_DELETED) tsn2_coll_index(idx, icap - 1, TSN2_CH((uint32_t)(x >> 32)), (uint32_t)x - 1);
     }
-  } else for (uint32_t e = 0; e < c->used; e++) if (TSN2_CK(c, e) != TSN2_DELETED) tsn2_coll_index(idx, icap - 1, tsn2_svz_hash(TSN2_CK(c, e)), e);
+  } else {
+    uint64_t next_seq = 0;
+    for (uint32_t e = 0; e < c->used; e++) {
+      TsnV ck = TSN2_CK(c, e);
+      if (ck != TSN2_DELETED) {
+        uint64_t ks = tsn2_coll_key_seq(ck);
+        if (ks && (!next_seq || !(ks & TSN2_COLL_MAJ_BIT))) next_seq = ks;
+        tsn2_coll_index(idx, icap - 1, tsn2_svz_hash_in(ck), e);
+      }
+    }
+    c->obj_seq = next_seq;
+  }
   c->icap = icap; c->idx = idx; tsn2_wb(&c->idx);
 }
 // the epoch ends: what happened to the positions is rem
@@ -177,8 +226,9 @@ TSN2_FN __attribute__((noinline)) void tsn2_coll_squeeze(TsnColl2 *c) {
   if (rem) tsn2_coll_epoch(c, rem);
 }
 TSN2_FN void tsn2_coll_add(TsnColl2 *c, TsnV k, TsnV v) {
+  tsn2_coll_sync(c);
   k = tsn2_coll_key(k);
-  uint32_t h = tsn2_svz_hash(k);
+  uint32_t h = tsn2_isstr(k) ? (tsn2_s(k)->hash ? tsn2_s(k)->hash : tsn2_str_hash(tsn2_s(k))) : tsn2_svz_hash_in(k);
   int64_t e = tsn2_coll_at(c, k, h);
   if (e >= 0) { if (c->st == 2) { TSN2_CV(c, e) = v; tsn2_wb(&TSN2_CV(c, e)); } return; }
   if (c->used == c->cap) {
@@ -193,6 +243,12 @@ TSN2_FN void tsn2_coll_add(TsnColl2 *c, TsnV k, TsnV v) {
     }
     tsn2_coll_reindex(c, c->cap * 2, kept);
   }
+  uint64_t ks = tsn2_coll_key_seq(k);
+  if (ks && (!c->obj_seq || !(ks & TSN2_COLL_MAJ_BIT))) c->obj_seq = ks;
+  if (tsn2_coll_needs_sync(c)) {
+    tsn2_coll_rehash_sync(c);
+    if (tsn2_isobj(k)) h = tsn2_svz_hash_in(k);
+  }
   uint32_t at = c->used++;
   TSN2_CK(c, at) = k; tsn2_wb(&TSN2_CK(c, at));
   if (c->st == 2) { TSN2_CV(c, at) = v; tsn2_wb(&TSN2_CV(c, at)); }
@@ -200,8 +256,10 @@ TSN2_FN void tsn2_coll_add(TsnColl2 *c, TsnV k, TsnV v) {
   tsn2_coll_index(c->idx, c->icap - 1, h, at);
 }
 TSN2_FN bool tsn2_coll_del(TsnColl2 *c, TsnV k) {
+  tsn2_coll_sync(c);
   k = tsn2_coll_key(k);
-  int64_t j = tsn2_coll_slot(c, k, tsn2_svz_hash(k));
+  uint32_t h = tsn2_isstr(k) ? (tsn2_s(k)->hash ? tsn2_s(k)->hash : tsn2_str_hash(tsn2_s(k))) : tsn2_svz_hash_in(k);
+  int64_t j = tsn2_coll_slot(c, k, h);
   if (j < 0) return false;
   uint32_t e = (uint32_t)c->idx[j] - 1;
   c->idx[j] = c->idx[j] & TSN2_CPASS ? TSN2_CPASS | TSN2_CTOMB : 0;
@@ -265,6 +323,55 @@ TSN2_FN TsnV tsn2_coll_to_array(TsnV v, bool *ok) {
 TSN2_FN void tsn2_coll_fill_iter(TsnColl2 *c, bool map, TsnV items);   // tsn2_iter_lib.h
 TSN2_FN void tsn2_coll_fill(TsnColl2 *c, bool map, TsnV it) {
   if (tsn2_nullish(it)) return;
+  if (!c->used && tsn2_isobj(it) && tsn2_o(it)->hc->kind == (map ? TSN2_K_MAP : TSN2_K_SET)) {
+    TsnColl2 *src = (TsnColl2 *)tsn2_o(it);
+    if (!src->live) return;
+    if (src->live == src->used) {
+      uint32_t cap = src->cap, icap = src->icap;
+      TsnV *k = (TsnV *)tsn2_alloc(TSN2_GK_VALS, sizeof(TsnV) * cap * c->st);
+      uint64_t *idx = (uint64_t *)tsn2_alloc(TSN2_GK_RAW, sizeof(uint64_t) * icap);
+      src = (TsnColl2 *)tsn2_o(it);
+      tsn2_coll_sync(src);
+      if (src->used == src->live && src->cap == cap && src->icap == icap) {
+        memcpy(k, src->keys, sizeof(TsnV) * src->used * c->st);
+        memcpy(idx, src->idx, sizeof(uint64_t) * icap);
+        tsn2_wb_range(k, (size_t)src->used * c->st);
+        c->keys = k; tsn2_wb(&c->keys);
+        c->idx = idx; tsn2_wb(&c->idx);
+        c->cap = cap; c->icap = icap;
+        c->used = src->used; c->live = src->live; c->first = src->first;
+        c->obj_seq = src->obj_seq;
+        return;
+      }
+    }
+    uint32_t cap = 8;
+    while (cap < src->live) cap *= 2;
+    uint32_t icap = cap * 2;
+    TsnV *k = (TsnV *)tsn2_alloc(TSN2_GK_VALS, sizeof(TsnV) * cap * c->st);
+    uint64_t *idx = (uint64_t *)tsn2_alloc(TSN2_GK_RAW, sizeof(uint64_t) * icap);
+    src = (TsnColl2 *)tsn2_o(it);
+    if (src->live <= cap) {
+      uint32_t at = 0;
+      uint64_t next_seq = 0;
+      for (uint32_t e = src->first; e < src->used; e++) {
+        TsnV ck = TSN2_CK(src, e);
+        if (ck == TSN2_DELETED) continue;
+        uint64_t ks = tsn2_coll_key_seq(ck);
+        if (ks && (!next_seq || !(ks & TSN2_COLL_MAJ_BIT))) next_seq = ks;
+        k[(size_t)at * c->st] = ck;
+        if (c->st == 2) k[(size_t)at * 2 + 1] = TSN2_CV(src, e);
+        tsn2_coll_index(idx, icap - 1, tsn2_svz_hash_in(ck), at);
+        at++;
+      }
+      tsn2_wb_range(k, (size_t)at * c->st);
+      c->keys = k; tsn2_wb(&c->keys);
+      c->idx = idx; tsn2_wb(&c->idx);
+      c->cap = cap; c->icap = icap;
+      c->used = at; c->live = at; c->first = 0;
+      c->obj_seq = next_seq;
+      return;
+    }
+  }
   TsnV arr; bool ok = false;
   if (tsn2_isarr(it)) arr = it;
   else if (tsn2_isobj(it)) { arr = tsn2_coll_to_array(it, &ok); if (!ok) { tsn2_coll_fill_iter(c, map, it); return; } }
@@ -272,6 +379,7 @@ TSN2_FN void tsn2_coll_fill(TsnColl2 *c, bool map, TsnV it) {
   else { tsn2_raise_not_iterable(it); return; }
   TsnArr2 *a = tsn2_arr(arr);
   for (uint32_t i = 0; i < a->len; i++) {
+    if (i + 4 < a->len && !map) { TsnV nx = tsn2_el(a, i + 4); if (tsn2_isstr(nx)) __builtin_prefetch(tsn2_s(nx)); }
     TsnV x = tsn2_el(a, i);
     if (!map) { tsn2_coll_add(c, x, TSN2_UNDEF); continue; }
     if (!tsn2_isobj(x)) { tsn2_raise_type_v("Iterator value ", x, " is not an entry object", false); return; }
@@ -307,7 +415,7 @@ TSN2_FN void tsn2_coll_clear(TsnColl2 *c) {
   if (c->ep) tsn2_coll_epoch(c, TSN2_EP_CLEAR);
   if (c->cap > 64) {   // a new small table
     TsnV *k = (TsnV *)tsn2_alloc(TSN2_GK_VALS, sizeof(TsnV) * 8 * c->st);
-    c->used = c->live = c->first = 0;
+    c->used = c->live = c->first = 0; c->obj_seq = 0;
     c->keys = k; tsn2_wb(&c->keys);
     c->cap = 8;
     tsn2_coll_reindex(c, 16, false);
@@ -315,7 +423,7 @@ TSN2_FN void tsn2_coll_clear(TsnColl2 *c) {
   }
   for (uint32_t i = 0; i < c->used * c->st; i++) c->keys[i] = TSN2_UNDEF;
   memset(c->idx, 0, sizeof(uint64_t) * c->icap);
-  c->used = c->live = c->first = 0;
+  c->used = c->live = c->first = 0; c->obj_seq = 0;
 }
 TSN2_NATIVE(tsn2_mapp_clear) { TSN2_UNUSED; TsnColl2 *c_ = tsn2_this_coll(t, true, "clear"); if (!c_) return TSN2_UNDEF; tsn2_coll_clear(c_); return TSN2_UNDEF; }
 TSN2_NATIVE(tsn2_setp_clear) { TSN2_UNUSED; TsnColl2 *c_ = tsn2_this_coll(t, false, "clear"); if (!c_) return TSN2_UNDEF; tsn2_coll_clear(c_); return TSN2_UNDEF; }

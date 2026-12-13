@@ -24,7 +24,8 @@ TSN2_FN double tsn2_rss_bytes(void) {
 // [rss, heapTotal, heapUsed]: the heap is the collector's (no V8 heap, nothing counted as external)
 TSN2_FN TsnV __tsn2_memory_usage(void) {
   size_t open = tsn2_gc.hole_start && tsn2_gc.top > tsn2_gc.hole_start ? (size_t)(tsn2_gc.top - tsn2_gc.hole_start) : 0;
-  TsnV a[3] = { tsn2_num(tsn2_rss_bytes()), tsn2_num((double)(tsn2_gc.hi - tsn2_gc.lo)), tsn2_num((double)(tsn2_gc.used + open)) };
+  size_t nspan = tsn2_gc.nlo && tsn2_gc.nhi > tsn2_gc.nlo ? (size_t)(tsn2_gc.nhi - tsn2_gc.nlo) : 0;
+  TsnV a[3] = { tsn2_num(tsn2_rss_bytes()), tsn2_num((double)((size_t)(tsn2_gc.hi - tsn2_gc.lo) + nspan)), tsn2_num((double)(tsn2_gc.used + tsn2_gc.nursery_bytes + open)) };
   return tsn2_new_arr(3, a);
 }
 // getrusage(RUSAGE_SELF) in the order of process.resourceUsage()

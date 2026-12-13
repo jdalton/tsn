@@ -69,7 +69,10 @@ static inline __attribute__((always_inline)) void tsn2_gframe_wb(const TsnGFrame
 }
 static inline TsnV tsn2_gframe_run(TsnGFrame2 *fr, int kind, TsnV v) {
   TsnV r = fr->body(fr, kind, v);
-  if (fr->why) tsn2_gframe_wb(fr);   // (suspended; a completed frame is not read again)
+  if (fr->why) {
+    tsn2_gframe_wb(fr);   // (suspended; a completed frame is not read again)
+    if (tsn2_gc_isnursery(fr)) tsn2_gc_note_cons_interior(fr);
+  }
   return r;
 }
 // a C-frame iteration record (src/lir_iter.rs IterHere) that a suspension keeps: its words into the frame's slots, and back
@@ -123,6 +126,8 @@ TSN2_FN TsnV tsn2_gen_new(TsnV (*body)(TsnGFrame2 *, int, TsnV), TsnV *env, TsnV
   TsnHC2 *h = tsn2_gen_hc;
   uint32_t nw = tsn2_gframe_words(nparams, nslots);
   TsnObj2 *o = (TsnObj2 *)tsn2_alloc_noinit(TSN2_GK_OBJ, sizeof(TsnObj2) + sizeof(TsnV) * 3 + (size_t)nw * 8);
+  tsn2_gc_pin(o);   // embedded frame has interior self-pointer o->s[2] = &o->s[3]
+  if (env && tsn2_gc_isnursery(env)) tsn2_gc_pin_interior(env);
   o->hc = h; o->s[0] = 0; o->s[1] = 0;
   TsnGFrame2 *fr = (TsnGFrame2 *)(void *)&o->s[3];
   o->s[2] = (TsnV)(uintptr_t)fr;
@@ -547,9 +552,18 @@ TSN2_FN void tsn2_await(TsnGFrame2 *fr, int frkind, TsnV v);
 TSN2_FN void tsn2_agen_step(TsnGFrame2 *fr, int kind, TsnV v);
 TSN2_FN void tsn2_async_step(TsnGFrame2 *fr, int kind, TsnV v) {
   TsnV r = tsn2_gframe_run(fr, kind, v);
-  if (tsn2_pend) { tsn2_reject(TSN2_AF(fr)->promise, tsn2_catch()); return; }
+  if (tsn2_pend) {
+    TsnAFrame2 *af = TSN2_AF(fr);
+    TsnV p = af->promise;
+    TSN2_HDR(af)->kind = TSN2_GK_RAW;   // completed frame: never resumed again, stop pinning its raw env/slot pointers
+    tsn2_reject(p, tsn2_catch());
+    return;
+  }
   if (fr->why == 2) { tsn2_await(fr, 0, r); return; }
-  tsn2_resolve(TSN2_AF(fr)->promise, r);
+  TsnAFrame2 *af = TSN2_AF(fr);
+  TsnV p = af->promise;
+  TSN2_HDR(af)->kind = TSN2_GK_RAW;     // completed frame: never resumed again, stop pinning its raw env/slot pointers
+  tsn2_resolve(p, r);
 }
 TSN2_FN void tsn2_await(TsnGFrame2 *fr, int frkind, TsnV v) {
   TsnV p = tsn2_promise_resolve(v);
@@ -563,9 +577,10 @@ TSN2_FN void tsn2_await(TsnGFrame2 *fr, int frkind, TsnV v) {
 }
 TSN2_FN TsnV tsn2_async_start(TsnGFrame2 *fr) {
   TsnAFrame2 *af = TSN2_AF(fr);
-  TSN2_ST(af->promise, tsn2_prom_new());
+  TsnV p = tsn2_prom_new();
+  TSN2_ST(af->promise, p);
   tsn2_async_step(fr, 0, TSN2_UNDEF);
-  return af->promise;
+  return p;
 }
 
 typedef struct TsnAReq2 { int kind; TsnV value; TsnV promise; struct TsnAReq2 *next; } TsnAReq2;

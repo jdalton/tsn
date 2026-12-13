@@ -177,7 +177,7 @@ TSN2_FN TsnWMem *tsn2_w_mem_new(uint32_t min, uint32_t max) {
   TsnWMem *M = (TsnWMem *)tsn2_w_calloc(1, sizeof *M);
   M->ab = TSN2_UNDEF; tsn2_gc_root(&M->ab);
   M->pages = min; M->max = max; M->size = M->cap = (uint64_t)min * TSN2_W_PAGE;
-  uint8_t *p = (uint8_t *)tsn2_alloc(TSN2_GK_RAW, M->size ? M->size : 1);   // zeroed
+  uint8_t *p = (uint8_t *)tsn2_alloc_old(TSN2_GK_RAW, M->size ? M->size : 1, true);   // zeroed, non-moving old space (M->p cached in malloc)
   M->ab = tsn2_w_abuf(p, M->size); M->p = p;
   return M;
 }
@@ -194,6 +194,11 @@ TSN2_FN void tsn2_w_detach(TsnV v) {
     if (hd->kind == TSN2_GK_OBJ && t->hc && t->hc->kind == TSN2_K_BYTES && t->ab == v) t->off = t->len = 0;
     h += ((size_t)hd->words + 1) * 8;
   }
+  for (size_t i = 0; i < tsn2_gc.npinned; i++) {
+    TsnGcHdr2 *hd = (TsnGcHdr2 *)(void *)tsn2_gc.pinned[i];
+    TsnTA2 *t = (TsnTA2 *)(void *)(hd + 1);
+    if (hd->kind == TSN2_GK_OBJ && t->hc && t->hc->kind == TSN2_K_BYTES && t->ab == v) t->off = t->len = 0;
+  }
 }
 TSN2_FN uint32_t tsn2_w_mem_grow(TsnWMem *M, uint32_t n) {
   uint64_t np = (uint64_t)M->pages + n; uint32_t old = M->pages, lim = M->max < TSN2_W_MAXPAGES ? M->max : TSN2_W_MAXPAGES;
@@ -202,7 +207,7 @@ TSN2_FN uint32_t tsn2_w_mem_grow(TsnWMem *M, uint32_t n) {
   uint8_t *p = M->p;
   if (size > M->cap) {   // some room, so that growing page by page stays linear
     uint64_t cp = np + (np / 4 > 16 ? np / 4 : 16); if (cp > lim) cp = lim;
-    p = (uint8_t *)tsn2_alloc(TSN2_GK_RAW, cp * TSN2_W_PAGE);
+    p = (uint8_t *)tsn2_alloc_old(TSN2_GK_RAW, cp * TSN2_W_PAGE, true);
     memcpy(p, M->p, M->size);
     M->cap = cp * TSN2_W_PAGE;
   }

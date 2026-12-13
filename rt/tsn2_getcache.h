@@ -43,6 +43,8 @@ TSN2_FN __attribute__((noinline)) TsnGetE2 *tsn2_getc_fill(TsnV o, TsnHC2 *h, Ts
     if (!(qh->oflags & TSN2_HC_PROTO) || qh->kind == TSN2_K_PROXY || (qh->kind == TSN2_K_FUNC && k == tsn2_k_prototype)) return NULL;
     int j = tsn2_hc_find(qh, k);
     if (j < 0) continue;
+    tsn2_gc_pin(q);
+    if (qh->nkeys > qh->cap && qh->cap) tsn2_gc_pin((void *)(uintptr_t)q->s[qh->cap - 1]);
     n.p = tsn2_slot(q, (uint32_t)j); n.what = tsn2_hc_attr(qh, (uint32_t)j) & TSN2_A_ACC ? TSN2_GC_PROTOACC : TSN2_GC_PROTO;
     break;
   }

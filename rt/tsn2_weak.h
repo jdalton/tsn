@@ -83,14 +83,17 @@ TSN2_FN bool tsn2_weak_step(void *p) {
 }
 TSN2_FN void tsn2_weak_clear(void *p) {
   TsnColl2 *c = (TsnColl2 *)p;
-  for (uint32_t e = 0; e < c->used; e++)
-    if (TSN2_CK(c, e) != TSN2_DELETED && !tsn2_gc_is_live(TSN2_CK(c, e))) { TSN2_CK(c, e) = TSN2_DELETED; if (c->st == 2) TSN2_CV(c, e) = TSN2_UNDEF; c->live--; }
+  for (uint32_t e = 0; e < c->used; e++) {
+    if (TSN2_CK(c, e) == TSN2_DELETED) continue;
+    if (!tsn2_gc_is_live(TSN2_CK(c, e))) { TSN2_CK(c, e) = TSN2_DELETED; if (c->st == 2) TSN2_CV(c, e) = TSN2_UNDEF; c->live--; }
+    else { tsn2_gc_update_v(&TSN2_CK(c, e)); if (c->st == 2) tsn2_gc_update_v(&TSN2_CV(c, e)); }
+  }
 }
 TSN2_FN void tsn2_weak_trace(void *p) {
   TsnColl2 *c = (TsnColl2 *)p;
   if (tsn2_gc.phase == 3) { tsn2_coll_trace(p); return; }   // verification: every reference
   tsn2_visit_inline((TsnObj2 *)c, 1);
-  tsn2_gc_keep(c->keys); tsn2_gc_keep(c->idx);
+  tsn2_gc_keep_p((void **)(void *)&c->keys); tsn2_gc_keep_p((void **)(void *)&c->idx);
   tsn2_gc_weak(c, tsn2_weak_step, tsn2_weak_clear);
 }
 TSN2_GC_KIND(TSN2_K_WEAKMAP, tsn2_weak_trace)

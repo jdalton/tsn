@@ -18,8 +18,17 @@ TSN2_FN TsnStr2 *tsn2_str_copy(TsnStr2 *s0) {
 }
 TSN2_FN TsnV tsn2_sym_new(TsnV desc) {
   TsnStr2 *k;
-  if (desc == TSN2_UNDEF) { k = tsn2_salloc1(0); k->pad = 4; }
-  else { k = tsn2_str_copy(tsn2_s(tsn2_tostr(desc))); k->pad = 3; }
+  if (desc == TSN2_UNDEF) {
+    k = (TsnStr2 *)tsn2_alloc_old(TSN2_GK_STR, sizeof(TsnStr2) + 1, true);
+    k->kind = TSN2_S1; k->pad = 4;
+  } else {
+    TsnStr2 *s = tsn2_flat(tsn2_s(tsn2_tostr(desc)));
+    size_t ubytes = (size_t)s->len * (s->kind == TSN2_S2 ? 2 : 1);
+    size_t bytes = sizeof(TsnStr2) + ubytes + (s->kind == TSN2_S2 ? 2 : 1);
+    k = (TsnStr2 *)tsn2_alloc_old(TSN2_GK_STR, bytes, true);
+    k->len = s->len; k->kind = s->kind; k->wide = s->wide; k->pad = 3;
+    memcpy(k->b, s->b, ubytes);
+  }
   return tsn2_symv(k);
 }
 TSN2_FN TsnV tsn2_sym_desc(TsnStr2 *k) { return k->pad == 4 ? TSN2_UNDEF : tsn2_sv(tsn2_str_copy(k)); }

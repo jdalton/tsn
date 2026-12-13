@@ -96,7 +96,10 @@ TSN2_FN void tsn2_mark_builtin(TsnObj2 *p) {
   if (p->hc->oflags & TSN2_HC_PROTO) p->hc->oflags |= TSN2_HC_BUILTIN;   // (the class is the object's own)
 }
 TSN2_FN void tsn2_mark_proto(TsnObj2 *p) {
-  if (!p || (p->hc->oflags & TSN2_HC_PROTO) || p->hc->kind == TSN2_K_PROXY || p->hc->kind == TSN2_K_ACCPAIR) return;
+  if (!p) return;
+  tsn2_gc_pin(p);
+  if (p->hc->nkeys > p->hc->cap && p->hc->cap) tsn2_gc_pin((void *)(uintptr_t)p->s[p->hc->cap - 1]);
+  if ((p->hc->oflags & TSN2_HC_PROTO) || p->hc->kind == TSN2_K_PROXY || p->hc->kind == TSN2_K_ACCPAIR) return;
   TsnHC2 *h = p->hc;
   if (h->oflags & TSN2_HC_DICT) { h->oflags |= TSN2_HC_PROTO; tsn2_proto_epoch++; return; }   // already its own class (tsn2_dict.h)
   TsnHC2 *r = tsn2_hc_new(); r->cap = h->cap; r->kind = h->kind; r->proto = h->proto; r->oflags = TSN2_HC_PROTO; r->ekind = h->ekind;
@@ -305,6 +308,7 @@ TSN2_FN uint8_t tsn2_arr_eattr(TsnArr2 *a, uint32_t i) {
 }
 // the entry of a (made when there is none)
 TSN2_FN TSN2_RCOLD TsnEAttr2 *tsn2_eattr_make(TsnArr2 *a) {
+  tsn2_gc_pin(a);
   TsnEAttr2 *e = tsn2_eattr_find(a);
   if (e) return e;
   if (!tsn2_eattr_cap) tsn2_gc_after_mark(tsn2_eattr_sweep);

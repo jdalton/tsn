@@ -101,6 +101,7 @@ static inline bool tsn2_cplan_run(TsnV to, TsnV src, bool set) {
         uint32_t w = have; while (w < novf) w *= 2;
         TsnV *nv = (TsnV *)tsn2_alloc(TSN2_GK_VALS, sizeof(TsnV) * w);
         d = tsn2_o(to); s = tsn2_o(src); ovf = (TsnV *)(uintptr_t)d->s[cap - 1];
+        if (h1->oflags & TSN2_HC_PROTO) tsn2_gc_pin(nv);
         memcpy(nv, ovf, sizeof(TsnV) * (h0->nkeys - (cap - 1)));
         ovf = nv; d->s[cap - 1] = (TsnV)(uintptr_t)ovf; tsn2_wb(&d->s[cap - 1]);
       }
@@ -108,6 +109,7 @@ static inline bool tsn2_cplan_run(TsnV to, TsnV src, bool set) {
       uint32_t w = 8; while (w < novf) w *= 2;
       ovf = (TsnV *)tsn2_alloc(TSN2_GK_VALS, sizeof(TsnV) * w);
       d = tsn2_o(to); s = tsn2_o(src);
+      if (h1->oflags & TSN2_HC_PROTO) tsn2_gc_pin(ovf);
       if (h0->nkeys == cap) ovf[0] = d->s[cap - 1];
       d->s[cap - 1] = (TsnV)(uintptr_t)ovf; tsn2_wb(&d->s[cap - 1]);
     }

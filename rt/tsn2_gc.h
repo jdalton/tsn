@@ -58,7 +58,13 @@
 // TSN2_GK_REFS: a runtime struct whose words are values, pointers to blocks (their payloads) and small numbers (promise states,
 // reactions, jobs)
 enum { TSN2_GK_FREE = 0, TSN2_GK_OBJ = 1, TSN2_GK_STR = 2, TSN2_GK_VALS = 3, TSN2_GK_RAW = 4, TSN2_GK_CONS = 5, TSN2_GK_REFS = 6 };
-// block header: payload words, kind (TSN2_GK_*), mark (0 young; else the epoch of the collection that last marked it)
+// header mark bits: low 2 bits = epoch (0 young; 1 or 2 old epoch); bit 2 = permanent pin; bit 3 = forwarded;
+// bit 4 = transient conservative pin (cleared each major GC); bit 5 = nursery CONS logged
+#define TSN2_M_EPOCH 3u
+#define TSN2_M_PIN   4u
+#define TSN2_M_FWD   8u
+#define TSN2_M_TPIN  16u
+// block header: payload words, kind (TSN2_GK_*), mark (TSN2_M_* flags + epoch)
 typedef struct TsnGcHdr2 { uint32_t words; uint8_t kind, mark; uint16_t aux; } TsnGcHdr2;
 #define TSN2_HDR(p) ((TsnGcHdr2 *)(void *)(p) - 1)
 // The origin census (TSN_V2_ACC_ORIGIN=1 at build time, rt/tsn2_acccnt.h): an object made by the runtime itself is marked
@@ -98,6 +104,12 @@ typedef struct TsnGcHdr2 { uint32_t words; uint8_t kind, mark; uint16_t aux; } T
 #define TSN2_MQ 16                   // (a power of two)
 #define TSN2_HOLE_GRANULES 4096      // a hole taken from the top of the heap: 32 KiB
 #define TSN2_HOLE_MIN 16             // the smallest free block that is bumped through (128 bytes)
+// Dedicated nursery (Bartlett mostly-copying): page-tiled contiguous region separate from [lo, hi)
+#define TSN2_NPAGE_SHIFT 12
+#define TSN2_NPAGE_BYTES ((size_t)1 << TSN2_NPAGE_SHIFT)   // 4 KiB nursery page granularity
+#define TSN2_NURSERY_DEF_RESERVE (512ull << 20)            // 512 MiB virtual nursery reservation (MAP_NORESERVE)
+#define TSN2_NCHUNK_BYTES (32u << 10)                      // 32 KiB start-bit stride within nursery bump runs
+#define TSN2_PROMO_GRANULES 8192                           // 64 KiB dense sequential promotion chunks in old space
 
 typedef struct TsnRange2 { char *a, *b; } TsnRange2;
 typedef void (*TsnTraceFn2)(void *data);   // calls tsn2_visit_v / tsn2_visit_p on each slot of its table
@@ -109,20 +121,35 @@ typedef struct TsnWeak2 { void *obj; bool (*step)(void *obj); void (*clear)(void
 typedef void (*TsnKindTrace2)(void *obj);
 struct TsnObj2;
 typedef struct TsnGc2 {
-  char *top, *lim;                            // bump pointer of the current hole; lim is NULL in stress mode (slow path)
-  char *hole_start, *hole_end;                // the current hole; [hole_start, top) was allocated since the last collection
-  char *fresh;                                // [fresh, reserve end) was never handed out: it reads as zero
-  char *lo, *hi;                              // the heap: [lo, hi) is a sequence of formatted blocks (but the current hole)
-  uint8_t *cards;                             // one byte per TSN2_CARD_BYTES of heap
-  uint8_t *ymap;                              // during a minor collection: one byte per 4 KiB of heap, a young range overlaps it
-  uint64_t *starts;                           // one bit per granule: a block (allocated or free) starts here
+  char *top, *lim;                            // bump pointer of the current nursery run (or old hole under TSN2_ESC); lim NULL in stress mode
+  char *hole_start, *hole_end;                // the current bump run [hole_start, hole_end) (in nursery, or old hole under TSN2_ESC)
+  char *fresh;                                // [fresh, reserve end) of old space was never handed out: it reads as zero
+  char *lo, *hi;                              // old space: [lo, hi) is a sequence of formatted blocks
+  // dedicated nursery [nlo, nlo + nreserve), outside [lo, lo + TSN2_HEAP_RESERVE)
+  char *nlo, *nhi, *nfresh;                   // nursery base, high-water mark, ever-touched high-water mark
+  size_t nreserve, nnpages;                   // nursery reservation bytes and 4 KiB page count
+  uint8_t *npage;                             // per-4 KiB page state: 0 FREE, 1 ACTIVE, 2 PINNED (quarantined old)
+  uint64_t *nstarts;                          // 1 bit per 8-byte granule in nursery: block starts
+  size_t nscan, nfirst_free;                  // page scan cursor and lowest possibly-FREE page index in nursery
+  TsnRange2 *nruns; size_t nnruns, cnruns;    // active nursery runs allocated since last minor GC
+  void **ncons; size_t nncons, cncons;        // active nursery CONS / suspended GEN blocks (for Phase 1 pre-pinning)
+  char **pinned; size_t npinned, cpinned;     // live quarantined pinned nursery block headers (on npage == 2 pages)
+  char **pinned_refs; size_t npinned_refs, cpinned_refs;   // subset of pinned[] that can hold heap pointers (remembered set)
+  char **pinned_cons; size_t npinned_cons, cpinned_cons;   // subset of pinned[] that are CONS or embedded-frame GEN
+  size_t npinned_pages, pinned_bytes;         // count of npage == 2 pages and live bytes in them
+  size_t nursery_bytes;                       // bytes allocated in closed nursery runs since last minor GC
+  char *promo_top, *promo_end;                // dense sequential old-space promotion cursor (formatted FREE block between GCs)
+  size_t *dcards; size_t ndcards, cdcards;    // dirty old-space cards collected in minor GC (shared by Phase 1 & Phase 2)
+  uint8_t *cards;                             // one byte per TSN2_CARD_BYTES of old space
+  uint8_t *ymap;                              // during a minor collection: one byte per 4 KiB of old space, a large young block overlaps it
+  uint64_t *starts;                           // one bit per granule of old space: a block (allocated or free) starts here
   void *bucket[TSN2_NBUCKET];                 // free blocks of exactly g granules (header + payload)
   void *big[TSN2_NBIN];                       // free blocks of >= TSN2_NBUCKET granules, by size
   uint64_t bigmap[TSN2_NBIN / 64];            // which of them are not empty
   uint64_t bktmap[TSN2_NBUCKET / 64];         // the same of bucket
   size_t smallg;                              // granules in the buckets from TSN2_HOLE_MIN up
   void *mq[TSN2_MQ]; unsigned mqi;            // references met while marking whose headers are being fetched (tsn2_gc_mark)
-  TsnRange2 *young; size_t nyoung, cyoung;    // ranges allocated since the last collection (closed holes, own blocks)
+  TsnRange2 *young; size_t nyoung, cyoung;    // old-space young ranges (>= 32 KiB large blocks, or holes under TSN2_ESC)
   size_t young_bytes, young_budget;           // bytes allocated since the last collection (closed ranges); minor GC trigger
   char *stack_base;                           // the top of the scanned stack (main's frame)
   TsnV **roots; uint32_t nroots, croots;      // global tagged roots
@@ -135,6 +162,7 @@ typedef struct TsnGc2 {
   void **grey; size_t ngrey, cgrey;           // marked blocks still to trace
   uint8_t epoch, cur;                         // mark value of the old blocks; the value this collection marks with
   int phase;                                  // 0 mutator, 1 minor, 2 major, 3 heap verification
+  int minor_stage;                            // during phase == 1: 1 = Phase 1 (pin conservative), 2 = Phase 2 (copy & update)
   int inited, inhibit, stats, verify;
   long stress, stress_n;
   double growth;                              // heap growth factor between major collections (TSN2_GC_GROWTH)
@@ -142,6 +170,8 @@ typedef struct TsnGc2 {
   size_t live_major, raw_major;               // bytes live after the last major collection; of them in raw blocks (TSN2_GK_RAW)
   // statistics
   uint64_t n_minor, n_major, alloc_bytes, freed_minor, ns_minor, ns_major, peak, stack_hits;
+  uint64_t n_promoted, n_pinned_evac;         // nursery survivors copied to old space / pinned in place
+  uint64_t reloc_seq, reloc_major_seq;        // minor+major / major-only nursery-to-old relocation epochs
   uint64_t max_minor, max_major, ns_start;    // longest pauses; start time (TSN2_GC_STATS)
   uint64_t n_walk;                            // header steps of tsn2_block_at in young ranges without start bits
   uint64_t n_cards;                           // dirty cards of old blocks scanned by minor collections
@@ -150,8 +180,19 @@ typedef struct TsnGc2 {
 TSN2_VAR TsnGc2 tsn2_gc;
 
 TSN2_FN void *tsn2_gc_slow(uint8_t kind, size_t words, bool zero);
+TSN2_FN void *tsn2_alloc_old(uint8_t kind, size_t bytes, bool zero);
+TSN2_FN void tsn2_gc_pin_interior(const void *p);
+TSN2_FN void tsn2_gc_note_cons(void *p);
+TSN2_FN void tsn2_gc_note_cons_interior(const void *p);
+TSN2_FN void tsn2_gc_note_pinned_refs(void *p);
+TSN2_FN void *tsn2_gc_fwd_of(void *p);
 TSN2_FN void tsn2_gc_turn(void);   // the event loop between two macrotasks (tsn2_gc_impl.h: minor collections at turn boundaries)
 TSN2_FN void tsn2_gc_turns_on(void);
+static inline bool tsn2_gc_isold(const void *p) { return (uintptr_t)p - (uintptr_t)tsn2_gc.lo < (uintptr_t)(tsn2_gc.hi - tsn2_gc.lo); }
+static inline bool tsn2_gc_isnursery(const void *p) { return tsn2_gc.nlo && (uintptr_t)p - (uintptr_t)tsn2_gc.nlo < tsn2_gc.nreserve; }
+static inline void tsn2_gc_pin(const void *p) {
+  if (p && tsn2_gc_isnursery(p)) TSN2_HDR(p)->mark |= TSN2_M_PIN;
+}
 // the escape census (TSN_V2_ESC_COUNT=1 at build time; tsn2_esc.h): every block handed out and every barrier are seen
 #ifdef TSN2_ESC
 typedef struct TsnEsc2 { const char *op, *where; uint32_t flags, idx; } TsnEsc2;
@@ -169,18 +210,20 @@ static inline void tsn2_start_set(const char *h) {
   size_t g = (size_t)(h - tsn2_gc.lo) >> 3;
   tsn2_gc.starts[g >> 6] |= 1ull << (g & 63);
 }
+static inline void tsn2_nstart_set(const char *h) {
+  size_t g = (size_t)(h - tsn2_gc.nlo) >> 3;
+  tsn2_gc.nstarts[g >> 6] |= 1ull << (g & 63);
+}
 
 // Allocate a block of `bytes` payload bytes whose contents are NOT initialised. May collect.
 // The caller writes every payload word (zero, a value, raw data) before the next operation that may allocate or call:
 // the tracer reads every word of a VALS / OBJ / CONS / rope block, so a collection must never see stale words. RAW and
 // flat STR payloads may stay unwritten as far as the collector is concerned (it never reads them).
-// Fast path: bump through the current hole, one 64-bit header store (words | kind << 32; mark and aux 0). No start bit:
-// tsn2_block_at walks the headers of a young range, and the sweep sets the survivors' bits.
-// Holes are not zeroed (REPORT-v2gc round 3 item 1); under TSN2_GC_STRESS / TSN2_GC_VERIFY the payload is poisoned and
-// the heap verifier stops at a value slot still holding the poison.
+// Fast path: bump through the current nursery run, one 64-bit header store (words | kind << 32; mark and aux 0).
 static inline void *tsn2_alloc_noinit(uint8_t kind, size_t bytes) {
   size_t w = (bytes + 7) >> 3;
   if (!w) w = 1;
+  if (__builtin_constant_p(kind) && kind == TSN2_GK_CONS) return TSN2_ESC_NEW(tsn2_gc_slow(kind, w, false), kind, w);
   char *p = tsn2_gc.top, *np = p + 8 + (w << 3);
   if (__builtin_expect(np > tsn2_gc.lim, 0)) return TSN2_ESC_NEW(tsn2_gc_slow(kind, w, false), kind, w);
   tsn2_gc.top = np;
@@ -194,13 +237,14 @@ static inline void *tsn2_alloc_noinit(uint8_t kind, size_t bytes) {
 static inline void *tsn2_alloc(uint8_t kind, size_t bytes) {
   size_t w = (bytes + 7) >> 3;
   if (!w) w = 1;
+  if (__builtin_constant_p(kind) && kind == TSN2_GK_CONS) return TSN2_ESC_NEW(tsn2_gc_slow(kind, w, true), kind, w);
   char *p = tsn2_gc.top, *np = p + 8 + (w << 3);
   if (__builtin_expect(np > tsn2_gc.lim, 0)) return TSN2_ESC_NEW(tsn2_gc_slow(kind, w, true), kind, w);
   tsn2_gc.top = np;
   uint64_t hd = (uint64_t)w | (uint64_t)kind << 32;
   memcpy(p, &hd, 8);
   if (__builtin_constant_p(w) || w > 8) memset(p + 8, 0, w << 3);
-  else if (w <= 4) memset(p + 8, 0, 32);   // a small variable size: four words, no libc call (lim keeps TSN2_ZERO_SLACK bytes of the hole spare)
+  else if (w <= 4) memset(p + 8, 0, 32);   // a small variable size: four words, no libc call (lim keeps TSN2_ZERO_SLACK bytes of the run spare)
   else { memset(p + 8, 0, 32); memset(np - 32, 0, 32); }   // 5..8 words (cap 4..7 objects, collections): two overlapping 32 B stores inside [p + 8, np)
   return TSN2_ESC_NEW(p + 8, kind, w);
 }

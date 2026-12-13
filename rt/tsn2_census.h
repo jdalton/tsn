@@ -61,7 +61,7 @@ TSN2_FN int tsn2_census_cat(TsnObj2 *o) {
   return hc->kind < 64 ? (int)hc->kind : (hc->kind >= 0x40 && hc->kind < 0x60 ? (int)hc->kind - 0x40 + 32 : TSN2_CEN_OTHERKIND);
 }
 static inline bool tsn2_census_start(const char *p) {
-  if (!tsn2_gc_isheap(p) || p >= tsn2_gc.hi || ((uintptr_t)p & 7)) return false;
+  if (!tsn2_gc_isold(p) || p >= tsn2_gc.hi || ((uintptr_t)p & 7)) return false;
   size_t g = tsn2_gi(p);
   return (tsn2_gc.starts[g >> 6] >> (g & 63)) & 1;
 }
@@ -317,7 +317,7 @@ TSN2_FNS void tsn2_census_smaps(FILE *f) {
       char *p = path; while (*p == ' ') p++;
       bool isself = self[0] && !strcmp(p, self);
       if (isself) g = perm[2] == 'x' ? G_TEXT : perm[1] == 'w' ? G_DATA : G_RODATA;
-      else if (!*p && (char *)a <= tsn2_gc.lo && tsn2_gc.lo < (char *)b) g = G_GC;
+      else if (!*p && (((char *)a <= tsn2_gc.lo && tsn2_gc.lo < (char *)b) || (tsn2_gc.nlo && (char *)a <= tsn2_gc.nlo && tsn2_gc.nlo < (char *)b))) g = G_GC;
       else if (!*p && last_self) g = G_BSS;
       else if (!strcmp(p, "[heap]")) g = G_HEAP;
       else if (!strcmp(p, "[stack]")) g = G_STACK;

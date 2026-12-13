@@ -45,8 +45,12 @@ TSN2_FN TSN2_RCOLD void tsn2_misc_init(void) {
   tsn2_defv(tsn2_weakref_proto, "constructor", wc, TSN2_A_NOENUM);
   tsn2_defv(tsn2_global, "WeakRef", wc, TSN2_A_NOENUM);
 }
-// GC: the target is weak (cleared to undefined when nothing else keeps it)
-TSN2_FN void tsn2_weakref_clear(void *p) { TsnWeakRef2 *w = (TsnWeakRef2 *)p; if (!tsn2_gc_is_live(w->target)) w->target = TSN2_UNDEF; }
+// GC: the target is weak (cleared to undefined when nothing else keeps it; updated if forwarded)
+TSN2_FN void tsn2_weakref_clear(void *p) {
+  TsnWeakRef2 *w = (TsnWeakRef2 *)p;
+  if (!tsn2_gc_is_live(w->target)) w->target = TSN2_UNDEF;
+  else tsn2_gc_update_v(&w->target);
+}
 TSN2_FN void tsn2_weakref_trace(void *p) {
   TsnWeakRef2 *w = (TsnWeakRef2 *)p;
   tsn2_visit_inline((TsnObj2 *)w, 1);

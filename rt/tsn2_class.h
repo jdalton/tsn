@@ -515,9 +515,12 @@ TSN2_FN TsnV tsn2_super_construct(TsnFn2 *self, int argc, const TsnV *argv, TsnV
 // invisible to every enumeration and never found through the prototype chain. Malloc'd, not on the GC heap: hidden
 // classes (malloc'd, untraced) keep it in their key lists ----
 TSN2_FN TsnV tsn2_new_private(TsnV desc) {
-  TsnStr2 *d = tsn2_flat(tsn2_s(desc)), *k = d->kind == TSN2_S2 ? tsn2_salloc2(d->len) : tsn2_salloc1(d->len);
-  memcpy(k->kind == TSN2_S2 ? (void *)tsn2_s2p(k) : (void *)k->b, d->kind == TSN2_S2 ? (const void *)tsn2_s2p(d) : (const void *)d->b, (size_t)d->len * (d->kind == TSN2_S2 ? 2 : 1));
-  k->pad = 2;   // a fresh (never interned) key string: identity is the private name
+  TsnStr2 *d = tsn2_flat(tsn2_s(desc));
+  size_t ubytes = (size_t)d->len * (d->kind == TSN2_S2 ? 2 : 1);
+  size_t bytes = sizeof(TsnStr2) + ubytes + (d->kind == TSN2_S2 ? 2 : 1);
+  TsnStr2 *k = (TsnStr2 *)tsn2_alloc_old(TSN2_GK_STR, bytes, true);
+  k->len = d->len; k->kind = d->kind; k->wide = d->wide; k->pad = 2;   // a fresh (never interned) key string in non-moving old space
+  memcpy(k->kind == TSN2_S2 ? (void *)tsn2_s2p(k) : (void *)k->b, d->kind == TSN2_S2 ? (const void *)tsn2_s2p(d) : (const void *)d->b, ubytes);
   return tsn2_sv(k);
 }
 TSN2_FN int tsn2_priv_find(TsnV o, TsnV name) { return tsn2_isobj(o) ? tsn2_hc_find(tsn2_o(o)->hc, tsn2_s(name)) : -1; }
