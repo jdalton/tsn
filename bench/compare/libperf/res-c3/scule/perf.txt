@@ -1,0 +1,54 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 435  of event 'cycles:P'
+# Event count (approx.): 469681888
+#
+# Overhead  Symbol                                    
+# ........  ..........................................
+#
+    55.52%  [.] f_M369947537_splitByCase_gf62b7242dc66
+     8.19%  [.] lre_exec_backtrack_0
+     7.45%  [.] f_js_array_join_g137b78fc0905
+     6.69%  [.] tsn_concat
+     3.98%  [.] tsn_re_test
+     1.74%  [.] tsn_append_grow_in
+     1.50%  [.] tsn_re_find
+     1.25%  [.] tsn_s_slice_i
+     1.22%  [.] main
+     1.21%  [k] smp_call_function_many_cond
+     1.00%  [.] 0x000000000017b85c
+     1.00%  [.] 0x000000000017c10e
+     0.81%  [k] exc_page_fault
+     0.75%  [.] tsn_s_case
+     0.50%  [.] f_M369947537_kebabCase_g6627a19423c8
+     0.50%  [.] 0x000000000017b86a
+     0.50%  [.] 0x000000000017c107
+     0.50%  [.] 0x000000000017c11c
+     0.49%  [k] __list_del_entry_valid_or_report
+     0.49%  [k] asm_exc_page_fault
+     0.25%  [k] try_charge_memcg
+     0.25%  [.] 0x000000000017b8aa
+     0.25%  [.] gc_tracer_trace
+     0.25%  [.] 0x0000000000001f72
+     0.25%  [k] mas_walk
+     0.25%  [.] 0x000000000017b83a
+     0.25%  [.] gc_allocate_slow
+     0.25%  [k] count_memcg_events
+     0.25%  [k] get_vma_policy
+     0.25%  [.] 0x000000000017c115
+     0.25%  [.] 0x000000000017b868
+     0.25%  [k] __lruvec_stat_mod_folio
+     0.25%  [.] 0x000000000017b800
+     0.25%  [.] lre_exec_f
+     0.25%  [k] alloc_pages_mpol
+     0.23%  [k] get_page_from_freelist
+     0.23%  [k] __kvm_handle_async_pf
+     0.21%  [k] clear_page_erms
+
+
+#
+# (Tip: Create an archive with symtabs to analyse on other machine: perf archive)
+#

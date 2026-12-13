@@ -1,0 +1,24 @@
+{
+ "name": "marked",
+ "tsn_rc": 0,
+ "node_rc": 0,
+ "same_output": true,
+ "tsn_stderr": "",
+ "node_stderr": "",
+ "tsn_ms": 1399.8,
+ "node_ms": 1442.3,
+ "tsn_all": [
+  1399.8,
+  1435.0,
+  1382.4,
+  1384.2,
+  1402.2
+ ],
+ "node_all": [
+  1428.9,
+  15222.2,
+  1442.3,
+  1466.7,
+  1405.9
+ ]
+}

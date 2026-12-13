@@ -1,0 +1,82 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 892  of event 'cycles:P'
+# Event count (approx.): 1003524439
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    13.01%  [.] gc_tracer_trace
+    10.10%  [.] lre_exec_backtrack_0
+     5.06%  [.] lre_exec_backtrack_3
+     3.83%  [.] tsn_re_sub
+     3.60%  [.] tsn_re_exec_off
+     3.49%  [.] trace_conservative_edges_wrapper
+     3.49%  [.] tsn_re_replace
+     3.37%  [.] nofl_allocator_next_hole_in_block
+     3.02%  [.] tsn_re_find
+     2.79%  [.] f_js_array_join_g137b78fc0905
+     2.44%  [.] gc_allocate_slow
+     2.32%  [.] large_object_space_mark_conservative_ref
+     1.74%  [.] tsn_re_subj_init
+     1.61%  [.] f_M644787162_encode
+     1.48%  [.] tsn_concat
+     1.39%  [.] f_M644787162_decode
+     1.39%  [.] tsn_arr_reserve
+     1.39%  [.] lre_exec_f
+     1.28%  [.] 0x0000000000171fa3
+     1.28%  [.] nofl_allocator_next_hole_in_block_of_size
+     1.28%  [.] f_M873201360_parseURL
+     1.16%  [.] tsn_map_find
+     1.16%  [.] tsn_re_exec_t
+     1.16%  [.] tsn_s_split
+     1.05%  [.] tsn_map_set_kh
+     1.05%  [.] main
+     0.89%  [k] asm_exc_page_fault
+     0.81%  [.] tsn_dyn_to_str
+     0.81%  [.] tsn_s_make_long
+     0.81%  [.] tsn_re_test
+     0.81%  [.] tsn_sv_seek
+     0.81%  [.] 0x000000000017b835
+     0.81%  [.] tsn_concat_arr
+     0.79%  [.] f_M644787162_encodeHost
+     0.70%  [.] tsn_ord_put
+     0.70%  [.] 0x000000000017b86a
+     0.70%  [.] tsn_sv_unit_of
+     0.70%  [.] f_M285866545_stringifyQuery
+     0.58%  [.] f_M285866545_parseQuery_g4c36492aa129
+     0.58%  [.] f_M873201360_parsePath
+     0.58%  [.] cfree
+     0.58%  [k] clear_page_erms
+     0.58%  [.] lre_u8_get
+     0.47%  [.] tsn_concat_slow
+     0.47%  [.] tsn_re_match
+     0.46%  [.] f_M644787162_encodeQueryValue
+     0.35%  [.] f_M873201360_stringifyParsedURL
+     0.35%  [.] 0x000000000017b863
+     0.35%  [.] 0x000000000017b8a7
+     0.35%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.34%  [.] tsn_map_keys_obj
+     0.29%  [.] 0x000000000017c11c
+     0.23%  [k] asm_sysvec_apic_timer_interrupt
+     0.23%  [k] mas_walk
+     0.23%  [k] __handle_mm_fault
+     0.23%  [.] tsn_alloc
+     0.23%  [.] tsn_s_alloc_wide
+     0.23%  [.] memset@plt
+     0.23%  [k] get_mem_cgroup_from_mm
+     0.23%  [.] 0x000000000017c0c7
+     0.23%  [.] 0x000000000017c107
+     0.23%  [k] __list_del_entry_valid_or_report
+     0.23%  [.] tsn_map_get_sh
+     0.23%  [.] 0x000000000017c09e
+     0.23%  [.] 0x000000000017b800
+     0.22%  [k] rmqueue.isra.0
+
+
+#
+# (Tip: To show IPC for sampling periods use perf record -e '{cycles,instructions}:S' and then browse context)
+#

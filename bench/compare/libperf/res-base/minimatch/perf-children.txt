@@ -1,0 +1,63 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 6K of event 'cycles:P'
+# Event count (approx.): 7492903129
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.41%     0.00%  [.] main
+    98.93%     0.00%  [.] 0x00007f98efa3aca8
+    97.73%     0.02%  [.] lamc_M380786517_minimatch
+    96.36%     0.00%  [.] fi_bench
+    90.73%     0.02%  [.] lam_top_125
+    81.09%     0.03%  [.] ctor_M380786517_Minimatch
+    81.00%     0.67%  [.] m_M380786517_Minimatch_make
+    67.53%     0.45%  [.] m_M380786517_Minimatch_parse
+    62.88%     6.27%  [.] gc_allocate_slow
+    47.14%     0.00%  [.] trigger_collection
+    47.11%     0.12%  [.] collect
+    46.71%     0.34%  [.] m_M873229085_AST_toMMPattern
+    46.29%    42.52%  [.] gc_tracer_trace
+    39.12%     2.19%  [.] tsn_arr_reserve
+    35.49%     1.78%  [.] m_M873229085_AST_toRegExpSource
+    18.16%     0.09%  [.] m_M380786517_Minimatch_match
+    17.77%     1.54%  [.] m_M380786517_Minimatch_matchOne
+    15.75%     2.84%  [.] sm_M873229085_AST_priv_parseAST
+    12.87%     2.70%  [.] sm_M873229085_AST_priv_parseGlob
+     9.03%     2.17%  [.] tsn_re_replace
+     8.59%     0.79%  [.] nofl_allocator_next_hole_in_block_of_size
+     8.54%     0.70%  [.] tsn_map_set_kh
+     7.91%     1.01%  [.] m_M873229085_AST_toString
+     7.24%     5.43%  [.] nofl_allocator_next_hole_in_block
+     7.21%     0.23%  [.] lamc_M405682345_unescape
+     6.75%     0.23%  [.] m_M873229085_AST_push
+     6.31%     1.46%  [.] tsn_re_exec_off
+     5.29%     1.04%  [.] tsn_re_find
+     4.08%     0.88%  [.] lre_exec_f
+     3.64%     0.20%  [.] lamc_M380786517_braceExpand
+     3.44%     3.38%  [.] compiler_rt.fastMemset
+     3.27%     3.27%  [.] lre_exec_backtrack_0
+     2.90%     2.75%  [.] f_js_array_join_g137b78fc0905
+     2.76%     0.02%  [.] m_M380786517_Minimatch_preprocess
+     2.74%     0.26%  [.] m_M380786517_Minimatch_levelOneOptimize
+     2.36%     2.34%  [.] trace_conservative_edges_wrapper
+     2.28%     0.03%  [.] m_M380786517_Minimatch_slashSplit
+     2.17%     0.23%  [.] tsn_re_split
+     1.72%     0.88%  [.] ctor_M873229085_AST
+     1.70%     0.11%  [.] tsn_map_add_arr
+     1.69%     0.00%  [.] lam_top_126
+     1.69%     0.02%  [.] lam_top_124
+     1.67%     1.67%  [.] large_object_space_mark_conservative_ref
+     1.57%     0.00%  [.] lamc_M380786517_match
+     1.41%     0.00%  [.] lam_lamc_M380786517_filter_2
+     1.21%     0.00%  [.] lam_top_123
+     1.05%     0.02%  [.] lam_top_122
+
+
+#
+# (Tip: To set sampling period of individual events use perf record -e cpu/cpu-cycles,period=100001/,cpu/branches,period=10001/ ...)
+#

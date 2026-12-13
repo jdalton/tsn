@@ -1,0 +1,362 @@
+// Node's fs/promises for v2 (first cut): each function runs the synchronous implementation and settles a promise with
+// its result or error, like v1's lib/node/fs/promises.ts. Real asynchronous I/O comes with the event loop's fd hooks.
+// The module object (default export, and `fs.promises`) is `api`.
+import {
+  readFileSync, writeFileSync, appendFileSync, statSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmdirSync, rmSync,
+  unlinkSync, __rmImpl, renameSync, copyFileSync, cpSync, accessSync, chmodSync, chownSync, lchownSync, symlinkSync, linkSync,
+  readlinkSync, __realpathNative, utimesSync, lutimesSync, truncateSync, __setPromises, constants, openSync, closeSync, readSync,
+  writeSync, fstatSync, ftruncateSync, fsyncSync, fdatasyncSync, fchmodSync, fchownSync, futimesSync, statfsSync, opendirSync,
+  createReadStream,
+} from "../fs.ts";
+import { EventEmitter } from "../events.ts";
+import { Buffer } from "../buffer.ts";
+import { invalidArgType, invalidArgValue, outOfRange } from "../internal/errors.ts";
+
+declare function __tsn2_null_object(): any;
+declare function __tsn2_unsupported(what: string): never;
+
+// the synchronous call's result or error as a settled promise. (v2: not `async function` wrappers: a number parameter of an
+// async function passed on to another call arrives as 0 — compiler bug reported 2026-12-07)
+function settle<T>(fn: () => T): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    try {
+      resolve(fn());
+    } catch (e) {
+      reject(e);
+    }
+  });
+}
+
+export function readFile(path: string, options?: unknown): Promise<any> {
+  return settle(() => {
+    return readFileSync(path, options);
+  });
+}
+export function writeFile(path: string, data: unknown, options?: unknown): Promise<void> {
+  return settle(() => {
+    writeFileSync(path, data, options);
+  });
+}
+export function appendFile(path: string, data: unknown, options?: unknown): Promise<void> {
+  return settle(() => {
+    appendFileSync(path, data, options);
+  });
+}
+export function stat(path: string, options?: unknown): Promise<any> {
+  return settle(() => {
+    return statSync(path, options);
+  });
+}
+export function lstat(path: string, options?: unknown): Promise<any> {
+  return settle(() => {
+    return lstatSync(path, options);
+  });
+}
+export function mkdir(path: string, options?: unknown): Promise<string | undefined> {
+  return settle(() => {
+    return mkdirSync(path, options);
+  });
+}
+export function mkdtemp(prefix: string, options?: unknown): Promise<string> {
+  return settle(() => {
+    return mkdtempSync(prefix, options);
+  });
+}
+export function readdir(path: string, options?: unknown): Promise<any[]> {
+  return settle(() => {
+    return readdirSync(path, options);
+  });
+}
+export function rmdir(path: string, options?: unknown): Promise<void> {
+  return settle(() => {
+    rmdirSync(path, options);
+  });
+}
+export function rm(path: string, options?: unknown): Promise<void> {
+  return settle(() => {
+    __rmImpl(path, options, false);
+  });
+}
+export function unlink(path: string): Promise<void> {
+  return settle(() => {
+    unlinkSync(path);
+  });
+}
+export function rename(oldPath: string, newPath: string): Promise<void> {
+  return settle(() => {
+    renameSync(oldPath, newPath);
+  });
+}
+export function copyFile(src: string, dest: string, mode?: number): Promise<void> {
+  return settle(() => {
+    copyFileSync(src, dest, mode);
+  });
+}
+export function cp(src: string, dest: string, options?: unknown): Promise<void> {
+  return settle(() => {
+    cpSync(src, dest, options);
+  });
+}
+export function access(path: string, mode?: number): Promise<void> {
+  return settle(() => {
+    accessSync(path, mode);
+  });
+}
+export function chmod(path: string, mode: string | number): Promise<void> {
+  return settle(() => {
+    chmodSync(path, mode);
+  });
+}
+export function chown(path: string, uid: number, gid: number): Promise<void> {
+  return settle(() => {
+    chownSync(path, uid, gid);
+  });
+}
+export function lchown(path: string, uid: number, gid: number): Promise<void> {
+  return settle(() => {
+    lchownSync(path, uid, gid);
+  });
+}
+export function symlink(target: string, path: string, type?: string | null): Promise<void> {
+  return settle(() => {
+    symlinkSync(target, path, type);
+  });
+}
+export function link(existingPath: string, newPath: string): Promise<void> {
+  return settle(() => {
+    linkSync(existingPath, newPath);
+  });
+}
+export function readlink(path: string, options?: unknown): Promise<string> {
+  return settle(() => {
+    return readlinkSync(path, options);
+  });
+}
+export function realpath(path: string, options?: unknown): Promise<string> {
+  return settle(() => {
+    return __realpathNative(path, options);
+  });
+}
+export function utimes(path: string, atime: unknown, mtime: unknown): Promise<void> {
+  return settle(() => {
+    utimesSync(path, atime, mtime);
+  });
+}
+export function lutimes(path: string, atime: unknown, mtime: unknown): Promise<void> {
+  return settle(() => {
+    lutimesSync(path, atime, mtime);
+  });
+}
+export function truncate(path: string, len?: number): Promise<void> {
+  return settle(() => {
+    truncateSync(path, len);
+  });
+}
+
+// ---- open / FileHandle (lib/internal/fs/promises.js) ----
+// Each method runs the synchronous fd call and settles its promise (see settle above). A closed handle rejects with
+// Node's "file closed" error (code EBADF, syscall the method's name).
+function closedError(syscall: string): Error {
+  const e = new Error("file closed") as Error & { code: string; syscall: string };
+  e.code = "EBADF";
+  e.syscall = syscall;
+  return e;
+}
+
+export class FileHandle extends EventEmitter {
+  __fd: number;
+  constructor(fd: number) {
+    super();
+    this.__fd = fd;
+  }
+  get fd(): number {
+    return this.__fd;
+  }
+  private call<T>(syscall: string, fn: (fd: number) => T): Promise<T> {
+    if (this.__fd === -1) return Promise.reject(closedError(syscall));
+    const fd = this.__fd;
+    return settle(() => fn(fd));
+  }
+  getAsyncId(): number {
+    __tsn2_unsupported("FileHandle.getAsyncId");
+  }
+  appendFile(data: unknown, options?: unknown): Promise<void> {
+    return this.call("appendFile", (fd: number) => {
+      appendFileSync(fd, data, options);
+    });
+  }
+  chmod(mode: string | number): Promise<void> {
+    return this.call("chmod", (fd: number) => {
+      fchmodSync(fd, mode);
+    });
+  }
+  chown(uid: number, gid: number): Promise<void> {
+    return this.call("chown", (fd: number) => {
+      fchownSync(fd, uid, gid);
+    });
+  }
+  datasync(): Promise<void> {
+    return this.call("datasync", (fd: number) => {
+      fdatasyncSync(fd);
+    });
+  }
+  sync(): Promise<void> {
+    return this.call("sync", (fd: number) => {
+      fsyncSync(fd);
+    });
+  }
+  // read(buffer[, offset[, length[, position]]]) / read(buffer, options) / read(options) / read()
+  read(bufferOrParams?: unknown, offset?: unknown, length?: unknown, position?: unknown): Promise<any> {
+    return this.call("read", (fd: number) => {
+      let buffer = bufferOrParams;
+      let off = offset, len = length, pos = position;
+      if (!ArrayBuffer.isView(buffer)) {
+        if (bufferOrParams !== undefined && bufferOrParams !== null && typeof bufferOrParams !== "object") {
+          throw invalidArgType("options", "object", bufferOrParams);
+        }
+        const o = (bufferOrParams ?? {}) as { buffer?: unknown; offset?: unknown; length?: unknown; position?: unknown };
+        buffer = o.buffer === undefined ? Buffer.alloc(16384) : o.buffer;
+        if (!ArrayBuffer.isView(buffer)) throw invalidArgType("buffer", "an instance of Buffer, TypedArray, or DataView", buffer);
+        off = o.offset === undefined ? 0 : o.offset;
+        len = o.length === undefined ? (buffer as Uint8Array).byteLength - (off as number) : o.length;
+        pos = o.position === undefined ? null : o.position;
+      }
+      if (off !== null && typeof off === "object") {
+        const o = off as { offset?: unknown; length?: unknown; position?: unknown };
+        off = o.offset === undefined ? 0 : o.offset;
+        len = o.length === undefined ? (buffer as Uint8Array).byteLength - (off as number) : o.length;
+        pos = o.position === undefined ? null : o.position;
+      }
+      if (off === undefined || off === null) off = 0;
+      const byteLength = (buffer as Uint8Array).byteLength;
+      if (len === undefined || len === null) len = byteLength - (off as number);
+      const r = __tsn2_null_object();
+      if (len === 0) {
+        r.bytesRead = 0;
+        r.buffer = buffer;
+        return r;
+      }
+      const n = readSync(fd, buffer, off, len, typeof pos === "number" && Number.isSafeInteger(pos) ? pos : null);
+      r.bytesRead = n;
+      r.buffer = buffer;
+      return r;
+    });
+  }
+  readFile(options?: unknown): Promise<any> {
+    return this.call("readFile", (fd: number) => readFileSync(fd, options));
+  }
+  stat(options?: unknown): Promise<any> {
+    return this.call("stat", (fd: number) => fstatSync(fd, options));
+  }
+  truncate(len?: number): Promise<void> {
+    return this.call("truncate", (fd: number) => {
+      ftruncateSync(fd, len);
+    });
+  }
+  utimes(atime: unknown, mtime: unknown): Promise<void> {
+    return this.call("utimes", (fd: number) => {
+      futimesSync(fd, atime as number, mtime as number);
+    });
+  }
+  // write(buffer[, offset[, length[, position]]]) / write(buffer, options) / write(string[, position[, encoding]])
+  write(buffer: unknown, offsetOrOptions?: unknown, length?: unknown, position?: unknown): Promise<any> {
+    return this.call("write", (fd: number) => {
+      const r = __tsn2_null_object();
+      if (ArrayBuffer.isView(buffer) && (buffer as Uint8Array).byteLength === 0) {
+        r.bytesWritten = 0;
+        r.buffer = buffer;
+        return r;
+      }
+      if (ArrayBuffer.isView(buffer)) {
+        let off: unknown = offsetOrOptions, len: unknown = length, pos: unknown = position;
+        if (typeof offsetOrOptions === "object" && offsetOrOptions !== null) {
+          const o = offsetOrOptions as { offset?: unknown; length?: unknown; position?: unknown };
+          off = o.offset === undefined ? 0 : o.offset;
+          len = o.length === undefined ? (buffer as Uint8Array).byteLength - (off as number) : o.length;
+          pos = o.position === undefined ? null : o.position;
+        }
+        if (off === undefined || off === null) off = 0;
+        if (typeof len !== "number") len = (buffer as Uint8Array).byteLength - (off as number);
+        if (typeof pos !== "number") pos = null;
+        r.bytesWritten = writeSync(fd, buffer, off, len, pos);
+        r.buffer = buffer;
+        return r;
+      }
+      if (typeof buffer !== "string") throw invalidArgType("buffer", "string or an instance of Buffer, TypedArray, or DataView", buffer);
+      r.bytesWritten = writeSync(fd, buffer, offsetOrOptions, length);
+      r.buffer = buffer;
+      return r;
+    });
+  }
+  writeFile(data: unknown, options?: unknown): Promise<void> {
+    return this.call("writeFile", (fd: number) => {
+      writeFileSync(fd, data, options);
+    });
+  }
+  readv(buffers: unknown, position?: unknown): Promise<never> {
+    __tsn2_unsupported("FileHandle.readv");
+  }
+  writev(buffers: unknown, position?: unknown): Promise<never> {
+    __tsn2_unsupported("FileHandle.writev");
+  }
+  readLines(options?: unknown): never {
+    __tsn2_unsupported("FileHandle.readLines");
+  }
+  readableWebStream(options?: unknown): never {
+    __tsn2_unsupported("FileHandle.readableWebStream");
+  }
+  // Node: new ReadStream(undefined, { ...options, fd: this }); the stream closing the descriptor (autoClose) closes the handle
+  createReadStream(options?: unknown): any {
+    const s = createReadStream(undefined, Object.assign({}, options, { fd: this.__fd }));
+    const o = options as { autoClose?: unknown } | null | undefined;
+    if (o === undefined || o === null || typeof o !== "object" || o.autoClose !== false) {
+      s.once("close", () => {
+        if (this.__fd !== -1) {
+          this.__fd = -1;
+          this.emit("close");
+        }
+      });
+    }
+    return s;
+  }
+  createWriteStream(options?: unknown): never {
+    __tsn2_unsupported("FileHandle.createWriteStream");
+  }
+  close(): Promise<void> {
+    if (this.__fd === -1) return Promise.resolve();
+    const fd = this.__fd;
+    this.__fd = -1;
+    const p = settle(() => {
+      closeSync(fd);
+    });
+    this.emit("close");
+    return p;
+  }
+}
+
+export function open(path: string, flags?: string | number, mode?: string | number): Promise<FileHandle> {
+  return settle(() => new FileHandle(openSync(path, flags, mode)));
+}
+export function glob(pattern: unknown, options?: unknown): never {
+  __tsn2_unsupported("fs.promises.glob");
+}
+
+export function statfs(path: string, options?: unknown): Promise<any> {
+  return settle(() => {
+    return statfsSync(path, options);
+  });
+}
+export function opendir(path: string, options?: unknown): Promise<any> {
+  return settle(() => {
+    return opendirSync(path, options);
+  });
+}
+const api = {
+  access: access, copyFile: copyFile, cp: cp, rename: rename, truncate: truncate, rm: rm, rmdir: rmdir, mkdir: mkdir, readdir: readdir, readlink: readlink,
+  symlink: symlink, lstat: lstat, stat: stat, link: link, unlink: unlink, chmod: chmod, lchown: lchown, chown: chown, utimes: utimes, lutimes: lutimes,
+  realpath: realpath, mkdtemp: mkdtemp, writeFile: writeFile, appendFile: appendFile, readFile: readFile, constants: constants, open: open,
+  glob: glob, statfs: statfs, opendir: opendir,
+};
+export default api;
+export { constants };
+__setPromises(api);

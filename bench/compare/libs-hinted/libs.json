@@ -1,0 +1,62 @@
+[
+ {
+  "name": "fuse.js-hinted",
+  "base": "fuse.js",
+  "patch": "libs-hinted/fuse.js/hinted.diff"
+ },
+ {
+  "name": "path-to-regexp-hinted",
+  "base": "path-to-regexp",
+  "patch": "libs-hinted/path-to-regexp/hinted.diff"
+ },
+ {
+  "name": "ufo-hinted",
+  "base": "ufo",
+  "patch": "libs-hinted/ufo/hinted.diff"
+ },
+ {
+  "name": "fuse.js-perf",
+  "base": "fuse.js",
+  "patch": "libs-hinted/fuse.js/perf.diff"
+ },
+ {
+  "name": "colord-perf",
+  "base": "colord",
+  "patch": "libs-hinted/colord/perf.diff"
+ },
+ {
+  "name": "ufo-perf",
+  "base": "ufo",
+  "patch": "libs-hinted/ufo/perf.diff"
+ },
+ {
+  "name": "valibot-perf",
+  "base": "valibot",
+  "patch": "libs-hinted/valibot/perf.diff"
+ },
+ {
+  "name": "colord-ago",
+  "base": "colord",
+  "hints": "libs-hinted/colord/ago"
+ },
+ {
+  "name": "valibot-ago",
+  "base": "valibot",
+  "hints": "libs-hinted/valibot/ago"
+ },
+ {
+  "name": "minimatch-ago",
+  "base": "minimatch",
+  "hints": "libs-hinted/minimatch/ago"
+ },
+ {
+  "name": "ufo-ago",
+  "base": "ufo",
+  "hints": "libs-hinted/ufo/ago"
+ },
+ {
+  "name": "path-to-regexp-ago",
+  "base": "path-to-regexp",
+  "hints": "libs-hinted/path-to-regexp/ago"
+ }
+]

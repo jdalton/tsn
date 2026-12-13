@@ -1,0 +1,24 @@
+{
+ "name": "ufo",
+ "tsn_rc": 0,
+ "node_rc": 0,
+ "same_output": true,
+ "tsn_stderr": "ufo 223\n",
+ "node_stderr": "ufo 219\n",
+ "tsn_ms": 205.3,
+ "node_ms": 240.5,
+ "tsn_all": [
+  199.3,
+  208.8,
+  205.3,
+  193.0,
+  236.8
+ ],
+ "node_all": [
+  238.4,
+  239.0,
+  240.5,
+  241.4,
+  241.7
+ ]
+}

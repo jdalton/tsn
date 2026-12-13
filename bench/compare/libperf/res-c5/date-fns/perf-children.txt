@@ -1,0 +1,54 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1614428293
+#
+# Children      Self  Symbol                                          
+# ........  ........  ................................................
+#
+    99.57%     0.00%  [.] 0x00007ff27d1f0ca8
+    99.06%     5.54%  [.] main
+    39.12%     0.65%  [.] f_M27965039_differenceInCalendarDays
+    27.51%    27.51%  [.] fi_M891072318_civil
+    25.48%     4.87%  [.] f_M382462574_getTimezoneOffsetInMilliseconds
+    19.09%     2.69%  [.] f_M613987933_compareLocalAsc
+     9.21%     2.76%  [.] m_M891072318_Date___setDay
+     8.28%     0.72%  [.] f_M850959623_startOfDay_g61b58863e10c
+     7.98%     7.98%  [.] f_M891072318_offsetAt
+     7.92%     5.52%  [.] m_M891072318_Date___setClock
+     7.54%     0.29%  [.] tsn_re_match
+     6.45%     5.88%  [.] sm_M891072318_Date_new__v
+     6.07%     0.64%  [.] tsn_re_exec_off
+     5.36%     0.87%  [.] tsn_re_find
+     4.57%     1.67%  [.] f_M17182019_normalizeDates
+     4.34%     0.29%  [.] lre_exec_f
+     4.27%     4.27%  [.] lre_exec_backtrack_0
+     3.77%     3.70%  [.] m_M891072318_Date_getHours
+     3.56%     0.36%  [.] gc_allocate_slow
+     3.56%     1.23%  [.] f_M891072318_makeDay
+     3.26%     0.15%  [.] f_M656873747_startOfWeek_g5703ec4c6a1c
+     3.18%     0.07%  [.] lam_top_156
+     3.11%     2.39%  [.] f_M891072318_localToTime
+     3.04%     1.23%  [.] f_M625180039_constructFrom_gfc49e9eb9117
+     2.98%     1.31%  [.] tsn_arr_reserve
+     2.72%     2.69%  [.] compiler_rt.fastMemset
+     2.61%     0.07%  [.] lam_top_158
+     2.39%     2.39%  [.] f_M891072318_daysFromYearMonth
+     2.03%     1.52%  [.] f_js_array_join_g137b78fc0905
+     1.96%     1.96%  [.] f_M891072318_civil
+     1.67%     0.00%  [.] nofl_allocator_acquire_empty_block
+     1.45%     0.00%  [.] f_M56218911_getWeekYear
+     1.32%     0.33%  [k] asm_exc_page_fault
+     1.31%     0.65%  [.] fi_M561735287_addLeadingZeros
+     1.09%     0.00%  [.] nofl_allocator_next_hole_in_block_of_size
+     1.02%     0.07%  [.] nofl_allocator_next_hole_in_block
+     1.02%     1.02%  [.] compiler_rt.memcpy.memcpyFast
+     1.01%     0.00%  [.] f_M287660340_getISOWeekYear
+
+
+#
+# (Tip: To change sampling frequency to 100 Hz: perf record -F 100)
+#

@@ -1,0 +1,90 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 695  of event 'cycles:P'
+# Event count (approx.): 771576820
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+     6.94%  [.] tsn_gc_trace_fields
+     4.82%  [.] gc_tracer_trace
+     3.92%  [.] 0x0000000000171fa3
+     3.92%  [.] tsn_re_exec_off
+     3.89%  [.] tsn_re_sub
+     2.87%  [.] main
+     2.71%  [.] trace_edge
+     2.57%  [.] nofl_allocator_next_hole_in_block
+     2.42%  [.] tsn_rm_d1556d792f6c
+     2.27%  [.] trace_conservative_edges_wrapper
+     2.27%  [.] tsn_re_subj_init
+     2.12%  [.] f_js_array_join_g137b78fc0905
+     2.12%  [.] tsn_re_exec_t
+     1.96%  [.] gc_allocate_slow
+     1.94%  [.] tsn_re_replace
+     1.93%  [.] tsn_arr_data_alloc
+     1.82%  [.] tsn_concat_arr
+     1.81%  [.] gc_visit_ephemeron_key
+     1.66%  [.] tsn_concat
+     1.66%  [.] tsn_map_find
+     1.66%  [.] tsn_s_split
+     1.51%  [.] tsn_s_make_long
+     1.51%  [.] tsn_ord_put
+     1.51%  [.] f_M644787162_encode
+     1.46%  [.] tsn_map_set_kh
+     1.36%  [.] f_M644787162_encodeHost
+     1.36%  [.] tsn_dyn_to_str
+     1.33%  [k] clear_page_erms
+     1.21%  [.] tsn_rm_a13d209b0dc1
+     1.21%  [.] f_M285866545_stringifyQuery
+     1.20%  [.] tsn_sv_seek
+     1.06%  [.] tsn_rm_9429b91a1f0f
+     1.06%  [.] gc_trace_ephemeron
+     1.06%  [.] nofl_space_mark_conservative_ref
+     1.05%  [.] f_M644787162_decode
+     1.05%  [.] f_M873201360_parseURL
+     0.91%  [.] f_M873201360_stringifyParsedURL
+     0.90%  [.] 0x000000000017b8a7
+     0.76%  [.] f_M873201360_parsePath
+     0.76%  [.] f_M285866545_parseQuery_g4c36492aa129
+     0.76%  [.] tsn_concat_slow
+     0.75%  [.] large_object_space_mark_conservative_ref
+     0.75%  [.] tracer_visit
+     0.73%  [.] cfree
+     0.60%  [.] tsn_map_keys_obj
+     0.60%  [.] tsn_map_get_ic_miss
+     0.60%  [.] 0x000000000017b86a
+     0.45%  [.] tsn_fmt_num
+     0.45%  [.] 0x000000000017b835
+     0.45%  [.] tsn_s_unit_gen
+     0.45%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.45%  [.] tsn_rm_20ac3cd3f326
+     0.45%  [.] tsn_re_m_from_arr
+     0.45%  [.] 0x000000000017b88b
+     0.45%  [.] 0x0000000000171f8b
+     0.45%  [.] 0x0000000000171fab
+     0.45%  [.] tsn_mathv_floor
+     0.30%  [.] 0x000000000017c0c7
+     0.30%  [k] rmqueue.isra.0
+     0.30%  [.] 0x000000000017c0d6
+     0.30%  [.] tsn_alloc_l
+     0.30%  [.] 0x000000000017c11c
+     0.30%  [k] sync_regs
+     0.30%  [.] tsn_re_test
+     0.30%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.30%  [.] tsn_rm_165047fd3bfd
+     0.30%  [.] tsn_map_hash_of
+     0.30%  [k] try_charge_memcg
+     0.30%  [.] 0x000000000017c09e
+     0.30%  [k] folio_batch_move_lru
+     0.30%  [.] 0x000000000017b803
+     0.30%  [.] tsn_rm_986c8a0d9de5
+     0.30%  [.] tsn_re_buf_put
+     0.30%  [.] 0x000000000017c063
+
+
+#
+# (Tip: Sample related events with: perf record -e '{cycles,instructions}:S')
+#

@@ -1,0 +1,3 @@
+alice admin name,role,description,joined {"name":"alice","role":"admin","description":"ops","joined":"2026-01-01"}
+bob - name {"name":"bob"}
+name,ref,id #1 {"name":"carol","ref":"#1","id":7,"role":"member"}

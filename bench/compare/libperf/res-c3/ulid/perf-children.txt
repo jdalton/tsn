@@ -1,0 +1,49 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1557501029
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    99.52%     0.00%  [.] 0x00007fa301a97ca8
+    97.14%    12.29%  [.] main
+    15.88%    13.34%  [.] tsn_concat
+    14.07%     5.98%  [.] fi_M803466571_encodeRandom
+    13.62%     6.43%  [.] f_M803466571_encodeTime
+    10.51%     9.95%  [.] compiler_rt.memcpy.memcpyFast
+    10.12%     0.53%  [.] lam_f_M803466571_monotonicFactory_1
+     9.52%     7.12%  [.] f_js_array_join_g137b78fc0905
+     9.11%     1.57%  [.] tsn_re_exec_off
+     8.42%     1.65%  [.] tsn_s_split
+     7.47%     1.35%  [.] tsn_re_find
+     7.27%     7.27%  [.] tsn_s_index_of_i
+     6.19%     0.67%  [.] lre_exec_f
+     6.14%     0.97%  [.] tsn_arr_unshift
+     5.98%     0.38%  [.] tsn_re_match
+     5.55%     0.60%  [.] gc_allocate_slow
+     5.52%     5.52%  [.] lre_exec_backtrack_0
+     4.92%     0.00%  [.] tsn_re_test
+     4.87%     4.87%  [.] compiler_rt.memmove.memmoveFast
+     3.90%     3.90%  [.] compiler_rt.fastMemset
+     2.92%     2.39%  [.] tsn_re_sub
+     2.55%     0.15%  [.] nofl_allocator_next_hole_in_block_of_size
+     2.40%     1.50%  [.] lamc_lcg
+     2.40%     0.30%  [.] nofl_allocator_next_hole_in_block
+     2.18%     2.18%  [.] compiler_rt.exp2.exp2
+     2.02%     0.60%  [.] fi_M439488976_replaceCharAt
+     1.78%     0.20%  [k] asm_exc_page_fault
+     1.73%     0.00%  [.] nofl_allocator_acquire_empty_block
+     1.57%     0.15%  [k] exc_page_fault
+     1.35%     0.00%  [k] do_user_addr_fault
+     1.35%     0.00%  [k] handle_mm_fault
+     1.28%     0.07%  [k] __handle_mm_fault
+     1.19%     0.00%  [k] handle_pte_fault
+
+
+#
+# (Tip: To set sampling period of individual events use perf record -e cpu/cpu-cycles,period=100001/,cpu/branches,period=10001/ ...)
+#

@@ -1,0 +1,14 @@
+[
+ {"id": "pi-tui-render", "title": "pi-tui: render components (Text, Box, SelectList, Input, Markdown) at changing widths",
+  "kind": "pirun", "pkg": "tui", "file": "render_bench.ts", "args": ["3000"]},
+ {"id": "pi-agent-toolloop", "title": "pi-agent: agentLoop with a scripted model, two tools, repeated",
+  "kind": "pirun", "pkg": "agent", "file": "tool_loop_bench.ts", "args": ["3000"], "env": "TSN_NO_TYPECHECK=1"},
+ {"id": "pi-md-raft", "title": "Raft daemon markdown (micromark + gfm + cjk + raftMath, 4 option sets; tests/cases-npm/md_03_bench)",
+  "kind": "npm", "dir": "tests/cases-npm/md_03_bench", "args": ["50", "20"]},
+ {"id": "pi-md-commonmark", "title": "mdast-util-from-markdown, CommonMark (md_01 inputs)",
+  "kind": "npm", "dir": "bench/pirun/npm/md_commonmark_bench", "args": ["200", "20"]},
+ {"id": "pi-cli", "title": "pi coding-agent cli.ts (print mode, scripted model)", "kind": "pending",
+  "reason": "cli.ts does not build as a whole yet (pi census); add here once tools/remote-census.sh builds packages/coding-agent/src/cli.ts"},
+ {"id": "raft-daemon", "title": "Raft daemon (message ingest + markdown cards)", "kind": "pending",
+  "reason": "the daemon does not build as a whole yet; md_03_bench times its markdown route meanwhile"}
+]

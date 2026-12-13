@@ -1,0 +1,70 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 4K of event 'cycles:P'
+# Event count (approx.): 4610634875
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    98.90%     0.00%  [.] main
+    98.90%     0.00%  [.] 0x00007f4fabb9aca8
+    97.42%     0.03%  [.] lamc_M380786517_minimatch
+    95.64%     0.00%  [.] fi_bench
+    89.82%     0.00%  [.] lam_top_125
+    84.83%     0.03%  [.] ctor_M380786517_Minimatch
+    84.73%     0.81%  [.] m_M380786517_Minimatch_make
+    69.86%     0.63%  [.] m_M380786517_Minimatch_parse
+    49.63%     6.22%  [.] gc_allocate_slow
+    38.31%     0.53%  [.] m_M873229085_AST_toMMPattern
+    31.68%     0.15%  [.] collect
+    31.68%     0.00%  [.] trigger_collection
+    30.62%    27.20%  [.] gc_tracer_trace
+    29.60%     2.17%  [.] m_M873229085_AST_toRegExpSource
+    29.24%     2.32%  [.] tsn_arr_reserve
+    24.18%     3.62%  [.] sm_M873229085_AST_priv_parseAST
+    14.90%     3.22%  [.] tsn_re_replace
+    13.97%     0.00%  [.] m_M380786517_Minimatch_match
+    13.50%     3.07%  [.] sm_M873229085_AST_priv_parseGlob
+    13.50%     1.91%  [.] m_M380786517_Minimatch_matchOne
+    11.43%     0.28%  [.] lamc_M405682345_unescape
+    11.22%     2.69%  [.] tsn_re_exec_off
+    10.52%     0.91%  [.] nofl_allocator_next_hole_in_block_of_size
+     9.11%     2.42%  [.] tsn_re_find
+     8.73%     6.95%  [.] nofl_allocator_next_hole_in_block
+     7.07%     0.48%  [.] tsn_map_set_kh
+     6.60%     0.93%  [.] lre_exec_f
+     5.69%     1.18%  [.] m_M873229085_AST_toString
+     5.67%     5.62%  [.] lre_exec_backtrack_0
+     4.28%     0.28%  [.] lamc_M380786517_braceExpand
+     4.18%     4.15%  [.] compiler_rt.fastMemset
+     3.45%     0.20%  [.] m_M873229085_AST_push
+     3.17%     0.05%  [.] m_M380786517_Minimatch_slashSplit
+     3.10%     0.48%  [.] tsn_re_split
+     2.64%     2.52%  [.] f_js_array_join_g137b78fc0905
+     2.19%     2.19%  [.] trace_conservative_edges_wrapper
+     2.07%     0.91%  [.] ctor_M873229085_AST
+     2.04%     0.28%  [.] m_M380786517_Minimatch_levelOneOptimize
+     2.04%     0.00%  [.] m_M380786517_Minimatch_preprocess
+     1.86%     0.08%  [.] tsn_map_add_arr
+     1.79%     0.00%  [.] lam_lamc_M380786517_filter_2
+     1.69%     1.69%  [.] large_object_space_mark_conservative_ref
+     1.46%     0.00%  [.] lam_top_126
+     1.46%     0.00%  [.] lam_top_123
+     1.45%     0.00%  [.] lam_top_122
+     1.44%     0.00%  [.] lam_top_124
+     1.41%     0.00%  [.] lamc_M380786517_match
+     1.24%     0.03%  [.] nofl_allocator_acquire_empty_block
+     1.22%     0.02%  [k] asm_exc_page_fault
+     1.18%     1.18%  [.] tsn_re_match
+     1.17%     0.17%  [k] exc_page_fault
+     1.11%     1.11%  [.] tsn_map_hash_of
+     1.06%     1.06%  [.] compiler_rt.memcpy.memcpyFast
+     1.03%     0.90%  [.] tsn_concat_arr
+
+
+#
+# (Tip: To record callchains for each sample: perf record -g)
+#

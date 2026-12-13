@@ -1,0 +1,44 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1436213906
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    19.35%  [.] m_LRUCache_e_priv_get
+    13.59%  [.] m_LRUCache_e_priv_set
+     9.72%  [.] tsn_map_rebuild
+     9.00%  [.] m_LRUCache_e_priv_evict
+     8.27%  [.] m_LRUCache_e_priv_connect
+     4.70%  [.] tsn_map_hash_of
+     4.46%  [.] compiler_rt.memmove.memmoveFast
+     4.45%  [.] main
+     3.79%  [.] m_LRUCache_e_get
+     2.75%  [.] compiler_rt.fastMemset
+     2.67%  [.] tsn_int_str
+     2.43%  [.] tsn_map_set_kh
+     2.26%  [.] m_LRUCache_e_set
+     1.70%  [.] tsn_concat
+     1.70%  [.] tsn_map_key_eq
+     1.62%  [.] m_LRUCache_e_priv_moveToTail
+     1.13%  [.] m_LRUCache_e_priv_isBackgroundFetch
+     0.89%  [.] gc_tracer_trace
+     0.65%  [.] large_object_space_mark_conservative_ref
+     0.57%  [.] tsn_dyn_eq
+     0.48%  [.] gc_allocate_slow
+     0.32%  [.] nofl_allocator_next_hole_in_block
+     0.24%  [k] asm_exc_page_fault
+     0.24%  [.] tsn_dyn_truthy
+     0.24%  [.] lam_top_6
+     0.24%  [.] tsn_isa
+     0.24%  [.] tsn_dyn_as_cls
+     0.24%  [k] sync_regs
+
+
+#
+# (Tip: If call chains don't work try perf record --call-graph dwarf or --call-graph lbr)
+#

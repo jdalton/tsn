@@ -1,0 +1,36 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 3K of event 'cycles:P'
+# Event count (approx.): 4093394193
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    20.13%  [.] tsn_concat
+    19.78%  [.] compiler_rt.memcpy.memcpyFast
+    18.47%  [.] lre_exec_backtrack_0
+     8.89%  [.] f_M303957046_unsafeStringify
+     6.39%  [.] compiler_rt.fastMemset
+     4.91%  [.] f_M262336500_parse
+     4.20%  [.] tsn_arr_reserve
+     3.20%  [.] tsn_parse_int
+     2.74%  [.] tsn_ta_alloc
+     2.33%  [.] tsn_s_case
+     1.40%  [.] tsn_ta_new_arr
+     1.08%  [.] f_M858941181_v1ToV6
+     1.00%  [.] compiler_rt.float_from_int.__floattidf
+     0.63%  [.] lam_top_41
+     0.57%  [.] tsn_s_slice_i
+     0.49%  [.] lre_exec_f
+     0.40%  [.] lre_canonicalize
+     0.40%  [.] collect
+     0.37%  [.] f_M384215482_v1Bytes
+     0.26%  [.] lam_top_40
+
+
+#
+# (Tip: To add Node.js USDT(User-Level Statically Defined Tracing): perf buildid-cache --add `which node`)
+#

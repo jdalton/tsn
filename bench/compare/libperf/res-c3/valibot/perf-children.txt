@@ -1,0 +1,56 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1934449210
+#
+# Children      Self  Symbol                                           
+# ........  ........  .................................................
+#
+    99.95%     0.42%  [.] main
+    99.95%     0.00%  [.] 0x00007f3a18137ca8
+    93.94%     0.36%  [.] f_M279291944_safeParse_g9787b575e62a
+    93.22%     0.48%  [.] tsn_dfb_03240a41b049
+    92.01%     7.27%  [.] lam_f_M206257134_object_9
+    35.28%     0.90%  [.] lam_f_M462310958_pipe_gfc1caf91e229_5
+    24.62%     3.77%  [.] tsn_map_get_sh
+    23.50%    23.50%  [.] tsn_map_find
+    14.14%     0.84%  [.] lam_f_M586706254_union_15
+     8.55%     1.27%  [.] lam_f_M972456179_email_9
+     8.49%     2.23%  [.] lam_f_M583362322_string_8
+     7.29%     1.39%  [.] lam_f_M210549806_array_9
+     6.74%     0.54%  [.] f_M988671103__stringify
+     6.03%     1.33%  [.] lam_f_M930724515_minValue_13
+     5.72%     1.93%  [.] lam_f_M924462043_minLength_9
+     5.66%     2.29%  [.] tsn_dyn_set
+     5.23%     4.63%  [.] tsn_concat
+     5.06%     0.24%  [.] gc_allocate_slow
+     4.74%     1.20%  [.] lam_f_M437381707_integer_9
+     4.40%     1.27%  [.] lam_f_M143572934_number_8
+     4.34%     2.35%  [.] tsn_dyn_to_str
+     4.10%     0.42%  [.] tsn_re_test
+     4.04%     0.91%  [.] lam_f_M716774790_picklist_14
+     3.86%     2.53%  [.] tsn_dyn_get_slow
+     3.68%     0.12%  [.] tsn_re_find
+     3.56%     0.30%  [.] lre_exec_f
+     3.53%     1.09%  [.] tsn_dec_ff70f0b6d647
+     3.37%     1.99%  [.] tsn_map_set_kh
+     3.26%     3.26%  [.] lre_exec_backtrack_0
+     3.06%     0.30%  [.] f_M479243793__addIssue_gd8aa465a7434
+     2.89%     2.89%  [.] tsn_concat_arr
+     1.99%     0.48%  [.] tsn_fmt_num
+     1.99%     0.66%  [.] lam_f_M811001824_optional_10
+     1.80%     1.44%  [.] tsn_map_keys_obj
+     1.51%     1.51%  [.] tsn_fn_adapt
+     1.51%     1.51%  [.] tsn_d2d
+     1.45%     1.45%  [.] tsn_get_S_0f33c982faf0
+     1.27%     1.27%  [.] tsn_map_hash_of
+     1.09%     1.09%  [.] tsn_get_G_b839eafecb11
+     1.02%     0.00%  [.] trigger_collection
+
+
+#
+# (Tip: To trace only single function with Processor Trace use perf record --filter 'filter func @ program' -e intel_pt//u ./program ; perf script --insn-trace)
+#

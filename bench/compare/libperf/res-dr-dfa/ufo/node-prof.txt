@@ -1,0 +1,35 @@
+ 16.70%  encodeQueryValue bundle.mjs:138
+  8.37%  (anon) bundle.mjs:1
+  7.49%  encode2 bundle.mjs:132
+  6.43%  parseURL bundle.mjs:295
+  5.44%  mapDomain bundle.mjs:100
+  4.98%  parseQuery bundle.mjs:167
+  4.93%  (garbage collector) :0
+  4.67%  stringifyQuery bundle.mjs:204
+  3.71%  (program) :0
+  3.61%  withQuery bundle.mjs:249
+  3.60%  decode bundle.mjs:147
+  3.22%  encode bundle.mjs:43
+  2.72%  parsePath bundle.mjs:329
+  2.48%  normalizeURL bundle.mjs:270
+  2.25%  encodeQueryItem bundle.mjs:192
+  2.25%  encodePath bundle.mjs:144
+  1.81%  markProtocolRelative bundle.mjs:290
+  1.79%  joinURL bundle.mjs:258
+  1.63%  (anon) bundle.mjs:112
+  1.35%  RegExp: %20 :0
+  1.01%  compileForInternalLoader realm:383
+  0.91%  encodeHash bundle.mjs:135
+  0.91%  encodeQueryKey bundle.mjs:141
+  0.90%  RegExp: ^[\s\0]*(blob:|data:|javascript:|vbscript:)(.*) :0
+  0.90%  RegExp: ([^#/?]*)(.*)? :0
+  0.90%  RegExp: ^[\s\0]*([\w+.-]{2,}:)?\/\/([^/@]+@)?(.*) :0
+  0.90%  stringifyParsedURL bundle.mjs:337
+  0.90%  (anon) bundle.mjs:205
+  0.51%  normalizeString node:path:92
+  0.46%  (idle) :0
+  0.45%  withoutFragment bundle.mjs:278
+  0.45%  hasProtocol bundle.mjs:214
+  0.45%  evaluate :0
+  0.45%  Socket node:net:611
+  0.45%  RegExp: ^[\s\w\0+.-]{2,}:([/\\]{2})? :0

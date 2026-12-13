@@ -1,0 +1,76 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 508  of event 'cycles:P'
+# Event count (approx.): 556268851
+#
+# Overhead  Symbol                                      
+# ........  ............................................
+#
+    19.08%  [.] f_M927357986_encodeHTMLTrieRe
+    16.25%  [.] main
+     9.19%  [.] tsn_s_unit_slow
+     6.72%  [.] fi_M375196954_findSlotHtml
+     5.14%  [.] tsn_append_wide_in
+     4.40%  [.] tsn_re_test
+     3.77%  [.] tsn_sv_sub
+     3.77%  [.] lre_exec_backtrack_3
+     2.51%  [.] fi_M375196954_emitHtmlValue
+     2.32%  [.] tsn_map_get_k
+     2.09%  [.] tsn_s_sub_slow
+     2.07%  [.] tsn_sv_seek
+     1.89%  [.] fi_M375196954_nextOffset
+     1.26%  [.] tsn_re_find
+     1.26%  [.] f_M375196954_findSlotHtml
+     1.05%  [.] tsn_concat_arr
+     1.05%  [.] tsn_dec_6538d7270108
+     1.05%  [.] 0x000000000017b835
+     0.84%  [.] 0x000000000017c10e
+     0.84%  [.] fi_M375196954_isMidMatchHtml
+     0.83%  [k] asm_exc_page_fault
+     0.63%  [.] tsn_s_code_point_slow
+     0.63%  [.] lre_u8_get
+     0.63%  [.] tsn_sv_unit_of
+     0.44%  [k] mas_walk
+     0.42%  [.] hash_map_do_insert
+     0.42%  [.] 0x000000000017b838
+     0.42%  [.] lamc_M927357986_numericReference
+     0.42%  [.] 0x000000000017c107
+     0.42%  [k] exc_page_fault
+     0.42%  [k] clear_page_erms
+     0.42%  [.] tsn_s_char_at_slow
+     0.42%  [.] 0x000000000017c115
+     0.42%  [.] 0x000000000017b853
+     0.41%  [.] tsn_s_units
+     0.36%  [k] try_charge_memcg
+     0.23%  [k] smp_call_function_many_cond
+     0.22%  [k] __lruvec_stat_mod_folio
+     0.21%  [.] 0x000000000017bad1
+     0.21%  [.] 0x000000000017b858
+     0.21%  [.] collect
+     0.21%  [k] __handle_mm_fault
+     0.21%  [k] get_mem_cgroup_from_mm
+     0.21%  [.] 0x000000000017b8d0
+     0.21%  [.] lre_exec_f
+     0.21%  [k] hrtimer_interrupt
+     0.21%  [k] do_anonymous_page
+     0.21%  [k] asm_sysvec_apic_timer_interrupt
+     0.21%  [k] __folio_batch_add_and_move
+     0.21%  [k] lock_vma_under_rcu
+     0.21%  [k] __alloc_frozen_pages_noprof
+     0.21%  [.] 0x000000000017b843
+     0.21%  [.] gc_allocate_slow
+     0.21%  [k] __rcu_read_unlock
+     0.21%  [.] 0x000000000017b8a7
+     0.21%  [.] trace_conservative_edges_wrapper
+     0.21%  [k] __mod_node_page_state
+     0.21%  [.] large_object_space_mark_conservative_ref
+     0.21%  [.] 0x000000000017b848
+     0.21%  [.] 0x000000000017b807
+
+
+#
+# (Tip: Save output of perf stat using: perf stat record <target workload>)
+#

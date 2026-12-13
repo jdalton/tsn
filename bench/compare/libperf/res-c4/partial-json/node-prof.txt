@@ -1,0 +1,17 @@
+ 32.51%  parseStr bundle.mjs:78
+ 23.37%  parseObj bundle.mjs:101
+ 19.57%  parseAny bundle.mjs:42
+ 12.50%  parseNum bundle.mjs:155
+  4.57%  parseArr bundle.mjs:135
+  4.12%  skipBlank bundle.mjs:188
+  1.93%  (garbage collector) :0
+  0.52%  (program) :0
+  0.25%  markPartialJSON bundle.mjs:36
+  0.19%  PartialJSON bundle.mjs:19
+  0.13%  compileForInternalLoader realm:383
+  0.07%  setURLContextFromBinding url:173
+  0.07%  (anon) bundle.mjs:1
+  0.06%  Socket node:net:611
+  0.06%  MalformedJSON bundle.mjs:22
+  0.06%  (anon) node:net:1
+  0.02%  (idle) :0

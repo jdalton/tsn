@@ -1,0 +1,68 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 2K of event 'cycles:P'
+# Event count (approx.): 2767737253
+#
+# Overhead  Symbol                                         
+# ........  ...............................................
+#
+    16.22%  [.] gc_tracer_trace
+    10.00%  [.] lre_exec_backtrack_0
+     7.89%  [.] tsn_map_get_sh
+     6.47%  [.] nofl_allocator_next_hole_in_block
+     6.17%  [.] tsn_map_set_kh
+     4.16%  [.] tsn_re_find
+     3.57%  [.] compiler_rt.fastMemset
+     3.36%  [.] lam_ctor_M736920252_MultiRegex_3
+     2.77%  [.] gc_allocate_slow
+     2.10%  [.] tsn_map_key_eq
+     1.93%  [.] lam_lam_top_91_1
+     1.89%  [.] lre_exec_f
+     1.85%  [.] lam_lam_lam_top_91_1_2
+     1.76%  [.] tsn_re_sub
+     1.60%  [.] lam_lam_lam_top_91_1_12
+     1.51%  [.] compiler_rt.memcpy.memcpyFast
+     1.51%  [.] tsn_re_exec_t
+     1.43%  [.] tsn_re_exec_off
+     1.39%  [.] tsn_re_repl_begin
+     1.18%  [.] lam_lam_lam_top_91_1_5
+     1.13%  [.] compiler_rt.bcmp
+     1.05%  [.] sm_M257537573_TokenTree__walk
+     0.97%  [.] tsn_map_copy_into
+     0.84%  [.] lam_lam_lam_top_91_1_9
+     0.80%  [.] lam_lam_lam_top_91_1_8
+     0.76%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.71%  [.] m_M736920252_ResumableMultiRegex_getMatcher
+     0.71%  [.] large_object_space_mark_conservative_ref
+     0.67%  [.] tsn_re_subj_init
+     0.59%  [.] m_M257537573_TokenTree_add
+     0.55%  [.] tsn_dyn_at
+     0.50%  [.] tsn_concat
+     0.50%  [.] tsn_re_replace
+     0.50%  [.] tsn_dyn_get_slow
+     0.50%  [.] tsn_dec_9e184726585c
+     0.46%  [.] tsn_get_R_9fc269973c4d
+     0.42%  [.] tsn_arr_reserve
+     0.34%  [.] tsn_re_repl_end
+     0.34%  [.] lam_lam_top_91_7
+     0.34%  [.] m_M736920252_ResumableMultiRegex_exec
+     0.34%  [.] tsn_map_hash_of
+     0.34%  [.] tsn_dyn_eq
+     0.34%  [.] tsn_alloc
+     0.29%  [.] lam_lam_lam_top_91_1_1
+     0.29%  [.] tsn_dyn_get_miss
+     0.29%  [.] tsn_dyn_rec_dyn
+     0.22%  [k] clear_page_erms
+     0.21%  [k] asm_sysvec_apic_timer_interrupt
+     0.21%  [.] tsn_arr_iter_next
+     0.21%  [.] tsn_fmt_num
+     0.21%  [.] m_M12215824_HTMLRenderer_closeNode
+     0.21%  [.] tsn_map_rebuild
+
+
+#
+# (Tip: To compare scalability of two workload samples use perf diff -c ratio file1 file2)
+#

@@ -1,0 +1,134 @@
+=== gcc 14：inflate_wperf.c 的 lamc_M3_bits16（位置 p 按 double 传；每次进出 mark/release；视图→ArrayBuffer→data 两次间接）
+   24830:	push   %rbp
+   24831:	movapd %xmm0,%xmm1
+   24835:	push   %rbx
+   24836:	mov    %rsi,%rbx
+   24839:	sub    $0x18,%rsp
+   2483d:	cmpq   $0x0,0x534eb(%rip)        # 77d30 <tsn_region_base>
+   24845:	je     24918 <lamc_M3_bits16+0xe8>
+   2484b:	movsd  0x3c40d(%rip),%xmm0        # 60c60 <tsn_uc_num+0x40>
+   24853:	movsd  0x3c40d(%rip),%xmm2        # 60c68 <tsn_uc_num+0x48>
+   2485b:	mulsd  %xmm1,%xmm0
+   2485f:	comisd %xmm2,%xmm0
+   24863:	jb     24970 <lamc_M3_bits16+0x140>
+   24869:	movsd  0x3c3ff(%rip),%xmm3        # 60c70 <tsn_uc_num+0x50>
+   24871:	comisd %xmm0,%xmm3
+   24875:	jb     249c3 <lamc_M3_bits16+0x193>
+   2487b:	cvttsd2si %xmm0,%eax
+   2487f:	mov    0x28(%rbx),%rcx
+   24883:	cltq
+   24885:	cmp    %rcx,%rax
+   24888:	jae    24990 <lamc_M3_bits16+0x160>
+   2488e:	mov    0x8(%rbx),%rdx
+   24892:	mov    0x8(%rdx),%rdi
+   24896:	mov    0x20(%rbx),%rdx
+   2489a:	add    %rax,%rdi
+   2489d:	add    %rdi,%rdx
+   248a0:	movzbl (%rdx),%ebp
+   248a3:	lea    0x1(%rax),%rdx
+   248a7:	cmp    %rcx,%rdx
+   248aa:	jae    248c0 <lamc_M3_bits16+0x90>
+   248ac:	mov    0x8(%rbx),%rsi
+   248b0:	add    0x8(%rsi),%rdx
+   248b4:	add    0x20(%rbx),%rdx
+   248b8:	movzbl (%rdx),%edx
+   248bb:	shl    $0x8,%edx
+   248be:	or     %edx,%ebp
+   248c0:	add    $0x2,%rax
+   248c4:	cmp    %rcx,%rax
+   248c7:	jae    248dd <lamc_M3_bits16+0xad>
+   248c9:	mov    0x8(%rbx),%rdx
+   248cd:	add    0x8(%rdx),%rax
+   248d1:	add    0x20(%rbx),%rax
+   248d5:	movzbl (%rax),%eax
+   248d8:	shl    $0x10,%eax
+   248db:	or     %eax,%ebp
+   248dd:	comisd %xmm2,%xmm1
+   248e1:	jb     249a0 <lamc_M3_bits16+0x170>
+   248e7:	movsd  0x3c381(%rip),%xmm0        # 60c70 <tsn_uc_num+0x50>
+   248ef:	comisd %xmm1,%xmm0
+   248f3:	jb     249e0 <lamc_M3_bits16+0x1b0>
+   248f9:	cvttsd2si %xmm1,%ecx
+   248fd:	and    $0x7,%ecx
+   24900:	add    $0x18,%rsp
+   24904:	pxor   %xmm0,%xmm0
+   24908:	sar    %cl,%ebp
+   2490a:	pop    %rbx
+   2490b:	cvtsi2sd %ebp,%xmm0
+   2490f:	pop    %rbp
+   24910:	ret
+   24911:	nopl   0x0(%rax)
+   24918:	xor    %r9d,%r9d
+   2491b:	mov    $0xffffffff,%r8d
+   24921:	mov    $0x4022,%ecx
+   24926:	xor    %edi,%edi
+   24928:	mov    $0x3,%edx
+   2492d:	mov    $0x40000000,%esi
+   24932:	movsd  %xmm0,0x8(%rsp)
+   24938:	call   13100 <mmap@plt>
+   2493d:	mov    %rax,0x533e4(%rip)        # 77d28 <tsn_region_top>
+   24944:	mov    %rax,0x533e5(%rip)        # 77d30 <tsn_region_base>
+   2494b:	cmp    $0xffffffffffffffff,%rax
+   2494f:	je     13c81 <lamc_M3_bits16.cold>
+   24955:	add    $0x40000000,%rax
+   2495b:	movsd  0x8(%rsp),%xmm1
+   24961:	mov    %rax,0x533b8(%rip)        # 77d20 <tsn_region_end>
+   24968:	jmp    2484b <lamc_M3_bits16+0x1b>
+   2496d:	nopl   (%rax)
+   24970:	comisd 0x3c2b8(%rip),%xmm0        # 60c30 <tsn_uc_num+0x10>
+   24978:	jbe    249f3 <lamc_M3_bits16+0x1c3>
+   2497a:	cvttsd2si %xmm0,%rax
+   2497f:	mov    0x28(%rbx),%rcx
+   24983:	cltq
+   24985:	cmp    %rcx,%rax
+   24988:	jb     2488e <lamc_M3_bits16+0x5e>
+   2498e:	xchg   %ax,%ax
+   24990:	xor    %ebp,%ebp
+   24992:	jmp    248a3 <lamc_M3_bits16+0x73>
+   24997:	nopw   0x0(%rax,%rax,1)
+   249a0:	comisd 0x3c288(%rip),%xmm1        # 60c30 <tsn_uc_num+0x10>
+   249a8:	jbe    249f8 <lamc_M3_bits16+0x1c8>
+   249aa:	cvttsd2si %xmm1,%rcx
+   249af:	add    $0x18,%rsp
+   249b3:	pxor   %xmm0,%xmm0
+   249b7:	pop    %rbx
+   249b8:	and    $0x7,%ecx
+   249bb:	sar    %cl,%ebp
+   249bd:	cvtsi2sd %ebp,%xmm0
+   249c1:	pop    %rbp
+   249c2:	ret
+   249c3:	movsd  0x3c26d(%rip),%xmm3        # 60c38 <tsn_uc_num+0x18>
+   249cb:	comisd %xmm0,%xmm3
+   249cf:	ja     2497a <lamc_M3_bits16+0x14a>
+   249d1:	jmp    13ca2 <lamc_M3_bits16.cold+0x21>
+   249d6:	cs nopw 0x0(%rax,%rax,1)
+   249e0:	movsd  0x3c250(%rip),%xmm0        # 60c38 <tsn_uc_num+0x18>
+   249e8:	comisd %xmm1,%xmm0
+   249ec:	ja     249aa <lamc_M3_bits16+0x17a>
+   249ee:	jmp    13c92 <lamc_M3_bits16.cold+0x11>
+   249f3:	jmp    13ca2 <lamc_M3_bits16.cold+0x21>
+   249f8:	jmp    13c92 <lamc_M3_bits16.cold+0x11>
+   249fd:	nopl   (%rax)
+=== gcc 14：asm/bits16_ideal.c（整数位置、指针+长度，越界读 0）
+   0:	mov    %rdx,%rcx
+   3:	sar    $0x3,%rdx
+   7:	xor    %eax,%eax
+   9:	cmp    %rsi,%rdx
+   c:	jae    12 <bits16+0x12>
+   e:	movzbl (%rdi,%rdx,1),%eax
+  12:	lea    0x1(%rdx),%r8
+  16:	cmp    %rsi,%r8
+  19:	jae    28 <bits16+0x28>
+  1b:	movzbl 0x1(%rdi,%rdx,1),%r8d
+  21:	shl    $0x8,%r8d
+  25:	or     %r8d,%eax
+  28:	lea    0x2(%rdx),%r8
+  2c:	cmp    %rsi,%r8
+  2f:	jae    3b <bits16+0x3b>
+  31:	movzbl 0x2(%rdi,%rdx,1),%edx
+  36:	shl    $0x10,%edx
+  39:	or     %edx,%eax
+  3b:	and    $0x7,%ecx
+  3e:	shr    %cl,%eax
+  40:	ret
+

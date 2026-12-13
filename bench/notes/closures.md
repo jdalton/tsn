@@ -1,0 +1,1 @@
+Each closure compiles into a C function plus an environment struct (allocated in a region); the call site is the indirect call `((double (*)(void*, double))fn.code)(fn.env, x)`, which gcc can't inline; the called function's entry also mark/release's a region once. Go also makes indirect calls (about the same number), but lacks the region bookkeeping, hence the 1.7× gap.

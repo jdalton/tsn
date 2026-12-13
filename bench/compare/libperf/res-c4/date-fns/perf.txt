@@ -1,0 +1,52 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1571246030
+#
+# Overhead  Symbol                                          
+# ........  ................................................
+#
+    27.95%  [.] fi_M891072318_civil
+     8.65%  [.] f_M891072318_offsetAt
+     7.83%  [.] f_M382462574_getTimezoneOffsetInMilliseconds
+     4.75%  [.] main
+     4.10%  [.] sm_M891072318_Date_new__v
+     4.10%  [.] f_M891072318_localToTime
+     3.95%  [.] f_M891072318_makeDay
+     3.94%  [.] m_M891072318_Date___setClock
+     3.65%  [.] f_M613987933_compareLocalAsc
+     3.58%  [.] fi_M891072318_daysFromYearMonth
+     2.91%  [.] f_M17182019_normalizeDates
+     2.91%  [.] m_M891072318_Date___setDay
+     2.53%  [.] lre_exec_backtrack_0
+     2.16%  [.] compiler_rt.fastMemset
+     1.57%  [.] f_M891072318_civil
+     1.41%  [.] f_js_array_join_g137b78fc0905
+     1.33%  [.] tsn_re_sub
+     1.27%  [.] tsn_re_exec_off
+     0.97%  [.] compiler_rt.memcpy.memcpyFast
+     0.82%  [.] tsn_re_find
+     0.75%  [.] tsn_map_find
+     0.52%  [.] f_M625180039_constructFrom_gfc49e9eb9117
+     0.52%  [.] fi_M561735287_addLeadingZeros
+     0.51%  [.] tsn_s_pad
+     0.45%  [.] tsn_arr_reserve
+     0.42%  [.] tsn_re_match
+     0.37%  [.] nofl_allocator_next_hole_in_block
+     0.36%  [.] tsn_dyn_get_slow
+     0.30%  [.] tsn_concat
+     0.30%  [.] gc_tracer_trace
+     0.30%  [k] rmqueue.isra.0
+     0.30%  [.] m_M891072318_Date_getDay
+     0.22%  [.] f_M27965039_differenceInCalendarDays
+     0.22%  [.] tsn_re_test
+     0.22%  [.] gc_allocate_slow
+     0.22%  [.] lam_top_152
+
+
+#
+# (Tip: If you have debuginfo enabled, try: perf report -s sym,srcline)
+#

@@ -1,0 +1,155 @@
+=== gcc 14：main 的两个循环（objdump）
+0000000000001100 <main>:
+    1100:	push   %r12
+    1102:	lea    0x2fd7(%rip),%rdx        # 40e0 <tsn_roots>
+    1109:	mov    $0x1312d00,%esi
+    110e:	xor    %edi,%edi
+    1110:	movabs $0x200000005,%r8
+    111a:	push   %rbp
+    111b:	movabs $0x1fffffffffffff,%r9
+    1125:	push   %rbx
+    1126:	lea    0x3fd3(%rip),%rbx        # 5100 <tsn_exc>
+    112d:	sub    $0x50,%rsp
+    1131:	movslq 0x2f88(%rip),%rcx        # 40c0 <tsn_root_count>
+    1138:	mov    %rcx,%rax
+    113b:	shl    $0x4,%rcx
+    113f:	add    %rcx,%rdx
+    1142:	add    $0x1,%eax
+    1145:	mov    $0x1,%ecx
+    114a:	mov    %rbx,(%rdx)
+    114d:	add    $0x10,%rbx
+    1151:	mov    %rbx,0x8(%rdx)
+    1155:	mov    %eax,0x2f65(%rip)        # 40c0 <tsn_root_count>
+    115b:	nopl   0x0(%rax,%rax,1)
+    1160:	imul   $0xbc8f,%rcx,%rcx
+    1167:	mov    %rcx,%rax
+    116a:	mul    %r8
+    116d:	mov    %rcx,%rax
+    1170:	sub    %rdx,%rax
+    1173:	shr    $1,%rax
+    1176:	add    %rax,%rdx
+    1179:	shr    $0x1e,%rdx
+    117d:	mov    %rdx,%rax
+    1180:	shl    $0x1f,%rax
+    1184:	sub    %rdx,%rax
+    1187:	mov    %rcx,%rdx
+    118a:	sub    %rax,%rdx
+    118d:	mov    %rdx,%rcx
+    1190:	test   $0x1,%dl
+    1193:	jne    11a0 <main+0xa0>
+    1195:	xor    %eax,%eax
+    1197:	cmp    %r9,%rdi
+    119a:	setle  %al
+    119d:	add    %rax,%rdi
+    11a0:	sub    $0x1,%rsi
+    11a4:	jne    1160 <main+0x60>
+    11a6:	xor    %esi,%esi
+    11a8:	xor    %ecx,%ecx
+    11aa:	mov    $0x8638528f,%r8d
+    11b0:	data16 cs nopw 0x0(%rax,%rax,1)
+    11bb:	nopl   0x0(%rax,%rax,1)
+    11c0:	lea    0x7(%rsi,%rcx,1),%eax
+    11c4:	add    $0x3,%esi
+    11c7:	mov    %rax,%rcx
+    11ca:	imul   %r8,%rax
+    11ce:	shr    $0x33,%rax
+    11d2:	imul   $0xf422f,%eax,%eax
+    11d8:	sub    %eax,%ecx
+    11da:	cmp    $0x3938700,%esi
+    11e0:	jne    11c0 <main+0xc0>
+    11e2:	pxor   %xmm0,%xmm0
+    11e6:	pxor   %xmm1,%xmm1
+    11ea:	pxor   %xmm2,%xmm2
+    11ee:	movl   $0x0,0x18(%rsp)
+    11f6:	cvtsi2sd %rcx,%xmm1
+    11fb:	movl   $0x3,0x1c(%rsp)
+    1203:	mov    0x18(%rsp),%rsi
+    1208:	cvtsi2sd %rdx,%xmm2
+    120d:	movq   $0x636361,0x10(%rsp)
+    1216:	cvtsi2sd %rdi,%xmm0
+    121b:	mov    $0x636361,%edi
+    1220:	movq   $0x73,0x20(%rsp)
+    1229:	movl   $0x0,0x28(%rsp)
+    1231:	movq   %xmm1,%rbp
+    1236:	movl   $0x1,0x2c(%rsp)
+    123e:	movq   %xmm2,%rbx
+    1243:	movl   $0x0,0x38(%rsp)
+    124b:	movsd  %xmm0,0x8(%rsp)
+    1251:	movq   $0x78,0x30(%rsp)
+    125a:	movl   $0x1,0x3c(%rsp)
+    1262:	call   15a0 <tsn_print_str>
+    1267:	mov    0x2e12(%rip),%rsi        # 4080 <stdout@GLIBC_2.2.5>
+=== go：main.main
+main.go:10)	MOVL	$1, CX
+main.go:10)	XORL	DX, DX
+main.go:10)	XORL	AX, AX
+main.go:10)	JMP	115
+main.go:11)	IMUL3Q	$48271, CX, CX
+main.go:10)	MOVQ	AX, BX
+main.go:11)	MOVQ	$-9223372032559808509, AX
+main.go:10)	MOVQ	DX, SI
+main.go:11)	IMULQ	CX
+main.go:11)	LEAQ	(CX)(DX*1), DI
+main.go:11)	SARQ	$30, DI
+main.go:11)	MOVQ	CX, R8
+main.go:11)	SARQ	$63, R8
+main.go:11)	SUBQ	R8, DI
+main.go:11)	MOVQ	DI, R8
+main.go:11)	SHLQ	$31, DI
+main.go:11)	SUBQ	R8, DI
+main.go:11)	SUBQ	DI, CX
+main.go:12)	MOVQ	CX, DI
+main.go:12)	ANDL	$1, DI
+main.go:12)	XORL	$1, DI
+main.go:12)	MOVBLZX	DIB, DI
+main.go:12)	LEAQ	(DI)(BX*1), AX
+main.go:10)	LEAQ	1(SI), DX
+main.go:10)	CMPQ	DX, $20000000
+main.go:10)	JLT	37
+main.go:10)	XORL	DX, DX
+main.go:10)	XORL	BX, BX
+main.go:10)	JMP	204
+main.go:19)	LEAQ	(BX)(BX*2), SI
+main.go:19)	LEAQ	(SI)(DX*1), DI
+main.go:19)	LEAQ	(DX)(SI*1), SI
+main.go:19)	LEAQ	7(SI), SI
+main.go:10)	MOVQ	AX, DX
+main.go:19)	MOVQ	$-8775173100085966617, AX
+main.go:10)	MOVQ	DX, R8
+main.go:19)	IMULQ	SI
+main.go:19)	LEAQ	(DI)(DX*1), R9
+main.go:19)	LEAQ	7(R9), R9
+main.go:19)	SARQ	$19, R9
+main.go:19)	SARQ	$63, SI
+main.go:19)	SUBQ	SI, R9
+main.go:19)	IMUL3Q	$999983, R9, SI
+main.go:19)	SUBQ	SI, DI
+main.go:19)	LEAQ	7(DI), DX
+main.go:18)	INCQ	BX
+main.go:18)	CMPQ	BX, $20000000
+main.go:18)	JLT	130
+main.go:10)	MOVQ	CX, main.x+40(SP)
+main.go:18)	MOVQ	DX, main.s+48(SP)
+
+=== gcc 14：v_a_intguard.c（acc++ 不带 2^53 饱和）第一个循环
+    1160:	imul   $0xbc8f,%rcx,%rcx
+    1167:	mov    %rcx,%rax
+    116a:	mul    %r8
+    116d:	mov    %rcx,%rax
+    1170:	sub    %rdx,%rax
+    1173:	shr    $1,%rax
+    1176:	add    %rax,%rdx
+    1179:	shr    $0x1e,%rdx
+    117d:	mov    %rdx,%rax
+    1180:	shl    $0x1f,%rax
+    1184:	sub    %rdx,%rax
+    1187:	mov    %rcx,%rdx
+    118a:	sub    %rax,%rdx
+    118d:	mov    %edx,%eax
+    118f:	mov    %rdx,%rcx
+    1192:	and    $0x1,%eax
+    1195:	cmp    $0x1,%eax
+    1198:	adc    $0x0,%rdi
+    119c:	sub    $0x1,%rsi
+    11a0:	jne    1160 <main+0x60>
+

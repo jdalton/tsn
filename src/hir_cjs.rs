@@ -1,0 +1,351 @@
+//! HIR: CommonJS modules, with Node's loader semantics (docs/REPORT-v2npm.md). Desugared here; MIR sees ordinary
+//! functions, module variables and property operations.
+//! - Node runs a CommonJS file as `function (exports, require, module, __filename, __dirname) { <file> }`, at most once
+//!   (the first `require` caches `module`). Since the body runs at most once, its top-level declarations stay module
+//!   variables (as for ES modules), and the wrapper's bindings are module variables of the file too (`cjs_var`).
+//! - `load` (one per file, `load_id`): if `module` is set, return `module.exports` (also during the file's own
+//!   evaluation: circular requires see the partial exports); else create `module` ({ id, path, exports, filename,
+//!   loaded, children, paths }), bind `exports` / `this` / `__filename` / `__dirname`, run the body (the module's init
+//!   function), set `module.loaded`, return `module.exports`.
+//! - `require("lit")` is resolved at compile time (Node's resolution, npm.rs) to a direct call of the target's `load`.
+//!   `require` used as a value (hir_creq_value.rs) is a function over the specifiers the file's text has.
+//! - An ES module importing a CommonJS file: the file is a node of the ESM graph whose evaluation (`esm_id`) is `load`
+//!   followed by the export snapshot Node takes: `default` = `module.exports`, and each name cjs-module-lexer finds
+//!   (npm::cjs_export_names) = `module.exports[name]`. Import bindings read those snapshot variables.
+use super::node::NodeBinding;
+use super::*;
+use crate::npm;
+
+pub(super) fn cjs_id(file: &str, what: &str) -> DeclId {
+    let mut h = crate::driver::Fnv::new();
+    h.field(crate::hir::id_file(file).as_bytes()).field(b"<cjs>").field(what.as_bytes());
+    DeclId(u64::from_str_radix(&h.hex()[..16], 16).unwrap_or(0))
+}
+
+/// The `load` function of CommonJS file `file`.
+pub fn load_id(file: &str) -> DeclId {
+    cjs_id(file, "load")
+}
+
+/// The ESM-graph evaluation of CommonJS file `file` (load + export snapshot): what the driver runs in module order.
+pub fn esm_id(file: &str) -> DeclId {
+    cjs_id(file, "esm")
+}
+
+/// The object `require()` returns for a JSON file (one per file).
+pub fn json_id(path: &str) -> DeclId {
+    cjs_id(path, "json")
+}
+
+/// A JSON value as the literal that creates it (JSON.parse's result: same keys in the same order, same values).
+fn json_lit(v: &crate::resolve::json::Value) -> HExpr {
+    use crate::resolve::json::Value as J;
+    e(match v {
+        J::Null => EK::Null,
+        J::Bool(b) => EK::Bool(*b),
+        J::Num(x) => EK::Num(*x),
+        J::Str(s) => EK::Str(s.clone()),
+        J::Arr(xs) => EK::Array(xs.iter().map(json_lit).collect()),
+        J::Obj(kv) => EK::Object(kv.iter().map(|(k, x)| (Key::Name(k.clone()), json_lit(x))).collect()),
+    })
+}
+
+/// The exports object `require()` returns for a built-in module: a module variable of its implementation file.
+pub fn builtin_obj_id(file: &str) -> DeclId {
+    cjs_id(file, "builtin-exports")
+}
+
+const WRAPPER: [&str; 4] = ["module", "exports", "__filename", "__dirname"];
+
+/// The module variables a CommonJS file adds: the wrapper's bindings, top-level `this`, and the ESM export snapshot.
+pub fn cjs_vars(f: P<SourceFile>, m: &npm::Modules) -> Vec<DeclId> {
+    let file = f.file_name();
+    // every module: its namespace object, made on first value use (hir_modns.rs)
+    // and its "evaluated" flag for dynamic import() (hir_meta.rs)
+    // (and the object require() of an ES module returns, hir_meta.rs require_esm)
+    let mut v: Vec<DeclId> = vec![super::modns::modns_id(file), super::meta::dyn_flag_id(file), super::modns::require_ns_id(file)];
+    v.extend(m.json_owned(f).iter().map(|j| json_id(j)));
+    if m.meta_object.contains(file) {
+        v.push(super::meta::meta_id(file));
+    }
+    if m.require_value.contains(file) {
+        v.push(cjs_id(file, "require"));
+    }
+    if !m.is_cjs(f) {
+        return v;
+    }
+    v.extend(WRAPPER.iter().map(|w| cjs_id(file, w)));
+    v.push(cjs_id(file, "this"));
+    v.push(cjs_id(file, "esm:default"));
+    for n in npm::cjs_export_names(f, m) {
+        v.push(cjs_id(file, &format!("esm:{n}")));
+    }
+    v
+}
+
+fn e(k: EK) -> HExpr {
+    HExpr { k, ty: HTy::Other }
+}
+
+fn get(o: HExpr, k: &str) -> HExpr {
+    e(EK::Get(Box::new(o), Key::Name(k.to_string())))
+}
+
+fn set(v: DeclId, x: HExpr) -> HStmt {
+    HStmt::Expr(e(EK::Assign(Place::Var(Var::Module(v)), None, Box::new(x))))
+}
+
+impl Lower<'_> {
+    fn is_cjs(&self) -> bool {
+        self.npm.is_cjs(self.file)
+    }
+
+    /// `name` at `n` is bound by a declaration of this file (shadowing the CommonJS wrapper's binding)?
+    fn declared_here(&mut self, n: P<Node>) -> bool {
+        let Some(sym) = self.c.get_symbol_at_location_exported(n) else { return false };
+        sym.declarations().iter().any(|&d| {
+            tsrs_ast::get_source_file_of_node(d).is_some_and(|f| f.file_name() == self.file.file_name())
+                && matches!(d.kind(), Kind::VariableDeclaration | Kind::Parameter | Kind::BindingElement | Kind::FunctionDeclaration | Kind::ClassDeclaration | Kind::ImportSpecifier | Kind::ImportClause | Kind::NamespaceImport | Kind::FunctionExpression | Kind::ClassExpression)
+        })
+    }
+
+    /// `n` is the CommonJS wrapper's `require`.
+    pub(super) fn is_cjs_require(&mut self, n: P<Node>) -> bool {
+        n.kind() == Kind::Identifier && n.text() == "require" && npm::is_js(self.file) && self.is_cjs() && !self.declared_here(n)
+    }
+
+    /// `n` is the CommonJS wrapper's `module` / `exports` / `__filename` / `__dirname` (whatever symbol the checker gives
+    /// the name: in a file with no `exports.x =` / `require()` it is @types/node's global declaration).
+    pub(super) fn is_cjs_wrapper_name(&mut self, n: P<Node>) -> bool {
+        n.kind() == Kind::Identifier && WRAPPER.contains(&n.text()) && npm::is_js(self.file) && self.is_cjs() && !self.declared_here(n)
+    }
+
+    /// `n` names a variable the checker's JavaScript binder made an alias (`const x = require("m")`), see cjs_resolve.
+    pub(super) fn is_require_alias(&mut self, n: P<Node>) -> bool {
+        npm::is_js(self.file)
+            && n.kind() == Kind::Identifier
+            && self.value_symbol(n).is_some_and(|sym| {
+                sym.flags().intersects(tsrs_ast::SymbolFlags::Alias) && sym.declarations().first().is_some_and(|d| matches!(d.kind(), Kind::VariableDeclaration | Kind::BindingElement))
+            })
+    }
+
+    /// Identifier hook (resolve): the wrapper's `module` / `exports` / `__filename` / `__dirname` in a CommonJS file.
+    pub(super) fn cjs_resolve(&mut self, n: P<Node>) -> Res<Option<DeclId>> {
+        if n.kind() != Kind::Identifier || !npm::is_js(self.file) {
+            return Ok(None);
+        }
+        // the checker's JavaScript binder makes `const x = require("m")` an alias of m's exports: in v2 it is the
+        // variable it declares (its value is what the call returns); also as a shorthand property `{ x }`
+        if let Some(sym) = self.value_symbol(n)
+            && sym.flags().intersects(tsrs_ast::SymbolFlags::Alias)
+            && let Some(d) = sym.declarations().first().copied()
+            && matches!(d.kind(), Kind::VariableDeclaration | Kind::BindingElement)
+            && tsrs_ast::get_source_file_of_node(d).is_some_and(|f| f.file_name() == self.file.file_name())
+        {
+            return Ok(Some(decl_id(self.file.file_name(), d)));
+        }
+        if !self.is_cjs() {
+            return Ok(None);
+        }
+        let name = n.text();
+        if self.is_cjs_require(n) {
+            return self.require_value(n).map(Some);
+        }
+        if !WRAPPER.contains(&name) || self.declared_here(n) {
+            return Ok(None);
+        }
+        Ok(Some(cjs_id(self.file.file_name(), name)))
+    }
+
+    /// Top-level `this` of a CommonJS file: the initial `module.exports`.
+    pub(super) fn cjs_this(&self) -> Option<EK> {
+        self.is_cjs().then(|| EK::Read(Var::Module(cjs_id(self.file.file_name(), "this"))))
+    }
+
+    /// Call hook: `require("lit")` in a CommonJS file.
+    pub(super) fn cjs_call(&mut self, n: P<Node>) -> Res<Option<EK>> {
+        let Some(a) = npm::require_spec(n) else { return Ok(None) };
+        if !self.is_cjs() || self.declared_here(n.as_call_expression().expression) {
+            return Ok(None);
+        }
+        let spec = a.text().to_string();
+        self.require_lit(n, &spec)
+    }
+
+    /// What `require(spec)` gives in this CommonJS file.
+    pub(super) fn require_lit(&mut self, n: P<Node>, spec: &str) -> Res<Option<EK>> {
+        match self.npm.required(self.file.file_name(), spec) {
+            Some(Ok(npm::Target::Cjs(t))) => Ok(Some(EK::Call(Callee::Func(load_id(t.file_name())), vec![]))),
+            Some(Ok(npm::Target::Esm(_))) => self.require_esm(n, spec).map(Some),
+            // a JSON file: parsed at compile time (the file Node would read), one object per file
+            Some(Ok(npm::Target::Json(p))) => {
+                let fill = self.json_fill(n, spec, &p)?;
+                Ok(Some(EK::Block(vec![fill], Box::new(e(EK::Read(Var::Module(json_id(&p))))))))
+            }
+            Some(Err(_)) if crate::resolve::cjs_missing(&crate::resolve::OsFs, std::path::Path::new(self.file.file_name()).parent().unwrap_or(std::path::Path::new("/")), spec) => {
+                Ok(Some(self.module_not_found(n, spec)))
+            }
+            Some(Err(e)) => self.err(n, &format!("require(\"{spec}\") ({e})")),
+            None if nodelib::builtin_name(spec).is_some() => self.builtin_exports(n, spec).map(Some),
+            None => self.err(n, &format!("require(\"{spec}\")")),
+        }
+    }
+
+    /// `require(spec)` of nothing: Node's MODULE_NOT_FOUND, thrown at the call. The require stack is the requiring file
+    /// alone: CommonJS files here are always loaded under an ES module entry, where Node records no parent chain
+    /// (checked against Node 24 with a three-level chain).
+    pub(super) fn module_not_found(&mut self, n: P<Node>, spec: &str) -> EK {
+        let file = self.file.file_name().to_string();
+        let msg = format!("Cannot find module '{spec}'\nRequire stack:\n- {file}");
+        let err = e(EK::New(Box::new(e(EK::Global("Error".into()))), vec![e(EK::Str(msg))], "Error".into()));
+        let props = vec![(Key::Name("code".into()), e(EK::Str("MODULE_NOT_FOUND".into()))), (Key::Name("requireStack".into()), e(EK::Array(vec![e(EK::Str(file))])))];
+        let err = e(EK::Call(Callee::Method(Box::new(e(EK::Global("Object".into()))), Key::Name("assign".into())), vec![err, e(EK::Object(props))]));
+        let off = self.loc(n);
+        EK::Block(vec![HStmt::Throw(err, off)], Box::new(e(EK::Undef)))
+    }
+
+    /// The statement that makes JSON file `p`'s object (parsed at compile time: the file Node would read) unless an
+    /// earlier require / import made it: one object per file.
+    fn json_fill(&self, n: P<Node>, spec: &str, p: &str) -> Res<HStmt> {
+        let Some(v) = std::fs::read_to_string(p).ok().and_then(|t| crate::resolve::json::parse(&t)) else {
+            return self.err(n, &format!("the JSON module \"{spec}\" ({p}), which does not parse"));
+        };
+        let var = Var::Module(json_id(p));
+        Ok(HStmt::If(e(EK::Bin(BinOp::StrictEq, Box::new(e(EK::Read(var))), Box::new(e(EK::Undef)))), vec![HStmt::Expr(e(EK::Assign(Place::Var(var), None, Box::new(json_lit(&v)))))], vec![]))
+    }
+
+    /// JSON module imports of this module (`import v from "./x.json" with { type: "json" }`): their objects are made
+    /// before the module body runs (ESM: dependencies evaluate first). The default import binding is the file's module
+    /// variable (hir_node.rs `node_binding`).
+    pub(super) fn json_imports(&mut self, out: &mut Vec<HStmt>) -> Res<()> {
+        for &s in self.file.as_node().statements() {
+            if s.kind() != Kind::ImportDeclaration || s.as_import_declaration().import_clause().is_some_and(|c| c.is_type_only()) {
+                continue;
+            }
+            let m = s.as_import_declaration().module_specifier();
+            if let Some(Ok(npm::Target::Json(p))) = self.npm.module(self.file.file_name(), m.text()) {
+                let fill = self.json_fill(m, m.text(), &p)?;
+                out.push(fill);
+            }
+        }
+        Ok(())
+    }
+
+    /// An import binding declared by `d` of a JSON module: the default import is the file's object (a module variable);
+    /// Node gives a JSON module no other export. None: `spec` is not a JSON module.
+    pub(super) fn json_binding(&self, n: P<Node>, d: P<Node>, spec: &str) -> Res<Option<NodeBinding>> {
+        let Some(from) = tsrs_ast::get_source_file_of_node(d) else { return Ok(None) };
+        let Some(Ok(npm::Target::Json(p))) = self.npm.module(from.file_name(), spec) else { return Ok(None) };
+        match d.kind() {
+            Kind::ImportClause => Ok(Some(NodeBinding::Var(json_id(&p)))),
+            _ => self.err(n, &format!("a named or namespace import of the JSON module \"{spec}\" (Node: a JSON module has only a default export)")),
+        }
+    }
+
+    /// `require("fs")`: the built-in module's exports object, one per module (created by the first require). The
+    /// implementation module's `default` export when it has one (`events`: the EventEmitter class, `path`: the posix
+    /// object, `process`), else an object of its value exports in declaration order.
+    pub(super) fn builtin_exports(&mut self, n: P<Node>, spec: &str) -> Res<EK> {
+        let f = match self.node.module(spec) {
+            Some(Ok(f)) => f,
+            _ => return self.err(n, &format!("require() of the built-in module \"{spec}\"")),
+        };
+        self.builtin_exports_of(n, f, spec)
+    }
+
+    /// The exports object of built-in implementation module `f` (see builtin_exports).
+    pub(super) fn builtin_exports_of(&mut self, n: P<Node>, f: P<SourceFile>, spec: &str) -> Res<EK> {
+        let obj = Var::Module(builtin_obj_id(f.file_name()));
+        let file = f.file_name().to_string();
+        let id = self.shared(&file, "builtin-exports", vec![], |l| Ok(vec![set(builtin_obj_id(f.file_name()), l.builtin_exports_make(n, f, spec)?)]))?;
+        Ok(self.filled(obj, id))
+    }
+
+    fn builtin_exports_make(&mut self, n: P<Node>, f: P<SourceFile>, spec: &str) -> Res<HExpr> {
+        let value = |l: &mut Self, id: DeclId| e(if l.module_funcs.contains(&id) { EK::FuncRef(id) } else { EK::Read(l.var_of(id)) });
+        Ok(match self.export_of(n, f, "default")? {
+            Some(NodeBinding::Decl(d)) => {
+                let id = self.node_decl_id(n, d)?;
+                value(self, id)
+            }
+            Some(NodeBinding::Var(id)) => value(self, id),
+            Some(NodeBinding::Namespace(_)) => return self.err(n, &format!("require() of the built-in module \"{spec}\" (namespace default export)")),
+            None => {
+                let Some(m) = self.c.get_symbol_of_node_exported(f.as_node()) else { return self.err(n, &format!("require() of the built-in module \"{spec}\"")) };
+                let names: Vec<String> = self.c.get_exports_of_module_exported(m).iter().filter(|s| s.flags().intersects(tsrs_ast::SymbolFlags::Value | tsrs_ast::SymbolFlags::Alias)).map(|s| s.name().to_string()).collect();
+                let mut props = Vec::new();
+                for name in names {
+                    match self.export_of(n, f, &name)? {
+                        Some(NodeBinding::Decl(d)) => {
+                            // (an exported type alias / interface that shares no value: skipped by the Value filter;
+                            // an alias that is only a type resolves to no module storage)
+                            let Ok(id) = self.node_decl_id(n, d) else { continue };
+                            let v = value(self, id);
+                            props.push((Key::Name(name), v));
+                        }
+                        Some(NodeBinding::Var(id)) => {
+                            let v = value(self, id);
+                            props.push((Key::Name(name), v));
+                        }
+                        _ => return self.err(n, &format!("require() of the built-in module \"{spec}\" (export {name})")),
+                    }
+                }
+                e(EK::Object(props))
+            }
+        })
+    }
+
+    /// Export `name` of CommonJS file `f` as an ES module sees it (the snapshot variables). Ok(None): no such export.
+    pub(super) fn cjs_export(&mut self, f: P<SourceFile>, name: &str) -> Option<NodeBinding> {
+        let file = f.file_name();
+        // (Node 23+: `module.exports` is an export name too, the same value as `default`)
+        if name == "default" || name == "module.exports" {
+            return Some(NodeBinding::Var(cjs_id(file, "esm:default")));
+        }
+        npm::cjs_export_names(f, &self.npm).iter().any(|n| n == name).then(|| NodeBinding::Var(cjs_id(file, &format!("esm:{name}"))))
+    }
+
+    /// The `load` and ESM-evaluation functions of the CommonJS module being lowered.
+    pub(super) fn cjs_funcs(&mut self) -> Vec<HFunc> {
+        let file = self.file.file_name().to_string();
+        let v = |w: &str| cjs_id(&file, w);
+        let module = || e(EK::Read(Var::Module(v("module"))));
+        let dir = std::path::Path::new(&file).parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+        // module.paths: the node_modules directories Node would search from this file's directory
+        let mut paths = Vec::new();
+        let mut d = Some(std::path::Path::new(&dir));
+        while let Some(x) = d {
+            if x.file_name().is_none_or(|n| n != "node_modules") {
+                paths.push(e(EK::Str(x.join("node_modules").to_string_lossy().to_string())));
+            }
+            d = x.parent();
+        }
+        let mut load = vec![HStmt::If(e(EK::Bin(BinOp::StrictNe, Box::new(module()), Box::new(e(EK::Undef)))), vec![HStmt::Return(Some(get(module(), "exports")))], vec![])];
+        let obj = EK::Object(vec![
+            (Key::Name("id".into()), e(EK::Str(file.clone()))),
+            (Key::Name("path".into()), e(EK::Str(dir.clone()))),
+            (Key::Name("exports".into()), e(EK::Object(vec![]))),
+            (Key::Name("filename".into()), e(EK::Str(file.clone()))),
+            (Key::Name("loaded".into()), e(EK::Bool(false))),
+            (Key::Name("children".into()), e(EK::Array(vec![]))),
+            (Key::Name("paths".into()), e(EK::Array(paths))),
+        ]);
+        load.push(set(v("module"), e(obj)));
+        load.push(set(v("exports"), get(module(), "exports")));
+        load.push(set(v("this"), get(module(), "exports")));
+        load.push(set(v("__filename"), e(EK::Str(file.clone()))));
+        load.push(set(v("__dirname"), e(EK::Str(dir))));
+        load.extend(self.require_fn());
+        load.push(HStmt::Expr(e(EK::Call(Callee::Func(init_id(&file)), vec![]))));
+        load.push(HStmt::Expr(e(EK::Assign(Place::Prop(Box::new(module()), Key::Name("loaded".into())), None, Box::new(e(EK::Bool(true)))))));
+        load.push(HStmt::Return(Some(get(module(), "exports"))));
+        let mut esm = vec![HStmt::Expr(e(EK::Call(Callee::Func(load_id(&file)), vec![]))), set(v("esm:default"), get(module(), "exports"))];
+        for n in npm::cjs_export_names(self.file, &self.npm) {
+            esm.push(set(v(&format!("esm:{n}")), get(get(module(), "exports"), &n)));
+        }
+        let f = |id, name: &str, body| HFunc { id, kind: FnKind::Method, inst_hint: 0, length: 0, name: name.to_string(), params: vec![], rest: false, body, captures: vec![], gk: super::GenKind::None };
+        vec![f(load_id(&file), "<CommonJS load>", load), f(esm_id(&file), "<CommonJS as ES module>", esm)]
+    }
+}
+
+use crate::nodelib;

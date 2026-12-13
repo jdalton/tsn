@@ -1,0 +1,61 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 280  of event 'cycles:P'
+# Event count (approx.): 287578816
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    98.85%     1.81%  [.] main
+    98.85%     0.00%  [.] 0x00007f095a9b3ca8
+    81.28%    12.52%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_6
+    39.96%    11.28%  [.] tsn_arr_reserve
+    38.65%     6.05%  [.] tsn_arr_slice
+    29.48%     0.00%  [.] gc_allocate_slow
+    17.76%     0.00%  [.] trigger_collection
+    17.33%    16.92%  [.] lam_top_27
+    16.96%     1.61%  [.] collect
+    15.34%    14.94%  [.] gc_tracer_trace
+     7.28%     1.21%  [.] nofl_allocator_next_hole_in_block_of_size
+     6.14%     0.69%  [k] asm_exc_page_fault
+     5.66%     5.66%  [.] nofl_allocator_next_hole_in_block
+     5.45%     0.28%  [k] exc_page_fault
+     5.26%     0.00%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_5
+     5.17%     0.00%  [k] __handle_mm_fault
+     5.17%     0.00%  [k] do_user_addr_fault
+     5.17%     0.00%  [k] handle_mm_fault
+     5.17%     0.00%  [k] handle_pte_fault
+     4.90%     0.00%  [k] do_anonymous_page
+     4.51%     0.00%  [k] alloc_anon_folio
+     3.23%     3.23%  [.] 0x000000000017c107
+     3.23%     0.00%  [.] 0x00007f095ab06107
+     3.05%     0.00%  [k] alloc_pages_mpol
+     3.02%     0.00%  [k] vma_alloc_folio_noprof
+     2.83%     2.02%  [.] tsn_map_get_k
+     2.68%     0.40%  [k] __alloc_frozen_pages_noprof
+     1.91%     0.41%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_4
+     1.62%     1.62%  [.] 0x000000000017c11c
+     1.62%     0.00%  [.] 0x00007f095ab0611c
+     1.62%     1.62%  [.] 0x000000000017b824
+     1.62%     0.00%  [.] 0x00007f095ab05824
+     1.57%     0.00%  [.] 0x00007f095ab05a39
+     1.32%     0.00%  [k] do_syscall_64
+     1.32%     0.00%  [k] entry_SYSCALL_64_after_hwframe
+     1.32%     0.00%  [k] x64_sys_call
+     1.21%     1.21%  [.] 0x000000000017b9f6
+     1.21%     0.00%  [.] 0x00007f095ab059f6
+     1.21%     1.21%  [.] 0x000000000017c115
+     1.21%     0.00%  [.] 0x00007f095ab06115
+     1.20%     1.20%  [k] clear_page_erms
+     1.12%     1.12%  [.] tsn_concat
+     1.12%     0.00%  [k] __mem_cgroup_charge
+     1.08%     0.35%  [k] rmqueue.isra.0
+     1.08%     0.00%  [k] get_page_from_freelist
+
+
+#
+# (Tip: To compare hot regions in two workloads use perf record -b -o file ... ; perf diff --stream file1 file2)
+#

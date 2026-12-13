@@ -1,0 +1,80 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 695  of event 'cycles:P'
+# Event count (approx.): 771576820
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    98.36%     2.87%  [.] main
+    97.99%     0.00%  [.] 0x00007fca5b937ca8
+    32.52%     1.05%  [.] f_M873201360_parseURL
+    30.48%     1.96%  [.] gc_allocate_slow
+    23.53%     0.00%  [.] trigger_collection
+    23.38%     0.15%  [.] collect
+    22.32%     4.82%  [.] gc_tracer_trace
+    19.27%     1.93%  [.] tsn_arr_data_alloc
+    17.94%     2.12%  [.] tsn_re_exec_t
+    17.32%     1.21%  [.] f_M285866545_stringifyQuery
+    14.89%     1.36%  [.] f_M644787162_encodeHost
+    11.28%     1.94%  [.] tsn_re_replace
+    10.10%     3.92%  [.] tsn_re_exec_off
+     9.05%     6.94%  [.] tsn_gc_trace_fields
+     8.56%     0.15%  [.] f_M644787162_encodeQueryValue
+     7.10%     0.76%  [.] f_M873201360_parsePath
+     6.79%     0.76%  [.] f_M285866545_parseQuery_g4c36492aa129
+     6.01%     3.89%  [.] tsn_re_sub
+     5.89%     0.91%  [.] f_M873201360_stringifyParsedURL
+     5.29%     0.45%  [.] nofl_allocator_next_hole_in_block_of_size
+     4.94%     1.46%  [.] tsn_map_set_kh
+     4.22%     1.06%  [.] gc_trace_ephemeron
+     4.21%     0.00%  [.] f_M644787162_encodeQueryKey
+     3.92%     3.92%  [.] 0x0000000000171fa3
+     3.92%     0.00%  [.] 0x00007fca5ba7ffa3
+     3.63%     2.27%  [.] trace_conservative_edges_wrapper
+     3.62%     1.51%  [.] tsn_ord_put
+     3.59%     0.15%  [.] f_M873201360_markProtocolRelative
+     3.38%     0.14%  [k] asm_exc_page_fault
+     3.24%     0.12%  [k] exc_page_fault
+     3.02%     1.66%  [.] tsn_s_split
+     2.97%     0.00%  [k] do_user_addr_fault
+     2.93%     0.00%  [k] __handle_mm_fault
+     2.93%     0.00%  [k] handle_mm_fault
+     2.72%     1.82%  [.] tsn_concat_arr
+     2.71%     2.71%  [.] trace_edge
+     2.57%     2.57%  [.] nofl_allocator_next_hole_in_block
+     2.57%     2.12%  [.] f_js_array_join_g137b78fc0905
+     2.42%     2.42%  [.] tsn_rm_d1556d792f6c
+     2.42%     1.51%  [.] f_M644787162_encode
+     2.27%     2.27%  [.] tsn_re_subj_init
+     2.21%     0.00%  [k] handle_pte_fault
+     2.12%     0.30%  [.] tsn_re_test
+     2.11%     1.05%  [.] f_M644787162_decode
+     1.96%     0.00%  [.] f_M644787162_decodeQueryValue
+     1.81%     1.66%  [.] tsn_map_find
+     1.81%     1.81%  [.] gc_visit_ephemeron_key
+     1.66%     1.66%  [.] tsn_concat
+     1.66%     1.51%  [.] tsn_s_make_long
+     1.51%     1.36%  [.] tsn_dyn_to_str
+     1.51%     0.75%  [.] tracer_visit
+     1.36%     0.60%  [.] tsn_map_keys_obj
+     1.36%     0.00%  [.] f_M644787162_decodeQueryKey
+     1.33%     1.33%  [k] clear_page_erms
+     1.21%     1.21%  [.] tsn_rm_a13d209b0dc1
+     1.21%     0.00%  [k] __alloc_frozen_pages_noprof
+     1.21%     0.00%  [k] alloc_pages_mpol
+     1.21%     0.00%  [k] vma_alloc_folio_noprof
+     1.20%     1.20%  [.] tsn_sv_seek
+     1.08%     0.00%  [k] do_wp_page
+     1.08%     0.00%  [k] wp_page_copy
+     1.06%     1.06%  [.] tsn_rm_9429b91a1f0f
+     1.06%     0.00%  [k] do_anonymous_page
+     1.06%     1.06%  [.] nofl_space_mark_conservative_ref
+
+
+#
+# (Tip: Sample related events with: perf record -e '{cycles,instructions}:S')
+#

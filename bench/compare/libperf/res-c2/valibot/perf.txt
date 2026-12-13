@@ -1,0 +1,81 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1969772652
+#
+# Overhead  Symbol                                           
+# ........  .................................................
+#
+    21.19%  [.] tsn_map_find
+     6.49%  [.] lam_f_M206257134_object_9
+     5.15%  [.] tsn_concat
+     3.79%  [.] tsn_map_get_sh
+     3.07%  [.] tsn_dyn_get_slow
+     2.89%  [.] lre_exec_backtrack_0
+     2.71%  [.] tsn_concat_arr
+     2.13%  [.] tsn_map_set_kh
+     2.13%  [.] tsn_d2d
+     2.07%  [.] tsn_dyn_set
+     1.90%  [.] lam_f_M924462043_minLength_9
+     1.90%  [.] tsn_dyn_to_str
+     1.66%  [.] 0x000000000017c115
+     1.60%  [.] lam_f_M210549806_array_9
+     1.60%  [.] tsn_get_S_0f33c982faf0
+     1.60%  [.] tsn_dec_ff70f0b6d647
+     1.54%  [.] lam_f_M583362322_string_8
+     1.54%  [.] tsn_arr_reserve
+     1.48%  [.] 0x000000000017c11c
+     1.48%  [.] tsn_dec_b9273baf969a
+     1.42%  [.] 0x000000000017c10e
+     1.30%  [.] lam_f_M437381707_integer_9
+     1.25%  [.] tsn_map_hash_of
+     1.13%  [.] lam_f_M462310958_pipe_gfc1caf91e229_5
+     1.13%  [.] tsn_dyn_eq
+     1.07%  [.] tsn_get_G_b839eafecb11
+     1.07%  [.] lam_f_M586706254_union_15
+     1.07%  [.] tsn_map_keys_obj
+     1.07%  [.] tsn_fn_adapt
+     1.01%  [.] tsn_int_str
+     0.95%  [.] tsn_get_S_077947c61ea7
+     0.89%  [.] tsn_dfb_03240a41b049
+     0.83%  [.] lam_f_M930724515_minValue_13
+     0.77%  [.] tsn_fmt_num
+     0.77%  [.] lam_f_M972456179_email_9
+     0.71%  [.] 0x000000000017c107
+     0.71%  [.] lam_f_M143572934_number_8
+     0.65%  [.] f_M479243793__addIssue_gd8aa465a7434
+     0.65%  [.] tsn_map_rebuild
+     0.65%  [.] lam_f_M811001824_optional_10
+     0.53%  [.] lam_f_M716774790_picklist_14
+     0.53%  [.] f_M988671103__stringify
+     0.53%  [.] tsn_dec_c9973c5e2436
+     0.47%  [.] 0x000000000017b835
+     0.47%  [.] tsn_dyn_at
+     0.47%  [.] main
+     0.47%  [.] f_M279291944_safeParse_g9787b575e62a
+     0.36%  [.] gc_tracer_trace
+     0.36%  [.] 0x000000000017b8a7
+     0.36%  [.] lam_f_M107842353_trim_6
+     0.30%  [.] f_M672311326_getGlobalMessage
+     0.30%  [.] tsn_re_test
+     0.30%  [.] 0x000000000017b88b
+     0.30%  [.] f_M106727126_getSpecificMessage_ge80db23e395b
+     0.30%  [.] 0x000000000017506a
+     0.30%  [.] f_M464749270_getSchemaMessage
+     0.24%  [.] 0x000000000017b8a1
+     0.24%  [.] 0x0000000000175070
+     0.24%  [.] tsn_re_find
+     0.24%  [.] f_M403857660__subIssues
+     0.24%  [.] memcpy@plt
+     0.24%  [.] tsn_dec_5dbaf8b10c2a
+     0.24%  [.] 0x0000000000175077
+     0.24%  [.] lre_exec_f
+     0.23%  [k] asm_exc_page_fault
+
+
+#
+# (Tip: To group events which need to be collected together for accuracy use {}: perf record -e {cycles,branches}' ...)
+#

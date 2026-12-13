@@ -1,0 +1,59 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1998056636
+#
+# Children      Self  Symbol                                           
+# ........  ........  .................................................
+#
+    99.64%     0.53%  [.] main
+    99.61%     0.00%  [.] 0x00007f6f53eaeca8
+    93.76%     0.40%  [.] f_M279291944_safeParse_g9787b575e62a
+    93.12%     0.63%  [.] tsn_dfb_03240a41b049
+    91.60%     7.41%  [.] lam_f_M206257134_object_9
+    32.00%     2.51%  [.] lam_f_M462310958_pipe_gfc1caf91e229_5
+    23.63%     3.32%  [.] tsn_map_get_sh
+    23.21%    23.09%  [.] tsn_map_find
+    14.16%     0.93%  [.] lam_f_M586706254_union_15
+     9.77%     1.45%  [.] lam_f_M583362322_string_8
+     9.03%     1.11%  [.] lam_f_M210549806_array_9
+     7.40%     0.29%  [.] f_M988671103__stringify
+     6.52%     2.39%  [.] tsn_dyn_set
+     6.30%     0.93%  [.] lam_f_M972456179_email_9
+     5.78%     1.28%  [.] lam_f_M437381707_integer_9
+     5.64%     5.06%  [.] tsn_concat
+     5.40%     1.28%  [.] lam_f_M930724515_minValue_13
+     5.30%     2.96%  [.] tsn_dyn_to_str
+     5.08%     0.18%  [.] gc_allocate_slow
+     4.43%     1.58%  [.] lam_f_M924462043_minLength_9
+     4.08%     2.33%  [.] tsn_map_set_kh
+     4.03%     0.82%  [.] lam_f_M716774790_picklist_14
+     3.56%     0.93%  [.] lam_f_M143572934_number_8
+     3.50%     2.80%  [.] tsn_dyn_get_slow
+     3.21%     3.21%  [.] tsn_concat_arr
+     3.21%     0.29%  [.] f_M479243793__addIssue_gd8aa465a7434
+     3.21%     0.35%  [.] tsn_re_test
+     3.03%     2.10%  [.] tsn_arr_reserve
+     3.03%     1.05%  [.] tsn_dec_ff70f0b6d647
+     2.92%     0.29%  [.] tsn_re_find
+     2.62%     0.06%  [.] lre_exec_f
+     2.57%     2.57%  [.] lre_exec_backtrack_0
+     2.39%     0.64%  [.] tsn_fmt_num
+     1.98%     1.46%  [.] tsn_map_keys_obj
+     1.75%     1.75%  [.] tsn_d2d
+     1.52%     0.47%  [.] lam_f_M811001824_optional_10
+     1.28%     1.28%  [.] 0x000000000017c10e
+     1.28%     0.00%  [.] 0x00007f6f5400110e
+     1.17%     1.17%  [.] 0x000000000017c107
+     1.17%     0.00%  [.] 0x00007f6f54001107
+     1.11%     0.16%  [k] asm_exc_page_fault
+     1.05%     1.05%  [.] 0x000000000017b88b
+     1.05%     0.00%  [.] 0x00007f6f5400088b
+
+
+#
+# (Tip: System-wide collection from all CPUs: perf record -a)
+#

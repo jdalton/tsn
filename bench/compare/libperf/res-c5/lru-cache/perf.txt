@@ -1,0 +1,39 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1452050028
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    12.81%  [.] tsn_map_get_k
+    11.27%  [.] m_LRUCache_e_priv_set
+    10.59%  [.] tsn_map_rebuild
+     9.54%  [.] m_LRUCache_e_priv_get
+     9.46%  [.] m_LRUCache_e_priv_connect
+     5.70%  [.] tsn_map_hash_of
+     4.49%  [.] tsn_map_delete_k
+     4.15%  [.] main
+     4.01%  [.] compiler_rt.memmove.memmoveFast
+     3.76%  [.] tsn_map_set_kh
+     3.29%  [.] m_LRUCache_e_priv_evict
+     2.64%  [.] tsn_int_str
+     2.48%  [.] compiler_rt.fastMemset
+     2.32%  [.] m_LRUCache_e_set
+     2.25%  [.] m_LRUCache_e_priv_moveToTail
+     1.92%  [.] m_LRUCache_e_get
+     1.84%  [.] tsn_map_key_eq
+     1.12%  [.] gc_tracer_trace
+     1.12%  [.] tsn_concat
+     0.88%  [.] m_LRUCache_e_priv_isBackgroundFetch
+     0.56%  [.] large_object_space_mark_conservative_ref
+     0.32%  [.] lam_top_7
+     0.32%  [.] nofl_allocator_next_hole_in_block_of_size
+
+
+#
+# (Tip: To filter subset of samples with report or script add --time X-Y or --cpu A,B,C or --socket-filter ...)
+#

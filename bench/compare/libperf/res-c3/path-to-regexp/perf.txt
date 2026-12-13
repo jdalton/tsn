@@ -1,0 +1,75 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 887  of event 'cycles:P'
+# Event count (approx.): 995098812
+#
+# Overhead  Symbol                                          
+# ........  ................................................
+#
+    30.37%  [.] lre_exec_backtrack_0
+     8.18%  [.] tsn_re_exec_t
+     7.45%  [.] lre_exec_f
+     3.74%  [.] tsn_re_find
+     3.60%  [.] tsn_re_exec_off
+     3.40%  [.] lam_f_M748013230_match_g1f8c6a9b4eb6_9
+     3.16%  [.] tsn_gfv_decodeURIComponent_f_s_s
+     2.69%  [.] lre_fs_walk
+     2.46%  [.] main
+     2.34%  [.] tsn_map_set_kh
+     2.22%  [.] tsn_re_subj_init
+     1.87%  [.] tsn_map_keys_obj
+     1.75%  [.] lre_canonicalize
+     1.29%  [.] tsn_re_compile
+     1.05%  [.] 0x000000000017c115
+     0.94%  [.] 0x000000000017c107
+     0.82%  [k] __list_del_entry_valid_or_report
+     0.82%  [.] nofl_allocator_next_hole_in_block
+     0.70%  [.] 0x000000000017c11c
+     0.70%  [.] 0x0000000000171fa3
+     0.70%  [.] f_M748013230_escape
+     0.70%  [.] lam_f_M748013230_parse_3
+     0.70%  [.] lam_lam_f_M748013230_pathToRegexp_4_6
+     0.69%  [.] gc_allocate_slow
+     0.59%  [.] 0x000000000017c09e
+     0.59%  [.] re_parse_term
+     0.59%  [.] tsn_s_split
+     0.58%  [.] tsn_rf_disj
+     0.47%  [.] 0x000000000017c10e
+     0.47%  [.] memset@plt
+     0.47%  [.] realloc
+     0.47%  [.] 0x000000000017b835
+     0.35%  [.] tsn_s_make_long
+     0.35%  [.] tsn_dec_ce37243c285b
+     0.35%  [.] cfree
+     0.31%  [k] clear_page_erms
+     0.24%  [.] f_M748013230_flatten
+     0.24%  [.] memchr@plt
+     0.24%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.24%  [.] __dbuf_putc
+     0.23%  [.] tsn_dfu_2aec3c8a9ff9
+     0.23%  [.] 0x000000000017b863
+     0.23%  [.] f_M748013230_parse
+     0.23%  [.] get_class_atom
+     0.23%  [k] sync_regs
+     0.23%  [.] tsn_fa_e18c74c46488
+     0.23%  [.] cr_op
+     0.23%  [.] gc_scan_pending_ephemerons
+     0.23%  [.] trace_conservative_edges_wrapper
+     0.23%  [.] lam_f_M748013230_pathToRegexp_4
+     0.23%  [k] asm_sysvec_apic_timer_interrupt
+     0.23%  [k] _raw_spin_lock
+     0.23%  [.] tsn_dfb_ac14005bb038
+     0.23%  [.] re_emit_char
+     0.23%  [k] __folio_batch_add_and_move
+     0.23%  [k] exc_page_fault
+     0.23%  [.] tsn_map_find
+     0.21%  [k] count_memcg_events
+     0.20%  [.] tsn_map_rebuild
+
+
+#
+# (Tip: For tracepoint events, try: perf report -s trace_fields)
+#

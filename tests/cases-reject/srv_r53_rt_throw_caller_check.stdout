@@ -1,0 +1,4 @@
+object:1
+before
+caught TsnUnsupportedError
+caught TsnUnsupportedError

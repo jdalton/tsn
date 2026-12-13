@@ -1,0 +1,52 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 516  of event 'cycles:P'
+# Event count (approx.): 564608541
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.71%     0.00%  [.] 0x00007f037b4feca8
+    98.53%    14.28%  [.] main
+    43.02%    16.12%  [.] f_M927357986_encodeHTMLTrieRe
+    22.63%     1.04%  [.] tsn_s_sub_slow
+    20.15%    13.80%  [.] tsn_sv_sub
+     8.85%     3.91%  [.] tsn_re_test
+     8.60%     1.04%  [.] f_M375196954_findSlotHtml
+     7.77%     7.15%  [.] fi_M375196954_findSlotHtml
+     7.64%     5.16%  [.] tsn_append_wide_in
+     7.33%     7.33%  [.] tsn_s_unit_slow
+     6.96%     6.80%  [.] tsn_sv_seek
+     4.11%     0.61%  [.] tsn_re_find
+     3.60%     0.41%  [k] asm_exc_page_fault
+     3.50%     0.41%  [.] lre_exec_f
+     3.19%     0.00%  [k] exc_page_fault
+     3.08%     1.01%  [.] fi_M375196954_emitHtmlValue
+     2.98%     0.00%  [k] do_user_addr_fault
+     2.89%     2.89%  [.] lre_exec_backtrack_3
+     2.87%     0.00%  [.] gc_allocate_slow
+     2.77%     0.00%  [k] __handle_mm_fault
+     2.77%     0.00%  [k] handle_mm_fault
+     2.77%     0.00%  [k] handle_pte_fault
+     2.55%     0.00%  [k] do_anonymous_page
+     2.34%     0.00%  [k] alloc_anon_folio
+     2.07%     0.42%  [.] tsn_s_char_at_slow
+     2.05%     0.00%  [.] tsn_append_grow_in
+     1.59%     0.21%  [k] vma_alloc_folio_noprof
+     1.45%     0.41%  [.] lamc_M927357986_numericReference
+     1.43%     0.00%  [.] nofl_allocator_next_hole_in_block_of_size
+     1.39%     0.00%  [k] __alloc_frozen_pages_noprof
+     1.39%     0.00%  [k] alloc_pages_mpol
+     1.24%     1.24%  [.] fi_M375196954_nextOffset
+     1.04%     1.04%  [.] tsn_concat_arr
+     1.04%     0.00%  [.] tsn_s_alloc_wide
+     1.02%     1.02%  [.] 0x000000000017c107
+     1.02%     0.00%  [.] 0x00007f037b651107
+
+
+#
+# (Tip: When collecting LBR backtraces use --stitch-lbr to handle more than 32 deep entries: perf record --call-graph lbr ; perf report --stitch-lbr)
+#

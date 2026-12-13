@@ -1,0 +1,55 @@
+export {};
+// design §1.5 error paths: V8's TypeErrors for writes to frozen / sealed / non-extensible
+// objects and arrays, prototype changes that fail, Proxy trap invariants.
+const t = (s: string, f: () => unknown) => { try { const r = f(); console.log(s, "ok", r); } catch (e) { console.log(s, (e as Error).constructor.name, (e as Error).message); } };
+const F = Object.freeze, S = Object.seal, N = Object.preventExtensions;
+for (const [nm, mk] of [["frozen", F], ["sealed", S], ["noext", N]] as [string, (o: any) => any][]) {
+  console.log("==", nm);
+  const arr = (...xs: (number | undefined)[]) => mk(xs) as any;
+  t("push", () => arr(1, 2, 3).push(4));
+  t("pop", () => arr(1, 2, 3).pop());
+  t("shift", () => arr(1, 2, 3).shift());
+  t("unshift", () => arr(1, 2, 3).unshift(0));
+  t("splice", () => arr(1, 2, 3).splice(1, 1));
+  t("splice ins", () => arr(1, 2, 3).splice(1, 0, 9));
+  t("splice eq", () => arr(1, 2, 3).splice(1, 1, 9));
+  t("splice tail", () => arr(1, 2, 3).splice(2, 1));
+  t("splice 2", () => arr(1, 2, 3, 4).splice(1, 2, 9));
+  t("reverse", () => arr(1, 2, 3).reverse());
+  t("sort", () => arr(3, 2, 1).sort());
+  t("fill", () => arr(1, 2, 3).fill(0));
+  t("fill tail", () => arr(1, 2, 3).fill(0, 2));
+  t("pop0", () => arr().pop());
+  t("push0", () => arr(1).push());
+  t("set0", () => { arr(1, 2, 3)[0] = 9; });
+  t("set5", () => { arr(1, 2, 3)[5] = 9; });
+  t("len0", () => { arr(1, 2, 3).length = 0; });
+  t("len5", () => { arr(1, 2, 3).length = 5; });
+  t("del", () => { delete arr(1, 2, 3)[0]; });
+  t("objset", () => { (mk({ a: 1 }) as any).a = 2; });
+  t("objadd", () => { (mk({ a: 1 }) as any).b = 2; });
+  t("objdel", () => { delete (mk({ a: 1 }) as any).a; });
+  t("setproto", () => { Object.setPrototypeOf(mk({ a: 1 }), {}); });
+  t("setproto same", () => Object.setPrototypeOf(mk({ a: 1 }), Object.prototype));
+  t("__proto__", () => { (mk({ a: 1 }) as any).__proto__ = {}; });
+  t("cls", () => { class A { x = 1; } const o = mk(new A()) as any; o.x = 2; });
+  t("assign", () => { Object.assign(mk({ a: 1 }), { a: 2 }); });
+  t("assign add", () => { Object.assign(mk({ a: 1 }), { b: 2 }); });
+  t("inherit", () => { const p = mk({ a: 1 }); const o = Object.create(p); o.a = 2; });
+  t("spread target", () => { const o = mk({ a: 1 }) as any; return { ...o, a: 2 }; });
+}
+t("cyclic", () => { const a = {}; const b = Object.create(a); Object.setPrototypeOf(a, b); });
+t("proto prim", () => { Object.setPrototypeOf({}, 5 as any); });
+t("proto undef", () => { Object.setPrototypeOf(undefined as any, {}); });
+t("create bad", () => Object.create(5 as any));
+t("reflect sp bad", () => Reflect.setPrototypeOf({}, 5 as any));
+t("reflect sp prim", () => Reflect.setPrototypeOf(1 as any, {}));
+t("reflect pe prim", () => Reflect.preventExtensions(1 as any));
+t("proxy sp false", () => Object.setPrototypeOf(new Proxy({}, { setPrototypeOf: () => false }), {}));
+t("proxy sp inv", () => Object.setPrototypeOf(new Proxy(Object.preventExtensions({}), { setPrototypeOf: () => true }), {}));
+t("proxy pe false", () => Object.preventExtensions(new Proxy({}, { preventExtensions: () => false })));
+t("proxy pe inv", () => Object.preventExtensions(new Proxy({}, { preventExtensions: () => true })));
+t("proxy ie inv", () => Object.isExtensible(new Proxy({}, { isExtensible: () => false })));
+t("frozen this field", () => { class A { constructor() { Object.freeze(this); } } class B extends A { x = 1; } new B(); });
+t("proto cyc acc", () => { const a: any = {}; const b = Object.create(a); a.__proto__ = b; });
+t("template write", () => { const tag = (s: TemplateStringsArray, ..._v: unknown[]) => { (s as any)[0] = "x"; }; tag`a${1}`; });

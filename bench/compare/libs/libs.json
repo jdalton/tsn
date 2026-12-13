@@ -1,0 +1,364 @@
+[
+ {
+  "name": "highlight.js",
+  "dir": "tsnative/libs-pristine/highlight.js",
+  "as_node_module": "highlight.js",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "@repo/tests/cases-npm/node_modules/highlight.js"
+  }
+ },
+ {
+  "name": "date-fns",
+  "dir": "tsnative/libs-pristine/date-fns",
+  "env": {
+   "TZ": "UTC"
+  },
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/upstream/t-date-fns"
+  }
+ },
+ {
+  "name": "fflate",
+  "dir": "tsnative/libs-pristine/fflate",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/upstream/t-fflate",
+   "subdir": "tsn-run"
+  }
+ },
+ {
+  "name": "lru-cache",
+  "dir": "tsnative/libs-pristine/lru-cache",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/upstream/t-lru-cache"
+  }
+ },
+ {
+  "name": "minimatch",
+  "dir": "tsnative/libs-pristine/minimatch",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/upstream/t-minimatch"
+  }
+ },
+ {
+  "name": "mitt",
+  "dir": "tsnative/libs-pristine/mitt",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/upstream/t-mitt"
+  }
+ },
+ {
+  "name": "noble-curves",
+  "dir": "tsnative/libs-pristine/noble-curves",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/upstream/t-noble-curves",
+   "imports": [
+    [
+     "@noble/hashes/utils.js",
+     "./src/_vendor/noble-hashes/utils.ts"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "noble-hashes",
+  "dir": "tsnative/libs-pristine/noble-hashes",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/upstream/t-noble"
+  }
+ },
+ {
+  "name": "partial-json",
+  "dir": "tsnative/libs-pristine/partial-json",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/upstream/t-partial-json"
+  }
+ },
+ {
+  "name": "uuid",
+  "dir": "tsnative/libs-pristine/uuid",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/upstream/t-uuid"
+  },
+  "no_typecheck": "uuid 11.1.0 is written for TypeScript 5.0.4 (its package.json); with the typed-array generics of TypeScript 5.7+ the checker reports src/v6.ts:26 (Uint8Array<ArrayBufferLike> to Uint8Array<ArrayBuffer>) in its unchanged source. Node and Bun do not type-check."
+ },
+ {
+  "name": "yaml",
+  "dir": "tsnative/libs-pristine/yaml",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/upstream/t-yaml"
+  }
+ },
+ {
+  "name": "colord",
+  "dir": "tsnative/libs-pristine/colord",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/libtry/colord",
+   "imports": [
+    [
+     "./src/",
+     "./src-upstream/src/"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "destr",
+  "dir": "tsnative/libs-pristine/destr",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/libtry/destr",
+   "imports": [
+    [
+     "./src/index",
+     "./src-probe/index"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "entities",
+  "dir": "tsnative/libs-pristine/entities",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/libtry/entities",
+   "imports": [
+    [
+     "./src/",
+     "./src-upstream/src/"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "fuse.js",
+  "dir": "tsnative/libs-pristine/fuse.js",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/libtry/fuse.js",
+   "imports": [
+    [
+     "./lib/src/",
+     "./src-upstream/src/"
+    ]
+   ]
+  },
+  "into": "lib"
+ },
+ {
+  "name": "htmlparser2",
+  "dir": "tsnative/libs-pristine/htmlparser2",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/libtry/htmlparser2",
+   "imports": [
+    [
+     "./src/",
+     "./src-tsn/src/"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "jsonc-parser",
+  "dir": "tsnative/libs-pristine/jsonc-parser",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/libtry/jsonc-parser",
+   "imports": [
+    [
+     "./src/",
+     "./src-tsn/src/"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "minisearch",
+  "dir": "tsnative/libs-pristine/minisearch",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/libtry/minisearch",
+   "imports": [
+    [
+     "./src/",
+     "./src-upstream/src/"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "ms",
+  "dir": "tsnative/libs-pristine/ms",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/libtry/ms",
+   "imports": [
+    [
+     "./src/",
+     "./src-upstream/src/"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "p-queue",
+  "dir": "tsnative/libs-pristine/p-queue",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/libtry/p-queue",
+   "imports": [
+    [
+     "./source/",
+     "./src-upstream/source/"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "path-to-regexp",
+  "dir": "tsnative/libs-pristine/path-to-regexp",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/libtry/path-to-regexp",
+   "imports": [
+    [
+     "./src/",
+     "./src-upstream/src/"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "scule",
+  "dir": "tsnative/libs-pristine/scule",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/libtry/scule",
+   "imports": [
+    [
+     "./src/index",
+     "./src-tsn/index"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "smol-toml",
+  "dir": "tsnative/libs-pristine/smol-toml",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/libtry/smol-toml",
+   "imports": [
+    [
+     "./src/",
+     "./src-upstream/src/"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "ufo",
+  "dir": "tsnative/libs-pristine/ufo",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/libtry/ufo",
+   "imports": [
+    [
+     "./src/index",
+     "./src-tsn/index"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "ulid",
+  "dir": "tsnative/libs-pristine/ulid",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/libtry/ulid",
+   "imports": [
+    [
+     "./source/",
+     "./src-tsn/source/"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "valibot",
+  "dir": "tsnative/libs-pristine/valibot",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/libtry/valibot",
+   "imports": [
+    [
+     "./mod.ts",
+     "./src-upstream/library/mod.ts"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "marked",
+  "dir": "tsnative/libs-pristine/marked",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/upstream/t-marked"
+  }
+ },
+ {
+  "name": "superstruct",
+  "dir": "tsnative/libs-pristine/superstruct",
+  "env": {},
+  "inputs": [],
+  "v1": {
+   "dir": "tsnative/upstream/t-superstruct"
+  },
+  "no_typecheck": "superstruct 2.0.2 is written for TypeScript 4.8 (its package.json) and its tsconfig sets suppressImplicitAnyIndexErrors (removed in TypeScript 5.5). tsc 5.0-5.9 reports the same errors as our checker in its unchanged source: TS2365 at src/structs/refinements.ts:119 (5.0 forbids a relational comparison of number with T & Date) and, without that option, 7 x TS7053 (types.ts, utils.ts). tsc 4.8 reports none. Node and Bun do not type-check."
+ },
+ {
+  "name": "strbench",
+  "dir": "@repo/bench/strrep",
+  "env": {},
+  "inputs": [],
+  "own": true
+ }
+]

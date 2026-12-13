@@ -1,0 +1,68 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 675  of event 'cycles:P'
+# Event count (approx.): 749466466
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    98.99%     0.15%  [.] main
+    98.65%     0.00%  [.] 0x00007f8a6c324ca8
+    56.92%     0.00%  [.] f_M726629574_visit
+    56.76%     0.93%  [.] lam_f_M726629574_visit_6
+    56.76%     0.00%  [.] lam_f_M726629574_visit_8
+    51.51%     0.78%  [.] lam_f_M726629574_visit_5
+    40.05%    27.47%  [.] lam_f_M634822057_createScanner_6
+    37.88%     7.02%  [.] lam_f_M726629574_visit_1
+    30.95%     0.00%  [.] f_M381923087_applyEdits
+    23.12%     0.00%  [.] t_M726629574_parseTree
+    20.91%     1.70%  [.] gc_allocate_slow
+    18.24%     0.00%  [.] t_M726629574_parse
+    14.81%    12.95%  [.] compiler_rt.memcpy.memcpyFast
+    13.41%     0.00%  [.] tsn_concat_arr
+    11.01%     1.23%  [.] lam_f_M726629574_visit_3
+    10.52%     0.31%  [.] lam_f_M726629574_visit_7
+     9.67%     9.45%  [.] compiler_rt.fastMemset
+     9.34%     0.62%  [.] t_M726629574_stripComments
+     9.16%     9.00%  [.] lam_f_M634822057_createScanner_5
+     8.36%     0.46%  [.] collect
+     8.36%     0.00%  [.] trigger_collection
+     4.50%     0.47%  [.] lam_f_M726629574_visit_4
+     3.95%     0.51%  [k] asm_exc_page_fault
+     3.72%     2.48%  [.] gc_tracer_trace
+     3.70%     0.31%  [.] lam_lam_f_M726629574_visit_13_1
+     3.43%     0.16%  [k] __handle_mm_fault
+     3.43%     0.00%  [k] do_user_addr_fault
+     3.43%     0.00%  [k] exc_page_fault
+     3.43%     0.00%  [k] handle_mm_fault
+     3.28%     0.00%  [k] handle_pte_fault
+     3.13%     0.00%  [k] do_anonymous_page
+     3.08%     1.07%  [.] lam_f_M726629574_parseTree_9
+     2.97%     0.15%  [k] alloc_anon_folio
+     2.78%     0.78%  [.] lam_lam_f_M726629574_visit_14_1
+     2.21%     0.00%  [k] vma_alloc_folio_noprof
+     2.06%     0.00%  [k] __alloc_frozen_pages_noprof
+     2.06%     0.00%  [k] alloc_pages_mpol
+     2.01%     2.01%  [.] large_object_space_mark_conservative_ref
+     1.72%     0.16%  [.] lam_f_M726629574_parse_4
+     1.56%     0.47%  [.] tsn_map_set_kh
+     1.56%     0.00%  [.] f_M726629574_setObjectProperty
+     1.56%     0.15%  [.] lam_lam_f_M726629574_visit_15_1
+     1.55%     1.55%  [.] lam_f_M634822057_createScanner_4
+     1.40%     0.00%  [.] nofl_allocator_acquire_empty_block
+     1.28%     0.50%  [k] rmqueue.isra.0
+     1.28%     0.00%  [k] get_page_from_freelist
+     1.25%     1.25%  [.] lam_f_M634822057_createScanner_13
+     1.24%     0.62%  [.] large_object_space_free_run
+     1.09%     0.00%  [.] lam_f_M726629574_parse_6
+     1.09%     0.00%  [.] tsn_fa_b6224dc87636
+     1.06%     0.00%  [.] lam_f_M726629574_parseTree_13
+     1.05%     0.16%  [k] entry_SYSCALL_64_after_hwframe
+
+
+#
+# (Tip: Treat branches as callchains: perf record -b ... ; perf report --branch-history)
+#

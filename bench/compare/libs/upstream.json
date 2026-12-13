@@ -1,0 +1,261 @@
+{
+ "highlight.js": {
+  "npm": "highlight.js",
+  "version": "10.7.3"
+ },
+ "date-fns": {
+  "github": "date-fns/date-fns",
+  "commit": "cd53d2538cfa318404eff7ade6449b49bf34562e",
+  "ref": "v4.4.0",
+  "version": "4.4.0",
+  "keep": [
+   "src"
+  ],
+  "sub": "pkgs/core"
+ },
+ "fflate": {
+  "github": "101arrowz/fflate",
+  "commit": "dcb3714a6c25db3a2748641019c5277413d09714",
+  "ref": "v0.8.3",
+  "version": "0.8.3",
+  "keep": [
+   "src"
+  ]
+ },
+ "lru-cache": {
+  "github": "isaacs/node-lru-cache",
+  "commit": "2056b03da35a12d3a234ce1984202de6e3cadbf3",
+  "ref": "v11.5.4",
+  "version": "11.5.4",
+  "keep": [
+   "src"
+  ]
+ },
+ "minimatch": {
+  "github": "isaacs/minimatch",
+  "commit": "5b833726b3fb81f83933a2708fade6399c9c86eb",
+  "ref": "v10.1.1",
+  "version": "10.1.1",
+  "keep": [
+   "src"
+  ],
+  "deps": {
+   "@isaacs/brace-expansion": "5.0.0",
+   "@isaacs/balanced-match": "4.0.1"
+  }
+ },
+ "mitt": {
+  "github": "developit/mitt",
+  "commit": "b240473b5707857ba2c6a8e6d707c28d1e39da49",
+  "ref": "3.0.1",
+  "version": "3.0.1",
+  "keep": [
+   "src"
+  ]
+ },
+ "noble-curves": {
+  "github": "paulmillr/noble-curves",
+  "commit": "656c4364dffa44c64aa0c49914b8000b278b67a9",
+  "ref": "2.4.0",
+  "version": "2.4.0",
+  "keep": [
+   "src"
+  ],
+  "deps": {
+   "@noble/hashes": "2.4.0"
+  }
+ },
+ "noble-hashes": {
+  "npm": "@noble/hashes",
+  "version": "1.8.0"
+ },
+ "partial-json": {
+  "github": "promplate/partial-json-parser-js",
+  "commit": "282f249b43eb8f841beb79e4c1388bc5f5af7e5a",
+  "ref": "the commit that released 0.1.7 (the repository has no tags)",
+  "version": "0.1.7",
+  "keep": [
+   "src"
+  ]
+ },
+ "uuid": {
+  "github": "uuidjs/uuid",
+  "commit": "3d1eba06be81fb3a02e16d06ef6fe959c9bb5c5c",
+  "ref": "v11.1.0",
+  "version": "11.1.0",
+  "keep": [
+   "src"
+  ]
+ },
+ "yaml": {
+  "github": "eemeli/yaml",
+  "commit": "c000eb708fc04910a0b034572c6febb090ca7035",
+  "ref": "v2.8.0",
+  "version": "2.8.0",
+  "keep": [
+   "src"
+  ]
+ },
+ "marked": {
+  "github": "markedjs/marked",
+  "commit": "3cadbbf96fc48ec962e9744ec88a0e640e480fe8",
+  "ref": "v16.4.0",
+  "version": "16.4.0",
+  "keep": [
+   "src"
+  ]
+ },
+ "superstruct": {
+  "github": "ianstormtaylor/superstruct",
+  "commit": "d31f007fbe39d304b68e25604b12d452869a5264",
+  "ref": "v2.0.2",
+  "version": "2.0.2",
+  "keep": [
+   "src"
+  ]
+ },
+ "colord": {
+  "github": "omgovich/colord",
+  "commit": "822517add99dbf6188dfa9fe190c54d017639df8",
+  "ref": "main on 2026-12-03, after 2.14.1",
+  "version": "2.14.1+",
+  "keep": [
+   "src"
+  ]
+ },
+ "destr": {
+  "github": "unjs/destr",
+  "commit": "541b6f9aeada9fc30de9c5a7e086dbfc1c6fcdc7",
+  "ref": "main on 2026-05-17, after v2.0.5",
+  "version": "2.0.5+",
+  "keep": [
+   "src"
+  ]
+ },
+ "entities": {
+  "github": "fb55/entities",
+  "commit": "68bf2cdb13fda3ce7c93a661ed20a268eca0687d",
+  "ref": "main on 2026-12-02, after v9.0.0",
+  "version": "9.0.0+",
+  "keep": [
+   "src"
+  ]
+ },
+ "fuse.js": {
+  "github": "krisk/Fuse",
+  "commit": "b7590957d868fcd68634b3546b893ae1633a49b1",
+  "ref": "main on 2026-11-23, 7.6.0-beta.6",
+  "version": "7.6.0-beta.6",
+  "keep": [
+   "src"
+  ]
+ },
+ "htmlparser2": {
+  "github": "fb55/htmlparser2",
+  "commit": "54881563fa51616cf11a379ace99e9fc91cdecff",
+  "ref": "main on 2026-12-03, after v12.0.0",
+  "version": "12.0.0+",
+  "keep": [
+   "src"
+  ],
+  "deps": {
+   "entities": "9.0.0",
+   "domelementtype": "3.0.0",
+   "domhandler": "6.0.1",
+   "domutils": "4.1.2",
+   "dom-serializer": "3.2.0"
+  }
+ },
+ "jsonc-parser": {
+  "github": "microsoft/node-jsonc-parser",
+  "commit": "de0d2fd798a2341924c7abcc7d8a4afd745a8c9b",
+  "ref": "main on 2026-10-19, 4.0.0-next.2",
+  "version": "4.0.0-next.2",
+  "keep": [
+   "src"
+  ]
+ },
+ "minisearch": {
+  "github": "lucaong/minisearch",
+  "commit": "3d239d1c3ae7aef1bf5d8945dd7b5f0709f646f5",
+  "ref": "v7.2.0",
+  "version": "7.2.0",
+  "keep": [
+   "src"
+  ]
+ },
+ "ms": {
+  "github": "vercel/ms",
+  "commit": "4ff48cec099f0514c3e9bbca18706c9c21122bfb",
+  "ref": "main on 2026-05-20, 4.0.0",
+  "version": "4.0.0",
+  "keep": [
+   "src"
+  ]
+ },
+ "p-queue": {
+  "github": "sindresorhus/p-queue",
+  "commit": "7f272ab5ff2254c0dc2537b7977e88ede1cd55e8",
+  "ref": "v10.0.0",
+  "version": "10.0.0",
+  "keep": [
+   "source"
+  ]
+ },
+ "path-to-regexp": {
+  "github": "pillarjs/path-to-regexp",
+  "commit": "c439054f178ae93a09e30f902c3976ee5a2434a5",
+  "ref": "main on 2026-11-21, after v9.0.0",
+  "version": "9.0.0+",
+  "keep": [
+   "src"
+  ]
+ },
+ "scule": {
+  "github": "unjs/scule",
+  "commit": "5bc68048caad7c0e7de35842c83a510e8e1a7c4f",
+  "ref": "main on 2026-03-11, after v1.3.0",
+  "version": "1.3.0+",
+  "keep": [
+   "src"
+  ]
+ },
+ "smol-toml": {
+  "github": "squirrelchat/smol-toml",
+  "commit": "bba6a4bbd29ece3230c1755090b197049e2075ea",
+  "ref": "main on 2026-10-10, 1.9.1",
+  "version": "1.9.1",
+  "keep": [
+   "src"
+  ]
+ },
+ "ufo": {
+  "github": "unjs/ufo",
+  "commit": "f06c800d0c59f2a4a1b9ba65eb6cb61a84419be6",
+  "ref": "v1.6.4",
+  "version": "1.6.4",
+  "keep": [
+   "src"
+  ]
+ },
+ "ulid": {
+  "github": "ulid/javascript",
+  "commit": "11c2067821ee19e4dc787ca4e0125a025485edc6",
+  "ref": "v3.0.2",
+  "version": "3.0.2",
+  "keep": [
+   "source"
+  ]
+ },
+ "valibot": {
+  "github": "fabian-hiller/valibot",
+  "commit": "cb53ed4a39212c8ccc10e449848c83368bfe422e",
+  "ref": "main on 2026-12-04, library 1.6.0 (tag v1.4.0-i18n)",
+  "version": "1.6.0",
+  "keep": [
+   "src",
+   "mod.ts"
+  ],
+  "sub": "library"
+ }
+}

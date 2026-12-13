@@ -1,0 +1,44 @@
+ 15.56%  encodeQueryValue bundle.mjs:138
+  8.98%  (garbage collector) :0
+  8.52%  mapDomain bundle.mjs:100
+  6.29%  stringifyQuery bundle.mjs:204
+  4.98%  parseURL bundle.mjs:295
+  4.95%  parseQuery bundle.mjs:167
+  4.95%  encode2 bundle.mjs:132
+  4.40%  (anon) bundle.mjs:1
+  3.76%  (program) :0
+  3.59%  decode bundle.mjs:147
+  3.14%  parsePath bundle.mjs:329
+  2.25%  markProtocolRelative bundle.mjs:290
+  1.91%  normalizeURL bundle.mjs:270
+  1.80%  RegExp: ^[\s\0]*([\w+.-]{2,}:)?\/\/([^/@]+@)?(.*) :0
+  1.80%  withQuery bundle.mjs:249
+  1.80%  encodeHash bundle.mjs:135
+  1.35%  encodePath bundle.mjs:144
+  1.35%  encodeQueryItem bundle.mjs:192
+  1.35%  RegExp: %20 :0
+  1.35%  encode bundle.mjs:43
+  1.34%  RegExp: ([^#?]*)(\?[^#]*)?(#.*)? :0
+  0.91%  decodeQueryKey bundle.mjs:157
+  0.90%  withoutFragment bundle.mjs:278
+  0.90%  joinURL bundle.mjs:258
+  0.90%  RegExp: [^\0-\x7E] :0
+  0.90%  encodeQueryKey bundle.mjs:141
+  0.90%  evaluate :0
+  0.90%  isProtocolRelativeParsed bundle.mjs:287
+  0.90%  hasProtocol bundle.mjs:214
+  0.90%  decodeQueryValue bundle.mjs:160
+  0.87%  compileForInternalLoader realm:383
+  0.57%  setURLContextFromBinding url:173
+  0.45%  formatWithOptionsInternal inspect:2534
+  0.45%  RegExp: %7c :0
+  0.45%  stringifyParsedURL bundle.mjs:337
+  0.45%  RegExp: %7b :0
+  0.45%  Duplex duplex:64
+  0.45%  RegExp: ([^=]+)=?(.*) :0
+  0.45%  (anon) bundle.mjs:205
+  0.45%  (anon) bundle.mjs:112
+  0.45%  RegExp: %252f :0
+  0.45%  toASCII bundle.mjs:111
+  0.45%  RegExp: ([^#/?]*)(.*)? :0
+  0.11%  RegExp: ^[\s\w\0+.-]{2,}:([/\\]{2})? :0

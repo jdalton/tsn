@@ -1,0 +1,56 @@
+=== gcc 14：out_wperf.c 第 81-83 行（while (keys[i] < pivot) i++）
+/data/home/rr-1692499/obj/out_wperf.c:82
+    1de0:	add    $0x1,%r13
+tsn_arr_at_i():
+/data/home/rr-1692499/obj/../rt/../rt_wperf/tsn_rt.h:239 (discriminator 1)
+    1de4:	cmp    (%rbx),%r13
+    1de7:	jae    16a5 <main.cold+0x126>
+    1ded:	mov    0x10(%rbx),%rax
+    1df1:	lea    (%rax,%r13,8),%rax
+main():
+/data/home/rr-1692499/obj/out_wperf.c:81 (discriminator 1)
+    1df5:	comisd (%rax),%xmm1
+    1df9:	ja     1de0 <main+0x4e0>
+    1dfb:	jmp    1e04 <main+0x504>
+    1dfd:	nopl   (%rax)
+=== gcc 14：v_c_elem_int.c 同一处（元素改成 int64）
+/data/home/rr-1692499/obj/v_c_elem_int.c:81 (discriminator 1)
+    1d9a:	movslq %ecx,%r11
+/data/home/rr-1692499/obj/v_c_elem_int.c:82
+    1dc0:	add    $0x1,%r14
+tsn_arr_at_i():
+/data/home/rr-1692499/obj/../rt/../rt_wperf/tsn_rt.h:239 (discriminator 1)
+    1dc4:	cmp    (%rbx),%r14
+    1dc7:	jae    1873 <main.cold+0x32f>
+    1dcd:	mov    0x10(%rbx),%rax
+    1dd1:	lea    (%rax,%r14,8),%rax
+main():
+/data/home/rr-1692499/obj/v_c_elem_int.c:81 (discriminator 1)
+    1dd5:	cmp    %r11,(%rax)
+    1dd8:	jl     1dc0 <main+0x440>
+    1dda:	jmp    1de4 <main+0x464>
+    1ddc:	nopl   0x0(%rax)
+=== go：main.go 第 45-47 行
+main.go:46)	LEAQ	(R10)(DI*1), R11
+main.go:46)	MOVQ	R11, R12
+main.go:46)	SHRQ	$63, R11
+main.go:46)	ADDQ	R12, R11
+main.go:46)	NOP
+main.go:47)	CMPQ	R9, R10
+main.go:47)	JLS	2058
+main.go:46)	SARQ	$1, R11
+main.go:47)	MOVQ	(DX)(R10*8), R12
+main.go:47)	PCDATA	$4, $11151
+main.go:47)	CALL	runtime.panicBounds(SB)
+
+=== go：main.go 第 59-61 行（for keys[i] < pivot { i++ }）
+main.go:60)	INCQ	R10
+main.go:59)	CMPQ	R10, R9
+main.go:59)	JCC	2039
+main.go:59)	MOVQ	(DX)(R10*8), R13
+main.go:59)	CMPQ	R11, R13
+main.go:59)	JGT	1245
+main.go:59)	JMP	1280
+main.go:59)	PCDATA	$4, $11151
+main.go:59)	CALL	runtime.panicBounds(SB)
+

@@ -1,0 +1,1 @@
+Newton iteration and dot product have exactly the same expression shape in C as in Go and Node (`0.5 * (v + x/v)`, `dot += a[i]*b[i]`), with no extra type conversions and no extra bounds checks (the inner loop has only scalars and one array access), so all three tie (1.03×). This shows that "numbers are uniformly double" itself causes no loss; the loss comes from elsewhere.

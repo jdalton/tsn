@@ -1,0 +1,36 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 5K of event 'cycles:P'
+# Event count (approx.): 6849086119
+#
+# Children      Self  Symbol                                           
+# ........  ........  .................................................
+#
+    99.95%     0.00%  [.] 0x00007f30fde7dca8
+    99.64%     6.48%  [.] main
+    74.77%     0.34%  [.] m_HashMD_e_update
+    73.64%     0.00%  [.] f_run
+    52.74%    52.40%  [.] m_M992382277_SHA512_process
+    52.74%     0.00%  [.] lam_f_M462351506_createHasher_g11479b8e504e_1
+    52.74%     0.00%  [.] lam_top_168
+    17.53%     0.00%  [.] lam_f_M462351506_createHasher_gd75fcebcfcca_1
+    11.78%    11.54%  [.] m_M992382277_SHA256_process
+    10.25%    10.25%  [.] tsn_mod
+     8.64%     0.00%  [.] lam_top_167
+     6.69%     0.07%  [.] m_HashMD_e_digest
+     6.38%     0.00%  [.] lam_f_M462351506_createHasher_gd1a516f87d63_1
+     6.38%     0.00%  [.] lam_top_169
+     6.25%     6.13%  [.] m_M772711056_SHA1_process
+     5.88%     0.00%  [.] lam_f_M462351506_createHasher_gff0a35c76bab_1
+     5.88%     0.00%  [.] lam_top_170
+     5.84%     5.67%  [.] m_M772711056_MD5_process
+     5.39%     0.60%  [.] m_HashMD_e_digestInto
+     1.54%     1.54%  [.] f_M462351506_clean
+
+
+#
+# (Tip: To show assembler sample context control flow use perf record -b / perf report --samples 10 and then browse context)
+#

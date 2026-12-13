@@ -1,0 +1,70 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 710  of event 'cycles:P'
+# Event count (approx.): 788643570
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    98.93%     0.00%  [.] 0x00007f2ce740fca8
+    97.92%     3.26%  [.] main
+    32.79%     3.70%  [.] gc_allocate_slow
+    27.83%     1.33%  [.] f_M873201360_parseURL
+    23.92%     0.00%  [.] trigger_collection
+    23.63%     0.15%  [.] collect
+    22.30%     4.43%  [.] gc_tracer_trace
+    18.90%     1.03%  [.] tsn_arr_data_alloc
+    18.61%     2.95%  [.] tsn_re_exec_t
+    15.20%     1.63%  [.] f_M644787162_encodeHost
+    13.85%     1.32%  [.] f_M285866545_stringifyQuery
+     9.60%     1.33%  [.] tsn_s_split
+     9.30%     6.49%  [.] tsn_gc_trace_fields
+     8.53%     2.36%  [.] tsn_re_replace
+     7.82%     3.98%  [.] tsn_re_exec_off
+     7.69%     0.15%  [.] f_M285866545_parseQuery_g4c36492aa129
+     7.48%     1.17%  [.] f_M873201360_parsePath
+     6.64%     0.58%  [.] f_M873201360_stringifyParsedURL
+     6.36%     0.89%  [.] f_M644787162_encodeQueryValue
+     5.47%     0.30%  [.] nofl_allocator_next_hole_in_block_of_size
+     5.32%     2.22%  [.] tsn_re_sub
+     4.58%     2.21%  [.] gc_trace_ephemeron
+     4.40%     0.00%  [.] f_M644787162_encodeQueryKey
+     3.97%     1.46%  [.] tsn_map_set_kh
+     3.86%     0.25%  [k] asm_exc_page_fault
+     3.69%     0.89%  [.] tsn_map_keys_obj
+     3.66%     3.66%  [.] 0x0000000000171fa3
+     3.66%     0.00%  [.] 0x00007f2ce7557fa3
+     3.60%     0.59%  [k] exc_page_fault
+     3.55%     2.22%  [.] trace_conservative_edges_wrapper
+     3.40%     3.11%  [.] tsn_concat
+     3.40%     3.40%  [.] trace_edge
+     3.37%     1.04%  [.] tsn_ord_put
+     3.25%     1.77%  [.] tsn_concat_arr
+     3.09%     0.00%  [.] f_M873201360_markProtocolRelative
+     2.86%     0.00%  [k] do_user_addr_fault
+     2.77%     1.73%  [.] f_M644787162_decode
+     2.71%     0.00%  [k] handle_mm_fault
+     2.66%     2.66%  [.] nofl_allocator_next_hole_in_block
+     2.59%     0.00%  [k] __handle_mm_fault
+     2.49%     2.20%  [.] f_js_array_join_g137b78fc0905
+     2.36%     1.92%  [.] tsn_s_make_long
+     1.92%     1.63%  [.] tsn_concat_slow
+     1.92%     1.92%  [.] gc_visit_ephemeron_key
+     1.70%     0.00%  [k] handle_pte_fault
+     1.63%     1.63%  [.] tsn_rm_d1556d792f6c
+     1.48%     0.00%  [.] f_M644787162_decodeQueryValue
+     1.48%     0.59%  [.] tsn_re_test
+     1.48%     0.74%  [.] tsn_alloc_l
+     1.33%     1.33%  [.] tsn_map_find
+     1.18%     1.04%  [.] f_M644787162_encode
+     1.18%     1.18%  [.] tsn_re_subj_init
+     1.04%     1.04%  [.] nofl_space_mark_conservative_ref
+     1.03%     1.03%  [.] tsn_rm_a13d209b0dc1
+
+
+#
+# (Tip: Search options using a keyword: perf report -h <keyword>)
+#

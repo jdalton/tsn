@@ -1,0 +1,24 @@
+{
+ "name": "strbench",
+ "tsn_rc": 0,
+ "node_rc": 0,
+ "same_output": true,
+ "tsn_stderr": "seq/ascii ms 1\nseq/mixed ms 9\nseq/cjk ms 10\nrev/ascii ms 20\nrev/mixed ms 30\nrev/cjk ms 29\nrand/ascii ms 37\nrand/mixed ms 40\nrand/cjk ms 45\nescape/ascii ms 3\nescape/mixed ms 9\nescape/cjk ms 16\nsplit/ascii ms 2\nsplit/mixed ms 10\nsplit/cjk ms 3\nrandsub/ascii ms 21\nrandsub/mixed ms 24\nrandsub/cjk ms 41\ncp/ascii ms 6\ncp/mixed ms 8\ncp/cjk ms 11\nms 375\n",
+ "node_stderr": "seq/ascii ms 14\nseq/mixed ms 9\nseq/cjk ms 8\nrev/ascii ms 10\nrev/mixed ms 8\nrev/cjk ms 8\nrand/ascii ms 12\nrand/mixed ms 11\nrand/cjk ms 11\nescape/ascii ms 10\nescape/mixed ms 7\nescape/cjk ms 14\nsplit/ascii ms 5\nsplit/mixed ms 6\nsplit/cjk ms 1\nrandsub/ascii ms 14\nrandsub/mixed ms 15\nrandsub/cjk ms 15\ncp/ascii ms 9\ncp/mixed ms 3\ncp/cjk ms 5\nms 195\n",
+ "tsn_ms": 379.7,
+ "node_ms": 217.4,
+ "tsn_all": [
+  379.7,
+  398.6,
+  373.6,
+  400.3,
+  377.7
+ ],
+ "node_all": [
+  213.9,
+  217.4,
+  215.3,
+  217.8,
+  218.3
+ ]
+}

@@ -1,0 +1,36 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 3K of event 'cycles:P'
+# Event count (approx.): 4130028668
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    21.14%  [.] compiler_rt.memcpy.memcpyFast
+    18.73%  [.] tsn_concat
+    18.28%  [.] lre_exec_backtrack_0
+     8.55%  [.] f_M303957046_unsafeStringify
+     6.47%  [.] compiler_rt.fastMemset
+     4.87%  [.] tsn_parse_int
+     4.30%  [.] tsn_arr_reserve
+     4.10%  [.] f_M262336500_parse
+     2.57%  [.] tsn_ta_alloc
+     2.45%  [.] tsn_s_case
+     1.33%  [.] tsn_ta_new_arr
+     0.88%  [.] f_M858941181_v1ToV6
+     0.79%  [.] compiler_rt.float_from_int.__floatuntidf
+     0.65%  [.] lre_exec_f
+     0.54%  [.] lam_top_41
+     0.54%  [.] compiler_rt.fmod.fmod
+     0.48%  [.] lre_canonicalize
+     0.45%  [.] f_M384215482_v1Bytes
+     0.26%  [.] tsn_re_test
+     0.21%  [k] asm_sysvec_apic_timer_interrupt
+
+
+#
+# (Tip: Customize output of perf script with: perf script -F event,ip,sym)
+#

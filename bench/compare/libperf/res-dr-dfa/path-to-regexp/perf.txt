@@ -1,0 +1,67 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 944  of event 'cycles:P'
+# Event count (approx.): 1064063120
+#
+# Overhead  Symbol                                          
+# ........  ................................................
+#
+    16.71%  [.] tsn_re_find_bc
+    12.19%  [.] lre_exec_backtrack_0
+    11.48%  [.] 0x000000000017221a
+    10.96%  [.] tsn_re_exec_t
+     5.02%  [.] tsn_dfa_state
+     3.73%  [.] tsn_re_exec_off
+     2.96%  [.] lam_f_M748013230_match_g1f8c6a9b4eb6_9
+     2.86%  [.] tsn_map_set_kh
+     2.52%  [.] tsn_re_subj_init
+     2.41%  [.] main
+     1.98%  [.] tsn_gfv_decodeURIComponent_f_s_s
+     1.43%  [.] lre_exec_f
+     1.21%  [.] 0x000000000017c115
+     1.10%  [.] 0x000000000017b863
+     1.10%  [.] tsn_map_keys_obj
+     0.99%  [.] lre_canonicalize
+     0.99%  [.] cfree
+     0.99%  [.] 0x0000000000172227
+     0.88%  [.] 0x000000000017c107
+     0.88%  [.] tsn_re_find
+     0.88%  [.] 0x0000000000172221
+     0.87%  [.] 0x0000000000171fa3
+     0.77%  [.] lam_lam_f_M748013230_pathToRegexp_4_6
+     0.77%  [.] 0x000000000017b835
+     0.77%  [.] 0x000000000017c11c
+     0.77%  [.] 0x000000000017c10e
+     0.66%  [.] tsn_s_index_of
+     0.66%  [.] lam_f_M748013230_parse_3
+     0.64%  [.] tsn_s_make_long
+     0.55%  [.] tsn_dfu_2aec3c8a9ff9
+     0.55%  [.] f_M748013230_pathToRegexp
+     0.55%  [.] malloc
+     0.52%  [.] gc_allocate_slow
+     0.44%  [.] nofl_allocator_next_hole_in_block
+     0.44%  [.] tsn_s_split
+     0.44%  [.] tsn_arr_data_alloc
+     0.42%  [k] clear_page_erms
+     0.33%  [.] trace_conservative_edges_wrapper
+     0.33%  [.] f_M748013230_escape
+     0.33%  [.] memcpy@plt
+     0.33%  [.] tsn_dfb_ac14005bb038
+     0.33%  [.] tsn_fn_adapt
+     0.33%  [.] 0x0000000000172200
+     0.33%  [.] tsn_concat_arr
+     0.22%  [.] 0x000000000017b8a7
+     0.22%  [.] 0x000000000017c09e
+     0.22%  [.] tsn_rm_6717e1dbfdd7
+     0.22%  [.] 0x000000000017c0a6
+     0.22%  [.] tsn_concat
+     0.22%  [.] memset@plt
+     0.22%  [.] bcmp@plt
+
+
+#
+# (Tip: For tracepoint events, try: perf report -s trace_fields)
+#

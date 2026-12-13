@@ -1,0 +1,35 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 3K of event 'cycles:P'
+# Event count (approx.): 3845524632
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    21.75%  [.] tsn_concat
+    21.57%  [.] compiler_rt.memcpy.memcpyFast
+    18.82%  [.] lre_exec_backtrack_0
+     8.48%  [.] f_M303957046_unsafeStringify
+     5.77%  [.] compiler_rt.fastMemset
+     4.68%  [.] tsn_parse_int
+     3.86%  [.] f_M262336500_parse
+     3.19%  [.] tsn_ta_new_arr
+     2.46%  [.] tsn_s_case
+     2.00%  [.] tsn_ta_alloc
+     1.31%  [.] compiler_rt.float_from_int.__floattidf
+     0.88%  [.] f_M858941181_v1ToV6
+     0.82%  [.] f_M384215482_v1Bytes
+     0.55%  [.] lre_exec_f
+     0.55%  [.] lre_canonicalize
+     0.52%  [.] lam_top_41
+     0.46%  [.] tsn_s_slice_i
+     0.30%  [.] collect
+     0.21%  [.] f_M658386408_v7Bytes
+
+
+#
+# (Tip: For tracepoint events, try: perf report -s trace_fields)
+#

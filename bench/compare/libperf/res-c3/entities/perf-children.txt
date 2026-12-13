@@ -1,0 +1,44 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 645  of event 'cycles:P'
+# Event count (approx.): 697345635
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    99.66%     0.00%  [.] 0x00007f0def751ca8
+    98.75%    12.03%  [.] main
+    41.03%    17.22%  [.] f_M927357986_encodeHTMLTrieRe
+    20.36%     0.67%  [.] tsn_s_sub_slow
+    19.66%    11.77%  [.] tsn_sv_sub
+    12.47%     9.70%  [.] tsn_s_unit_slow
+    11.33%    11.33%  [.] tsn_sv_seek
+     7.98%     1.43%  [.] fi_M375196954_emitHtmlValue
+     7.86%     2.16%  [.] tsn_re_test
+     7.47%     0.48%  [.] f_M375196954_findSlotHtml
+     7.30%     6.19%  [.] fi_M375196954_findSlotHtml
+     6.55%     0.32%  [.] tsn_s_char_at_slow
+     5.04%     1.48%  [.] tsn_re_find
+     4.11%     3.94%  [.] tsn_append_wide_in
+     4.07%     4.07%  [.] f_M375196954_nextOffset
+     3.39%     0.49%  [.] lre_exec_f
+     2.90%     2.90%  [.] lre_exec_backtrack_3
+     2.76%     0.30%  [k] asm_exc_page_fault
+     2.29%     0.15%  [k] exc_page_fault
+     2.14%     0.00%  [k] do_user_addr_fault
+     1.97%     0.30%  [k] __handle_mm_fault
+     1.97%     0.00%  [k] handle_mm_fault
+     1.67%     0.00%  [k] handle_pte_fault
+     1.50%     1.50%  [.] tsn_append_slow_in
+     1.37%     0.00%  [k] do_anonymous_page
+     1.16%     0.17%  [.] gc_allocate_slow
+     1.11%     1.11%  [.] fi_M375196954_isMidMatchHtml
+     1.07%     0.00%  [k] alloc_anon_folio
+
+
+#
+# (Tip: To measure approximate function latency with Processor Trace use perf record -e intel_pt// ... ; perf script --call-ret-trace)
+#

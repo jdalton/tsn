@@ -1,0 +1,44 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1566864385
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    16.89%  [.] m_LRUCache_e_priv_get
+    13.47%  [.] m_LRUCache_e_priv_set
+     9.72%  [.] tsn_map_rebuild
+     7.87%  [.] m_LRUCache_e_priv_evict
+     5.30%  [.] compiler_rt.fastMemset
+     5.23%  [.] m_LRUCache_e_priv_connect
+     5.21%  [.] main
+     4.71%  [.] compiler_rt.memmove.memmoveFast
+     4.03%  [.] tsn_map_hash_of
+     3.91%  [.] m_LRUCache_e_get
+     3.02%  [.] tsn_map_set_kh
+     2.88%  [.] m_LRUCache_e_set
+     2.86%  [.] m_LRUCache_e_priv_moveToTail
+     2.73%  [.] tsn_int_str
+     1.97%  [.] tsn_map_key_eq
+     1.90%  [.] m_LRUCache_e_priv_isBackgroundFetch
+     1.03%  [.] tsn_concat
+     0.89%  [.] gc_tracer_trace
+     0.88%  [.] tsn_dyn_eq
+     0.51%  [.] gc_allocate_slow
+     0.51%  [.] large_object_space_mark_conservative_ref
+     0.37%  [k] asm_sysvec_apic_timer_interrupt
+     0.37%  [.] nofl_allocator_next_hole_in_block
+     0.30%  [.] lam_top_6
+     0.30%  [.] collect
+     0.29%  [.] tsn_isa
+     0.29%  [k] _raw_spin_lock
+     0.22%  [k] sync_regs
+
+
+#
+# (Tip: Order by the overhead of source file name and line number: perf report -s srcline)
+#

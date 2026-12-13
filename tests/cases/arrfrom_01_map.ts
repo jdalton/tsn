@@ -1,0 +1,20 @@
+const codePoints = Array.from("héllo😀", (char) => char.codePointAt(0)!);
+console.log(codePoints.join(","));
+const items = Array.from([3, 1, 2], (item, index) => `${index}:${item * 2}`);
+console.log(items.join(" "));
+const PATTERN = /import \* as (\w+) from/g;
+const text = "import * as a from 'x'; import * as bb from 'y';";
+const ids = Array.from(text.matchAll(PATTERN), (match) => match[1]).sort();
+console.log(ids.join("|"));
+const m = new Map<string, number>([["a", 1], ["b", 2]]);
+console.log(Array.from(m.keys(), (k) => k.toUpperCase()).join(""), Array.from(m, ([k, v]) => k + v).join(","));
+const s = new Set([5, 6]);
+console.log(Array.from(s, (x, i) => x * 10 + i).join(","));
+const vals: unknown = JSON.parse("[1,[2],{}]");
+if (Array.isArray(vals)) console.log(Array.from(vals, (v, i) => `${i}=${typeof v}`).join(";"));
+let count = 0;
+const ones = Array.from("abc", () => {
+  count++;
+  return 1;
+});
+console.log(ones.length, count);

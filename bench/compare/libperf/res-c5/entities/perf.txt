@@ -1,0 +1,50 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 592  of event 'cycles:P'
+# Event count (approx.): 656525511
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    14.85%  [.] tsn_sv_seek
+    14.18%  [.] main
+    13.88%  [.] tsn_sv_sub
+    13.19%  [.] f_M927357986_encodeHTMLTrieRe
+     9.42%  [.] tsn_s_unit_slow
+     4.27%  [.] fi_M375196954_findSlotHtml
+     3.93%  [.] tsn_append_wide_in
+     2.86%  [.] lre_exec_backtrack_3
+     2.14%  [.] tsn_s_sub_slow
+     1.96%  [.] fi_M375196954_nextOffset
+     1.78%  [.] tsn_re_test
+     1.25%  [.] tsn_append_slow_in
+     0.89%  [.] fi_M375196954_isMidMatchHtml
+     0.89%  [.] fi_M375196954_emitHtmlValue
+     0.80%  [k] asm_exc_page_fault
+     0.72%  [.] tsn_s_units
+     0.71%  [.] 0x000000000017c10e
+     0.71%  [.] lre_exec_f
+     0.54%  [.] 0x000000000017b863
+     0.54%  [.] 0x000000000017b843
+     0.54%  [.] 0x000000000017c115
+     0.54%  [.] 0x000000000017b8a7
+     0.54%  [.] tsn_sv_unit_of
+     0.54%  [.] memcpy@plt
+     0.53%  [.] tsn_map_get_k
+     0.53%  [.] tsn_concat_arr
+     0.36%  [.] 0x000000000017c107
+     0.36%  [k] do_anonymous_page
+     0.36%  [.] lamc_M927357986_numericReference
+     0.36%  [k] lru_add
+     0.36%  [.] f_M375196954_findSlotHtml
+     0.36%  [.] tsn_re_find
+     0.35%  [.] tsn_s_char_at_slow
+     0.22%  [k] smp_call_function_many_cond
+
+
+#
+# (Tip: Sample related events with: perf record -e '{cycles,instructions}:S')
+#

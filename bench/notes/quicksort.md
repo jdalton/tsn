@@ -1,0 +1,1 @@
+The sort itself is just a bunch of double comparisons and swaps, but every `keys[i]` goes through `tsn_arr_at` (bounds check + double index converted to size_t), and a swap pass needs 4 reads and 2 writes; Go uses int indices, with the bounds checks hoisted out of the loop. Over 2×, basically all from these checks' overhead; the algorithm itself is the same.

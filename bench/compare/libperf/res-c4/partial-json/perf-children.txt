@@ -1,0 +1,37 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 3K of event 'cycles:P'
+# Event count (approx.): 3478513431
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    96.47%     0.00%  [.] 0x00007f2881370ca8
+    96.31%     0.00%  [.] main
+    96.01%     0.03%  [.] lamc_M380786517__parseJSON
+    96.01%     0.00%  [.] f_M380786517_parseJSON
+    95.97%     2.31%  [.] lam_lamc_M380786517__parseJSON_3
+    95.97%     1.75%  [.] lam_lamc_M380786517__parseJSON_5
+    95.87%     0.17%  [.] lam_lamc_M380786517__parseJSON_6
+    42.09%    42.09%  [.] 0x0000000000171fa3
+    42.09%     0.00%  [.] 0x00007f28814b8fa3
+    24.42%     4.53%  [.] lam_lamc_M380786517__parseJSON_4
+    20.77%     1.28%  [.] tsn_json_parse_dyn
+    19.19%     5.14%  [.] tsn_jd_value
+    12.80%     1.61%  [.] lam_lamc_M380786517__parseJSON_7
+    11.50%    11.50%  [.] tsn_jd_string
+     5.95%     2.42%  [.] tsn_map_set_kh
+     5.78%     0.00%  [.] 0x00007f28814b8fab
+     5.74%     5.74%  [.] 0x0000000000171fab
+     4.87%     4.87%  [.] lam_lamc_M380786517__parseJSON_8
+     3.13%     0.10%  [.] gc_allocate_slow
+     2.76%     2.76%  [.] tsn_s_substring
+     1.51%     1.18%  [.] tsn_dyn_str
+
+
+#
+# (Tip: To only collect call graph on one event use perf record -e cpu/cpu-cycles,callgraph=1/,branches ; perf report --show-ref-call-graph)
+#

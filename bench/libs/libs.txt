@@ -1,0 +1,27 @@
+# Library perf gate (bench/libs/run.sh, run by tools/perf-gate.sh through the remote gate's "perflibs" suite).
+# Each line: name  library dir  base tsconfig  [env vars...]
+#   library dir: relative to TSN_LIBS_ROOT (the shared tsnative/ dir; the remote gate's libs-root cache). It is copied to a work dir,
+#                bench/libs/<name>/bench.ts is put into it as __tsnbench.ts, and a tsconfig {"extends": "./<base>", "files": ["__tsnbench.ts"]}
+#                is written next to it (the driver's imports are relative to the library dir).
+#   The driver prints only checksums on stdout (compared against bench/libs/<name>/expect.txt = Node's output, and against Node when
+#   Node runs it); time is the whole process, fastest of TSN_BENCH_RUNS (default 5), like bench/remote.
+#   TSN_BENCH_CC=gcc in the env column: build with plain gcc -O2 (no collector) instead of tools/cc-gc.sh (minisearch: the GC build
+#   aborts, docs/bugs.md).
+#   TSN_BENCH_TOL=<pct>: this item's tolerance instead of 5% (fuse.js, marked: 70-90% of their time is collections of a large
+#   heap in the GC build, and that drifts by up to ~25% over a day on the same machine; docs/REPORT-perf6.md). Remove once that is fixed.
+# Adding a library (zod, hono, ...): add it to tests/libs.txt first (so it is in the libs-root cache), write bench/libs/<name>/bench.ts,
+# add a line here, run tools/perf-gate.sh once to get expect.txt (written from Node's output when missing) and the baseline entry.
+fflate-deflate  upstream/t-fflate/tsn-run   tsconfig.core.json
+fflate-inflate  upstream/t-fflate/tsn-run   tsconfig.core.json
+marked          upstream/t-marked           tsconfig.json       TSN_BENCH_TOL=30
+htmlparser2     libtry/htmlparser2          tsconfig-tsn.json
+entities        libtry/entities             tsconfig-tsn.json
+minisearch      libtry/minisearch           tsconfig.json       TSN_BENCH_CC=gcc
+fuse.js         libtry/fuse.js              tsconfig.json       TSN_BENCH_TOL=15
+date-fns        upstream/t-date-fns         tsconfig.json       TZ=UTC
+noble-curves    upstream/t-noble-curves     tsconfig.json
+superstruct     upstream/t-superstruct      tsconfig.json
+valibot         libtry/valibot              tsconfig.json
+smol-toml       libtry/smol-toml            tsconfig.tsn.json
+jsonc-parser    libtry/jsonc-parser         tsconfig-tsn.json
+lru-cache       upstream/t-lru-cache        tsconfig.json

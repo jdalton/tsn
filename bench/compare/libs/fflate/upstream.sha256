@@ -1,0 +1,7 @@
+# fflate: https://github.com/101arrowz/fflate commit dcb3714a6c25db3a2748641019c5277413d09714 (v0.8.3)
+# written by tools/libs-pristine.py record; checked by tools/libs-pristine.py check
+0a1df3a083d0c010560aa342e87959c8c1070e6fd54545741f083f22d0c8b551  LICENSE
+5922d8150b307bc0e4e441491c779c45379e9913d348848fca8d5cf02db4d134  package.json
+74515f941b5e06fa4df0ceedb0e68c0878a090a277264e907574b8717500d43b  src/index.ts
+db1dd723afeeab35bd11b781aaf7ad44702b4556032112b47d8d00ca725c9e19  src/node-worker.ts
+4a0e01d73eb302cb61498cce2ca8ee27cedf11d7867176f91f697771f3b585cc  src/worker.ts

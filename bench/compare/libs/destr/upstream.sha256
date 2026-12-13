@@ -1,0 +1,5 @@
+# destr: https://github.com/unjs/destr commit 541b6f9aeada9fc30de9c5a7e086dbfc1c6fcdc7 (main on 2026-05-17, after v2.0.5)
+# written by tools/libs-pristine.py record; checked by tools/libs-pristine.py check
+46231df5a7733c3f52f11b71f3df61813007745b62b09031acfb45fb42d75082  LICENSE
+530f73e442871f45cd003d3dfc14a2b46d500bdfad0578d8f82015448409c3d5  package.json
+ca1d205da646d405d33a65ffa6e95097f277961e853098cdcb583d69ec02e9a1  src/index.ts

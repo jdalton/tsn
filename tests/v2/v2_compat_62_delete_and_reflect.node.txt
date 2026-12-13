@@ -1,0 +1,4 @@
+codex,pi,claude {"codex":"1","pi":"3","claude":"4"} true
+true {"type":"connect","requestId":"r1","runtime":"pi"} true 3
+1 2 undefined 0
+s {"timeout":3,"name":"n"} {"signal":"s","name":"n"}

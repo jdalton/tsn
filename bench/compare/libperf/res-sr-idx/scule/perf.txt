@@ -1,0 +1,57 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 442  of event 'cycles:P'
+# Event count (approx.): 476340944
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    53.05%  [.] f_M369947537_splitByCase_gf62b7242dc66
+     7.13%  [.] lre_exec_backtrack_0
+     6.85%  [.] f_js_array_join_g137b78fc0905
+     6.02%  [.] tsn_concat
+     4.18%  [.] tsn_re_test
+     1.96%  [.] tsn_s_case
+     1.82%  [.] main
+     1.72%  [.] tsn_re_find
+     1.23%  [.] f_M369947537_kebabCase_g6627a19423c8
+     1.23%  [.] 0x000000000017c107
+     1.23%  [.] tsn_arr_reserve
+     1.23%  [.] f_M369947537_upperFirst_ga7d0f3ca4d47
+     1.23%  [.] 0x000000000017c11c
+     0.98%  [.] 0x000000000017c115
+     0.74%  [.] memcpy@plt
+     0.74%  [.] tsn_s_slice_i
+     0.73%  [k] asm_exc_page_fault
+     0.49%  [.] lre_exec_f
+     0.49%  [.] 0x000000000017b83d
+     0.49%  [k] _raw_spin_unlock
+     0.49%  [.] 0x000000000017c10e
+     0.25%  [k] asm_sysvec_apic_timer_interrupt
+     0.25%  [.] gc_allocate_slow
+     0.25%  [.] simple_worklist_grow
+     0.25%  [k] _raw_spin_lock
+     0.25%  [k] policy_nodemask
+     0.25%  [.] tsn_app_home
+     0.25%  [.] 0x000000000017b85c
+     0.25%  [k] __pte_offset_map_lock
+     0.25%  [k] __lruvec_stat_mod_folio
+     0.25%  [k] folio_batch_move_lru
+     0.24%  [k] exc_page_fault
+     0.24%  [k] __list_del_entry_valid_or_report
+     0.24%  [k] vma_alloc_folio_noprof
+     0.24%  [.] 0x000000000017b843
+     0.24%  [.] f_M369947537_pascalCase_g044eeff0989d
+     0.24%  [k] get_mem_cgroup_from_mm
+     0.24%  [k] __rcu_read_lock
+     0.22%  [k] rmqueue.isra.0
+     0.21%  [k] alloc_anon_folio
+     0.20%  [k] clear_page_erms
+
+
+#
+# (Tip: To see callchains in a more compact form: perf report -g folded)
+#

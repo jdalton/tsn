@@ -1,0 +1,72 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 875  of event 'cycles:P'
+# Event count (approx.): 981434759
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    98.78%     1.43%  [.] main
+    96.60%     0.00%  [.] 0x00007fe7ec610ca8
+    32.59%     0.71%  [.] f_M873201360_parseURL
+    29.31%     2.37%  [.] gc_allocate_slow
+    23.40%     2.49%  [.] tsn_re_exec_off
+    22.84%     1.43%  [.] tsn_re_exec_t
+    22.41%     0.83%  [.] tsn_map_set_kh
+    20.80%     2.69%  [.] tsn_re_find
+    19.45%     0.24%  [.] collect
+    19.45%     0.00%  [.] trigger_collection
+    17.87%     1.74%  [.] lre_exec_f
+    17.79%    12.80%  [.] gc_tracer_trace
+    14.49%     1.19%  [.] f_M285866545_stringifyQuery
+    11.99%     0.71%  [.] f_M285866545_parseQuery_g4c36492aa129
+    11.46%     4.16%  [.] tsn_re_replace
+    10.58%     1.05%  [.] f_M644787162_encodeHost
+    10.44%    10.44%  [.] lre_exec_backtrack_0
+     9.13%     0.71%  [.] f_M873201360_parsePath
+     8.08%     1.90%  [.] nofl_allocator_next_hole_in_block_of_size
+     7.92%     0.59%  [.] f_M644787162_encodeQueryValue
+     5.09%     4.97%  [.] lre_exec_backtrack_3
+     4.63%     1.07%  [.] tsn_arr_reserve
+     4.62%     0.48%  [.] f_M873201360_stringifyParsedURL
+     4.35%     2.61%  [.] tsn_re_sub
+     4.27%     0.00%  [.] f_M873201360_markProtocolRelative
+     4.12%     0.36%  [.] tsn_re_test
+     4.04%     4.04%  [.] nofl_allocator_next_hole_in_block
+     3.78%     0.35%  [k] asm_exc_page_fault
+     3.69%     3.57%  [.] trace_conservative_edges_wrapper
+     3.44%     0.36%  [k] exc_page_fault
+     3.30%     3.30%  [.] f_js_array_join_g137b78fc0905
+     3.08%     0.00%  [k] do_user_addr_fault
+     2.96%     1.90%  [.] tsn_concat_arr
+     2.96%     0.15%  [k] __handle_mm_fault
+     2.96%     0.00%  [k] handle_mm_fault
+     2.81%     0.00%  [k] handle_pte_fault
+     2.38%     0.59%  [.] f_M644787162_encode
+     2.35%     0.00%  [.] 0x00007fe7ec610ca8
+     2.27%     0.00%  [k] do_anonymous_page
+     2.25%     1.30%  [.] tsn_s_split
+     2.19%     0.00%  [k] vma_alloc_folio_noprof
+     2.19%     0.48%  [.] tsn_map_keys_obj
+     2.14%     2.14%  [.] tsn_re_subj_init
+     2.08%     0.36%  [k] __alloc_frozen_pages_noprof
+     2.08%     0.00%  [k] alloc_pages_mpol
+     2.03%     0.00%  [k] alloc_anon_folio
+     2.02%     2.02%  [.] large_object_space_mark_conservative_ref
+     1.74%     1.17%  [.] tsn_s_make_long
+     1.54%     1.19%  [.] f_M644787162_decode
+     1.42%     1.42%  [.] 0x0000000000171fa3
+     1.42%     0.00%  [.] 0x00007fe7ec758fa3
+     1.42%     1.42%  [.] tsn_map_find
+     1.31%     0.47%  [.] tsn_ord_put
+     1.31%     0.00%  [.] f_M644787162_decodeQueryValue
+     1.14%     0.12%  [k] get_page_from_freelist
+     1.07%     0.95%  [.] tsn_concat
+
+
+#
+# (Tip: To analyze cache line scalability issues use perf c2c record ... ; perf c2c report)
+#

@@ -1,0 +1,47 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 616  of event 'cycles:P'
+# Event count (approx.): 683500493
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.58%     0.00%  [.] 0x00007f72acf7eca8
+    98.58%    16.05%  [.] main
+    42.81%    13.11%  [.] f_M927357986_encodeHTMLTrieRe
+    25.10%     1.14%  [.] tsn_s_sub_slow
+    23.27%     9.26%  [.] tsn_sv_sub
+    19.16%    19.16%  [.] tsn_sv_seek
+    16.05%    11.43%  [.] tsn_s_unit_slow
+    10.75%     1.20%  [.] fi_M375196954_emitHtmlValue
+     9.24%     0.69%  [.] tsn_s_char_at_slow
+     7.18%     2.39%  [.] tsn_re_test
+     4.46%     4.28%  [.] fi_M375196954_findSlotHtml
+     4.44%     0.34%  [.] tsn_re_find
+     4.10%     0.17%  [.] lre_exec_f
+     3.94%     0.17%  [.] f_M375196954_findSlotHtml
+     3.75%     3.75%  [.] lre_exec_backtrack_3
+     3.08%     2.40%  [.] tsn_append_wide_in
+     3.06%     0.83%  [k] asm_exc_page_fault
+     2.23%     0.69%  [.] gc_allocate_slow
+     2.22%     0.00%  [k] do_user_addr_fault
+     2.22%     0.00%  [k] exc_page_fault
+     2.06%     2.06%  [.] f_M375196954_nextOffset
+     2.05%     0.17%  [k] __handle_mm_fault
+     2.05%     0.00%  [k] handle_mm_fault
+     1.88%     0.00%  [.] tsn_append_grow_in
+     1.88%     0.00%  [k] handle_pte_fault
+     1.45%     0.00%  [k] do_anonymous_page
+     1.44%     0.00%  [k] __alloc_frozen_pages_noprof
+     1.44%     0.00%  [k] alloc_anon_folio
+     1.44%     0.00%  [k] alloc_pages_mpol
+     1.44%     0.00%  [k] vma_alloc_folio_noprof
+     1.03%     0.00%  [.] lamc_M927357986_numericReference
+
+
+#
+# (Tip: Create an archive with symtabs to analyse on other machine: perf archive)
+#

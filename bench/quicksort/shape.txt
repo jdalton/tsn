@@ -1,0 +1,14 @@
+# Shape assertions (tests/run-shape.sh): compile this benchmark and check each assertion in the generated C (grep -E). One per line, three tab-separated columns:
+#   have<TAB>regex<TAB>why    the C has at least one match
+#   none<TAB>regex<TAB>why    the C has no match
+# Add the shape a performance improvement needs when it lands; a failing assertion means some change lost that fast path (without waiting for a benchmark run to find it).
+有	TsnArrI \* v_stack\b	栈按 int64 存（12-05 退化过：越界读只拿来比大小之后 stack 退回 double，71 → 107 ms）
+有	TsnArrI \* v_keys\b	keys 按 int64 存
+有	TsnArrI \* v_ids\b	ids 按 int64 存
+有	^int64_t v_hi\b	hi = stack[top] 是整数（越界给 INT64_MIN，maybeint.rs）
+有	^int64_t v_j\b	j 是整数
+有	int64_t \*hd[0-9]+ = 	循环外缓存了整数数组的头
+无	TSN_PUSH\(v_stack, double	栈不按 double 推
+无	tsn_ck_num	没有“读出来查是不是 undefined”
+无	!= INT64_MIN\) & \(cr[0-9]+ != INT64_MIN\)	可能是 undefined 的比较只查一边（maybecmp.rs）
+有	\(uint64_t\)cl[0-9]+ \+ \(uint64_t\)INT64_MAX\) <	keys[i] < pivot 的 undefined 检查并进比较（maybecmp.rs）

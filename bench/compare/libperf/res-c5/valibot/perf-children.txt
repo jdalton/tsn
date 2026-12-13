@@ -1,0 +1,66 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 2074155963
+#
+# Children      Self  Symbol                                           
+# ........  ........  .................................................
+#
+    99.55%     0.28%  [.] main
+    99.40%     0.00%  [.] 0x00007f9049a10ca8
+    93.82%     0.23%  [.] f_M279291944_safeParse_g9787b575e62a
+    93.14%     1.12%  [.] tsn_dfb_03240a41b049
+    92.19%     5.88%  [.] lam_f_M206257134_object_9
+    35.06%     1.86%  [.] lam_f_M462310958_pipe_gfc1caf91e229_5
+    20.90%    14.99%  [.] tsn_map_get_sh
+    13.43%     0.90%  [.] lam_f_M586706254_union_15
+     9.58%     1.18%  [.] lam_f_M210549806_array_9
+     9.51%     1.46%  [.] lam_f_M583362322_string_8
+     8.38%     0.23%  [.] gc_allocate_slow
+     7.14%     7.08%  [.] tsn_map_key_eq
+     7.09%     0.45%  [.] f_M988671103__stringify
+     6.78%     0.62%  [.] lam_f_M972456179_email_9
+     6.47%     1.12%  [.] lam_f_M437381707_integer_9
+     6.07%     2.31%  [.] lam_f_M924462043_minLength_9
+     5.17%     1.29%  [.] lam_f_M930724515_minValue_13
+     5.01%     2.31%  [.] tsn_dyn_to_str
+     4.61%     3.32%  [.] tsn_dyn_get_slow
+     4.61%     3.88%  [.] tsn_concat
+     4.21%     1.69%  [.] tsn_dyn_set
+     4.10%     0.62%  [.] lam_f_M716774790_picklist_14
+     3.97%     0.56%  [.] tsn_re_test
+     3.82%     1.80%  [.] tsn_arr_reserve
+     3.60%     1.52%  [.] lam_f_M143572934_number_8
+     3.48%     1.40%  [.] tsn_dec_ff70f0b6d647
+     3.41%     0.17%  [.] tsn_re_find
+     3.19%     0.22%  [.] lre_exec_f
+     2.96%     2.96%  [.] lre_exec_backtrack_0
+     2.81%     0.84%  [.] tsn_fmt_num
+     2.81%     2.76%  [.] tsn_concat_arr
+     2.53%     1.97%  [.] tsn_map_set_kh
+     2.42%     0.73%  [.] tsn_map_get_k
+     2.25%     0.17%  [.] f_M479243793__addIssue_gd8aa465a7434
+     2.19%     2.19%  [.] tsn_fn_adapt
+     1.97%     1.97%  [.] tsn_d2d
+     1.91%     1.91%  [.] 0x000000000017c115
+     1.91%     0.00%  [.] 0x00007f9049b63115
+     1.91%     1.91%  [.] 0x000000000017c107
+     1.91%     0.00%  [.] 0x00007f9049b63107
+     1.74%     1.74%  [.] 0x000000000017c11c
+     1.74%     0.00%  [.] 0x00007f9049b6311c
+     1.69%     1.41%  [.] tsn_map_keys_obj
+     1.46%     1.46%  [.] 0x000000000017c10e
+     1.46%     0.00%  [.] 0x00007f9049b6310e
+     1.23%     0.28%  [.] lam_f_M811001824_optional_10
+     1.18%     1.18%  [.] tsn_map_hash_of
+     1.18%     1.18%  [.] tsn_dec_b9273baf969a
+     1.12%     1.07%  [.] tsn_get_S_077947c61ea7
+     1.05%     1.01%  [.] tsn_get_S_0f33c982faf0
+
+
+#
+# (Tip: To compute metrics for samples use perf record -e '{cycles,instructions}' ... ; perf script -F +metric)
+#

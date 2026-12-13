@@ -1,0 +1,24 @@
+{
+ "name": "ulid",
+ "tsn_rc": 0,
+ "node_rc": 0,
+ "same_output": true,
+ "tsn_stderr": "ulid 435\n",
+ "node_stderr": "ulid 651\n",
+ "tsn_ms": 433.7,
+ "node_ms": 672.5,
+ "tsn_all": [
+  433.7,
+  448.1,
+  427.0,
+  429.0,
+  437.5
+ ],
+ "node_all": [
+  669.1,
+  670.8,
+  674.6,
+  672.5,
+  674.8
+ ]
+}

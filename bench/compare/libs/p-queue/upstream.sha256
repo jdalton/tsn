@@ -1,0 +1,9 @@
+# p-queue: https://github.com/sindresorhus/p-queue commit 7f272ab5ff2254c0dc2537b7977e88ede1cd55e8 (v10.0.0)
+# written by tools/libs-pristine.py record; checked by tools/libs-pristine.py check
+5c932d88256b4ab958f64a856fa48e8bd1f55bc1d96b8149c65689e0c61789d3  license
+56afa5077b5f6d49ee9e4b22e811041de523bc981adf3171003bce0522f203a5  package.json
+38c619a96e713bb0929cf9c97635bb55ef6fc8cf558431ed47cbb7673299ea8e  source/index.ts
+f5da31a5384648467beab7deba908b0c729c875823f7e6e578543837306a1f0b  source/lower-bound.ts
+c3db400807b8680fe8db0934685f7e3b6bd82ecaa60742d6fbca183fc43420d1  source/options.ts
+1bb3354b697cd97e4b0923add52f2f862bdba1988c064ffc1940ea47950fed49  source/priority-queue.ts
+af5137d512d886f95627b43e3423fb1bd9164efcb34fee22c4b962fd8a96610f  source/queue.ts

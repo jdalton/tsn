@@ -1,0 +1,44 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 523  of event 'cycles:P'
+# Event count (approx.): 572256419
+#
+# Children      Self  Symbol                              
+# ........  ........  ....................................
+#
+    99.62%     0.00%  [.] 0x00007f2da3376ca8
+    99.22%     2.40%  [.] main
+    42.96%    21.81%  [.] f_M927357986_encodeHTMLTrieRe
+    35.99%    16.08%  [.] f_M375196954_decodeHtmlText
+    13.04%    13.04%  [.] tsn_s_unit_slow
+     9.52%     1.00%  [.] tsn_s_sub_slow
+     9.16%     8.34%  [.] tsn_append_wide_in
+     7.30%     2.25%  [.] tsn_sv_sub
+     6.06%     6.06%  [.] tsn_sv_seek
+     5.47%     0.61%  [.] f_M375196954_findSlotHtml
+     5.26%     4.44%  [.] fi_M375196954_findSlotHtml
+     3.71%     0.81%  [k] asm_exc_page_fault
+     3.47%     2.85%  [.] tsn_re_test
+     2.89%     0.40%  [k] exc_page_fault
+     2.86%     0.41%  [.] fi_M375196954_emitHtmlValue
+     2.65%     0.41%  [.] tsn_s_char_at_slow
+     2.29%     0.00%  [k] do_user_addr_fault
+     2.29%     0.00%  [k] __handle_mm_fault
+     2.29%     0.00%  [k] handle_mm_fault
+     1.83%     0.20%  [.] gc_allocate_slow
+     1.60%     1.60%  [.] f_M375196954_nextOffset
+     1.43%     0.00%  [k] do_anonymous_page
+     1.43%     0.00%  [k] handle_pte_fault
+     1.23%     0.20%  [.] tsn_s_alloc_wide
+     1.22%     0.00%  [.] tsn_append_grow_in
+     1.19%     1.19%  [.] tsn_map_find
+     1.02%     0.00%  [.] lamc_M927357986_numericReference
+     1.02%     1.02%  [.] tsn_append_slow_in
+
+
+#
+# (Tip: For a higher level overview, try: perf report --sort comm,dso)
+#

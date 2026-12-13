@@ -1,0 +1,1 @@
+error[TSN2060]: third-party package "fake-sdk/resources/messages.js" has no stub yet (lib/npm/fake-sdk/resources/messages.ts), its runtime member MESSAGE_KINDS is used

@@ -1,0 +1,49 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 2K of event 'cycles:P'
+# Event count (approx.): 2798722456
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    32.67%  [.] compiler_rt.fmod.fmod
+    13.12%  [.] tsn_concat
+     7.78%  [.] fi_M803466571_encodeRandom
+     6.94%  [.] main
+     5.68%  [.] compiler_rt.memcpy.memcpyFast
+     4.35%  [.] lamc_lcg
+     3.31%  [.] f_js_array_join_g137b78fc0905
+     3.10%  [.] tsn_s_index_of_i
+     3.01%  [.] lre_exec_backtrack_0
+     2.64%  [.] compiler_rt.memmove.memmoveFast
+     2.30%  [.] tsn_arr_reserve
+     1.97%  [.] compiler_rt.fastMemset
+     1.51%  [.] f_M803466571_encodeTime
+     1.30%  [.] tsn_re_sub
+     1.13%  [.] tsn_s_split
+     0.96%  [.] tsn_re_find
+     0.88%  [.] 0x0000000000171f8b
+     0.84%  [.] tsn_re_exec_off
+     0.63%  [.] compiler_rt.exp2.exp2
+     0.59%  [.] math.ldexp.ldexp__func_45
+     0.45%  [.] tsn_s_case
+     0.33%  [.] compiler_rt.float_from_int.__floattidf
+     0.29%  [.] f_js_array_reverse_g781bb047a34e
+     0.29%  [.] nofl_allocator_next_hole_in_block
+     0.29%  [.] lre_exec_f
+     0.29%  [.] fi_M439488976_replaceCharAt
+     0.25%  [.] 0x0000000000171f83
+     0.25%  [.] tsn_ta_new_arr
+     0.21%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.21%  [.] 0x0000000000171fb2
+     0.21%  [.] trace_conservative_edges_wrapper
+     0.21%  [.] lam_f_M803466571_monotonicFactory_1
+     0.21%  [.] gc_allocate_slow
+
+
+#
+# (Tip: For tracepoint events, try: perf report -s trace_fields)
+#

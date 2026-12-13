@@ -1,0 +1,115 @@
+# Third-Party Notices
+
+This repository includes or links third-party open-source components in its C runtime (`rt/`), optional static runtime libraries (`icu/`, `net/`), compiler (`Cargo.toml`), and benchmark suites (`bench/`). Their copyright notices and license terms are summarized below.
+
+---
+
+## 1. Vendored C Runtime Components (`rt/`)
+
+### 1.1 QuickJS `libregexp` and `libunicode` (`rt/third_party/libregexp/`)
+
+- **Upstream:** QuickJS JavaScript Engine (`https://github.com/bellard/quickjs`)
+- **License:** MIT (`rt/third_party/libregexp/LICENSE`)
+- **Copyright:**
+  - Copyright (c) 2017–2021 Fabrice Bellard
+  - Copyright (c) 2017–2021 Charlie Gordon
+
+```text
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
+### 1.2 `llhttp` (`rt/third_party/llhttp/`)
+
+- **Upstream:** `https://github.com/nodejs/llhttp`
+- **License:** MIT (`rt/third_party/llhttp/LICENSE-MIT`)
+- **Copyright:** Copyright Fedor Indutny, 2018.
+
+```text
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the
+following conditions:
+
+The above copyright notice and this permission notice shall be included
+in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+### 1.3 `fdlibm` Math Routines (`rt/tsn_fdlibm.h`)
+
+- **Upstream:** Adapted from `fdlibm` (`http://www.netlib.org/fdlibm`) via V8 (`src/base/ieee754.cc`).
+- **License:** Sun Microsystems permissive notice & V8 BSD-3-Clause license (preserved in header of `rt/tsn_fdlibm.h`).
+- **Copyright:**
+  - Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+  - Copyright 2016 the V8 project authors. All rights reserved.
+
+### 1.4 Ryū Shortest Round-Trip Double Formatting (`rt/tsn_dtoa.h`)
+
+- **Upstream:** Adapted from Ulf Adams' Ryū algorithm (2018) / LLVM `libc++` (`src/ryu/d2s.cpp`).
+- **License:** Boost Software License 1.0 (full text preserved in header of `rt/tsn_dtoa.h`).
+
+---
+
+## 2. Optional Static Runtime Libraries (`icu/`, `net/`)
+
+Programs compiled by `tsn` link `libtsn_icu.a` or `libtsn_net.a` only when they use the corresponding APIs (`tools/v2-libs.sh`).
+
+### 2.1 `icu/` (`libtsn_icu.a` — `Intl` support)
+
+Built from Rust crates declared in `icu/Cargo.toml`:
+
+- **ICU4X** (`icu_segmenter`, `icu_decimal`, `icu_locale`, `icu_collator`, `icu_collections`, `icu_provider`, `icu_properties`, `icu_normalizer`, `fixed_decimal`, `writeable`, `zerovec`, `zerotrie`): **Unicode-3.0** (`https://github.com/unicode-org/icu4x`).
+- **`miniz_oxide`**: **MIT OR Zlib OR Apache-2.0**.
+
+### 2.2 `net/` (`libtsn_net.a` — `fetch`, `node:tls`, `node:https`, `node:sqlite`)
+
+Built from Rust crates declared in `net/Cargo.toml`:
+
+- **`tokio`, `hyper`, `hyper-util`, `http-body-util`, `tower-service`, `bytes`, `libc`**: **MIT**.
+- **`flate2`, `url`**: **MIT OR Apache-2.0**.
+- **`brotli-decompressor`**: **BSD-3-Clause OR MIT**.
+- **`rustls`, `rustls-pki-types`, `rustls-webpki`, `tokio-rustls`, `webpki-root-certs`**: **Apache-2.0 OR ISC OR MIT**.
+- **`webpki-roots`**: **MPL-2.0** (Mozilla CA root certificate data).
+- **`ring`**: **ISC AND MIT AND OpenSSL** (BoringSSL-derived cryptographic primitives).
+- **`libsqlite3-sys` (with bundled SQLite)**: `libsqlite3-sys` wrapper under **MIT**; bundled **SQLite** C library is in the **Public Domain** (`https://www.sqlite.org/copyright.html`).
+
+---
+
+## 3. Compiler & Benchmark Dependencies
+
+### 3.1 Compiler (`Cargo.toml`)
+
+- **`tsrs` (`tsrs_core`, `tsrs_ast`, `tsrs_vfs`, `tsrs_tsoptions`, `tsrs_compiler`, `tsrs_checker`, `tsrs_diagnostics`, `tsrs_parser`)**: **MIT** / **Apache-2.0** (Rust port of the TypeScript checker).
+- **`rustc-hash`, `rayon`**: **Apache-2.0 OR MIT**.
+- **`miniz_oxide`**: **MIT OR Zlib OR Apache-2.0**.
+- **`wasmparser`**: **Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT**.
+
+### 3.2 Benchmark & PGO Training Workloads (`bench/`)
+
+- Third-party npm packages under `bench/train/node_modules` are used solely as benchmark and runtime-PGO training inputs and are verified to carry permissive licenses only (`python3 bench/train/licenses.py --check`; full inventory in `bench/train/LICENSES.md`).

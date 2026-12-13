@@ -1,0 +1,37 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 3K of event 'cycles:P'
+# Event count (approx.): 4055265846
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    21.85%  [.] compiler_rt.memcpy.memcpyFast
+    20.96%  [.] tsn_concat
+    16.97%  [.] lre_exec_backtrack_0
+     7.52%  [.] f_M303957046_unsafeStringify
+     6.35%  [.] tsn_arr_reserve
+     5.46%  [.] compiler_rt.fastMemset
+     4.16%  [.] tsn_parse_int
+     3.37%  [.] f_M262336500_parse
+     3.28%  [.] tsn_ta_alloc
+     2.40%  [.] tsn_s_case
+     1.28%  [.] tsn_ta_new_arr
+     1.05%  [.] f_M858941181_v1ToV6
+     0.74%  [.] compiler_rt.float_from_int.__floatuntidf
+     0.63%  [.] lam_top_41
+     0.60%  [.] lre_exec_f
+     0.37%  [k] asm_sysvec_apic_timer_interrupt
+     0.34%  [.] f_M384215482_v1Bytes
+     0.31%  [.] lre_canonicalize
+     0.26%  [.] tsn_s_slice_i
+     0.23%  [.] gc_tracer_trace
+     0.20%  [.] collect
+
+
+#
+# (Tip: Create an archive with symtabs to analyse on other machine: perf archive)
+#

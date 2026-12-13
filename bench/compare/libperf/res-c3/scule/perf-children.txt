@@ -1,0 +1,51 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 435  of event 'cycles:P'
+# Event count (approx.): 469681888
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.36%     0.00%  [.] 0x00007f458b818ca8
+    99.11%     1.22%  [.] main
+    68.95%    55.52%  [.] f_M369947537_splitByCase_gf62b7242dc66
+    27.05%     0.00%  [.] f_M369947537_pascalCase_g044eeff0989d
+    24.88%     0.50%  [.] f_M369947537_kebabCase_g6627a19423c8
+    13.92%     3.98%  [.] tsn_re_test
+     9.94%     1.50%  [.] tsn_re_find
+     9.94%     7.45%  [.] f_js_array_join_g137b78fc0905
+     8.44%     0.25%  [.] lre_exec_f
+     8.19%     8.19%  [.] lre_exec_backtrack_0
+     7.44%     0.00%  [.] f_M369947537_upperFirst_ga7d0f3ca4d47
+     6.69%     6.69%  [.] tsn_concat
+     5.19%     0.49%  [k] asm_exc_page_fault
+     4.70%     0.81%  [k] exc_page_fault
+     3.66%     0.00%  [k] do_user_addr_fault
+     3.41%     0.00%  [k] handle_mm_fault
+     3.16%     0.00%  [k] __handle_mm_fault
+     3.16%     0.00%  [k] handle_pte_fault
+     2.99%     0.25%  [.] gc_allocate_slow
+     1.93%     0.00%  [k] do_anonymous_page
+     1.74%     1.74%  [.] tsn_append_grow_in
+     1.68%     0.00%  [k] alloc_anon_folio
+     1.43%     0.00%  [k] vma_alloc_folio_noprof
+     1.25%     0.00%  [.] 0x00007f458b96a8aa
+     1.25%     1.25%  [.] tsn_s_slice_i
+     1.21%     1.21%  [k] smp_call_function_many_cond
+     1.21%     0.00%  [k] do_wp_page
+     1.21%     0.00%  [k] flush_tlb_mm_range
+     1.21%     0.00%  [.] gc_init
+     1.21%     0.00%  [k] kvm_flush_tlb_multi
+     1.21%     0.00%  [k] native_flush_tlb_multi
+     1.21%     0.00%  [k] on_each_cpu_cond_mask
+     1.21%     0.00%  [k] ptep_clear_flush
+     1.21%     0.00%  [k] wp_page_copy
+     1.18%     0.25%  [k] alloc_pages_mpol
+
+
+#
+# (Tip: Create an archive with symtabs to analyse on other machine: perf archive)
+#

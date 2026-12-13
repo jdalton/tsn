@@ -1,0 +1,60 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1594111612
+#
+# Children      Self  Symbol                                          
+# ........  ........  ................................................
+#
+    99.14%     0.00%  [.] 0x00007f68cb013ca8
+    98.74%     4.43%  [.] main
+    37.13%     0.59%  [.] f_M27965039_differenceInCalendarDays
+    28.90%    28.90%  [.] fi_M891072318_civil
+    23.46%     6.62%  [.] f_M382462574_getTimezoneOffsetInMilliseconds
+    19.12%     2.87%  [.] f_M613987933_compareLocalAsc
+     9.85%     3.60%  [.] m_M891072318_Date___setDay
+     9.33%     4.77%  [.] m_M891072318_Date___setClock
+     8.90%     0.00%  [.] f_M850959623_startOfDay_g61b58863e10c
+     8.33%     0.58%  [.] tsn_re_match
+     7.28%     3.16%  [.] f_M891072318_makeDay
+     6.84%     6.84%  [.] f_M891072318_offsetAt
+     5.93%     1.17%  [.] tsn_re_exec_off
+     5.29%     4.63%  [.] sm_M891072318_Date_new__v
+     4.85%     1.99%  [.] f_M17182019_normalizeDates
+     4.84%     0.96%  [.] tsn_re_find
+     4.19%     4.19%  [.] fi_M891072318_daysFromYearMonth
+     4.12%     3.09%  [.] f_M891072318_localToTime
+     3.81%     0.37%  [.] lre_exec_f
+     3.59%     0.29%  [.] gc_allocate_slow
+     3.44%     3.44%  [.] lre_exec_backtrack_0
+     2.57%     2.57%  [.] compiler_rt.fastMemset
+     2.32%     0.15%  [.] lam_top_158
+     2.32%     1.81%  [.] f_js_array_join_g137b78fc0905
+     2.20%     0.81%  [.] tsn_arr_reserve
+     2.13%     0.15%  [.] lam_top_156
+     1.96%     0.28%  [.] f_M656873747_startOfWeek_g5703ec4c6a1c
+     1.84%     1.84%  [.] f_M891072318_civil
+     1.72%     1.50%  [.] tsn_re_sub
+     1.68%     0.00%  [.] tsn_fa_91b1a7c62b5c
+     1.62%     0.29%  [.] nofl_allocator_next_hole_in_block
+     1.62%     0.00%  [.] nofl_allocator_next_hole_in_block_of_size
+     1.52%     0.07%  [k] asm_exc_page_fault
+     1.45%     0.29%  [k] exc_page_fault
+     1.32%     0.29%  [.] f_M625180039_constructFrom_gfc49e9eb9117
+     1.25%     0.07%  [.] f_M287660340_getISOWeekYear
+     1.17%     0.00%  [.] lam_top_152
+     1.17%     0.88%  [.] compiler_rt.memcpy.memcpyFast
+     1.06%     0.00%  [k] handle_mm_fault
+     1.06%     0.00%  [k] __handle_mm_fault
+     1.06%     0.00%  [k] do_user_addr_fault
+     1.06%     0.00%  [k] handle_pte_fault
+     1.03%     0.00%  [.] nofl_allocator_acquire_empty_block
+     1.03%     0.22%  [.] tsn_dec_5b5b0cdfffdd
+
+
+#
+# (Tip: Skip collecting build-id when recording: perf record -B)
+#

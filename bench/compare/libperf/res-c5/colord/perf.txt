@@ -1,0 +1,67 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1437616008
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    11.27%  [.] lamc_M264763791_hsvaToRgba
+     7.38%  [.] lre_exec_backtrack_0
+     5.91%  [.] lamc_M55435585_hsvaToHsla
+     5.84%  [.] large_object_space_mark_conservative_ref
+     5.03%  [.] trace_conservative_edges_wrapper
+     4.76%  [.] tsn_arr_reserve
+     4.70%  [.] lamc_M55435585_parseHsla
+     4.54%  [.] compiler_rt.fastMemset
+     4.46%  [.] tsn_map_set_kh
+     3.49%  [.] tsn_map_get_sh
+     2.92%  [.] lamc_M55435585_rgbaToHsla
+     2.84%  [.] lamc_M502763191_parse
+     2.67%  [.] lamc_M264763791_rgbaToHsva
+     2.35%  [.] lamc_M55435585_roundHsla
+     1.70%  [.] tsn_re_exec_t
+     1.62%  [.] tsn_fn_adapt
+     1.43%  [.] main
+     1.30%  [.] lamc_M686746869_roundRgba
+     1.30%  [.] tsn_map_key_eq
+     1.14%  [.] tsn_dyn_to_num
+     1.06%  [.] tsn_dyn_rec_dyn
+     0.97%  [.] compiler_rt.memcpy.memcpyFast
+     0.97%  [.] tsn_concat_arr
+     0.89%  [.] tsn_keys_S_e10ddcba3ea5
+     0.81%  [.] lamc_M545252266_parseRgbaString
+     0.73%  [.] tsn_re_find
+     0.65%  [.] lamc_M866294697_parseHue
+     0.65%  [.] lamc_M982714355_rgbaToHex
+     0.65%  [.] lamc_M932808734_parseHslaString
+     0.65%  [.] lamc_M866294697_clampHue
+     0.57%  [.] tsn_dfb_62e48005ef74
+     0.57%  [.] tsn_dec_b2d4edca9c1b
+     0.57%  [.] lamc_M832361400_lighten
+     0.56%  [.] tsn_str_to_num
+     0.49%  [.] tsn_fmt_num
+     0.49%  [.] lamc_M686746869_parseRgba
+     0.49%  [.] tsn_get_S_e10ddcba3ea5
+     0.49%  [.] lamc_M27225759_colord
+     0.41%  [.] tsn_re_exec_off
+     0.41%  [.] gc_tracer_trace
+     0.41%  [.] lamc_M492383018_saturate
+     0.38%  [k] clear_page_erms
+     0.37%  [k] asm_exc_page_fault
+     0.32%  [.] collect
+     0.32%  [.] tsn_alloc
+     0.32%  [.] tsn_s_trim
+     0.24%  [.] lamci_M982714355_byteAt
+     0.24%  [.] lre_canonicalize
+     0.24%  [k] sync_regs
+     0.24%  [.] tsn_s_make_long
+     0.24%  [k] __css_rstat_updated
+
+
+#
+# (Tip: If you prefer Intel style assembly, try: perf annotate -M intel)
+#

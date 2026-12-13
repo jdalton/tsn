@@ -1,0 +1,60 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1606797564
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    11.95%  [.] tsn_concat
+    10.92%  [.] main
+     9.38%  [.] compiler_rt.memcpy.memcpyFast
+     7.52%  [.] f_M803466571_encodeTime
+     5.53%  [.] f_js_array_join_g137b78fc0905
+     5.31%  [.] tsn_s_index_of_i
+     5.00%  [.] compiler_rt.memmove.memmoveFast
+     4.29%  [.] lre_exec_backtrack_0
+     3.28%  [.] lamc_lcg
+     3.27%  [.] pow
+     3.13%  [.] fi_M803466571_encodeRandom
+     3.06%  [.] compiler_rt.fastMemset
+     2.98%  [.] tsn_s_split
+     2.47%  [.] tsn_arr_reserve
+     2.25%  [.] tsn_re_exec_off
+     1.89%  [.] tsn_re_sub
+     1.82%  [.] tsn_mod
+     1.09%  [.] 0x0000000000171f8b
+     1.09%  [.] tsn_re_find
+     0.95%  [.] compiler_rt.fmod.fmod
+     0.87%  [.] 0x0000000000171fa3
+     0.73%  [.] f_js_array_reverse_g781bb047a34e
+     0.73%  [.] lre_exec_f
+     0.73%  [.] lam_f_M803466571_monotonicFactory_1
+     0.44%  [.] tsn_s_case
+     0.44%  [.] 0x000000000007ded1
+     0.44%  [.] tsn_ta_alloc
+     0.44%  [k] asm_sysvec_apic_timer_interrupt
+     0.44%  [.] compiler_rt.float_from_int.__floatuntidf
+     0.44%  [.] tsn_concat_arr
+     0.36%  [.] nofl_allocator_next_hole_in_block
+     0.36%  [.] gc_tracer_trace
+     0.36%  [.] fi_M439488976_replaceCharAt
+     0.29%  [.] trace_conservative_edges_wrapper
+     0.29%  [.] tsn_re_match
+     0.29%  [.] 0x0000000000171fab
+     0.29%  [.] 0x000000000007deed
+     0.29%  [.] tsn_ta_new_arr
+     0.22%  [.] 0x000000000007df08
+     0.22%  [.] gc_allocate_slow
+     0.22%  [.] gc_scan_pending_ephemerons
+     0.22%  [.] collect
+     0.22%  [.] 0x000000000007def6
+     0.22%  [k] __list_del_entry_valid_or_report
+
+
+#
+# (Tip: To see callchains in a more compact form: perf report -g folded)
+#

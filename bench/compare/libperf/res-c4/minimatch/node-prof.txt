@@ -1,0 +1,56 @@
+ 28.10%  unescape bundle.mjs:331
+ 17.87%  regExpEscape bundle.mjs:349
+  6.76%  toRegExpSource bundle.mjs:614
+  6.16%  parse bundle.mjs:1289
+  3.24%  (anon) bundle.mjs:954
+  3.24%  unescapeBraces bundle.mjs:73
+  3.14%  toString bundle.mjs:390
+  3.02%  toMMPattern bundle.mjs:596
+  2.82%  #parseGlob bundle.mjs:691
+  2.70%  make bundle.mjs:934
+  2.61%  (garbage collector) :0
+  2.49%  #parseAST bundle.mjs:487
+  1.37%  slashSplit bundle.mjs:1377
+  1.33%  RegExp: [-[\]{}()*+?.,\\^$|#\s] :0
+  1.24%  RegExp: ((?!\\).|^)\[([^\/\\])\] :0
+  1.14%  RegExp: ^\*+([^+@!?\*\[\(]*)$ :0
+  0.98%  (anon) bundle.mjs:620
+  0.95%  fromGlob bundle.mjs:591
+  0.95%  (anon) bundle.mjs:1015
+  0.86%  RegExp: \\([^\/]) :0
+  0.79%  (program) :0
+  0.76%  expand bundle.mjs:96
+  0.76%  RegExp: ^\.\*+$ :0
+  0.57%  RegExp: \/+ :0
+  0.57%  match bundle.mjs:1386
+  0.57%  (anon) bundle.mjs:1016
+  0.57%  RegExp: ^\?+([^+@!?\*\[\(]*)?$ :0
+  0.57%  isExtglobType bundle.mjs:343
+  0.57%  RegExp: ^\*+\.\*+$ :0
+  0.43%  matchOne bundle.mjs:1193
+  0.38%  Minimatch bundle.mjs:896
+  0.28%  #fillNegs bundle.mjs:399
+  0.27%  RegExp: ^\*+$ :0
+  0.19%  levelOneOptimize bundle.mjs:1014
+  0.19%  expand_ bundle.mjs:118
+  0.19%  (anon) bundle.mjs:394
+  0.11%  normalizeString node:path:92
+  0.10%  compileForInternalLoader realm:383
+  0.10%  minimatch bundle.mjs:748
+  0.10%  (anon) state:1
+  0.10%  SafeWeakRef primordials:473
+  0.10%  AST bundle.mjs:367
+  0.10%  AST bundle.mjs:355
+  0.10%  compileFunction :0
+  0.10%  processTicksAndRejections task_queues:72
+  0.09%  shouldColorize colors:18
+  0.09%  compileSourceTextModule utils:317
+  0.07%  (anon) bundle.mjs:967
+  0.06%  (anon) bundle.mjs:1466
+  0.05%  (anon) bundle.mjs:1459
+  0.04%  braceExpand bundle.mjs:1286
+  0.03%  (anon) bundle.mjs:1480
+  0.02%  (anon) bundle.mjs:1473
+  0.01%  (anon) bundle.mjs:1487
+  0.00%  parseNegate bundle.mjs:1179
+  0.00%  braceExpand bundle.mjs:856

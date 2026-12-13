@@ -1,0 +1,87 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 892  of event 'cycles:P'
+# Event count (approx.): 1004412823
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    12.76%  [.] gc_tracer_trace
+    11.08%  [.] lre_exec_backtrack_0
+     4.73%  [.] tsn_re_replace
+     3.95%  [.] nofl_allocator_next_hole_in_block
+     3.72%  [.] lre_exec_backtrack_3
+     3.60%  [.] trace_conservative_edges_wrapper
+     3.25%  [.] tsn_re_find
+     3.14%  [.] tsn_re_exec_off
+     3.14%  [.] large_object_space_mark_conservative_ref
+     2.79%  [.] gc_allocate_slow
+     2.56%  [.] tsn_re_sub
+     1.98%  [.] tsn_re_exec_t
+     1.86%  [.] tsn_s_split
+     1.74%  [.] f_M644787162_encode
+     1.61%  [.] f_js_array_join_g137b78fc0905
+     1.61%  [.] tsn_map_find
+     1.51%  [.] main
+     1.39%  [.] tsn_re_subj_init
+     1.39%  [.] tsn_dyn_to_str
+     1.28%  [.] cfree
+     1.28%  [.] f_M873201360_parseURL
+     1.27%  [.] 0x0000000000171fa3
+     1.16%  [.] f_M644787162_encodeHost
+     1.04%  [.] lre_exec_f
+     1.04%  [.] f_M285866545_stringifyQuery
+     0.93%  [.] tsn_arr_reserve
+     0.93%  [.] f_M644787162_decode
+     0.81%  [.] f_M873201360_parsePath
+     0.81%  [.] tsn_concat_arr
+     0.81%  [.] tsn_concat
+     0.70%  [.] 0x000000000017b835
+     0.70%  [.] tsn_concat_slow
+     0.70%  [.] tsn_ord_put
+     0.70%  [.] tsn_map_set_kh
+     0.70%  [.] lre_u8_get
+     0.58%  [.] tsn_map_keys_obj
+     0.58%  [.] tsn_s_make_long
+     0.58%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.58%  [k] asm_exc_page_fault
+     0.54%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.47%  [.] 0x000000000017b86a
+     0.47%  [.] tsn_s_unit_slow
+     0.47%  [.] malloc
+     0.46%  [k] clear_page_erms
+     0.46%  [.] tsn_alloc
+     0.46%  [.] 0x0000000000171fab
+     0.35%  [.] f_M285866545_parseQuery_g4c36492aa129
+     0.35%  [.] tsn_re_match
+     0.35%  [.] tsn_alloc_np
+     0.35%  [k] __list_del_entry_valid_or_report
+     0.35%  [.] 0x000000000017c09e
+     0.35%  [.] f_M873201360_stringifyParsedURL
+     0.35%  [.] tsn_sv_unit_of
+     0.34%  [.] 0x000000000017b85c
+     0.23%  [.] 0x000000000017c115
+     0.23%  [.] tsn_s_edge_slow
+     0.23%  [.] 0x000000000017c0b7
+     0.23%  [.] 0x000000000017c069
+     0.23%  [.] 0x000000000017c10e
+     0.23%  [.] tsn_app_home
+     0.23%  [k] exc_page_fault
+     0.23%  [k] folio_remove_rmap_ptes
+     0.23%  [.] tsn_append_grow_in
+     0.23%  [.] 0x000000000017c0c7
+     0.23%  [.] 0x000000000017b800
+     0.23%  [.] memcpy@plt
+     0.23%  [.] 0x000000000017c12f
+     0.23%  [k] folio_batch_move_lru
+     0.23%  [.] 0x000000000017b8a7
+     0.21%  [k] _raw_spin_unlock
+     0.21%  [k] try_charge_memcg
+
+
+#
+# (Tip: Use parent filter to see specific call path: perf report -p <regex>)
+#

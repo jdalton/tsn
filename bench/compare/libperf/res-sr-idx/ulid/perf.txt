@@ -1,0 +1,58 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1682000484
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    12.10%  [.] tsn_concat
+    12.03%  [.] main
+     8.04%  [.] compiler_rt.memcpy.memcpyFast
+     7.92%  [.] lre_exec_backtrack_0
+     7.20%  [.] f_M803466571_encodeTime
+     6.04%  [.] f_js_array_join_g137b78fc0905
+     5.35%  [.] compiler_rt.memmove.memmoveFast
+     4.59%  [.] compiler_rt.fastMemset
+     3.88%  [.] tsn_arr_reserve
+     3.53%  [.] tsn_s_index_of_i
+     3.05%  [.] fi_M803466571_encodeRandom
+     2.43%  [.] lamc_lcg
+     1.60%  [.] tsn_s_split
+     1.60%  [.] compiler_rt.fmod.fmod
+     1.53%  [.] tsn_re_sub
+     1.46%  [.] 0x0000000000171f8b
+     1.18%  [.] 0x0000000000171fa3
+     1.05%  [.] pow
+     1.04%  [.] fi_M439488976_replaceCharAt
+     0.90%  [.] lre_exec_f
+     0.90%  [.] tsn_mod
+     0.69%  [.] tsn_re_exec_off
+     0.63%  [.] tsn_ta_new_arr
+     0.63%  [.] 0x0000000000171f83
+     0.63%  [.] nofl_allocator_next_hole_in_block
+     0.60%  [.] tsn_s_case
+     0.56%  [.] tsn_concat_arr
+     0.49%  [.] 0x000000000007df08
+     0.49%  [.] 0x000000000007deed
+     0.49%  [.] f_js_array_reverse_g781bb047a34e
+     0.49%  [.] lam_f_M803466571_monotonicFactory_1
+     0.42%  [k] clear_page_erms
+     0.35%  [.] gc_allocate_slow
+     0.28%  [.] tsn_s_make_long
+     0.26%  [.] pow
+     0.21%  [.] 0x000000000007dedf
+     0.21%  [.] 0x0000000000171fab
+     0.21%  [.] compiler_rt.float_from_int.__floatuntidf
+     0.21%  [.] 0x000000000007dd3e
+     0.21%  [.] trace_conservative_edges_wrapper
+     0.21%  [.] tsn_re_find
+     0.21%  [.] 0x000000000007deaa
+
+
+#
+# (Tip: Show individual samples with: perf script)
+#

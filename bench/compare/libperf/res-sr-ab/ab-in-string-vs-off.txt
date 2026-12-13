@@ -1,0 +1,15 @@
+entities {'new': 209.5506191253662, 'old': 226.0110378265381, 'off': 407.8841209411621}
+marked {'new': 1909.8842144012451, 'old': 1661.4103317260742, 'off': 1544.5899963378906}
+    13.37%  [.] lre_exec_backtrack_0
+     8.44%  [.] lre_exec_backtrack_3
+     7.67%  [k] clear_page_erms
+     7.27%  [.] tsn_map_get_sh
+     4.55%  [.] tsn_re_subj_init
+     4.22%  [.] m__Lexer_g588770f27f52_inlineTokens
+     3.79%  [.] m__Tokenizer_g305d70107b57_inlineText__impl
+     3.15%  [.] m__Tokenizer_g305d70107b57_list__impl
+     2.52%  [.] tsn_re_exec_t
+     2.16%  [.] tsn_s_unit_slow.constprop.0
+     2.15%  [.] tsn_re_sub
+     2.12%  [.] tsn_re_find
+     1.71%  [.] tsn_map_set_kh.isra.0

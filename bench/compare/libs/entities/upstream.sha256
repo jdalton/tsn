@@ -1,0 +1,19 @@
+# entities: https://github.com/fb55/entities commit 68bf2cdb13fda3ce7c93a661ed20a268eca0687d (main on 2026-12-02, after v9.0.0)
+# written by tools/libs-pristine.py record; checked by tools/libs-pristine.py check
+cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164  LICENSE
+b88be854ba1547afd79dd4adfd347fdd66053df588bf8c2732359cc5215f8e1c  package.json
+8c04ed60665199102a0e6a698a000830d271572aa262b53518f2986b5fb46577  src/decode-codepoint.spec.ts
+e88ec7ca3e7284d4523966c268187c7920416ec4ae91e5dcd5fbb82e0980d552  src/decode-codepoint.ts
+5a5a5c5d68ea7749154c9427d40f4dd60d78f6ef7508d51b54f81e2b786ffef6  src/decode-stream.spec.ts
+d538917fdc46dc89c37bcd52f25f7e5b96382deeaf0c9200b2d4582a7fcecc27  src/decode.spec.ts
+9a133a15bf9a6f3254f49f07f541607099012419861b56730c6b3ad64086eba0  src/decode.ts
+c0bf77520fa53bfc4c5c1e663def3d4056d8a0f860b2bef03b5f7c2d4c5b4631  src/encode.spec.ts
+1763871153423ae98eb42e8a59827efd0d125796e5f31b0810c827c1a94267c0  src/encode.ts
+5a324465bc8a15f37fc0386602279905f4714cd28a06b1ed2d9fd76fe6412832  src/escape.spec.ts
+d7eb4a7dbdaaf7f419eb320268bcd9ffc1b328d2b25ef92507f839905979f34b  src/escape.ts
+5accfa80f9368c27f15610acf1c279b8c0498f4b0c4954b271c3d01508473bee  src/generated/decode-data-html.ts
+0bc9ec43be8d9d09dd69dc51f7629d3e8736f99cac79a64b1187a4289a2c72a4  src/generated/encode-html.ts
+8e2b5fb1587c8ee92f813a473047620fb18fb7a5d78862b7929ea75f1502196d  src/html5lib.spec.ts
+672e5d4a92151ca99a3cac8092766f3752cb5160131ae374a86974d432c16ff6  src/index.spec.ts
+a4c97d4e81bc6df9e1e6166c5db35216f313751bd8c0c121fe228040a910b86a  src/index.ts
+ae6cb057543bbcb45bc6713d1d5d1b932973380cfc879fa6207a4d2cb7170e15  src/internal/decode-data-format.ts

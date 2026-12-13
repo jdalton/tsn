@@ -1,0 +1,40 @@
+Files used by tools/remote-pi.sh (pi-mono builds). Times and checks: docs/REPORT-clifast.md.
+
+Every script runs on the worktree's pool machine with cwd = pi-mono. remote-pi.sh does not forward your environment: put
+variables inside -c, e.g.  tools/remote-pi.sh -c 'FACTS=none bash $TSN_HOME/tools/pi/cli-build.sh'
+
+cli-build.sh           full cli.ts build: tsn build, C compile, --help/--version/print-mode compared with Node.
+                       C is compiled as translation units (tsn build --units + tools/cc-units.sh): parallel, and units whose text
+                       did not change come from the shared object cache. SINGLE=1: the old single out.c + gcc -O1.
+                       STEP=gen: only generate C.  BUILD_ENV='TSN_X=1': extra tsn environment.
+                       FACTS=<file>: fact cache (below), off by default; FACTS=auto uses $TSN_HOME/../cli.facts.
+
+Fact cache (src/codegen/factcache.rs, TSN_FACTS=<file>)
+  The driver loop's final representation facts (struct merges, dictionaries, identity storage, erased generic families ...)
+  are written at the end of a build and seed the next one, which then skips most of the discovery passes:
+  cli.ts 14 passes / ~630 s cold -> 6 passes / ~265 s seeded.
+  Not byte-exact: the seeded build reaches the same errors in every run measured so far, but its C can differ from a cold
+  build's (the compiler's result depends on its pass history: checker type creation order, the first literal type kept, a few
+  counter-based names), so it can also find a few different facts. Use it to iterate; confirm a fix with a cold build
+  (FACTS unset) or the gate. Rule of thumb: after a compiler change that touches representations, delete the file.
+    tools/remote-pi.sh -c 'FACTS=auto bash $TSN_HOME/tools/pi/cli-build.sh'      # first run cold, writes the file; later runs seeded
+    tools/remote-pi.sh -c 'HACK=1 bash $TSN_HOME/tools/pi/cli-facts-check.sh'    # cold vs seeded: times, C, errors, fact sets
+  TSN_FACTS_TRACE=1 prints how many cached facts were resolved; TSN_FACTS_DECL=1, TSN_FACTS_DISCARD=1 and
+  TSN_FACTS_ROUNDS=<n> select resolution variants (REPORT-clifast.md compares them).
+
+cli-subset.sh          subset build for one source file, then gcc -fsyntax-only. Default (emit-only, TSN_EMIT_ONLY): the whole
+                       cli.ts program is analysed as in the full build, only SUB's function bodies are generated (the others:
+                       abort()), same C function names; the first error-free pass from pass 2 on is kept (PASSES=2, i.e.
+                       TSN_MAX_PASSES; PASSES=0: the full driver loop). For a gcc error of the full build in function F of file X:
+                         tools/remote-pi.sh -c 'SUB=packages/ai/src/utils/validation.ts FN=f_M883540071_validateToolArguments bash $TSN_HOME/tools/pi/cli-subset.sh'
+                       FACTS=<file> (default $TSN_HOME/../cli.facts), FACTS=none: cold; KEEP=1 keeps sub.c; ENTRY=1: SUB as the
+                       entry (only its module closure; faster but whole-program facts differ: full-build errors mostly vanish).
+                       Measured: ~75 s to report tsn errors, ~5 min for a clean program (passes still cost ~45 s each: the
+                       analysis, not the C text, is the cost). A diagnostic tool: confirm a fix with cli-build.sh or the gate.
+cli-subset-check.sh    measures cli-subset.sh against a kept full build (FULL=<dir from cli-facts-check.sh KEEP=1>, LIST=file:function ...).
+cli-facts-check.sh     cold vs seeded full build (above). HACK=1 applies standins.py (other workers' open tsn errors) so C is written.
+standins.py            the two stand-ins used by HACK=1 (and tools/pi/m3b/cli.sh); the scripts restore the pi files.
+cli-census.sh, carry-run.sh, cli-units-time.sh, print-run.sh, fake-openai.mjs, tsconfig.tsn-cli.json, m3b/: see their headers.
+
+tests/: TSN_SNAP_ENV="TSN_SNAP_FACTS=1" tools/remote-snap.sh <label> builds every test case cold and seeded and writes a
+`facts-check: same|DIFFERS` line into each log.

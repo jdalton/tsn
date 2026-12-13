@@ -1,0 +1,54 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 243  of event 'cycles:P'
+# Event count (approx.): 247869292
+#
+# Overhead  Symbol                             
+# ........  ...................................
+#
+    37.43%  [.] lre_exec_backtrack_0
+     9.72%  [.] tsn_re_exec_t
+     8.93%  [.] main
+     7.73%  [.] tsn_concat
+     6.14%  [.] tsn_d2d
+     4.26%  [.] fi_M748013230_plural
+     3.77%  [.] tsn_fmt_num
+     3.75%  [.] 0x0000000000172227
+     1.42%  [.] tsn_s_case
+     1.41%  [.] 0x000000000017b863
+     1.35%  [.] tsn_re_m_named
+     0.95%  [.] lre_canonicalize
+     0.94%  [k] clear_page_erms
+     0.94%  [.] 0x000000000004b3af
+     0.56%  [k] smp_call_function_many_cond
+     0.48%  [.] 0x0000000000172221
+     0.47%  [.] 0x000000000017221a
+     0.47%  [.] 0x000000000004bd84
+     0.47%  [.] 0x000000000017b853
+     0.47%  [.] 0x000000000004a0cc
+     0.47%  [.] 0x000000000004a0f3
+     0.47%  [.] tsn_s_make_long
+     0.47%  [.] 0x000000000017b835
+     0.47%  [.] 0x000000000017b84d
+     0.47%  [k] mas_walk
+     0.47%  [.] 0x000000000004a228
+     0.47%  [.] 0x0000000000055053
+     0.47%  [k] asm_exc_page_fault
+     0.47%  [.] 0x0000000000172225
+     0.47%  [.] 0x000000000004a268
+     0.47%  [.] 0x000000000017b807
+     0.47%  [.] 0x000000000017b86a
+     0.47%  [.] tsn_re_find
+     0.45%  [.] 0x000000000004a25d
+     0.40%  [.] 0x0000000000049c93
+     0.39%  [.] 0x000000000004b37a
+     0.36%  [.] 0x0000000000055034
+     0.22%  [k] get_page_from_freelist
+
+
+#
+# (Tip: For tracepoint events, try: perf report -s trace_fields)
+#

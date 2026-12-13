@@ -1,0 +1,26 @@
+--- a/src-tsn/encoding.ts
++++ b/src-tsn/encoding.ts
+@@ -29,7 +29,8 @@
+  * @returns encoded string
+  */
+ export function encode(text: string | number): string {
+-  return encodeURI("" + text).replace(ENC_PIPE_RE, "|");
++  const s = typeof text === "string" ? text : String(text); // tsn --perf TSNP002: narrow once
++  return encodeURI(s).replace(ENC_PIPE_RE, "|");
+ }
+ 
+ /**
+@@ -123,10 +124,11 @@
+  * @returns decoded string
+  */
+ export function decode(text: string | number = ""): string {
++  const s = typeof text === "string" ? text : String(text); // tsn --perf TSNP002: narrow once
+   try {
+-    return decodeURIComponent("" + text);
++    return decodeURIComponent(s);
+   } catch {
+-    return "" + text;
++    return s;
+   }
+ }
+ 

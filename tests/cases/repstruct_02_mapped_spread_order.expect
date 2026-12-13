@@ -1,0 +1,4 @@
+{"output":"x","truncated":false,"code":3,"secs":1.5} output,truncated,code,secs
+{"output":"x","truncated":true,"path":"/tmp/p","code":3,"secs":1.5} output,truncated,path,code,secs
+{"output":"x","truncated":true,"error":"boom","code":3,"secs":1.5} output,truncated,error,code,secs
+{"output":"x","truncated":true,"path":"/tmp/p","error":"boom","code":3,"secs":1.5} output,truncated,path,error,code,secs

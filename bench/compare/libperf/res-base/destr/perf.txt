@@ -1,0 +1,58 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 362  of event 'cycles:P'
+# Event count (approx.): 386845385
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    38.48%  [.] lre_exec_backtrack_0
+     9.97%  [.] tsn_re_find
+     7.85%  [.] tsn_jd_string
+     7.27%  [.] tsn_re_test
+     6.57%  [.] tsn_jd_value
+     5.74%  [.] main
+     4.67%  [.] lre_exec_f
+     1.81%  [.] tsn_map_set_kh
+     1.52%  [k] asm_sysvec_apic_timer_interrupt
+     1.21%  [.] tsn_json_parse_dyn
+     0.91%  [.] 0x0000000000171fa3
+     0.91%  [.] 0x000000000017c11c
+     0.91%  [.] tsn_s_slice_i
+     0.90%  [.] 0x000000000017c115
+     0.65%  [k] asm_exc_page_fault
+     0.61%  [.] tsn_s_case
+     0.61%  [.] tsn_arr_reserve
+     0.61%  [.] 0x000000000017c10e
+     0.60%  [.] 0x000000000017b84d
+     0.60%  [.] 0x000000000017c107
+     0.59%  [k] try_charge_memcg
+     0.48%  [k] exc_page_fault
+     0.30%  [.] 0x000000000017c13d
+     0.30%  [.] 0x000000000004a7a2
+     0.30%  [.] strtod
+     0.30%  [.] 0x000000000004a732
+     0.30%  [k] get_vma_policy
+     0.30%  [.] memset@plt
+     0.30%  [.] 0x000000000017b85c
+     0.30%  [k] folio_add_new_anon_rmap
+     0.30%  [k] mutex_unlock
+     0.30%  [.] 0x000000000004b9dd
+     0.30%  [k] count_memcg_events
+     0.30%  [.] 0x0000000000171fab
+     0.30%  [.] 0x000000000004a4e9
+     0.30%  [.] 0x000000000004a36d
+     0.30%  [.] 0x000000000004a3ec
+     0.30%  [k] folio_mapping
+     0.30%  [k] get_mem_cgroup_from_mm
+     0.30%  [k] __kvm_handle_async_pf
+     0.27%  [k] memcg1_commit_charge
+     0.22%  [k] __list_del_entry_valid_or_report
+
+
+#
+# (Tip: To record callchains for each sample: perf record -g)
+#

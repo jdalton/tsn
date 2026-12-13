@@ -1,0 +1,9 @@
+# path-to-regexp: https://github.com/pillarjs/path-to-regexp commit c439054f178ae93a09e30f902c3976ee5a2434a5 (main on 2026-11-21, after v9.0.0)
+# written by tools/libs-pristine.py record; checked by tools/libs-pristine.py check
+4eeb3271453a891df609e5a9f4ee79a68307f730c13417a3bfeffa604ac8cf25  LICENSE
+5d576ee5ceaac0f60537aeef68bc1831d79581d533eaf58dac01cc30f9b34013  package.json
+c1871f7ab3450a9ed9127e496ab54b6bcc5ef665bf5f826fc2d681b7db0afcbd  src/cases.spec.ts
+f88ec76bb6f56a5e62c38a512f7e6ac06dc2fa66912ba3d05df9bb1542251a3c  src/index.bench.ts
+fc18b4f7bf5bffdda8267b8f76668b661cad4055b848ee9d93f6a09c663eba66  src/index.spec.ts
+90224cca6816acd7868bce35a2fff77a32c77fd8a8f4dd972203fe54b240085d  src/index.ts
+c648121bd744e95f4ab13d093f7192571b02dc0a2ab0099ea2af3c85d7b66dc3  src/redos.spec.ts

@@ -1,0 +1,35 @@
+[package]
+name = "tsn"
+version = "0.0.1"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/typenoon/tsn"
+
+[dependencies]
+tsrs_core = { git = "https://github.com/typenoon/tsrs.git", rev = "ec71d3e867fcce04594d9c84d36e4715dabd1d5a" }
+tsrs_ast = { git = "https://github.com/typenoon/tsrs.git", rev = "ec71d3e867fcce04594d9c84d36e4715dabd1d5a" }
+tsrs_vfs = { git = "https://github.com/typenoon/tsrs.git", rev = "ec71d3e867fcce04594d9c84d36e4715dabd1d5a" }
+tsrs_tsoptions = { git = "https://github.com/typenoon/tsrs.git", rev = "ec71d3e867fcce04594d9c84d36e4715dabd1d5a" }
+tsrs_compiler = { git = "https://github.com/typenoon/tsrs.git", rev = "ec71d3e867fcce04594d9c84d36e4715dabd1d5a" }
+tsrs_checker = { git = "https://github.com/typenoon/tsrs.git", rev = "ec71d3e867fcce04594d9c84d36e4715dabd1d5a" }
+tsrs_diagnostics = { git = "https://github.com/typenoon/tsrs.git", rev = "ec71d3e867fcce04594d9c84d36e4715dabd1d5a" }
+tsrs_parser = { git = "https://github.com/typenoon/tsrs.git", rev = "ec71d3e867fcce04594d9c84d36e4715dabd1d5a" }
+rustc-hash = "2"
+rayon = "1"
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
+wasmparser = { version = "0.264", default-features = false, features = ["std", "validate", "features", "simd", "hash-collections"] }
+
+[profile.release]
+debug = false
+
+# Fast developer build (`cargo build --profile gate`): compiles the tsn crate at opt-level 0 with incremental compilation
+# while keeping dependencies (such as the tsrs front-end crates) at opt-level 3. Emits byte-identical C to `--release`
+# (no debug assertions, no overflow checks) while rebuilding after compiler edits in seconds.
+# Benchmarks of the compiler itself and published binaries use `--release`.
+[profile.gate]
+inherits = "release"
+opt-level = 0
+incremental = true
+
+[profile.gate.package."*"]
+opt-level = 3

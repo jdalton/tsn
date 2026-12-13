@@ -1,0 +1,24 @@
+{
+ "name": "htmlparser2",
+ "tsn_rc": 0,
+ "node_rc": 0,
+ "same_output": true,
+ "tsn_stderr": "ms 390\n",
+ "node_stderr": "ms 405\n",
+ "tsn_ms": 401.7,
+ "node_ms": 435.8,
+ "tsn_all": [
+  412.3,
+  401.7,
+  409.5,
+  394.2,
+  393.6
+ ],
+ "node_all": [
+  436.4,
+  435.6,
+  435.8,
+  448.5,
+  430.3
+ ]
+}

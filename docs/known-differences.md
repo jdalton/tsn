@@ -1,0 +1,8 @@
+# Known, accepted differences from Node
+
+Each entry lists what a program can observe, why, since when, and what removes it. Every entry here was accepted explicitly; a difference not listed is a bug. Temporary entries name the step that removes them.
+
+| Observable difference | Why | Accepted | Removed by |
+|---|---|---|---|
+| A probe for code generation from strings answers "no": `try { new Function("…") } catch { … }` takes its catch path (typebox 1.3.27 `Environment.CanEvaluate()` → `false`, so `Compile(…).IsAccelerated()` prints `false` where Node prints `true`; zod's `util.allowsEval` → `false`). Results of the library's non-eval path are the same as of its eval path. | No JS engine is embedded; `new Function` / `Function(…)` is a runtime-unsupported site that throws an `Error` (`code: "ERR_TSN_UNSUPPORTED"`) after evaluating its arguments (`rt/tsn2_exc.h`, [docs/unsupported.md](unsupported.md)). | 2026-12-07 (temporary) | Compiling `new Function(args, body)` when the strings are known at compile time, so typebox's accelerated path runs as in Node. |
+| `Function.prototype.toString` of a built-in-module class or function that is JavaScript in Node too (`Blob`, `File`, `Headers`, `Buffer`, streams, `EventEmitter`, …) returns tsn's own implementation text (`lib/node`, TypeScript stripped like Node's strip-types), not Node's lib source. `lib/js` and `// @native` `lib/node` files return `function name() { [native code] }`. | Function source text is the module text embedded once per module ([docs/design-v2-ir.md](design-v2-ir.md) §1.6); tsn's built-in modules are its own TS files. | 2026-12-08 | Permanent (the texts are implementation details in Node too). |

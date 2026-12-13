@@ -1,0 +1,38 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 5K of event 'cycles:P'
+# Event count (approx.): 6961141673
+#
+# Children      Self  Symbol                                           
+# ........  ........  .................................................
+#
+    99.97%     0.00%  [.] 0x00007f90ef723ca8
+    99.53%    15.50%  [.] main
+    74.07%     0.34%  [.] m_HashMD_e_update
+    72.70%     0.00%  [.] f_run
+    52.03%    51.75%  [.] m_M992382277_SHA512_process
+    52.03%     0.00%  [.] lam_f_M462351506_createHasher_g11479b8e504e_1
+    52.03%     0.00%  [.] lam_top_168
+    17.19%     0.00%  [.] lam_f_M462351506_createHasher_gd75fcebcfcca_1
+    11.35%    11.13%  [.] m_M992382277_SHA256_process
+     8.50%     0.00%  [.] lam_top_167
+     6.37%     0.00%  [.] lam_f_M462351506_createHasher_gd1a516f87d63_1
+     6.37%     0.00%  [.] lam_top_169
+     6.25%     6.08%  [.] m_M772711056_SHA1_process
+     6.23%     0.07%  [.] m_HashMD_e_digest
+     5.80%     0.00%  [.] lam_f_M462351506_createHasher_gff0a35c76bab_1
+     5.80%     0.00%  [.] lam_top_170
+     5.78%     5.68%  [.] m_M772711056_MD5_process
+     4.98%     0.57%  [.] m_HashMD_e_digestInto
+     2.46%     2.46%  [.] tsn_mod
+     1.63%     1.63%  [.] f_M462351506_clean
+     1.19%     0.12%  [k] asm_exc_page_fault
+     1.04%     0.08%  [k] exc_page_fault
+
+
+#
+# (Tip: To adjust path to source files to local file system use perf report --prefix=... --prefix-strip=...)
+#

@@ -1,0 +1,5 @@
+# Format: see bench/vm/shape.txt. See main.ts.
+有	tsn_fn_adapt\(\(void \*\)tsn_fp_	destructuring comparators get the key-only stack adapter (patadapt.rs)
+无	tsn_fn_adapt\(\(void \*\)tsn_fa_	no generic decode-everything adapter for them
+无	tsn_rec_missing\(tsn_s_make\("match"	the unused result of Object.assign is not decoded into a struct
+有	tsn_map_new_obj_l\(1, sizeof\(TsnDyn\)	struct-to-dictionary copies start shaped

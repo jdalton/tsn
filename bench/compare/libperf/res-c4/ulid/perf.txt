@@ -1,0 +1,56 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1671822702
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    16.10%  [.] tsn_concat
+    10.55%  [.] main
+     8.52%  [.] compiler_rt.memmove.memmoveFast
+     8.23%  [.] compiler_rt.memcpy.memcpyFast
+     7.46%  [.] lre_exec_backtrack_0
+     7.05%  [.] f_M803466571_encodeTime
+     5.99%  [.] f_js_array_join_g137b78fc0905
+     5.30%  [.] tsn_s_index_of_i
+     4.54%  [.] compiler_rt.fastMemset
+     4.12%  [.] fi_M803466571_encodeRandom
+     2.44%  [.] tsn_arr_reserve
+     2.09%  [.] tsn_re_find
+     1.87%  [.] tsn_s_split
+     1.60%  [.] lamc_lcg
+     1.47%  [.] 0x0000000000171f8b
+     1.32%  [.] compiler_rt.exp2.exp2
+     0.70%  [.] compiler_rt.float_from_int.__floattidf
+     0.70%  [.] tsn_re_exec_off
+     0.70%  [.] f_js_array_reverse_g781bb047a34e
+     0.70%  [.] tsn_re_sub
+     0.63%  [.] tsn_s_case
+     0.56%  [.] fi_M439488976_replaceCharAt
+     0.56%  [.] lre_exec_f
+     0.56%  [.] compiler_rt.fmod.fmod
+     0.42%  [.] math.ldexp.ldexp__func_45
+     0.35%  [.] lam_f_M803466571_monotonicFactory_1
+     0.35%  [.] tsn_s_make_long
+     0.35%  [.] tsn_mod
+     0.35%  [.] nofl_allocator_next_hole_in_block
+     0.35%  [.] tsn_ta_alloc
+     0.28%  [.] 0x0000000000171fa3
+     0.28%  [.] tsn_concat_arr
+     0.28%  [.] gc_allocate_slow
+     0.27%  [k] asm_exc_page_fault
+     0.21%  [.] trace_conservative_edges_wrapper
+     0.21%  [.] tsn_append_grow_in
+     0.21%  [k] asm_sysvec_apic_timer_interrupt
+     0.21%  [.] tsn_ta_new_arr
+     0.21%  [.] gc_tracer_trace
+     0.21%  [k] clear_page_erms
+
+
+#
+# (Tip: To trace only single function with Processor Trace use perf record --filter 'filter func @ program' -e intel_pt//u ./program ; perf script --insn-trace)
+#

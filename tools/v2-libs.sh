@@ -1,0 +1,34 @@
+#!/bin/bash
+# Usage: tools/v2-libs.sh out.c   Print the C compiler / linker arguments of a v2 program: its link set and the debug
+# line tables Error.stack needs.
+# The compiler writes one `// tsn2-link: <lib>` line per static library the program needs (src/lir_opt.rs link_set:
+# the program calls a native of that library); put these arguments after out.c and before -lm. zlib and http are in link
+# sets too but need no arguments (libz / libbrotli are loaded with dlopen, llhttp is compiled into the runtime).
+#   icu: Intl / locale-sensitive methods (rt/tsn2_icu.h) — icu/'s libtsn_icu.a (icu4x; the same library v1 links,
+#        tools/rt-libs.sh), with --gc-sections so a program carries only the data it uses.
+TSN=$(cd "$(dirname "$0")/.." && pwd)
+A=()
+#   icuseg: Intl.Segmenter (rt/tsn2_icuseg.h) — the same library; the program also references its word dictionaries.
+if grep -qE '^// tsn2-link: icu(seg)?$' "$1"; then
+  L=$TSN/icu/target/release/libtsn_icu.a
+  [[ -f $L ]] || { echo "tsn: missing $L (tools/remote-build.sh --all, or cd icu && cargo build --release)" >&2; exit 1; }
+  A+=("$L" -Wl,--gc-sections)
+fi
+#   net: node:tls (rt/tsn2_tls.h) and fetch's transport (rt/tsn2_fetchnet.h) — net/'s libtsn_net.a (v1's Rust client,
+#        rustls; the same library v1 links for fetch / tls, tools/rt-libs.sh).
+#   sqlite: node:sqlite (rt/tsn2_sqlite.h) — the SQLite in the same library.
+if grep -qE '^// tsn2-link: (net|sqlite)$' "$1"; then
+  L=$TSN/net/target/release/libtsn_net.a
+  [[ -f $L ]] || { echo "tsn: missing $L (tools/remote-build.sh --all, or cd net && cargo build --release)" >&2; exit 1; }
+  A+=("$L" -lpthread -ldl)
+  # both Rust static libraries carry the same std objects (one toolchain): let the first definition win (tools/rt-libs.sh)
+  grep -qE '^// tsn2-link: icu(seg)?$' "$1" && A+=(-Wl,--allow-multiple-definition)
+fi
+#   Error.stack (rt/tsn2_stack.h): every program gets gcc's line tables (-g1: no type or variable information; the
+#   runtime maps return addresses to source positions through them). TSN_V2_STACKS=full at build time
+#   (`// tsn2-link: stacks-full`): no inlining of functions not declared inline and no sibling calls, so frames stay.
+A+=(-g1)
+grep -qE '^// tsn2-link: stacks-full$' "$1" && A+=(-fno-inline-functions -fno-optimize-sibling-calls)
+# one line: callers pass it on as one make variable (LIBS=…) as well as unquoted
+echo "${A[*]}"
+exit 0

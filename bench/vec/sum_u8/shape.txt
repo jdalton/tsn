@@ -1,0 +1,4 @@
+# Shape assertions (tests/run-shape.sh); format: see bench/sieve/shape.txt. Vectorization study: docs/REPORT-vec.md.
+有	uint8_t \*tp[0-9]+ = tsn_view_ptr	data pointer read before the versioned loop
+有	tsn_ta_geti_h\(tp[0-9]+, v_i, 1\)	unchecked byte read in the fast copy
+有	\(__int128\)	accumulator range checked once before the loop (no per-iteration exit)

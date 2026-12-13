@@ -1,0 +1,19 @@
+// csv-stringify: format generated rows as CSV text: headers, column lists, quoting modes, delimiters, record delimiters,
+// casts, escapes and a BOM. (d3-dsv was part of this and fails on v2: bench/train/_fail/d3-dsv.)
+import { stringify } from "csv-stringify/sync";
+
+let seed = 12345;
+function rnd(n: number): number { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) % n; }
+const words = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "lambda", "mu", "server", "client", "timeout", "retry", "path", "name", "value", "enabled"];
+function word(): string { return words[rnd(words.length)]; }
+function hash(h: number, s: string): number { for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return h; }
+function cell(): any { switch (rnd(9)) { case 0: return rnd(100000); case 1: return rnd(100000) / 64; case 2: return word() + ", " + word(); case 3: return "say \"" + word() + "\""; case 4: return word() + "\n" + word(); case 5: return ""; case 6: return rnd(2) == 0; case 7: return "2024-0" + (1 + rnd(9)) + "-1" + rnd(10); default: return word(); } }
+const cols = ["id", "name", "note", "score", "when", "flag", "extra col"];
+let h = 112, bytes = 0;
+for (let i = 0; i < 3000; i++) {
+  const rows: any[] = []; const n = 20 + rnd(60); for (let r = 0; r < n; r++) { const o: any = { id: i * 1000 + r }; for (let c = 1; c < cols.length; c++) o[cols[c]] = cell(); rows.push(o); }
+  const s2 = stringify(rows, { header: true, columns: ["id", "name", "score", "flag"], quoted_string: i % 2 == 0, delimiter: i % 3 == 0 ? ";" : ",", record_delimiter: i % 4 == 0 ? "windows" : "unix", cast: { boolean: (v: boolean) => (v ? "yes" : "no"), number: (v: number) => v.toFixed(2) } });
+  const s3 = stringify(rows.map(r => [r.id, r.note, r.when]), { quoted: i % 2 == 1, escape: "\\", bom: i % 50 == 0, quoted_match: /,/ });
+  bytes += s2.length + s3.length; h = hash(hash(h, s2), s3);
+}
+console.log("bytes", bytes, "hash", h);

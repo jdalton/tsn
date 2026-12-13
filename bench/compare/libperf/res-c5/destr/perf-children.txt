@@ -1,0 +1,44 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 366  of event 'cycles:P'
+# Event count (approx.): 390672194
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    97.50%     0.00%  [.] 0x00007f4d9225bca8
+    94.80%     6.57%  [.] main
+    59.36%     4.19%  [.] tsn_re_test
+    54.87%     7.47%  [.] tsn_re_find
+    46.80%     6.61%  [.] lre_exec_f
+    40.19%    40.19%  [.] lre_exec_backtrack_0
+    26.94%     0.30%  [.] tsn_json_parse_dyn
+    18.47%     4.20%  [.] tsn_jd_object
+    12.02%     8.58%  [.] tsn_jd_value
+     6.60%     6.60%  [.] tsn_jd_string
+     4.93%     0.30%  [k] asm_exc_page_fault
+     4.63%     0.30%  [k] exc_page_fault
+     4.33%     0.00%  [k] do_user_addr_fault
+     4.33%     0.00%  [k] handle_mm_fault
+     4.33%     0.24%  [k] handle_pte_fault
+     4.09%     0.00%  [k] __handle_mm_fault
+     3.86%     0.00%  [k] do_anonymous_page
+     3.56%     0.00%  [k] alloc_anon_folio
+     3.07%     0.00%  [k] vma_alloc_folio_noprof
+     2.77%     0.30%  [k] alloc_pages_mpol
+     2.70%     0.00%  [.] gc_allocate_slow
+     2.70%     2.70%  [.] 0x0000000000171fa3
+     2.70%     0.00%  [.] 0x00007f4d923a3fa3
+     2.47%     0.00%  [k] __alloc_frozen_pages_noprof
+     1.76%     0.30%  [k] rmqueue.isra.0
+     1.76%     0.00%  [k] get_page_from_freelist
+     1.46%     1.46%  [k] __list_del_entry_valid_or_report
+     1.46%     0.00%  [k] __rmqueue_pcplist
+
+
+#
+# (Tip: To show IPC for sampling periods use perf record -e '{cycles,instructions}:S' and then browse context)
+#

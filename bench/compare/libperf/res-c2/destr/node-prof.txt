@@ -1,0 +1,12 @@
+ 59.30%  destr bundle.mjs:15
+ 14.97%  (anon) bundle.mjs:1
+  9.03%  (program) :0
+  6.63%  RegExp: ^\s*["[{]|^\s*-?\d{1,16}(\.\d{1,17})?([Ee][+-]?\d+)?\s*$ :0
+  2.84%  RegExp: "(?:c|\\u0063)(?:o|\\u006[Ff])(?:n|\\u006[Ee])(?:s|\\u0073)(?:t|\\u0074)(?:r|\\u0072)(?:u|\\u0075)(?:c|\\u0063)(?:t|\\u0074)(?:o|\\u006[Ff])(?:r|\\u0072)"\s*: :0
+  1.88%  (garbage collector) :0
+  1.13%  resolve node:path:1245
+  0.95%  createHandle node:net:195
+  0.95%  internalBinding realm:182
+  0.95%  evaluate :0
+  0.94%  compileSourceTextModule utils:317
+  0.44%  compileForInternalLoader realm:383

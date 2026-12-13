@@ -1,0 +1,59 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 814  of event 'cycles:P'
+# Event count (approx.): 909384820
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    27.77%  [.] lre_exec_backtrack_0
+    10.26%  [.] lre_exec_f
+     8.27%  [.] tsn_re_exec_t
+     6.66%  [.] tsn_re_find_bc
+     4.75%  [.] lam_f_M748013230_match_g1f8c6a9b4eb6_9
+     3.21%  [.] tsn_gfv_decodeURIComponent_f_s_s
+     2.95%  [.] tsn_re_exec_off
+     2.93%  [.] main
+     2.44%  [.] tsn_map_set_kh
+     1.80%  [.] lre_canonicalize
+     1.80%  [.] 0x000000000017c107
+     1.79%  [.] tsn_re_find
+     1.79%  [.] memset@plt
+     1.67%  [.] tsn_map_keys_obj
+     1.54%  [.] lam_f_M748013230_parse_3
+     1.54%  [.] cfree
+     1.41%  [.] 0x000000000017b863
+     1.28%  [.] tsn_dfb_ac14005bb038
+     1.03%  [.] 0x000000000017c11c
+     0.90%  [.] tsn_re_subj_init
+     0.90%  [.] 0x000000000017c115
+     0.90%  [.] lam_lam_f_M748013230_pathToRegexp_4_6
+     0.87%  [.] 0x000000000017c046
+     0.77%  [.] tsn_dfu_2aec3c8a9ff9
+     0.77%  [.] tsn_s_split
+     0.64%  [.] tsn_dec_ce37243c285b
+     0.51%  [.] malloc
+     0.51%  [.] 0x0000000000171fa3
+     0.51%  [.] 0x000000000017c10e
+     0.51%  [.] gc_allocate_slow
+     0.39%  [.] 0x000000000017c09e
+     0.38%  [.] nofl_allocator_next_hole_in_block
+     0.34%  [.] f_M748013230_pathToRegexp
+     0.26%  [.] tsn_append_grow_in
+     0.26%  [.] large_object_space_mark_conservative_ref
+     0.26%  [.] 0x000000000017b8a7
+     0.26%  [.] 0x000000000017b800
+     0.26%  [.] tsn_s_make_long
+     0.26%  [.] tsn_concat
+     0.26%  [.] tsn_alloc_np
+     0.26%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.26%  [.] collect
+     0.24%  [.] tsn_re_buf_put
+
+
+#
+# (Tip: To compare scalability of two workload samples use perf diff -c ratio file1 file2)
+#

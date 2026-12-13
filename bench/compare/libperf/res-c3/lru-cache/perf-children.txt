@@ -1,0 +1,47 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1426668933
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    98.79%     3.90%  [.] main
+    97.72%     0.00%  [.] 0x00007fe4e402cca8
+    55.34%     2.69%  [.] m_LRUCache_e_set
+    47.80%    14.24%  [.] m_LRUCache_e_priv_set
+    35.24%     2.60%  [.] m_LRUCache_e_get
+    31.03%    20.68%  [.] m_LRUCache_e_priv_get
+    19.00%     3.01%  [.] tsn_map_set_kh
+    15.78%    10.67%  [.] tsn_map_rebuild
+    10.03%     3.18%  [.] m_LRUCache_e_priv_moveToTail
+     7.89%     7.32%  [.] m_LRUCache_e_priv_evict
+     6.76%     6.68%  [.] m_LRUCache_e_priv_connect
+     5.13%     5.13%  [.] tsn_map_hash_of
+     4.31%     0.32%  [.] gc_allocate_slow
+     4.15%     3.99%  [.] compiler_rt.memmove.memmoveFast
+     2.85%     2.85%  [.] tsn_int_str
+     2.24%     2.12%  [.] compiler_rt.fastMemset
+     2.19%     2.19%  [.] m_LRUCache_e_priv_isBackgroundFetch
+     1.71%     1.71%  [.] tsn_map_key_eq
+     1.64%     0.00%  [.] 0x00007fe4e402cca8
+     1.63%     0.00%  [.] collect
+     1.63%     0.00%  [.] trigger_collection
+     1.47%     0.98%  [.] gc_tracer_trace
+     1.30%     0.08%  [k] asm_exc_page_fault
+     1.21%     0.16%  [k] handle_mm_fault
+     1.21%     0.00%  [k] do_user_addr_fault
+     1.21%     0.00%  [k] exc_page_fault
+     1.14%     0.00%  [.] nofl_allocator_acquire_empty_block
+     1.06%     0.00%  [k] __handle_mm_fault
+     1.06%     0.00%  [k] handle_pte_fault
+     1.06%     1.06%  [.] tsn_concat
+     1.01%     0.00%  [k] do_anonymous_page
+
+
+#
+# (Tip: If call chains don't work try perf record --call-graph dwarf or --call-graph lbr)
+#

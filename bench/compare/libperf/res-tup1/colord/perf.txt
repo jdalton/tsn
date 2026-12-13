@@ -1,0 +1,60 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1220386154
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    12.38%  [.] lamc_M264763791_hsvaToRgba
+     7.05%  [.] lamc_M55435585_parseHsla
+     7.02%  [.] tsn_map_set_kh
+     6.79%  [.] large_object_space_mark_conservative_ref
+     5.23%  [.] lamc_M55435585_hsvaToHsla
+     5.14%  [.] lamc_M55435585_rgbaToHsla
+     4.09%  [.] lamc_M55435585_roundHsla
+     3.73%  [.] compiler_rt.fastMemset
+     3.25%  [.] trace_conservative_edges_wrapper
+     2.87%  [.] tsn_map_find
+     2.48%  [.] lamc_M502763191_parse
+     2.47%  [.] tsn_re_exec_t
+     2.29%  [.] tsn_concat_arr
+     1.99%  [.] tsn_rm_42a718c76584
+     1.91%  [.] tsn_keys_S_e10ddcba3ea5
+     1.43%  [.] tsn_map_key_eq
+     1.43%  [.] lamc_M686746869_roundRgba
+     1.34%  [.] tsn_rm_32b1bf24c031
+     1.34%  [.] tsn_dyn_to_num
+     1.34%  [.] tsn_map_get_sh
+     1.33%  [.] lamc_M264763791_rgbaToHsva
+     1.23%  [.] tsn_arr_data_alloc
+     1.23%  [.] tsn_map_get_ic_miss
+     1.15%  [.] tsn_map_new_l
+     1.05%  [.] tsn_mshape_find
+     0.95%  [.] compiler_rt.memcpy.memcpyFast
+     0.86%  [.] lamc_M932808734_parseHslaString
+     0.76%  [.] lamc_M686746869_parseRgba
+     0.76%  [.] lamc_M866294697_clampHue
+     0.67%  [.] lamc_M866294697_parseHue
+     0.66%  [.] tsn_str_to_num
+     0.57%  [.] lamc_M832361400_lighten
+     0.57%  [.] lamc_M545252266_parseRgbaString
+     0.57%  [.] lamc_M492383018_saturate
+     0.57%  [.] tsn_s_trim
+     0.47%  [.] 0x0000000000053b1d
+     0.41%  [k] clear_page_erms
+     0.38%  [.] 0x000000000004b9d2
+     0.38%  [.] main
+     0.38%  [.] tsn_s_make_long
+     0.38%  [.] lamc_M982714355_parseHex
+     0.38%  [.] lamc_M932808734_rgbaToHslaString
+     0.29%  [.] lamci_M982714355_byteAt
+     0.29%  [.] gc_tracer_trace
+
+
+#
+# (Tip: Show individual samples with: perf script)
+#

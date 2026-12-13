@@ -1,0 +1,21 @@
+// Literals and printing: console.log has the n suffix; concatenated into a string it does not.
+const a = 123n;
+const b = 0xffn;
+const c = 0b1010n;
+const d = 0o17n;
+const e = 1_000_000n;
+console.log(a, b, c, d, e);
+console.log(0n, -5n, -0n);
+console.log(`a=${a} b=${b}`);
+console.log("sum: " + (a + b));
+console.log(String(a), a.toString());
+const big = 123456789012345678901234567890n;
+console.log(big);
+console.log(`${big}`);
+const hex = 0xffffffffffffffffffffffffffffffffn;
+console.log(hex);
+console.log(typeof a, typeof big);
+let s = "v";
+s += a;
+console.log(s);
+console.log(2305843009213693951n, 2305843009213693952n, -2305843009213693952n, -2305843009213693953n);

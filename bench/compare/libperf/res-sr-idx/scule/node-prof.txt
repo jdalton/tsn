@@ -1,0 +1,21 @@
+ 19.07%  splitByCase bundle.mjs:10
+ 14.13%  pascalCase bundle.mjs:56
+ 12.67%  kebabCase bundle.mjs:62
+  8.61%  (anon) bundle.mjs:1
+  8.27%  isUppercase bundle.mjs:4
+  7.59%  (garbage collector) :0
+  5.71%  titleCase bundle.mjs:72
+  4.70%  trainCase bundle.mjs:68
+  4.24%  RegExp: \d :0
+  4.05%  upperFirst bundle.mjs:50
+  4.03%  (program) :0
+  1.88%  evaluate :0
+  0.94%  (anon) bundle.mjs:57
+  0.94%  (anon) bundle.mjs:73
+  0.56%  toRealPath helpers:66
+  0.48%  (anon) bundle.mjs:69
+  0.47%  (anon) readable:1
+  0.47%  undestroy destroy:173
+  0.47%  (idle) :0
+  0.47%  compileForInternalLoader realm:383
+  0.27%  (anon) node:stream:1

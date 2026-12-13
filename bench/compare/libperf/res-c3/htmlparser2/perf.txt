@@ -1,0 +1,68 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1498644270
+#
+# Overhead  Symbol                                                  
+# ........  ........................................................
+#
+    28.57%  [.] m_M19112029_Tokenizer_parse
+     7.74%  [.] m_M525936037_Parser_getSlice
+     4.75%  [.] m_M525936037_Parser_emitOpenTag
+     3.90%  [.] tsn_map_hash_of
+     3.83%  [.] m_M800855098_HtmlEntityDecoder_stateNamedEntity
+     3.36%  [.] m_M525936037_Parser_onattribdata
+     3.21%  [.] m_M525936037_Parser_isVoidElement
+     3.12%  [.] m_M19112029_Tokenizer_handleInAttributeValue
+     2.89%  [.] tsn_s_from_points
+     2.58%  [.] m_M19112029_Tokenizer_stateText
+     2.35%  [.] m_M19112029_Tokenizer_stateBeforeTagName
+     2.27%  [.] m_M525936037_Parser_readTagName
+     1.88%  [.] m_M525936037_Parser_onclosetag
+     1.80%  [.] m_M525936037_Parser_popElement
+     1.41%  [.] m_M525936037_Parser_endOpenTag
+     1.33%  [.] fi_M800855098_findSlotHtml
+     1.25%  [.] tsn_alloc
+     1.25%  [.] m_M19112029_Tokenizer_stateInAttributeName
+     1.17%  [.] m_M525936037_Parser_onattribend
+     1.17%  [.] m_M19112029_Tokenizer_stateBeforeAttributeName
+     1.10%  [.] m_M19112029_Tokenizer_stateInClosingTagName
+     0.94%  [.] m_M19112029_Tokenizer_stateInTagName
+     0.94%  [.] m_M800855098_HtmlEntityDecoder_emitSlot
+     0.86%  [.] mv_M525936037_Parser_isInForeignContext_3fd5f6dc84c6
+     0.78%  [.] 0x000000000017c115
+     0.78%  [.] 0x000000000017c10e
+     0.70%  [.] m_M19112029_Tokenizer_stateInCommentLike
+     0.62%  [.] m_M19112029_Tokenizer_stateAfterAttributeName
+     0.62%  [.] 0x000000000017b8a7
+     0.62%  [.] m_M19112029_Tokenizer_startEntity
+     0.55%  [.] m_M800855098_EntityDecoderBase_write
+     0.55%  [.] m_M19112029_Tokenizer_stateBeforeClosingTagName
+     0.55%  [.] 0x000000000017c107
+     0.47%  [.] 0x000000000017c11c
+     0.47%  [.] m_M525936037_Parser_onattribentity
+     0.47%  [.] tsn_s_case
+     0.47%  [.] m_M19112029_Tokenizer_emitCodePoint
+     0.39%  [.] m_M19112029_Tokenizer_fastForwardTo
+     0.39%  [k] asm_sysvec_apic_timer_interrupt
+     0.39%  [.] m_M19112029_Tokenizer_stateInAttributeValueNoQuotes
+     0.39%  [.] lam_top_270
+     0.39%  [.] m_M525936037_Parser_ontext
+     0.39%  [.] malloc
+     0.31%  [.] tsn_map_set_kh
+     0.31%  [.] m_M800855098_EntityDecoderBase_stateNumericHex
+     0.31%  [.] tsn_map_key_eq
+     0.24%  [.] lam_top_272
+     0.23%  [.] fi_M800855098_findLegacySlot
+     0.23%  [.] tsn_s_unit_slow
+     0.23%  [.] m_M19112029_Tokenizer_stateBeforeDeclaration
+     0.23%  [.] f_M800855098_findSlotHtml
+     0.21%  [k] __list_del_entry_valid_or_report
+
+
+#
+# (Tip: To collect Processor Trace with samples use perf record -e '{intel_pt//,cycles}' ; perf script --call-trace or --insn-trace --xed -F +ipc (remove --xed if no xed))
+#

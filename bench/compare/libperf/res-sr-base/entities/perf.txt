@@ -1,0 +1,44 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 593  of event 'cycles:P'
+# Event count (approx.): 655209907
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    17.24%  [.] tsn_sv_seek
+    14.41%  [.] main
+    13.41%  [.] tsn_sv_sub
+    12.47%  [.] f_M927357986_encodeHTMLTrieRe
+     6.72%  [.] tsn_s_unit_slow
+     6.08%  [.] tsn_append_wide_in
+     4.82%  [.] fi_M375196954_findSlotHtml
+     4.47%  [.] lre_exec_backtrack_3
+     2.30%  [.] tsn_re_test
+     1.78%  [.] tsn_s_sub_slow
+     1.61%  [.] fi_M375196954_nextOffset
+     1.25%  [.] fi_M375196954_emitHtmlValue
+     0.72%  [k] clear_page_erms
+     0.71%  [.] lre_exec_f
+     0.54%  [.] tsn_concat_arr
+     0.54%  [.] tsn_s_units
+     0.54%  [.] 0x000000000017c11c
+     0.54%  [.] 0x000000000017c107
+     0.52%  [k] __list_del_entry_valid_or_report
+     0.36%  [.] lamc_M927357986_numericReference
+     0.36%  [.] f_M375196954_findSlotHtml
+     0.36%  [.] 0x000000000017b8a7
+     0.36%  [.] tsn_re_find
+     0.36%  [.] tsn_append_slow_in
+     0.36%  [.] gc_allocate_slow
+     0.36%  [k] exc_page_fault
+     0.35%  [.] fi_M375196954_isMidMatchHtml
+     0.21%  [k] asm_exc_page_fault
+
+
+#
+# (Tip: To trace calls using Processor Trace use perf record -e intel_pt// ... ; perf script --call-trace. Then use perf script --time A-B --insn-trace to look at region of interest.)
+#

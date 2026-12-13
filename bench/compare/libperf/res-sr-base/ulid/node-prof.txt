@@ -1,0 +1,30 @@
+ 24.49%  (anon) bundle.mjs:1
+ 10.02%  ulidToUUID bundle.mjs:169
+  8.90%  crockfordEncode bundle.mjs:34
+  7.00%  crockfordDecode bundle.mjs:53
+  6.37%  encodeTime bundle.mjs:128
+  6.20%  uuidToULID bundle.mjs:179
+  5.74%  (anon) bundle.mjs:102
+  4.45%  (garbage collector) :0
+  4.14%  decodeTime bundle.mjs:98
+  3.82%  (anon) bundle.mjs:147
+  3.50%  (anon) bundle.mjs:188
+  3.48%  evaluate :0
+  1.75%  incrementBase32 bundle.mjs:76
+  1.59%  encodeRandom bundle.mjs:121
+  1.43%  (anon) bundle.mjs:175
+  1.32%  (program) :0
+  1.12%  _ulid bundle.mjs:152
+  1.11%  RegExp: ^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$ :0
+  0.64%  randomChar bundle.mjs:22
+  0.64%  isValid bundle.mjs:146
+  0.48%  RegExp: .{1,2} :0
+  0.48%  RegExp: ^[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$ :0
+  0.19%  compileForInternalLoader realm:383
+  0.19%  normalizeString node:path:92
+  0.16%  lcg bundle.mjs:193
+  0.16%  (anon) bundle.mjs:51
+  0.16%  internalBinding realm:182
+  0.16%  ulid bundle.mjs:163
+  0.16%  getHighWaterMark state:33
+  0.16%  Readable.on readable:1153

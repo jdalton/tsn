@@ -1,0 +1,39 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 3K of event 'cycles:P'
+# Event count (approx.): 3571087058
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    96.72%     0.00%  [.] 0x00007f08bda91ca8
+    96.53%     0.00%  [.] main
+    95.94%     0.03%  [.] lamc_M380786517__parseJSON
+    95.94%     0.00%  [.] f_M380786517_parseJSON
+    95.90%     2.59%  [.] lam_lamc_M380786517__parseJSON_5
+    95.90%     2.07%  [.] lam_lamc_M380786517__parseJSON_3
+    95.84%     0.16%  [.] lam_lamc_M380786517__parseJSON_6
+    41.81%    41.81%  [.] 0x0000000000171fa3
+    41.81%     0.00%  [.] 0x00007f08bdbd9fa3
+    25.14%     4.35%  [.] lam_lamc_M380786517__parseJSON_4
+    21.44%     0.69%  [.] tsn_json_parse_dyn
+    20.52%     5.46%  [.] tsn_jd_value
+    13.17%    13.17%  [.] tsn_jd_string
+    11.50%     1.41%  [.] lam_lamc_M380786517__parseJSON_7
+     6.51%     3.59%  [.] tsn_map_set_kh
+     5.51%     5.51%  [.] lam_lamc_M380786517__parseJSON_8
+     4.81%     0.13%  [.] gc_allocate_slow
+     3.93%     3.93%  [.] 0x0000000000171fab
+     3.93%     0.00%  [.] 0x00007f08bdbd9fab
+     1.74%     0.03%  [.] tsn_arr_reserve
+     1.44%     1.44%  [.] tsn_s_substring
+     1.41%     1.41%  [.] 0x000000000017c107
+     1.41%     0.00%  [.] 0x00007f08bdbe4107
+
+
+#
+# (Tip: To trace calls using Processor Trace use perf record -e intel_pt// ... ; perf script --call-trace. Then use perf script --time A-B --insn-trace to look at region of interest.)
+#

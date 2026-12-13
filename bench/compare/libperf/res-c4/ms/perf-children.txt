@@ -1,0 +1,44 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 243  of event 'cycles:P'
+# Event count (approx.): 247869292
+#
+# Children      Self  Symbol                             
+# ........  ........  ...................................
+#
+    94.03%     0.00%  [.] 0x00007f8b3e124ca8
+    92.15%     8.93%  [.] main
+    49.04%     9.72%  [.] tsn_re_exec_t
+    38.84%     0.47%  [.] tsn_re_find
+    38.38%     0.00%  [.] lre_exec_f
+    37.43%    37.43%  [.] lre_exec_backtrack_0
+     9.92%     3.77%  [.] tsn_fmt_num
+     7.73%     7.73%  [.] tsn_concat
+     7.43%     4.26%  [.] fi_M748013230_plural
+     6.14%     6.14%  [.] tsn_d2d
+     3.75%     3.75%  [.] 0x0000000000172227
+     3.75%     0.00%  [.] 0x00007f8b3e26d227
+     2.69%     0.47%  [k] asm_exc_page_fault
+     2.22%     0.00%  [k] do_user_addr_fault
+     2.22%     0.00%  [k] exc_page_fault
+     2.05%     0.00%  [.] 0000000000000000
+     1.74%     0.00%  [k] __handle_mm_fault
+     1.74%     0.00%  [k] handle_mm_fault
+     1.74%     0.00%  [k] handle_pte_fault
+     1.42%     1.42%  [.] tsn_s_case
+     1.41%     1.41%  [.] 0x000000000017b863
+     1.41%     0.00%  [.] 0x00007f8b3e276863
+     1.35%     1.35%  [.] tsn_re_m_named
+     1.17%     0.00%  [k] do_anonymous_page
+     1.17%     0.00%  [k] __alloc_frozen_pages_noprof
+     1.17%     0.00%  [k] alloc_anon_folio
+     1.17%     0.00%  [k] alloc_pages_mpol
+     1.17%     0.00%  [k] vma_alloc_folio_noprof
+
+
+#
+# (Tip: For tracepoint events, try: perf report -s trace_fields)
+#

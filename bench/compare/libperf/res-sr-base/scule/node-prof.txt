@@ -1,0 +1,21 @@
+ 20.44%  splitByCase bundle.mjs:10
+ 11.90%  kebabCase bundle.mjs:62
+  8.79%  RegExp: \d :0
+  8.33%  (garbage collector) :0
+  7.99%  (anon) bundle.mjs:1
+  7.53%  pascalCase bundle.mjs:56
+  6.49%  isUppercase bundle.mjs:4
+  5.67%  titleCase bundle.mjs:72
+  5.64%  trainCase bundle.mjs:68
+  4.70%  upperFirst bundle.mjs:50
+  3.93%  (program) :0
+  2.36%  evaluate :0
+  1.88%  (anon) bundle.mjs:57
+  0.94%  (anon) bundle.mjs:73
+  0.94%  RegExp: ^(a|an|and|as|at|but|by|for|if|in|is|nor|of|on|or|the|to|with)$ :0
+  0.56%  URL url:879
+  0.47%  compileForInternalLoader realm:383
+  0.47%  internalBinding realm:182
+  0.47%  once node:events:651
+  0.47%  getHighWaterMark state:33
+  0.02%  consoleCall :0

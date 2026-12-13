@@ -1,0 +1,25 @@
+ 35.79%  (anon) bundle.mjs:1
+ 22.23%  match bundle.mjs:185
+  8.23%  (anon) bundle.mjs:183
+  8.21%  (garbage collector) :0
+  3.40%  (program) :0
+  2.10%  evaluate :0
+  2.06%  RegExp: ^(?:\/user\/([^\/]+)(?:\/$)?)$ :0
+  2.06%  consumeUntil bundle.mjs:21
+  2.06%  RegExp: ^(?:\/shop\/([^\/]+)\/(?=([^\/]+?)\.)(?:\2)\.([^\/]+)(?:\/$)?|\/shop\/([^\/]+)\/([^\/]+)(?:\/$)?)$ :0
+  2.05%  RegExp: ^(?:\/user\/([^\/]+)\/posts\/([^\/]+)(?:\/$)?)$ :0
+  2.05%  escape bundle.mjs:6
+  1.64%  RegExp: ^(?:\/a\/([^\/]+)\/c(?:\/$)?|\/a\/c(?:\/$)?)$ :0
+  1.64%  RegExp: ^(?:\/v1\/([^\/]+)\/([^\/]+)\/([^\/]+)(?:\/$)?)$ :0
+  1.24%  pathToRegexp bundle.mjs:201
+  0.82%  toRegExpSource bundle.mjs:246
+  0.82%  match bundle.mjs:175
+  0.54%  compileForInternalLoader realm:383
+  0.48%  pathToFileURL :0
+  0.41%  RegExp: ^(?:\/files\/([^]+)(?:\/$)?)$ :0
+  0.41%  RegExp: ^[$\u200c\u200d\p{ID_Continue}]$ :0
+  0.41%  parse bundle.mjs:17
+  0.41%  set node:diagnostics_channel:49
+  0.41%  compileSourceTextModule utils:317
+  0.41%  undestroy destroy:173
+  0.12%  (anon) bundle.mjs:163

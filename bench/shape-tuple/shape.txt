@@ -1,0 +1,5 @@
+# Format: see bench/vm/shape.txt. See main.ts.
+有	struct Tv_[0-9a-f]+ \{ TsnFn f_0;TsnStr f_1; \}	[fn, string] tuples are structs with typed slots, stored by value
+无	tsn_dyn_as_fn	no function taken out of a dynamic value
+无	tsn_fn_adapt	no adapter around the stored parsers
+有	double la[0-9]+\[6\] = \{	the immediately indexed literal is a stack array

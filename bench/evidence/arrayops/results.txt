@@ -1,0 +1,28 @@
+== 2026-12-04 14:51:41 UTC，7 次取最小 
+变体                            ms      墙钟ms  输出一致
+wperf                      123.8     123.8  是
+master                     199.2     199.2  是
+go                         129.7     129.7  是
+node                       520.9     520.9  是
+a_shadow                   111.4     111.4  是
+b_nobounds                 113.1     113.1  是
+c_elem_int                 121.8     121.8  是
+f_clang_malloc             124.8     124.8  是
+f_clang_gc                 172.4     172.4  是
+i_strictalias              119.5     119.5  是
+all                        107.9     107.9  是
+ideal_c                    101.9     101.9  是
+ideal_c_nochk              108.7     108.7  是
+master_a_idxint            141.3     141.3  是
+
+== 2026-12-04 15:22:14 UTC，variants.txt，7 次取最小 （只跑 i_novec,go）
+变体                            ms      墙钟ms  输出一致
+wperf                      113.1     113.1  是
+go                         134.1     134.1  是
+i_novec                    123.2     123.2  是
+
+== 2026-12-04 15:32:40 UTC，variants.txt，7 次取最小 （只跑 i_novec2）
+变体                            ms      墙钟ms  输出一致
+wperf                      116.0     116.0  是
+i_novec2                   115.7     115.7  是
+

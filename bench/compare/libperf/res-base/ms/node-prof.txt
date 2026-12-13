@@ -1,0 +1,15 @@
+ 33.44%  (anon) bundle.mjs:1
+ 29.42%  parse bundle.mjs:9
+ 10.97%  (garbage collector) :0
+ 10.75%  (program) :0
+  3.86%  evaluate :0
+  2.56%  RegExp: ^(?<value>-?\d*\.?\d+) *(?<unit>milliseconds?|msecs?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|months?|mo|years?|yrs?|y)?$ :0
+  1.47%  realpathSync node:fs:2781
+  1.29%  compileForInternalLoader realm:383
+  1.28%  Duplex duplex:64
+  1.27%  (anon) constructor:286
+  1.23%  (anon) pipeline:1
+  1.22%  fmtShort bundle.mjs:67
+  0.72%  (idle) :0
+  0.48%  format bundle.mjs:117
+  0.05%  fmtLong bundle.mjs:92

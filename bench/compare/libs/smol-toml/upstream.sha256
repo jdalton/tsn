@@ -1,0 +1,13 @@
+# smol-toml: https://github.com/squirrelchat/smol-toml commit bba6a4bbd29ece3230c1755090b197049e2075ea (main on 2026-10-10, 1.9.1)
+# written by tools/libs-pristine.py record; checked by tools/libs-pristine.py check
+fa5659948374d4f555594f47f6da073b40dc503e921aeeece30df4362b3051a5  LICENSE
+326c229ad041d96e370c37c0e85c9922baa994169967563f0a35adcb8c914c3d  package.json
+ae30cdf9dbe4f811ff6d8f85d0601902f7812fc4e7ff4ab6b83b95f6bad07b17  src/date.ts
+7881dbda7784725d0bc6981aa036b65b568c000de978d4200113344c137bdb19  src/error.ts
+0d79133b3e97f815c5d1dcc29dd672954c471da37163a9621a68cd3dbc53cf95  src/extract.ts
+8a755dc5b578253c2c0281247287f4cb89773d93a5b604e053d82654ba6c7331  src/index.ts
+3c9d48a6684ce39147b0dd9628a6bccc0de3945d781ea194906ba48a01d6fea7  src/parse.ts
+39d67322aade01677a04e6f9a32f4b8125c80ef0db5e0654a72ac7b0999cb1f0  src/primitive.ts
+09399ba343a55e54f74dd9ebb70735fabaa546dc65a2d2b69dfea980caed0461  src/stringify.ts
+d4aeaab12f0df51aa4d7ab2d721532e46266a3ba1323111a1f3336093e7688f9  src/struct.ts
+1233b3b73153ffb9f42ef1d571f9b5df6e305d526b2b4663226d7b9ac84b3dc1  src/util.ts

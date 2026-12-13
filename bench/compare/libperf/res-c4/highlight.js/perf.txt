@@ -1,0 +1,68 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 2K of event 'cycles:P'
+# Event count (approx.): 3166951909
+#
+# Overhead  Symbol                                         
+# ........  ...............................................
+#
+    19.92%  [.] gc_tracer_trace
+     9.84%  [.] lre_exec_backtrack_0
+     8.11%  [.] tsn_map_get_sh
+     6.20%  [.] nofl_allocator_next_hole_in_block
+     4.99%  [.] tsn_map_set_kh
+     4.33%  [.] compiler_rt.fastMemset
+     4.00%  [.] lam_ctor_M736920252_MultiRegex_3
+     3.01%  [.] gc_allocate_slow
+     2.79%  [.] tsn_re_find
+     2.28%  [.] tsn_re_exec_t
+     1.98%  [.] tsn_map_key_eq
+     1.98%  [.] lam_lam_top_91_1
+     1.65%  [.] lam_lam_lam_top_91_1_2
+     1.39%  [.] lre_exec_f
+     1.39%  [.] tsn_re_exec_off
+     1.39%  [.] tsn_map_copy_into
+     1.29%  [.] large_object_space_mark_conservative_ref
+     1.25%  [.] lam_lam_lam_top_91_1_12
+     1.06%  [.] tsn_re_sub
+     1.03%  [.] compiler_rt.memcpy.memcpyFast
+     1.03%  [.] tsn_re_repl_begin
+     0.92%  [.] lam_lam_lam_top_91_1_9
+     0.84%  [.] tsn_re_subj_init
+     0.77%  [.] compiler_rt.bcmp
+     0.77%  [.] sm_M257537573_TokenTree__walk
+     0.66%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.66%  [.] tsn_dyn_get_slow
+     0.59%  [.] lam_lam_lam_top_91_1_8
+     0.55%  [.] tsn_alloc
+     0.48%  [.] m_M736920252_ResumableMultiRegex_getMatcher
+     0.48%  [.] lam_lam_top_91_7
+     0.48%  [.] tsn_concat
+     0.44%  [.] lam_lam_lam_top_91_1_5
+     0.44%  [.] m_M736920252_ResumableMultiRegex_exec
+     0.40%  [.] tsn_re_repl_end
+     0.37%  [.] trace_conservative_edges_wrapper
+     0.37%  [.] m_M257537573_TokenTree_add
+     0.37%  [.] tsn_arr_reserve
+     0.33%  [.] tsn_re_replace
+     0.33%  [.] tsn_map_hash_of
+     0.33%  [.] tsn_dyn_get_miss
+     0.33%  [.] tsn_fmt_num
+     0.29%  [.] tsn_dyn_eq
+     0.29%  [.] tsn_get_R_9fc269973c4d
+     0.29%  [.] t_M280936456_inherit_gacb1d79cd7d4
+     0.26%  [.] lam_lam_lam_top_91_1_1
+     0.25%  [.] 0x0000000000171fa3
+     0.25%  [.] tsn_map_rebuild
+     0.22%  [.] tsn_dyn_rec_dyn
+     0.22%  [.] tsn_alloc_np
+     0.22%  [k] mas_walk
+     0.21%  [k] clear_page_erms
+
+
+#
+# (Tip: Order by the overhead of source file name and line number: perf report -s srcline)
+#

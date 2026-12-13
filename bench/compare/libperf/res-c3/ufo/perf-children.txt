@@ -1,0 +1,64 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 866  of event 'cycles:P'
+# Event count (approx.): 971633028
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    98.96%     0.72%  [.] main
+    98.93%     0.00%  [.] 0x00007fbea1903ca8
+    32.02%     0.72%  [.] f_M873201360_parseURL
+    31.77%     3.60%  [.] gc_allocate_slow
+    25.67%     3.32%  [.] tsn_re_exec_off
+    23.61%     1.08%  [.] tsn_map_set_kh
+    21.99%     3.84%  [.] tsn_re_find
+    21.49%     1.92%  [.] tsn_re_exec_t
+    19.66%     0.12%  [.] collect
+    19.66%     0.00%  [.] trigger_collection
+    18.46%    13.77%  [.] gc_tracer_trace
+    18.03%     1.55%  [.] lre_exec_f
+    14.66%     1.44%  [.] f_M285866545_stringifyQuery
+    11.84%     3.12%  [.] tsn_re_replace
+    11.12%    11.12%  [.] lre_exec_backtrack_0
+    10.56%     0.48%  [.] f_M285866545_parseQuery_g4c36492aa129
+     9.77%     1.56%  [.] f_M873201360_parsePath
+     9.20%     0.83%  [.] f_M644787162_encodeHost
+     9.19%     0.96%  [.] f_M644787162_encodeQueryValue
+     9.12%     1.44%  [.] nofl_allocator_next_hole_in_block_of_size
+     5.12%     5.00%  [.] lre_exec_backtrack_3
+     4.92%     4.92%  [.] nofl_allocator_next_hole_in_block
+     4.91%     0.12%  [.] tsn_re_test
+     4.53%     0.48%  [.] f_M873201360_stringifyParsedURL
+     4.52%     1.13%  [k] asm_exc_page_fault
+     4.07%     0.00%  [.] f_M873201360_markProtocolRelative
+     3.84%     3.60%  [.] trace_conservative_edges_wrapper
+     3.39%     0.24%  [k] exc_page_fault
+     3.09%     1.80%  [.] tsn_re_sub
+     2.80%     0.00%  [k] do_user_addr_fault
+     2.76%     2.04%  [.] tsn_s_split
+     2.68%     0.24%  [k] __handle_mm_fault
+     2.56%     0.00%  [k] handle_mm_fault
+     2.51%     0.96%  [.] f_M644787162_encode
+     2.44%     0.00%  [k] handle_pte_fault
+     2.16%     2.16%  [.] f_js_array_join_g137b78fc0905
+     2.13%     0.12%  [k] do_anonymous_page
+     2.04%     2.04%  [.] tsn_re_subj_init
+     1.80%     1.80%  [.] tsn_map_find
+     1.79%     1.79%  [.] tsn_concat
+     1.77%     0.57%  [.] tsn_concat_arr
+     1.67%     0.00%  [k] alloc_anon_folio
+     1.53%     1.05%  [.] tsn_map_keys_obj
+     1.44%     0.72%  [.] f_M644787162_decode
+     1.32%     1.32%  [.] tsn_dyn_to_str
+     1.20%     1.20%  [.] large_object_space_mark_conservative_ref
+     1.20%     0.00%  [.] f_M644787162_decodeQueryValue
+     1.06%     0.36%  [.] tsn_s_make_long
+
+
+#
+# (Tip: Show estimate cycles per function and IPC in annotate use perf record -b ... ; perf report --total-cycles)
+#

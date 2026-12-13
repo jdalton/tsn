@@ -1,0 +1,13 @@
+ 52.60%  destr bundle.mjs:15
+ 12.90%  (anon) bundle.mjs:1
+  8.93%  (program) :0
+  7.67%  RegExp: ^\s*["[{]|^\s*-?\d{1,16}(\.\d{1,17})?([Ee][+-]?\d+)?\s*$ :0
+  4.80%  RegExp: "(?:_|\\u0{2}5[Ff]){2}(?:p|\\u0{2}70)(?:r|\\u0{2}72)(?:o|\\u0{2}6[Ff])(?:t|\\u0{2}74)(?:o|\\u0{2}6[Ff])(?:_|\\u0{2}5[Ff]){2}"\s*: :0
+  3.85%  RegExp: "(?:c|\\u0063)(?:o|\\u006[Ff])(?:n|\\u006[Ee])(?:s|\\u0073)(?:t|\\u0074)(?:r|\\u0072)(?:u|\\u0075)(?:c|\\u0063)(?:t|\\u0074)(?:o|\\u006[Ff])(?:r|\\u0072)"\s*: :0
+  3.57%  evaluate :0
+  1.07%  pathToFileURL :0
+  0.96%  createWritableStdioStream is_main_thread:50
+  0.96%  makeBitMapDescriptor writable:127
+  0.96%  (garbage collector) :0
+  0.95%  Socket._writeGeneric node:net:1293
+  0.77%  compileForInternalLoader realm:383

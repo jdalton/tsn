@@ -1,0 +1,55 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 250  of event 'cycles:P'
+# Event count (approx.): 254958800
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    95.29%     0.00%  [.] 0x00007fcb6deafca8
+    58.89%     5.51%  [.] main
+    32.74%     2.71%  [.] main
+    31.74%     7.82%  [.] tsn_re_exec_t
+    23.92%     0.46%  [.] lre_exec_f
+    23.92%     0.00%  [.] tsn_re_find
+    23.46%    23.46%  [.] lre_exec_backtrack_0
+    20.16%     5.41%  [.] tsn_re_exec_t
+    14.74%    14.74%  [.] lre_exec_backtrack_0
+    14.74%     0.00%  [.] lre_exec_f
+    14.74%     0.00%  [.] tsn_re_find
+     5.99%     2.76%  [.] tsn_fmt_num
+     3.68%     3.68%  [.] tsn_concat
+     3.68%     1.38%  [.] fi_M748013230_plural
+     3.64%     1.36%  [.] tsn_fmt_num
+     3.22%     3.22%  [.] tsn_d2d
+     2.98%     0.46%  [k] asm_exc_page_fault
+     2.51%     0.00%  [k] exc_page_fault
+     2.29%     1.83%  [.] fi_M748013230_plural
+     2.29%     2.29%  [.] tsn_d2d
+     2.26%     2.26%  [.] 0x0000000000172227
+     2.26%     0.00%  [.] 0x00007fcb6dff8227
+     2.23%     2.23%  [.] 0x000000000017221a
+     2.23%     0.00%  [.] 0x00007fcb6dff821a
+     2.14%     0.00%  [k] __handle_mm_fault
+     2.14%     0.00%  [k] do_user_addr_fault
+     2.14%     0.00%  [k] handle_mm_fault
+     2.14%     0.00%  [k] handle_pte_fault
+     1.39%     0.00%  [k] do_anonymous_page
+     1.38%     1.38%  [.] 0x0000000000172221
+     1.38%     0.00%  [.] 0x00007fcb6dff8221
+     1.38%     1.38%  [.] tsn_re_m_named
+     1.38%     0.00%  [k] alloc_anon_folio
+     1.38%     1.38%  [.] 0x0000000000172225
+     1.38%     0.00%  [.] 0x00007fcb6dff8225
+     1.37%     1.37%  [.] 0x000000000017b835
+     1.37%     0.00%  [.] 0x00007fcb6e001835
+     1.35%     1.35%  [.] 0x000000000017b85c
+     1.35%     0.00%  [.] 0x00007fcb6e00185c
+
+
+#
+# (Tip: When collecting LBR backtraces use --stitch-lbr to handle more than 32 deep entries: perf record --call-graph lbr ; perf report --stitch-lbr)
+#

@@ -1,0 +1,1 @@
+error[TSN2030]: this use of z.object of zod is not supported yet

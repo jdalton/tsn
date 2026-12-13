@@ -1,0 +1,58 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1614428293
+#
+# Overhead  Symbol                                          
+# ........  ................................................
+#
+    27.51%  [.] fi_M891072318_civil
+     7.98%  [.] f_M891072318_offsetAt
+     5.88%  [.] sm_M891072318_Date_new__v
+     5.54%  [.] main
+     5.52%  [.] m_M891072318_Date___setClock
+     4.87%  [.] f_M382462574_getTimezoneOffsetInMilliseconds
+     4.27%  [.] lre_exec_backtrack_0
+     3.70%  [.] m_M891072318_Date_getHours
+     2.76%  [.] m_M891072318_Date___setDay
+     2.69%  [.] compiler_rt.fastMemset
+     2.69%  [.] f_M613987933_compareLocalAsc
+     2.39%  [.] f_M891072318_daysFromYearMonth
+     2.39%  [.] f_M891072318_localToTime
+     1.96%  [.] f_M891072318_civil
+     1.67%  [.] f_M17182019_normalizeDates
+     1.52%  [.] f_js_array_join_g137b78fc0905
+     1.31%  [.] tsn_arr_reserve
+     1.23%  [.] f_M891072318_makeDay
+     1.23%  [.] f_M625180039_constructFrom_gfc49e9eb9117
+     1.02%  [.] compiler_rt.memcpy.memcpyFast
+     0.87%  [.] tsn_re_find
+     0.72%  [.] f_M850959623_startOfDay_g61b58863e10c
+     0.65%  [.] f_M27965039_differenceInCalendarDays
+     0.65%  [.] fi_M561735287_addLeadingZeros
+     0.65%  [.] m_M891072318_Date_getDay
+     0.64%  [.] tsn_re_exec_off
+     0.51%  [.] m_M891072318_Date_getSeconds
+     0.51%  [.] tsn_re_sub
+     0.44%  [.] m_M891072318_Date_getMinutes
+     0.36%  [.] gc_allocate_slow
+     0.33%  [k] asm_exc_page_fault
+     0.29%  [.] lre_exec_f
+     0.29%  [.] tsn_fmt_num
+     0.29%  [.] tsn_map_get_sh
+     0.29%  [.] tsn_re_match
+     0.29%  [.] tsn_map_hash_of
+     0.22%  [.] tsn_dyn_get_slow
+     0.22%  [.] tsn_s_pad
+     0.22%  [.] 0x0000000000171fa3
+     0.22%  [.] large_object_space_mark_conservative_ref
+     0.22%  [.] tsn_map_key_eq
+     0.20%  [k] __list_del_entry_valid_or_report
+
+
+#
+# (Tip: To change sampling frequency to 100 Hz: perf record -F 100)
+#

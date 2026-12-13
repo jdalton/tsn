@@ -1,0 +1,27 @@
+ 28.50%  parse bundle.mjs:854
+ 22.53%  peekTable bundle.mjs:788
+  8.20%  TomlDate bundle.mjs:228
+  7.63%  parseKey bundle.mjs:652
+  3.17%  stringifyTable bundle.mjs:1073
+  2.91%  extractValue bundle.mjs:371
+  2.91%  parseInlineTable bundle.mjs:691
+  2.64%  formatWellFormedStringUnchecked bundle.mjs:973
+  2.64%  (garbage collector) :0
+  2.38%  stringifyValue bundle.mjs:986
+  2.38%  parseNumber bundle.mjs:404
+  2.19%  (program) :0
+  1.85%  toISOString bundle.mjs:298
+  1.85%  parseString bundle.mjs:102
+  1.32%  (anon) bundle.mjs:1
+  1.06%  skipVoid bundle.mjs:613
+  1.06%  parseArray bundle.mjs:739
+  1.06%  stringifyArrayTable bundle.mjs:1060
+  0.78%  compileForInternalLoader realm:383
+  0.53%  stringify bundle.mjs:1110
+  0.53%  RegExp: ^[a-z0-9-_]+$ :0
+  0.52%  parseInteger bundle.mjs:488
+  0.30%  normalizeString node:path:92
+  0.27%  formatKey bundle.mjs:979
+  0.26%  Socket node:net:611
+  0.26%  (idle) :0
+  0.26%  compileSourceTextModule utils:317

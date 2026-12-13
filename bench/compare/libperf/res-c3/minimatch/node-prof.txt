@@ -1,0 +1,60 @@
+ 28.74%  unescape bundle.mjs:331
+ 19.05%  regExpEscape bundle.mjs:349
+  7.55%  toRegExpSource bundle.mjs:614
+  3.50%  parse bundle.mjs:1289
+  3.29%  (anon) bundle.mjs:954
+  2.93%  unescapeBraces bundle.mjs:73
+  2.79%  toMMPattern bundle.mjs:596
+  2.74%  (garbage collector) :0
+  2.71%  toString bundle.mjs:390
+  2.66%  #parseGlob bundle.mjs:691
+  2.38%  #parseAST bundle.mjs:487
+  2.19%  make bundle.mjs:934
+  2.01%  slashSplit bundle.mjs:1377
+  1.92%  (anon) bundle.mjs:620
+  1.01%  RegExp: [-[\]{}()*+?.,\\^$|#\s] :0
+  1.01%  RegExp: ((?!\\).|^)\[([^\/\\])\] :0
+  1.00%  isExtglobType bundle.mjs:343
+  0.95%  (program) :0
+  0.82%  levelOneOptimize bundle.mjs:1014
+  0.73%  RegExp: ^\.\*+$ :0
+  0.73%  (anon) bundle.mjs:1015
+  0.73%  RegExp: ^\*+$ :0
+  0.64%  (anon) bundle.mjs:394
+  0.60%  matchOne bundle.mjs:1193
+  0.58%  expand_ bundle.mjs:118
+  0.55%  RegExp: \\([^\/]) :0
+  0.55%  (anon) bundle.mjs:1016
+  0.55%  RegExp: ^\?+([^+@!?\*\[\(]*)?$ :0
+  0.46%  fromGlob bundle.mjs:591
+  0.37%  expand bundle.mjs:96
+  0.37%  RegExp: \/+ :0
+  0.37%  Minimatch bundle.mjs:896
+  0.37%  RegExp: ^\*+\.\*+$ :0
+  0.37%  RegExp: ^\*+([^+@!?\*\[\(]*)$ :0
+  0.37%  #fillNegs bundle.mjs:399
+  0.34%  (anon) bundle.mjs:967
+  0.18%  minimatch bundle.mjs:748
+  0.18%  (anon) bundle.mjs:964
+  0.18%  compileForInternalLoader realm:383
+  0.11%  normalizeString node:path:92
+  0.09%  escapeBraces bundle.mjs:70
+  0.09%  (anon) bundle.mjs:1
+  0.09%  compileSourceTextModule utils:317
+  0.09%  afterWriteTick writable:695
+  0.09%  (anon) bundle.mjs:756
+  0.09%  bench bundle.mjs:1450
+  0.09%  createWritableStdioStream is_main_thread:50
+  0.09%  (anon) bundle.mjs:951
+  0.09%  braceExpand bundle.mjs:856
+  0.09%  Writable.write writable:506
+  0.09%  balanced bundle.mjs:2
+  0.09%  match bundle.mjs:1386
+  0.09%  debug bundle.mjs:933
+  0.06%  (anon) bundle.mjs:1466
+  0.05%  (anon) bundle.mjs:1487
+  0.05%  (anon) bundle.mjs:1473
+  0.04%  (idle) :0
+  0.04%  braceExpand bundle.mjs:1286
+  0.01%  (anon) bundle.mjs:1480
+  0.00%  parseNegate bundle.mjs:1179

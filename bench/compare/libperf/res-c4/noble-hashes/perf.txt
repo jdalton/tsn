@@ -1,0 +1,31 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 5K of event 'cycles:P'
+# Event count (approx.): 6849086119
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    52.40%  [.] m_M992382277_SHA512_process
+    11.54%  [.] m_M992382277_SHA256_process
+    10.25%  [.] tsn_mod
+     6.48%  [.] main
+     6.13%  [.] m_M772711056_SHA1_process
+     5.67%  [.] m_M772711056_MD5_process
+     1.54%  [.] f_M462351506_clean
+     0.60%  [.] m_HashMD_e_digestInto
+     0.41%  [.] m_M992382277_SHA256_get
+     0.36%  [.] tsn_bin_obj_get
+     0.34%  [.] m_HashMD_e_update
+     0.24%  [.] tsn_arr_reserve
+     0.22%  [.] m_M992382277_SHA256_set
+     0.20%  [.] tsn_ta_alloc
+     0.20%  [.] ctor_HashMD_e
+
+
+#
+# (Tip: To show assembler sample context control flow use perf record -b / perf report --samples 10 and then browse context)
+#

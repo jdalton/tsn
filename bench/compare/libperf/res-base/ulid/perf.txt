@@ -1,0 +1,45 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 2K of event 'cycles:P'
+# Event count (approx.): 2825391199
+#
+# Overhead  Symbol                                    
+# ........  ..........................................
+#
+    28.09%  [.] compiler_rt.fmod.fmod
+    11.21%  [.] tsn_concat
+     8.08%  [.] fi_M803466571_encodeRandom
+     7.38%  [.] lamc_lcg
+     6.17%  [.] main
+     5.26%  [.] compiler_rt.memcpy.memcpyFast
+     4.02%  [.] f_M803466571_encodeTime
+     3.56%  [.] lre_exec_backtrack_0
+     3.52%  [.] compiler_rt.memmove.memmoveFast
+     3.14%  [.] f_js_array_join_g137b78fc0905
+     2.36%  [.] tsn_s_index_of_i
+     2.28%  [.] tsn_arr_reserve
+     1.70%  [.] compiler_rt.fastMemset
+     1.37%  [.] tsn_re_sub
+     1.20%  [.] tsn_s_split
+     1.04%  [.] tsn_re_find
+     0.99%  [.] compiler_rt.exp2.exp2
+     0.99%  [.] 0x0000000000171f8b
+     0.95%  [.] math.ldexp.ldexp__func_45
+     0.58%  [.] lam_f_M803466571_monotonicFactory_1
+     0.54%  [.] lre_exec_f
+     0.54%  [.] tsn_re_exec_off
+     0.46%  [.] compiler_rt.float_from_int.__floattidf
+     0.46%  [.] tsn_s_case
+     0.33%  [.] tsn_ta_alloc
+     0.33%  [.] 0x0000000000171fa3
+     0.29%  [.] nofl_allocator_next_hole_in_block
+     0.21%  [.] tsn_ta_new_arr
+     0.20%  [k] asm_exc_page_fault
+
+
+#
+# (Tip: For a higher level overview, try: perf report --sort comm,dso)
+#

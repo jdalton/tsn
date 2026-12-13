@@ -1,0 +1,63 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 364  of event 'cycles:P'
+# Event count (approx.): 387836968
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    27.25%  [.] lre_exec_backtrack_0
+    15.05%  [.] lre_exec_f
+     8.84%  [.] tsn_re_find
+     8.41%  [.] tsn_re_test
+     8.35%  [.] tsn_jd_string
+     8.13%  [.] tsn_jd_value
+     5.13%  [.] main
+     1.81%  [.] 0x0000000000171fa3
+     1.21%  [.] memset@plt
+     1.16%  [.] tsn_map_set_kh
+     1.13%  [.] 0x000000000017c196
+     0.60%  [k] asm_sysvec_apic_timer_interrupt
+     0.60%  [.] tsn_json_parse_dyn
+     0.60%  [.] 0x000000000017c10e
+     0.60%  [.] 0x000000000017c107
+     0.60%  [.] 0x000000000017c115
+     0.58%  [k] clear_page_erms
+     0.56%  [k] handle_mm_fault
+     0.30%  [.] 0x000000000004b9d2
+     0.30%  [.] 0x000000000017c160
+     0.30%  [.] 0x000000000004a0f7
+     0.30%  [.] collect
+     0.30%  [.] 0x0000000000049ddb
+     0.30%  [.] 0x000000000017c19e
+     0.30%  [k] cpuacct_charge
+     0.30%  [k] sched_clock_cpu
+     0.30%  [.] 0x0000000000049c75
+     0.30%  [.] 0x000000000017b853
+     0.30%  [k] asm_exc_page_fault
+     0.30%  [.] gc_tracer_trace
+     0.30%  [.] 0x000000000004aa72
+     0.30%  [.] 0x000000000004a228
+     0.30%  [.] strlen@plt
+     0.30%  [.] 0x000000000004ba21
+     0.30%  [k] access_error
+     0.30%  [k] alloc_pages_mpol
+     0.30%  [.] 0x000000000004a289
+     0.30%  [.] tsn_dyn_str
+     0.30%  [.] 0x000000000004aa6f
+     0.30%  [.] 0x000000000017b843
+     0.30%  [.] 0x000000000004a732
+     0.30%  [k] try_charge_memcg
+     0.30%  [k] folio_batch_move_lru
+     0.29%  [k] rmqueue.isra.0
+     0.29%  [.] 0x0000000000175848
+     0.25%  [k] __folio_batch_add_and_move
+     0.24%  [k] __list_del_entry_valid_or_report
+
+
+#
+# (Tip: To add Node.js USDT(User-Level Statically Defined Tracing): perf buildid-cache --add `which node`)
+#

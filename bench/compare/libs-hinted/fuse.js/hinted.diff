@@ -1,0 +1,46 @@
+--- a/src-upstream/src/search/fuzzy/createPatternAlphabet.ts
++++ b/src-upstream/src/search/fuzzy/createPatternAlphabet.ts
+@@ -4,7 +4,7 @@
+ // undefined, which the bitwise ops in search() treat as 0. Patterns with
+ // higher code points fall back to a plain object so a single CJK or emoji
+ // character can't force a large table.
+-export type PatternAlphabet = Int32Array | Record<number, number>
++export type PatternAlphabet = Int32Array // tsn --perf TSNP002: one member type (was Int32Array | Record<number, number>)
+ 
+ const MAX_TABLE_CODE = 0x400
+ 
+@@ -18,10 +18,8 @@
+     if (code > maxCode) maxCode = code
+   }
+ 
+-  const mask: PatternAlphabet =
+-    maxCode < MAX_TABLE_CODE
+-      ? new Int32Array(maxCode < 256 ? 256 : maxCode + 1)
+-      : {}
++  // tsn --perf TSNP002: every producer returns the Int32Array member (was a plain object for code points >= MAX_TABLE_CODE)
++  const mask: PatternAlphabet = new Int32Array(maxCode < 256 ? 256 : maxCode + 1)
+ 
+   for (let i = 0; i < len; i += 1) {
+     const code = pattern.charCodeAt(i)
+--- a/src-upstream/src/search/fuzzy/convertMaskToIndices.ts
++++ b/src-upstream/src/search/fuzzy/convertMaskToIndices.ts
+@@ -4,7 +4,7 @@
+ // Collects runs of set cells in matchmask[from, to) that are at least
+ // minMatchCharLength long. Cells outside [from, to) must be unset.
+ export default function convertMaskToIndices(
+-  matchmask: ArrayLike<number> = [],
++  matchmask: Uint8Array = new Uint8Array(0), // tsn --perf TSNP002: a concrete array type (was ArrayLike<number>)
+   minMatchCharLength: number = Config.minMatchCharLength,
+   from: number = 0,
+   to: number = matchmask.length
+--- a/src-upstream/src/search/fuzzy/bitap.ts
++++ b/src-upstream/src/search/fuzzy/bitap.ts
+@@ -69,7 +69,7 @@
+   // OR if `includeMatches` is true.
+   const computeMatches = minMatchCharLength > 1 || includeMatches
+   // A mask of the matches, used for building the indices
+-  const matchMask: number[] = computeMatches ? Array(textLen).fill(0) : [] // tsn PATCH P1 (was Array(textLen): holes, only read for truthiness)
++  const matchMask = new Uint8Array(computeMatches ? textLen : 0) // tsn --perf TSNP002 (convertMaskToIndices takes Uint8Array); was number[];  // tsn PATCH P1 (was Array(textLen): holes, only read for truthiness)
+ 
+   let index: number
+ 

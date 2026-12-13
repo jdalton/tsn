@@ -1,0 +1,494 @@
+{
+  "generated_at": "2026-12-03T15:03:17+00:00",
+  "host": {
+    "machine": "x86_64",
+    "cpu_count": 4,
+    "kernel": "6.12.95+deb12-cloud-amd64",
+    "node": "v24.21.0",
+    "gcc": "gcc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+    "python": "3.10.12"
+  },
+  "runs_per_bench": 5,
+  "notes": "时间为整进程墙钟、取 5 次最快值，含进程启动开销；内存为 ru_maxrss 峰值 RSS。三方都只用各自语言最普通的构建方式：tsn 走 gcc -O2，Go 走 go build 默认，Node 用 node --experimental-strip-types。",
+  "benches": [
+    {
+      "name": "fib",
+      "status": "ok",
+      "tsn_error": null,
+      "go_error": null,
+      "output_match": true,
+      "tsn_over_go": 0.072,
+      "tsn_over_node": 0.032,
+      "tsn": {
+        "time_ms": 8.17,
+        "rss_mb": 9,
+        "exe_bytes": 16976,
+        "exit": 0,
+        "error": null
+      },
+      "node": {
+        "time_ms": 251.79,
+        "rss_mb": 73,
+        "exe_bytes": null,
+        "exit": 0,
+        "error": null
+      },
+      "go": {
+        "time_ms": 114.19,
+        "rss_mb": 9,
+        "exe_bytes": 2363509,
+        "exit": 0,
+        "error": null
+      }
+    },
+    {
+      "name": "intloop",
+      "status": "ok",
+      "tsn_error": null,
+      "go_error": null,
+      "output_match": true,
+      "tsn_over_go": 3.58,
+      "tsn_over_node": 0.586,
+      "tsn": {
+        "time_ms": 367.56,
+        "rss_mb": 9,
+        "exe_bytes": 17032,
+        "exit": 0,
+        "error": null
+      },
+      "node": {
+        "time_ms": 627.16,
+        "rss_mb": 74,
+        "exe_bytes": null,
+        "exit": 0,
+        "error": null
+      },
+      "go": {
+        "time_ms": 102.66,
+        "rss_mb": 9,
+        "exe_bytes": 2363393,
+        "exit": 0,
+        "error": null
+      }
+    },
+    {
+      "name": "floatloop",
+      "status": "ok",
+      "tsn_error": null,
+      "go_error": null,
+      "output_match": true,
+      "tsn_over_go": 1.022,
+      "tsn_over_node": 0.684,
+      "tsn": {
+        "time_ms": 189.85,
+        "rss_mb": 16,
+        "exe_bytes": 17280,
+        "exit": 0,
+        "error": null
+      },
+      "node": {
+        "time_ms": 277.58,
+        "rss_mb": 138,
+        "exe_bytes": null,
+        "exit": 0,
+        "error": null
+      },
+      "go": {
+        "time_ms": 185.73,
+        "rss_mb": 19,
+        "exe_bytes": 2363948,
+        "exit": 0,
+        "error": null
+      }
+    },
+    {
+      "name": "vm",
+      "status": "ok",
+      "tsn_error": null,
+      "go_error": null,
+      "output_match": true,
+      "tsn_over_go": 3.892,
+      "tsn_over_node": 1.36,
+      "tsn": {
+        "time_ms": 189.4,
+        "rss_mb": 9,
+        "exe_bytes": 21464,
+        "exit": 0,
+        "error": null
+      },
+      "node": {
+        "time_ms": 139.3,
+        "rss_mb": 72,
+        "exe_bytes": null,
+        "exit": 0,
+        "error": null
+      },
+      "go": {
+        "time_ms": 48.67,
+        "rss_mb": 9,
+        "exe_bytes": 2364010,
+        "exit": 0,
+        "error": null
+      }
+    },
+    {
+      "name": "closures",
+      "status": "ok",
+      "tsn_error": null,
+      "go_error": null,
+      "output_match": true,
+      "tsn_over_go": 1.742,
+      "tsn_over_node": 0.829,
+      "tsn": {
+        "time_ms": 134.7,
+        "rss_mb": 9,
+        "exe_bytes": 21576,
+        "exit": 0,
+        "error": null
+      },
+      "node": {
+        "time_ms": 162.39,
+        "rss_mb": 75,
+        "exe_bytes": null,
+        "exit": 0,
+        "error": null
+      },
+      "go": {
+        "time_ms": 77.34,
+        "rss_mb": 9,
+        "exe_bytes": 2364650,
+        "exit": 0,
+        "error": null
+      }
+    },
+    {
+      "name": "alloc",
+      "status": "ok",
+      "tsn_error": null,
+      "go_error": null,
+      "output_match": true,
+      "tsn_over_go": 0.751,
+      "tsn_over_node": 0.57,
+      "tsn": {
+        "time_ms": 106.16,
+        "rss_mb": 9,
+        "exe_bytes": 21512,
+        "exit": 0,
+        "error": null
+      },
+      "node": {
+        "time_ms": 186.29,
+        "rss_mb": 125,
+        "exe_bytes": null,
+        "exit": 0,
+        "error": null
+      },
+      "go": {
+        "time_ms": 141.33,
+        "rss_mb": 18,
+        "exe_bytes": 2364284,
+        "exit": 0,
+        "error": null
+      }
+    },
+    {
+      "name": "mapfilter",
+      "status": "ok",
+      "tsn_error": null,
+      "go_error": null,
+      "output_match": true,
+      "tsn_over_go": 3.304,
+      "tsn_over_node": 0.213,
+      "tsn": {
+        "time_ms": 49.66,
+        "rss_mb": 152,
+        "exe_bytes": 21664,
+        "exit": 0,
+        "error": null
+      },
+      "node": {
+        "time_ms": 232.68,
+        "rss_mb": 130,
+        "exe_bytes": null,
+        "exit": 0,
+        "error": null
+      },
+      "go": {
+        "time_ms": 15.03,
+        "rss_mb": 19,
+        "exe_bytes": 2364729,
+        "exit": 0,
+        "error": null
+      }
+    },
+    {
+      "name": "quicksort",
+      "status": "ok",
+      "tsn_error": null,
+      "go_error": null,
+      "output_match": true,
+      "tsn_over_go": 2.134,
+      "tsn_over_node": 0.635,
+      "tsn": {
+        "time_ms": 108.6,
+        "rss_mb": 29,
+        "exe_bytes": 21552,
+        "exit": 0,
+        "error": null
+      },
+      "node": {
+        "time_ms": 171.1,
+        "rss_mb": 196,
+        "exe_bytes": null,
+        "exit": 0,
+        "error": null
+      },
+      "go": {
+        "time_ms": 50.88,
+        "rss_mb": 31,
+        "exe_bytes": 2364761,
+        "exit": 0,
+        "error": null
+      }
+    },
+    {
+      "name": "arrayops",
+      "status": "ok",
+      "tsn_error": null,
+      "go_error": null,
+      "output_match": true,
+      "tsn_over_go": 1.583,
+      "tsn_over_node": 0.385,
+      "tsn": {
+        "time_ms": 158.3,
+        "rss_mb": 33,
+        "exe_bytes": 21568,
+        "exit": 0,
+        "error": null
+      },
+      "node": {
+        "time_ms": 411.31,
+        "rss_mb": 173,
+        "exe_bytes": null,
+        "exit": 0,
+        "error": null
+      },
+      "go": {
+        "time_ms": 100.03,
+        "rss_mb": 116,
+        "exe_bytes": 2363969,
+        "exit": 0,
+        "error": null
+      }
+    },
+    {
+      "name": "matmul",
+      "status": "ok",
+      "tsn_error": null,
+      "go_error": null,
+      "output_match": true,
+      "tsn_over_go": 3.314,
+      "tsn_over_node": 1.97,
+      "tsn": {
+        "time_ms": 428.68,
+        "rss_mb": 22,
+        "exe_bytes": 21600,
+        "exit": 0,
+        "error": null
+      },
+      "node": {
+        "time_ms": 217.64,
+        "rss_mb": 113,
+        "exe_bytes": null,
+        "exit": 0,
+        "error": null
+      },
+      "go": {
+        "time_ms": 129.35,
+        "rss_mb": 18,
+        "exe_bytes": 2368372,
+        "exit": 0,
+        "error": null
+      }
+    },
+    {
+      "name": "sieve",
+      "status": "ok",
+      "tsn_error": null,
+      "go_error": null,
+      "output_match": true,
+      "tsn_over_go": 2.544,
+      "tsn_over_node": 0.224,
+      "tsn": {
+        "time_ms": 59.57,
+        "rss_mb": 17,
+        "exe_bytes": 17272,
+        "exit": 0,
+        "error": null
+      },
+      "node": {
+        "time_ms": 266.5,
+        "rss_mb": 541,
+        "exe_bytes": null,
+        "exit": 0,
+        "error": null
+      },
+      "go": {
+        "time_ms": 23.42,
+        "rss_mb": 19,
+        "exe_bytes": 2363465,
+        "exit": 0,
+        "error": null
+      }
+    },
+    {
+      "name": "strconcat",
+      "status": "ok",
+      "tsn_error": null,
+      "go_error": null,
+      "output_match": true,
+      "tsn_over_go": 2.098,
+      "tsn_over_node": 1.03,
+      "tsn": {
+        "time_ms": 321.52,
+        "rss_mb": 550,
+        "exe_bytes": 21504,
+        "exit": 0,
+        "error": null
+      },
+      "node": {
+        "time_ms": 312.22,
+        "rss_mb": 105,
+        "exe_bytes": null,
+        "exit": 0,
+        "error": null
+      },
+      "go": {
+        "time_ms": 153.24,
+        "rss_mb": 18,
+        "exe_bytes": 2369466,
+        "exit": 0,
+        "error": null
+      }
+    },
+    {
+      "name": "csvparse",
+      "status": "ok",
+      "tsn_error": null,
+      "go_error": null,
+      "output_match": true,
+      "tsn_over_go": 2.797,
+      "tsn_over_node": 0.931,
+      "tsn": {
+        "time_ms": 202.31,
+        "rss_mb": 86,
+        "exe_bytes": 21800,
+        "exit": 0,
+        "error": null
+      },
+      "node": {
+        "time_ms": 217.21,
+        "rss_mb": 158,
+        "exe_bytes": null,
+        "exit": 0,
+        "error": null
+      },
+      "go": {
+        "time_ms": 72.34,
+        "rss_mb": 89,
+        "exe_bytes": 2375353,
+        "exit": 0,
+        "error": null
+      }
+    },
+    {
+      "name": "strfind",
+      "status": "ok",
+      "tsn_error": null,
+      "go_error": null,
+      "output_match": true,
+      "tsn_over_go": 2.478,
+      "tsn_over_node": 1.313,
+      "tsn": {
+        "time_ms": 240.24,
+        "rss_mb": 9,
+        "exe_bytes": 26056,
+        "exit": 0,
+        "error": null
+      },
+      "node": {
+        "time_ms": 182.99,
+        "rss_mb": 81,
+        "exe_bytes": null,
+        "exit": 0,
+        "error": null
+      },
+      "go": {
+        "time_ms": 96.94,
+        "rss_mb": 9,
+        "exe_bytes": 2410137,
+        "exit": 0,
+        "error": null
+      }
+    },
+    {
+      "name": "nbody",
+      "status": "ok",
+      "tsn_error": null,
+      "go_error": null,
+      "output_match": true,
+      "tsn_over_go": 0.713,
+      "tsn_over_node": 1.023,
+      "tsn": {
+        "time_ms": 198.06,
+        "rss_mb": 9,
+        "exe_bytes": 21768,
+        "exit": 0,
+        "error": null
+      },
+      "node": {
+        "time_ms": 193.52,
+        "rss_mb": 76,
+        "exe_bytes": null,
+        "exit": 0,
+        "error": null
+      },
+      "go": {
+        "time_ms": 277.85,
+        "rss_mb": 9,
+        "exe_bytes": 2364699,
+        "exit": 0,
+        "error": null
+      }
+    }
+  ],
+  "summary": {
+    "bench_count": 15,
+    "measured_count": 15,
+    "unsupported_count": 0,
+    "output_mismatch_count": 0,
+    "median_tsn_over_go": 2.134,
+    "median_tsn_over_node": 0.684,
+    "max_tsn_over_go": 3.892,
+    "tsn_slower_than_go_1_5x": [
+      "intloop",
+      "vm",
+      "closures",
+      "mapfilter",
+      "quicksort",
+      "arrayops",
+      "matmul",
+      "sieve",
+      "strconcat",
+      "csvparse",
+      "strfind"
+    ],
+    "tsn_slower_than_node": [
+      "vm",
+      "matmul",
+      "strconcat",
+      "strfind",
+      "nbody"
+    ]
+  }
+}

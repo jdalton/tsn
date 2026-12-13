@@ -1,0 +1,85 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 2074155963
+#
+# Overhead  Symbol                                           
+# ........  .................................................
+#
+    14.99%  [.] tsn_map_get_sh
+     7.08%  [.] tsn_map_key_eq
+     5.88%  [.] lam_f_M206257134_object_9
+     3.88%  [.] tsn_concat
+     3.32%  [.] tsn_dyn_get_slow
+     2.96%  [.] lre_exec_backtrack_0
+     2.76%  [.] tsn_concat_arr
+     2.31%  [.] lam_f_M924462043_minLength_9
+     2.31%  [.] tsn_dyn_to_str
+     2.19%  [.] tsn_fn_adapt
+     1.97%  [.] tsn_d2d
+     1.97%  [.] tsn_map_set_kh
+     1.91%  [.] 0x000000000017c115
+     1.91%  [.] 0x000000000017c107
+     1.86%  [.] lam_f_M462310958_pipe_gfc1caf91e229_5
+     1.80%  [.] tsn_arr_reserve
+     1.74%  [.] 0x000000000017c11c
+     1.69%  [.] tsn_dyn_set
+     1.52%  [.] lam_f_M143572934_number_8
+     1.46%  [.] 0x000000000017c10e
+     1.46%  [.] lam_f_M583362322_string_8
+     1.41%  [.] tsn_map_keys_obj
+     1.40%  [.] tsn_dec_ff70f0b6d647
+     1.29%  [.] lam_f_M930724515_minValue_13
+     1.18%  [.] lam_f_M210549806_array_9
+     1.18%  [.] tsn_map_hash_of
+     1.18%  [.] tsn_dec_b9273baf969a
+     1.12%  [.] tsn_dfb_03240a41b049
+     1.12%  [.] lam_f_M437381707_integer_9
+     1.07%  [.] tsn_get_S_077947c61ea7
+     1.01%  [.] tsn_get_S_0f33c982faf0
+     0.94%  [.] tsn_dyn_eq
+     0.90%  [.] lam_f_M586706254_union_15
+     0.84%  [.] tsn_fmt_num
+     0.79%  [.] tsn_get_G_b839eafecb11
+     0.73%  [.] tsn_map_get_k
+     0.73%  [.] tsn_dec_c9973c5e2436
+     0.73%  [.] tsn_int_str
+     0.62%  [.] 0x000000000017b88b
+     0.62%  [.] lam_f_M716774790_picklist_14
+     0.62%  [.] lam_f_M972456179_email_9
+     0.56%  [.] tsn_re_test
+     0.51%  [.] f_M464749270_getSchemaMessage
+     0.51%  [.] 0x000000000017b835
+     0.45%  [.] f_M988671103__stringify
+     0.45%  [.] 0x0000000000175077
+     0.45%  [.] 0x000000000017b8a7
+     0.39%  [.] tsn_dyn_call
+     0.34%  [.] 0x000000000017506a
+     0.34%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.34%  [.] 0x000000000017505e
+     0.28%  [.] strcmp@plt
+     0.28%  [.] f_M403857660__subIssues
+     0.28%  [.] tsn_dyn_at
+     0.28%  [.] main
+     0.28%  [.] f_M672311326_getGlobalMessage
+     0.28%  [.] 0x0000000000175064
+     0.28%  [.] lam_f_M811001824_optional_10
+     0.23%  [.] tsn_dyn_rec_dyn
+     0.23%  [.] gc_allocate_slow
+     0.23%  [.] 0x000000000017b899
+     0.23%  [.] collect
+     0.23%  [.] 0x000000000017b843
+     0.23%  [.] f_M279291944_safeParse_g9787b575e62a
+     0.22%  [.] f_M106727126_getSpecificMessage_ge80db23e395b
+     0.22%  [.] lre_exec_f
+     0.22%  [.] lam_f_M107842353_trim_6
+     0.22%  [.] 0x000000000017b8a1
+     0.21%  [k] __list_del_entry_valid_or_report
+
+
+#
+# (Tip: To compute metrics for samples use perf record -e '{cycles,instructions}' ... ; perf script -F +metric)
+#

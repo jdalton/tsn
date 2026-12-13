@@ -1,0 +1,45 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 622  of event 'cycles:P'
+# Event count (approx.): 690739098
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.68%     0.00%  [.] 0x00007fef783adca8
+    99.35%    13.34%  [.] main
+    41.91%    15.08%  [.] f_M927357986_encodeHTMLTrieRe
+    28.29%     2.37%  [.] tsn_s_sub_slow
+    24.39%     9.92%  [.] tsn_sv_sub
+    19.38%    19.38%  [.] tsn_sv_seek
+     9.96%     6.23%  [.] tsn_s_unit_slow
+     8.65%     0.85%  [.] fi_M375196954_emitHtmlValue
+     8.44%     8.10%  [.] fi_M375196954_findSlotHtml
+     8.11%     0.17%  [.] f_M375196954_findSlotHtml
+     7.80%     0.85%  [.] tsn_s_char_at_slow
+     6.78%     2.20%  [.] tsn_re_test
+     4.23%     0.85%  [.] lre_exec_f
+     4.22%     3.22%  [.] tsn_append_wide_in
+     4.06%     0.00%  [.] tsn_re_find
+     3.39%     3.39%  [.] lre_exec_backtrack_3
+     2.38%     0.59%  [k] asm_exc_page_fault
+     2.36%     2.36%  [.] f_M375196954_nextOffset
+     1.79%     0.17%  [k] __handle_mm_fault
+     1.79%     0.00%  [k] do_user_addr_fault
+     1.79%     0.00%  [k] exc_page_fault
+     1.79%     0.00%  [k] handle_mm_fault
+     1.62%     0.00%  [k] handle_pte_fault
+     1.41%     0.00%  [k] do_anonymous_page
+     1.36%     0.00%  [.] tsn_s_alloc_wide
+     1.30%     0.00%  [k] alloc_anon_folio
+     1.19%     0.00%  [.] tsn_concat_slow
+     1.17%     0.00%  [.] gc_allocate_slow
+     1.02%     0.00%  [.] tsn_append_grow_in
+
+
+#
+# (Tip: Add -I to perf record to sample register values, which will be visible in perf report sample context.)
+#

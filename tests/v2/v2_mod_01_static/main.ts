@@ -1,0 +1,13 @@
+import "./side.ts";
+import { N, F, NEG, BIG, S, T, U, Z, counter, bump, tw, twice } from "./consts.ts";
+import { N2, S2, T2, C2, double } from "./reexp.ts";
+import { MASK, NAME, REM, NOTX, BIGS, T1, SAME, later } from "./fold.ts";
+export {};
+console.log(N, F, Object.is(NEG, -0), BIG, S, T, U, Z, counter);
+console.log(tw === twice, T2 === twice, double === twice, tw(21), N2, S2, C2);
+bump();
+console.log(counter, typeof twice, twice.name, twice.length);
+let s = 0;
+for (let i = 0; i < 1000; i++) s += N + F;
+console.log(s);
+console.log(MASK, NAME, REM, Object.is(REM, -2), NOTX, BIGS, T1, SAME, later);

@@ -1,0 +1,6 @@
+# partial-json: https://github.com/promplate/partial-json-parser-js commit 282f249b43eb8f841beb79e4c1388bc5f5af7e5a (the commit that released 0.1.7 (the repository has no tags))
+# written by tools/libs-pristine.py record; checked by tools/libs-pristine.py check
+cd519ad3d7e012427f978dfb2e3b92ee403d189d7b859ba6bf68fd7e12ca456f  LICENSE
+42b3ae6c99ec959249f8eb4d3da7fdb44ec1f96ec627fa7f9ca5487a4e80963f  package.json
+799725ea4359d9086d79ca2f2ee4e6e759ac7d6bd981d2015d8522192e5297bc  src/index.ts
+366d6ff4afcf734f4e4307f438dd9f56fea4009a98d15c003f2e704db113799c  src/options.ts

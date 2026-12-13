@@ -1,0 +1,348 @@
+//! tsn: ahead-of-time TypeScript-to-C compiler.
+use std::sync::Arc;
+
+use tsrs_ast::SourceFile;
+use tsrs_compiler::{Context, Program, ProgramOptions, new_cached_fs_compiler_host, new_program};
+use tsrs_core::{P, Tristate, tspath};
+use tsrs_tsoptions::{self as tsoptions, ParseConfigHost};
+use tsrs_vfs::{FS, bundled::embed as bundled, osvfs};
+
+pub mod acccount;
+pub mod assume;
+pub mod collect;
+pub mod compile;
+#[allow(dead_code)]
+mod diag;
+mod driver;
+pub mod emit_c;
+pub mod emit_gc;
+pub mod esccount;
+pub mod fncount;
+pub mod gaps;
+pub mod gaps_stub;
+pub mod globals;
+pub mod heat;
+pub mod hints;
+pub mod hir;
+pub mod inline;
+pub mod lir;
+pub mod lir_big;
+pub mod lir_cat;
+pub mod lir_contract;
+pub mod lir_iter;
+pub mod lir_lit;
+pub mod lir_mload;
+pub mod lir_opt;
+pub mod lir_pure;
+pub mod lir_sink;
+pub mod lir_typechk;
+pub mod lir_typeof;
+pub mod lir_verify;
+pub mod mir;
+pub mod mir_capval;
+pub mod mir_cells;
+pub mod mir_emptyobj;
+pub mod mir_escape;
+pub mod mir_modssa;
+pub mod mir_yieldstar;
+pub mod modeval;
+pub mod nodelib;
+pub mod npm;
+pub mod pins;
+pub mod predict;
+mod prof;
+pub mod re_eval;
+pub mod re_pred;
+pub mod reach_report;
+pub mod regex_c;
+pub mod regex_parse;
+pub mod resolve;
+mod strictnull;
+pub mod types;
+pub mod units;
+pub(crate) mod wasm;
+
+struct Host {
+    fs: Arc<dyn FS>,
+    cwd: String,
+}
+impl ParseConfigHost for Host {
+    fn fs(&self) -> &dyn FS {
+        &*self.fs
+    }
+    fn get_current_directory(&self) -> &str {
+        &self.cwd
+    }
+}
+
+/// Stack of the compiler thread. Recursive AST / checker walks on deeply nested inputs (e.g. generated parsers)
+/// can exceed the default 8 MB stack in unoptimized gate builds; only touched pages are committed.
+const COMPILER_STACK: usize = 4 << 30;
+
+fn main() {
+    let h = std::thread::Builder::new().name("tsn".into()).stack_size(COMPILER_STACK).spawn(main_inner).expect("tsn: could not start the compiler thread");
+    if h.join().is_err() {
+        std::process::exit(101);
+    }
+}
+
+fn main_inner() {
+    prof::mark("start");
+    if let Err(e) = compile::check_env() {
+        eprintln!("{e}");
+        std::process::exit(2);
+    }
+    let mut args: Vec<String> = std::env::args().collect();
+    // `tsn run <entry>` / `tsn build <entry> -o <exe>`: the one-command driver (driver.rs); runs `tsn build <tsconfig>` as a child
+    if args.len() >= 2 && (args[1] == "run" || (args[1] == "build" && args.iter().any(|a| a == "-o"))) {
+        std::process::exit(driver::main(&args));
+    }
+    // `tsn explain TSN2001`: the code's docs entry (diag/catalog.rs, docs/unsupported.md)
+    if args.len() >= 2 && args[1] == "explain" {
+        match args.get(2).map(|s| s.as_str()) {
+            None | Some("--list") => {
+                for (c, t) in diag::catalog::list() {
+                    println!("{c}  {t}");
+                }
+                std::process::exit(if args.len() >= 3 { 0 } else { 2 });
+            }
+            Some(c) => std::process::exit(diag::explain(c)),
+        }
+    }
+    // `tsn check`: type check + full compiler pipeline without writing C
+    let check = args.get(1).is_some_and(|a| a == "check");
+    if check {
+        args[1] = "build".into();
+    }
+    let dopts = diag::Opts::take(&mut args, if check { "check" } else { "build" });
+    if args.get(1).is_some_and(|a| a == "build") {
+        // a compiler crash is an internal error (exit 2), reported like any diagnostic
+        let json = dopts.format == diag::Format::Json;
+        std::panic::set_hook(Box::new(move |info| {
+            let loc = info.location().map(|l| format!(" at {}:{}", l.file(), l.line())).unwrap_or_default();
+            let msg = info.payload().downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| info.payload().downcast_ref::<String>().cloned()).unwrap_or_default();
+            if std::env::var_os("TSN_ICE_BT").is_some() {
+                eprintln!("{}", std::backtrace::Backtrace::force_capture());
+            }
+            let d = diag::Diag::plain("TSN9001", diag::Sev::Error, format!("internal compiler error: {msg}{loc} (please report it with the program)"));
+            let mut r = diag::Report::new();
+            r.push(d);
+            r.finish(&diag::Opts { format: if json { diag::Format::Json } else { diag::Format::Human }, max: 1, color: false, stdout: json, verb: "build" });
+            std::process::exit(2);
+        }));
+    }
+    // an entry .ts file instead of a tsconfig: compile it with a generated tsconfig (driver::project_config)
+    if args.len() >= 3 && [".ts", ".mts", ".cts", ".tsx"].iter().any(|x| args[2].ends_with(x)) {
+        match driver::project_config(&args[2]) {
+            Ok(p) => args[2] = p.to_string_lossy().to_string(),
+            Err(e) => {
+                eprintln!("tsn: {e}");
+                std::process::exit(2);
+            }
+        }
+    }
+    if args.len() < 3 || args[1] != "build" {
+        eprintln!("usage: tsn run [options] <entry.ts | tsconfig.json | dir> [--] [args...]   compile (cached), link and run");
+        eprintln!("       tsn build <entry.ts | tsconfig.json | dir> -o <executable>              write an executable");
+        eprintln!("       tsn build <entry.ts | tsconfig.json | dir>                              write the C (TSN_OUT, default out.c)");
+        eprintln!("       tsn check <entry.ts | tsconfig.json | dir>                              type check and verify compilation");
+        eprintln!("       tsn explain [<code> | --list]                                           explain a diagnostic code");
+        eprintln!("run `tsn run --help` for the driver options");
+        std::process::exit(2);
+    }
+    let fs: Arc<dyn FS> = Arc::new(bundled::wrap_fs(osvfs::fs()));
+    let cwd = tspath::normalize_path(&std::env::current_dir().unwrap().to_string_lossy());
+    let host: &'static Host = Box::leak(Box::new(Host { fs: Arc::clone(&fs), cwd: cwd.clone() }));
+    let mut config_path = tspath::get_normalized_absolute_path(&args[2], &cwd);
+    if fs.directory_exists(&config_path) {
+        config_path = tspath::combine_paths(&config_path, &["tsconfig.json"]);
+    }
+    let (config, errs) = tsoptions::get_parsed_command_line_of_config_file(
+        &config_path,
+        Some(&tsrs_core::CompilerOptions::default()),
+        None,
+        host,
+        None,
+    );
+    if !errs.is_empty() || config.is_none() {
+        let mut r = diag::Report::new();
+        for d in &errs {
+            let file = d.file().map(|f| (f.file_name().to_string(), f.text().to_string()));
+            let pos = d.pos().map(|p| (p as usize, d.end().unwrap_or(p) as usize));
+            r.push(diag::Diag::typescript(d.code(), d.localize(), file.as_ref().map(|(a, b)| (a.as_str(), b.as_str())), pos));
+        }
+        if errs.is_empty() {
+            r.push(diag::Diag::plain("TSN3001", diag::Sev::Error, format!("cannot read the project {config_path}")));
+        }
+        r.finish(&dopts);
+        std::process::exit(if check { 2 } else { 1 });
+    }
+    let mut config = with_package_js(config.unwrap());
+    // tsconfig "noCheck": true is TSN_NO_TYPECHECK=1 written in the project: the program is built even when the checker reports
+    // errors (a library written for an older TypeScript), and the compiler takes no type facts from the files that have errors.
+    // The option itself is taken off, so the checker still says which files those are.
+    if config.compiler_options().is_some_and(|o| o.no_check.is_true()) {
+        let mut opts = config.compiler_options().map(|o| (*o).clone()).unwrap_or_default();
+        opts.no_check = Tristate::Unknown;
+        config.parsed_config.compiler_options = Some(P::new(opts));
+        // before any other thread exists
+        unsafe { std::env::set_var("TSN_NO_TYPECHECK", "1") };
+    }
+    prof::mark("tsconfig parsed");
+    let load = |config: tsoptions::ParsedCommandLine| {
+        let compiler_host = new_cached_fs_compiler_host(&cwd, Arc::clone(&fs), &bundled::lib_path(), None, None, None);
+        let mut opts = ProgramOptions::new(P::new(config), compiler_host);
+        opts.single_threaded = Tristate::True;
+        new_program(opts)
+    };
+    let roots = config.file_names().to_vec();
+    let config0 = config.with_file_names(roots.clone());
+    let mut program = load(config);
+    prof::mark("program loaded (parse + bind)");
+
+    let mut all_names = roots.clone();
+    let mut cg_base = config0.with_file_names(roots.clone());
+    // Discover npm JavaScript files (Node's resolution, src/npm.rs) and needed Node built-in modules (lib/node/*.ts)
+    let v2_js = npm::discover(&project_sources(program));
+    let mut lib = {
+        let mut srcs = project_sources(program);
+        srcs.extend(v2_js.iter().map(|x| x.1));
+        nodelib::needed(&srcs)
+    };
+    lib.extend(v2_js.iter().map(|x| x.0.clone()));
+    {
+        // the built-in modules the packages' CommonJS files require() and any file imports dynamically
+        let mut js: Vec<_> = project_sources(program);
+        js.extend(v2_js.iter().map(|x| x.1));
+        for b in npm::required_builtins(&js) {
+            let f = format!("{}/{b}.ts", nodelib::lib_dir());
+            if !lib.contains(&f) && std::path::Path::new(&f).is_file() {
+                lib.push(f);
+            }
+        }
+    }
+    if !lib.is_empty() {
+        for f in lib {
+            if !all_names.contains(&f) {
+                all_names.push(f);
+            }
+        }
+        let mut config3 = config0.with_file_names(all_names.clone());
+        if !v2_js.is_empty() {
+            let mut opts = config3.compiler_options().map(|o| (*o).clone()).unwrap_or_default();
+            opts.allow_js = Tristate::True;
+            opts.check_js = Tristate::False;
+            // two copies of one name@version in node_modules (e.g. pako 1.0.11 under pdf-lib and @pdf-lib/standard-fonts)
+            // are two modules in Node, each loaded from its own path: the checker's package deduplication would keep only
+            // the first copy's files in the program, and a require / import of the second would be refused
+            if opts.deduplicate_packages.is_unknown() {
+                opts.deduplicate_packages = Tristate::False;
+            }
+            config3.parsed_config.compiler_options = Some(P::new(opts));
+        }
+        cg_base = config3.with_file_names(all_names.clone());
+        program = load(config3);
+    }
+    // the project doesn't enable strictNullChecks (libraries upstream written with strict:false): type checking uses the project's
+    // own config, and codegen's types are computed separately with strictNullChecks enabled (see strictnull.rs)
+    let codegen_config = strictnull::codegen_config(&cg_base, &all_names);
+    let strict_null = codegen_config.is_none();
+    types::set_strict_null(strict_null);
+    // TSN_DEPFILE (set by `tsn run`, driver.rs): the files this program was loaded from, for the content cache and --watch
+    driver::write_depfile(program.source_files().iter().map(|f| f.file_name().to_string()));
+    prof::mark("lib + npm sources added, program reloaded");
+
+    let mut project_files: Vec<P<SourceFile>> = Vec::new();
+    for &file in program.source_files().iter() {
+        let name = file.file_name();
+        if foreign_file(file) || program.is_source_file_default_library(file.path()) {
+            continue;
+        }
+        if name.ends_with(".d.ts") || file.is_declaration_file() {
+            continue;
+        }
+        project_files.push(file);
+    }
+    if std::env::var("TSN_NO_TYPECHECK").is_err() {
+        // programs that fail type checking aren't compiled: only look at the user's own files (not lib/ nor declaration files).
+        let mut rep = diag::Report::new();
+        for &f in &project_files {
+            if nodelib::is_lib_file(f) {
+                continue;
+            }
+            let mut diags = program.get_syntactic_diagnostics(&Context::default(), Some(f));
+            diags.extend(program.get_semantic_diagnostics(&Context::default(), Some(f)));
+            for d in diags {
+                if d.category() != tsrs_diagnostics::Category::Error {
+                    continue;
+                }
+                let pos = d.pos().map(|p| (diag::skip_trivia(f.text(), p as usize), d.end().unwrap_or(p) as usize));
+                rep.push(diag::Diag::typescript(d.code(), d.localize(), Some((f.file_name(), f.text())), pos));
+            }
+        }
+        if rep.errors() > 0 {
+            rep.finish(&dopts);
+            std::process::exit(1);
+        }
+    }
+    prof::mark("type check (diagnostics)");
+    if let Some(c) = codegen_config {
+        program = load(c);
+        project_files = strictnull::same_files(program, &project_files);
+    }
+    prof::mark("strictNullChecks program loaded");
+    // types as facts (src/types.rs, TSN_V2_TYPES): computed under their own checker options
+    if let Some(c) = types::prepare(program, &project_files, strict_null, &cg_base.with_file_names(all_names.clone())) {
+        program = load(c);
+        project_files = strictnull::same_files(program, &project_files);
+    }
+    if project_files.is_empty() {
+        eprintln!("tsn: no input files");
+        std::process::exit(1);
+    }
+    hir::set_id_roots(&tspath::get_directory_path(&config_path));
+    let mut handle = program.get_type_checker(&Context::default());
+    let entry = roots.iter().find_map(|r| project_files.iter().copied().find(|f| f.file_name() == *r)).unwrap_or(project_files[0]);
+    match compile::build(&mut handle, entry, program.source_files()) {
+        Ok(c) => {
+            if !check {
+                let out = std::env::var("TSN_OUT").unwrap_or_else(|_| "out.c".into());
+                std::fs::write(&out, c).unwrap_or_else(|e| panic!("cannot write {out}: {e}"));
+            }
+            std::process::exit(0);
+        }
+        Err(e) => {
+            eprintln!("error TSN2V2: {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
+/// A package's own JavaScript source in node_modules (`.js` / `.mjs` / `.cjs`).
+fn is_pkg_source_name(name: &str) -> bool {
+    name.contains("/node_modules/") && [".js", ".mjs", ".cjs"].iter().any(|e| name.ends_with(e))
+}
+
+/// A file that is not compiled from source: a declaration file, or a file in node_modules that is not package JavaScript.
+fn foreign_file(sf: P<SourceFile>) -> bool {
+    sf.is_declaration_file() || (sf.file_name().contains("/node_modules/") && !is_pkg_source_name(sf.file_name()))
+}
+
+/// A project that allows JavaScript (`allowJs`) gets the JavaScript files of its packages loaded by the checker
+/// (`maxNodeModuleJsDepth`, unless the project sets it).
+fn with_package_js(config: tsoptions::ParsedCommandLine) -> tsoptions::ParsedCommandLine {
+    let Some(o) = config.compiler_options() else { return config };
+    if !o.get_allow_js() || o.max_node_module_js_depth.is_some() {
+        return config;
+    }
+    let mut opts = (*o).clone();
+    opts.max_node_module_js_depth = Some(64);
+    let mut config = config;
+    config.parsed_config.compiler_options = Some(P::new(opts));
+    config
+}
+
+/// The project's own source files (excluding declaration files, node_modules non-JS, and default libraries).
+fn project_sources(program: &Program) -> Vec<P<SourceFile>> {
+    program.source_files().iter().copied().filter(|f| !foreign_file(*f)).collect()
+}

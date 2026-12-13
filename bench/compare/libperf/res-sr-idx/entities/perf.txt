@@ -1,0 +1,76 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 516  of event 'cycles:P'
+# Event count (approx.): 564608541
+#
+# Overhead  Symbol                               
+# ........  .....................................
+#
+    16.12%  [.] f_M927357986_encodeHTMLTrieRe
+    14.28%  [.] main
+    13.80%  [.] tsn_sv_sub
+     7.33%  [.] tsn_s_unit_slow
+     7.15%  [.] fi_M375196954_findSlotHtml
+     6.80%  [.] tsn_sv_seek
+     5.16%  [.] tsn_append_wide_in
+     3.91%  [.] tsn_re_test
+     2.89%  [.] lre_exec_backtrack_3
+     1.24%  [.] fi_M375196954_nextOffset
+     1.04%  [.] tsn_concat_arr
+     1.04%  [.] f_M375196954_findSlotHtml
+     1.04%  [.] tsn_s_sub_slow
+     1.02%  [.] 0x000000000017c107
+     1.01%  [.] fi_M375196954_emitHtmlValue
+     0.83%  [.] fi_M375196954_isMidMatchHtml
+     0.83%  [.] tsn_sv_unit_of
+     0.76%  [k] clear_page_erms
+     0.62%  [.] tsn_append_slow_in
+     0.62%  [.] 0x000000000017b843
+     0.61%  [.] tsn_re_find
+     0.54%  [k] try_charge_memcg
+     0.42%  [.] memcpy@plt
+     0.42%  [.] 0x000000000017b807
+     0.42%  [.] tsn_s_char_at_slow
+     0.41%  [.] lre_exec_f
+     0.41%  [.] 0x000000000017b8a7
+     0.41%  [.] 0x000000000017c115
+     0.41%  [.] lamc_M927357986_numericReference
+     0.41%  [.] tsn_s_units
+     0.41%  [.] 0x0000000000171fab
+     0.41%  [k] asm_exc_page_fault
+     0.41%  [.] nofl_allocator_next_hole_in_block
+     0.40%  [k] perf_iterate_ctx
+     0.40%  [.] 0x000000000017b835
+     0.21%  [k] _raw_spin_unlock
+     0.21%  [k] __vmf_anon_prepare
+     0.21%  [.] nofl_space_shrink
+     0.21%  [.] collect
+     0.21%  [.] tsn_s_code_point_slow
+     0.21%  [.] address_map_remove
+     0.21%  [.] 0x000000000017c0cf
+     0.21%  [.] 0x000000000017babd
+     0.21%  [.] 0x000000000017b803
+     0.21%  [k] get_page_from_freelist
+     0.21%  [k] __rmqueue_pcplist
+     0.21%  [.] tsn_dec_6538d7270108
+     0.21%  [.] 0x000000000017b8fd
+     0.21%  [k] mas_walk
+     0.21%  [.] 0x000000000017c11c
+     0.21%  [.] 0x000000000017b996
+     0.21%  [.] malloc
+     0.21%  [.] 0x000000000017c10e
+     0.21%  [.] hash_map_do_insert
+     0.21%  [.] 0x0000000000171f83
+     0.21%  [k] __rcu_read_lock
+     0.21%  [k] vma_alloc_folio_noprof
+     0.20%  [.] tsn_map_get_k
+     0.20%  [k] irqentry_exit_to_user_mode
+     0.20%  [.] lre_u8_get
+
+
+#
+# (Tip: When collecting LBR backtraces use --stitch-lbr to handle more than 32 deep entries: perf record --call-graph lbr ; perf report --stitch-lbr)
+#

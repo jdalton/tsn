@@ -1,0 +1,51 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1557501029
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    13.34%  [.] tsn_concat
+    12.29%  [.] main
+     9.95%  [.] compiler_rt.memcpy.memcpyFast
+     7.27%  [.] tsn_s_index_of_i
+     7.12%  [.] f_js_array_join_g137b78fc0905
+     6.43%  [.] f_M803466571_encodeTime
+     5.98%  [.] fi_M803466571_encodeRandom
+     5.52%  [.] lre_exec_backtrack_0
+     4.87%  [.] compiler_rt.memmove.memmoveFast
+     3.90%  [.] compiler_rt.fastMemset
+     2.39%  [.] tsn_re_sub
+     2.18%  [.] compiler_rt.exp2.exp2
+     1.65%  [.] tsn_s_split
+     1.57%  [.] tsn_re_exec_off
+     1.50%  [.] lamc_lcg
+     1.35%  [.] tsn_re_find
+     0.97%  [.] tsn_arr_unshift
+     0.90%  [.] tsn_mod
+     0.67%  [.] lre_exec_f
+     0.60%  [.] gc_allocate_slow
+     0.60%  [.] 0x0000000000171f8b
+     0.60%  [.] fi_M439488976_replaceCharAt
+     0.60%  [.] tsn_ta_alloc
+     0.60%  [.] math.ldexp.ldexp__func_45
+     0.59%  [.] compiler_rt.float_from_int.__floattidf
+     0.53%  [.] lam_f_M803466571_monotonicFactory_1
+     0.45%  [.] tsn_s_case
+     0.45%  [.] compiler_rt.fmod.fmod
+     0.45%  [.] tsn_concat_arr
+     0.38%  [.] tsn_re_match
+     0.38%  [.] f_js_array_reverse_g781bb047a34e
+     0.37%  [.] tsn_s_make_long
+     0.30%  [.] nofl_allocator_next_hole_in_block
+     0.21%  [k] clear_page_erms
+     0.20%  [k] asm_exc_page_fault
+
+
+#
+# (Tip: To set sampling period of individual events use perf record -e cpu/cpu-cycles,period=100001/,cpu/branches,period=10001/ ...)
+#

@@ -1,0 +1,4 @@
+TypeError Cannot assign to read only property 'pid' of object '#<Object>'
+1 a,b true false
+TypeError Cannot add property 3, object is not extensible
+ok false true

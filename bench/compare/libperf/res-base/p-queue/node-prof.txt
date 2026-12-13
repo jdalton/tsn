@@ -1,0 +1,42 @@
+ 19.38%  (garbage collector) :0
+ 18.67%  (anon) bundle.mjs:504
+ 12.62%  enqueue bundle.mjs:54
+  7.65%  (program) :0
+  7.27%  #startNextTask bundle.mjs:421
+  7.21%  #add bundle.mjs:486
+  4.94%  plain bundle.mjs:751
+  4.11%  CustomEvent event_target:403
+  3.34%  now :0
+  2.89%  (anon) bundle.mjs:499
+  1.59%  (anon) event_target:814
+  1.37%  prio bundle.mjs:764
+  1.01%  enqueueMicrotask :0
+  0.92%  Event event_target:116
+  0.75%  (anon) bundle.mjs:565
+  0.73%  dispatchEvent event_target:798
+  0.72%  Event event_target:101
+  0.50%  #emit bundle.mjs:222
+  0.43%  queue.add.priority bundle.mjs:769
+  0.43%  (anon) bundle.mjs:793
+  0.42%  (anon) bundle.mjs:636
+  0.30%  add bundle.mjs:624
+  0.29%  compileForInternalLoader realm:383
+  0.29%  #isIntervalPausedAt bundle.mjs:357
+  0.21%  (anon) validators:253
+  0.19%  withEvents bundle.mjs:781
+  0.17%  lstat :0
+  0.17%  get size bundle.mjs:111
+  0.15%  lowerBound bundle.mjs:5
+  0.14%  Socket node:net:611
+  0.14%  (anon) bundle.mjs:756
+  0.14%  #tryToStartAnother bundle.mjs:414
+  0.14%  addAll bundle.mjs:635
+  0.14%  #emitEmptyAndIdle bundle.mjs:402
+  0.14%  get isNodeStyleListener event_target:528
+  0.14%  compileSourceTextModule utils:317
+  0.12%  (idle) :0
+  0.08%  #removeFirst bundle.mjs:42
+  0.02%  #next bundle.mjs:342
+  0.01%  get defaultPrevented event_target:236
+  0.01%  isEventTarget event_target:1129
+  0.00%  get type event_target:218

@@ -1,0 +1,69 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 916  of event 'cycles:P'
+# Event count (approx.): 1031750731
+#
+# Overhead  Symbol                                          
+# ........  ................................................
+#
+    31.55%  [.] lre_exec_backtrack_0
+    11.12%  [.] tsn_re_exec_t
+     6.90%  [.] lre_exec_f
+     3.40%  [.] tsn_gfv_decodeURIComponent_f_s_s
+     3.40%  [.] tsn_re_find
+     3.28%  [.] lam_f_M748013230_match_g1f8c6a9b4eb6_9
+     2.26%  [.] main
+     2.04%  [.] lre_fs_walk
+     1.92%  [.] tsn_re_exec_off
+     1.58%  [.] tsn_re_subj_init
+     1.55%  [.] lre_canonicalize
+     1.47%  [.] 0x000000000017c11c
+     1.24%  [.] 0x000000000017c10e
+     1.24%  [.] 0x000000000017c107
+     1.24%  [.] 0x000000000017b863
+     1.13%  [.] tsn_map_set_kh
+     1.13%  [.] tsn_s_make_long
+     1.13%  [.] tsn_map_keys_obj
+     1.02%  [.] cfree
+     1.02%  [.] re_parse_term
+     0.91%  [.] lam_f_M748013230_parse_3
+     0.79%  [.] tsn_re_compile
+     0.79%  [.] 0x000000000017c115
+     0.78%  [k] __list_del_entry_valid_or_report
+     0.68%  [.] 0x000000000017b835
+     0.68%  [.] f_M748013230_escape
+     0.68%  [.] 0x0000000000171fa3
+     0.68%  [.] nofl_allocator_next_hole_in_block
+     0.66%  [.] lam_lam_f_M748013230_pathToRegexp_4_6
+     0.57%  [.] realloc
+     0.54%  [k] clear_page_erms
+     0.45%  [.] tsn_dfb_ac14005bb038
+     0.45%  [.] collect
+     0.34%  [.] f_M748013230_pathToRegexp
+     0.34%  [.] gc_allocate_slow
+     0.34%  [.] tsn_fa_e18c74c46488
+     0.34%  [.] 0x000000000017b8a7
+     0.34%  [.] tsn_map_rebuild
+     0.34%  [.] malloc
+     0.34%  [.] tsn_arr_reserve
+     0.33%  [k] asm_exc_page_fault
+     0.31%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.23%  [.] 0x000000000017c12f
+     0.23%  [.] trace_conservative_edges_wrapper
+     0.23%  [.] tsn_dfu_2aec3c8a9ff9
+     0.23%  [.] tsn_concat
+     0.23%  [.] 0x000000000017c0a6
+     0.23%  [.] tsn_s_split
+     0.23%  [k] _raw_spin_lock
+     0.23%  [.] tsn_fn_adapt
+     0.23%  [k] rmqueue.isra.0
+     0.22%  [.] 0x000000000017c09e
+     0.22%  [k] __folio_batch_add_and_move
+
+
+#
+# (Tip: When collecting LBR backtraces use --stitch-lbr to handle more than 32 deep entries: perf record --call-graph lbr ; perf report --stitch-lbr)
+#

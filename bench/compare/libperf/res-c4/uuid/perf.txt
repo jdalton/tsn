@@ -1,0 +1,38 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 3K of event 'cycles:P'
+# Event count (approx.): 4163524608
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    21.01%  [.] tsn_concat
+    19.45%  [.] compiler_rt.memcpy.memcpyFast
+    18.27%  [.] lre_exec_backtrack_0
+     8.62%  [.] f_M303957046_unsafeStringify
+     6.25%  [.] compiler_rt.fastMemset
+     4.77%  [.] f_M262336500_parse
+     3.92%  [.] tsn_arr_reserve
+     3.39%  [.] tsn_parse_int
+     2.77%  [.] tsn_s_case
+     2.04%  [.] tsn_ta_new_arr
+     1.96%  [.] tsn_ta_alloc
+     1.01%  [.] compiler_rt.float_from_int.__floattidf
+     0.84%  [.] f_M858941181_v1ToV6
+     0.78%  [.] lam_top_41
+     0.64%  [.] lre_canonicalize
+     0.59%  [.] tsn_s_slice_i
+     0.56%  [.] lre_exec_f
+     0.45%  [.] f_M384215482_v1Bytes
+     0.31%  [.] collect
+     0.25%  [.] lam_top_40
+     0.25%  [.] tsn_re_find
+     0.22%  [.] f_M658386408_v7Bytes
+
+
+#
+# (Tip: For memory address profiling, try: perf mem record / perf mem report)
+#

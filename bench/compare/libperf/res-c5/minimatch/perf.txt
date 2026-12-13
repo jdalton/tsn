@@ -1,0 +1,56 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 4K of event 'cycles:P'
+# Event count (approx.): 5185017540
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    31.12%  [.] gc_tracer_trace
+     7.59%  [.] nofl_allocator_next_hole_in_block
+     7.06%  [.] gc_allocate_slow
+     5.80%  [.] lre_exec_backtrack_0
+     3.94%  [.] compiler_rt.fastMemset
+     3.67%  [.] sm_M873229085_AST_priv_parseGlob
+     2.87%  [.] f_js_array_join_g137b78fc0905
+     2.82%  [.] sm_M873229085_AST_priv_parseAST
+     2.78%  [.] tsn_arr_reserve
+     2.40%  [.] tsn_re_replace
+     2.22%  [.] m_M873229085_AST_toRegExpSource
+     2.13%  [.] tsn_re_find
+     1.92%  [.] tsn_re_exec_off
+     1.84%  [.] trace_conservative_edges_wrapper
+     1.59%  [.] m_M380786517_Minimatch_matchOne
+     1.32%  [.] large_object_space_mark_conservative_ref
+     1.12%  [.] ctor_M873229085_AST
+     1.05%  [.] tsn_re_subj_init
+     0.96%  [.] tsn_concat_arr
+     0.94%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.89%  [.] lre_exec_f
+     0.87%  [.] tsn_map_hash_of
+     0.81%  [.] m_M873229085_AST_toString
+     0.81%  [.] m_M380786517_Minimatch_make
+     0.74%  [.] tsn_re_exec_t
+     0.72%  [.] 0x0000000000171fa3
+     0.60%  [.] compiler_rt.memcpy.memcpyFast
+     0.60%  [.] tsn_re_sub
+     0.58%  [.] m_M380786517_Minimatch_parse
+     0.52%  [.] tsn_re_match
+     0.52%  [.] tsn_map_set_kh
+     0.49%  [.] m_M380786517_Minimatch_levelOneOptimize
+     0.40%  [.] compiler_rt.floor_ceil.ceil
+     0.38%  [.] tsn_re_split
+     0.36%  [.] m_M873229085_AST_push
+     0.36%  [.] m_M873229085_AST_toMMPattern
+     0.29%  [.] tsn_map_has_k
+     0.27%  [.] lamc_M405682345_unescape
+     0.20%  [.] tsn_dyn_to_str
+     0.20%  [.] m_M873229085_AST_priv_fillNegs
+
+
+#
+# (Tip: To group events which need to be collected together for accuracy use {}: perf record -e {cycles,branches}' ...)
+#

@@ -1,0 +1,15 @@
+{
+ "compilerOptions": {
+  "strict": true,
+  "target": "esnext",
+  "module": "nodenext",
+  "allowImportingTsExtensions": true,
+  "noEmit": true,
+  "types": [
+   "node"
+  ]
+ },
+ "files": [
+  "cmp-bench.ts"
+ ]
+}

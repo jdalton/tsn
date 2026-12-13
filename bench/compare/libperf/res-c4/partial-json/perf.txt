@@ -1,0 +1,43 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 3K of event 'cycles:P'
+# Event count (approx.): 3478513431
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    42.09%  [.] 0x0000000000171fa3
+    11.50%  [.] tsn_jd_string
+     5.74%  [.] 0x0000000000171fab
+     5.14%  [.] tsn_jd_value
+     4.87%  [.] lam_lamc_M380786517__parseJSON_8
+     4.53%  [.] lam_lamc_M380786517__parseJSON_4
+     2.76%  [.] tsn_s_substring
+     2.42%  [.] tsn_map_set_kh
+     2.31%  [.] lam_lamc_M380786517__parseJSON_3
+     1.75%  [.] lam_lamc_M380786517__parseJSON_5
+     1.61%  [.] lam_lamc_M380786517__parseJSON_7
+     1.28%  [.] tsn_json_parse_dyn
+     1.18%  [.] tsn_dyn_str
+     0.94%  [.] tsn_alloc
+     0.91%  [.] 0x000000000017c11c
+     0.84%  [.] 0x0000000000171fa7
+     0.71%  [.] 0x000000000017c107
+     0.47%  [.] 0x000000000017c10e
+     0.47%  [.] tsn_s_index_of_i
+     0.44%  [.] tsn_map_find
+     0.37%  [.] 0x000000000004b3ca
+     0.30%  [.] 0x000000000017c115
+     0.30%  [.] gc_tracer_trace
+     0.20%  [.] collect
+     0.20%  [.] tsn_alloc_np
+     0.20%  [.] 0x000000000017b843
+     0.20%  [.] 0x000000000017b8a7
+
+
+#
+# (Tip: To only collect call graph on one event use perf record -e cpu/cpu-cycles,callgraph=1/,branches ; perf report --show-ref-call-graph)
+#

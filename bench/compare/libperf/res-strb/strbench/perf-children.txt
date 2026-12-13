@@ -1,0 +1,32 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1404784188
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.94%     0.00%  [.] main
+    64.48%     0.00%  [.] 0x00007fe860b0dca8
+    35.46%     0.00%  [.] 0x00007fe860b0dca8
+    32.78%    28.18%  [.] lam_top_37
+    23.03%    10.28%  [.] lam_top_43
+    20.68%    15.88%  [.] lam_top_35
+    15.09%     1.08%  [.] tsn_s_sub_slow
+    14.69%    14.69%  [.] tsn_s_unit_slow
+    13.50%    10.50%  [.] tsn_sv_sub
+     6.60%     4.34%  [.] lam_top_45
+     5.38%     1.69%  [.] lam_top_33
+     5.00%     2.50%  [.] lam_top_39
+     3.92%     0.92%  [.] lam_top_41
+     2.75%     2.75%  [.] tsn_sv_ends_rel
+     2.09%     0.50%  [.] tsn_s_code_point_slow
+     1.99%     1.99%  [.] tsn_s_unit_gen
+
+
+#
+# (Tip: System-wide collection from all CPUs: perf record -a)
+#

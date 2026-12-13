@@ -1,0 +1,32 @@
+# 库回归的清单（tests/run-libs.sh 读）。每行：名字  库目录  tsconfig  期望输出  [环境变量...]（构建和运行都带上）
+# 库目录相对于 TSN_LIBS_ROOT（默认是各工作区共用的 tsnative/ 目录）；tsconfig、期望输出相对于库目录（tsconfig 可以在子目录里，tsn 就在那个子目录里跑）。
+# 期望输出是 Node 跑同一个入口的标准输出（node --experimental-strip-types；个别入口 strip-types 跑不了的用 npx tsx，见各库的 REPORT-tsn.md），
+# 事先存在库目录里；本套不跑 Node，只比文件。有“临时绕法”的库用报告里写的那份 tsconfig（tsconfig-tsn.json 之类）。
+marked          upstream/t-marked        tsconfig.json            node.txt
+noble-curves    upstream/t-noble-curves  tsconfig.json            node.txt
+lru-cache       upstream/t-lru-cache     tsconfig.json            node.txt
+date-fns        upstream/t-date-fns      tsconfig.json            node.txt       TZ=UTC
+fflate          upstream/t-fflate        tsn-run/tsconfig.core.json  tsn-run/core.node.txt
+mitt            upstream/t-mitt          tsconfig.json            node.txt
+minimatch       upstream/t-minimatch     tsconfig.json            node.txt
+superstruct     upstream/t-superstruct   tsconfig.json            node.txt
+uuid            upstream/t-uuid          tsconfig.json            node.txt
+partial-json    upstream/t-partial-json  tsconfig.json            node.txt
+colord          libtry/colord            tsconfig.json            node.txt
+smol-toml       libtry/smol-toml         tsconfig.tsn.json        node.txt
+path-to-regexp  libtry/path-to-regexp    tsconfig.json            node.txt
+htmlparser2     libtry/htmlparser2       tsconfig-tsn.json        node-tsn.txt
+entities        libtry/entities          tsconfig-tsn.json        node-tsn.txt
+ms              libtry/ms                tsconfig-tsn.json        node-tsn.txt
+ulid            libtry/ulid              tsconfig-tsn.json        node-tsn.txt
+scule           libtry/scule             tsconfig-tsn.json        node-tsn.txt
+ufo             libtry/ufo               tsconfig-tsn.json        node-tsn.txt
+destr           libtry/destr             tsconfig-tsn.json        node-tsn.txt
+jsonc-parser    libtry/jsonc-parser      tsconfig-tsn.json        node-tsn.txt
+valibot         libtry/valibot           tsconfig.json            node.txt
+minisearch      libtry/minisearch        tsconfig.json            node.txt
+fuse.js         libtry/fuse.js           tsconfig.json            node.txt
+p-queue         libtry/p-queue           tsconfig.json            node.txt
+es-toolkit      libtry/es-toolkit        tsconfig.json            node.txt       TSN_STRICT_UNSUPPORTED=0
+msgpack         libtry/msgpack           tsconfig.json            node.txt       TSN_STRICT_UNSUPPORTED=0
+hono            libtry/hono              tsconfig.json            node.txt

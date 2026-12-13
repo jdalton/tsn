@@ -1,0 +1,43 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 3K of event 'cycles:P'
+# Event count (approx.): 4163524608
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.88%     0.00%  [.] main
+    99.87%     0.00%  [.] 0x00007fb947087ca8
+    99.85%     0.00%  [.] f_run
+    55.75%     8.62%  [.] f_M303957046_unsafeStringify
+    44.49%    21.01%  [.] tsn_concat
+    38.57%     0.25%  [.] lam_top_40
+    35.23%     4.77%  [.] f_M262336500_parse
+    31.90%     0.78%  [.] lam_top_41
+    28.75%     0.08%  [.] f_M993421395_v4
+    20.04%     0.20%  [.] tsn_re_test
+    19.87%    19.45%  [.] compiler_rt.memcpy.memcpyFast
+    19.84%     0.25%  [.] tsn_re_find
+    19.48%     0.56%  [.] lre_exec_f
+    19.07%     0.00%  [.] lam_top_39
+    18.33%    18.27%  [.] lre_exec_backtrack_0
+    15.17%     0.84%  [.] f_M858941181_v1ToV6
+    10.26%     0.03%  [.] lam_top_42
+     6.89%     0.11%  [.] gc_allocate_slow
+     6.27%     6.25%  [.] compiler_rt.fastMemset
+     5.88%     0.00%  [.] nofl_allocator_acquire_empty_block
+     5.85%     3.92%  [.] tsn_arr_reserve
+     4.62%     0.03%  [.] f_M384215482_v1
+     4.29%     3.39%  [.] tsn_parse_int
+     3.92%     2.04%  [.] tsn_ta_new_arr
+     3.22%     2.77%  [.] tsn_s_case
+     2.72%     1.96%  [.] tsn_ta_alloc
+     1.01%     1.01%  [.] compiler_rt.float_from_int.__floattidf
+
+
+#
+# (Tip: For memory address profiling, try: perf mem record / perf mem report)
+#

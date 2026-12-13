@@ -1,0 +1,34 @@
+// Testing array flat (one level) and flatMap: number and string elements, plus boundaries like empty arrays and empty inner arrays.
+const a: number[][] = [[1, 2], [3], [4, 5, 6]];
+const b = a.flat();
+console.log(b.length, b.join(","), a.length, a[0].length);
+const c: number[][] = [];
+console.log(c.flat().length);
+const d: number[][] = [[], [], []];
+console.log(d.flat().length);
+const e: number[] = [1, 2, 3];
+console.log(e.length);
+const f: number[][] = [[-0], [NaN], [-1.5, 1e21]];
+const g = f.flat();
+console.log(g[0], g[1], g[2], g[3]);
+const h: string[][] = [["a", "b"], [], ["c"]];
+const i = h.flat();
+console.log(i.length, i.join("|"), h.length);
+const j = b.slice();
+j[0] = 100;
+console.log(b[0], j[0]);
+
+const nums: number[] = [1, 2, 3];
+const doubled = nums.flatMap((x) => [x, x * 10]);
+console.log(doubled.length, doubled.join(","), nums.length);
+const empty: number[] = [];
+console.log(empty.flatMap((x) => [x]).length);
+const drop: number[] = [1, 2, 3, 4];
+console.log(drop.flatMap((x) => (x % 2 === 0 ? [x] : [])).join(","));
+const neg: number[] = [-1, 0];
+console.log(neg.flatMap((x) => [x, -x, 0 / 0]).join(","));
+const words: string[] = ["ab", "cde"];
+const chars = words.flatMap((w) => [w, w.toUpperCase()]);
+console.log(chars.length, chars.join(" "));
+const marked: string[] = ["x", "y"];
+console.log(marked.flatMap((w) => [w + "!", w + "?", w]).join(""));

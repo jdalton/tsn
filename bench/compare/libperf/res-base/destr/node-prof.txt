@@ -1,0 +1,12 @@
+ 63.78%  destr bundle.mjs:15
+ 10.47%  (anon) bundle.mjs:1
+  7.71%  (program) :0
+  5.54%  RegExp: ^\s*["[{]|^\s*-?\d{1,16}(\.\d{1,17})?([Ee][+-]?\d+)?\s*$ :0
+  4.62%  (garbage collector) :0
+  1.86%  (anon) node:net:1
+  1.85%  RegExp: "(?:c|\\u0063)(?:o|\\u006[Ff])(?:n|\\u006[Ee])(?:s|\\u0073)(?:t|\\u0074)(?:r|\\u0072)(?:u|\\u0075)(?:c|\\u0063)(?:t|\\u0074)(?:o|\\u006[Ff])(?:r|\\u0072)"\s*: :0
+  1.07%  normalizeString node:path:92
+  0.92%  inspect inspect:352
+  0.92%  RegExp: "(?:_|\\u0{2}5[Ff]){2}(?:p|\\u0{2}70)(?:r|\\u0{2}72)(?:o|\\u0{2}6[Ff])(?:t|\\u0{2}74)(?:o|\\u0{2}6[Ff])(?:_|\\u0{2}5[Ff]){2}"\s*: :0
+  0.67%  (idle) :0
+  0.59%  compileForInternalLoader realm:383

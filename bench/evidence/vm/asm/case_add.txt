@@ -1,0 +1,56 @@
+=== gcc 14：out_wperf.c 第 209-215 行（case 1 ADD）对应的指令
+    2faa:	lea    -0x1(%rbp),%r9
+tsn_poschk():
+    2fae:	movabs $0x8000000000000,%rdx
+    2fb8:	add    %rbp,%rax
+    2fbb:	cmp    %rax,%rdx
+    2fbe:	jb     1bb7 <main.cold+0x78d>
+tsn_arr_at_i():
+    2fc4:	mov    (%r15),%rax
+fi_run():
+    2fc7:	sub    $0x2,%rbp
+tsn_arr_at_i():
+    2fcb:	cmp    %rax,%rbp
+    2fce:	jae    1b68 <main.cold+0x73e>
+    2fd4:	mov    0x10(%r15),%rdx
+    2fd8:	lea    (%rdx,%rbp,8),%rdx
+fi_run():
+    2fdc:	movsd  (%rdx),%xmm2
+tsn_arr_at_i():
+    2fe0:	cmp    %rax,%r9
+    2fe3:	jae    1b0d <main.cold+0x6e3>
+    2fe9:	mov    0x10(%r15),%rdx
+    2fed:	lea    (%rdx,%r9,8),%rdx
+fi_run():
+    2ff1:	addsd  (%rdx),%xmm2
+tsn_arr_slot_i():
+    2ff5:	cmp    %rax,%rbp
+    2ff8:	jae    1ab8 <main.cold+0x68e>
+    2ffe:	mov    0x10(%r15),%rax
+    3002:	lea    (%rax,%rbp,8),%rax
+    3006:	jmp    2cb6 <main+0xd76>
+    300b:	nopl   0x0(%rax,%rax,1)
+tsn_arr_at_i():
+    3010:	cmp    (%r14),%r12
+    3013:	jae    1a79 <main.cold+0x64f>
+    3019:	mov    0x10(%r14),%rax
+    301d:	lea    (%rax,%r12,8),%rax
+fi_run():
+=== go：main.go 第 27-29 行（case 1 ADD）
+(/data/home/rr-1654567/obj/main.go:29)	LEAQ	-2(SI), DX
+(/data/home/rr-1654567/obj/main.go:29)	CMPQ	DX, $8
+(/data/home/rr-1654567/obj/main.go:29)	JCC	965
+(/data/home/rr-1654567/obj/main.go:28)	LEAQ	-1(SI), DX
+(/data/home/rr-1654567/obj/main.go:28)	NOP
+(/data/home/rr-1654567/obj/main.go:29)	CMPQ	DX, $8
+(/data/home/rr-1654567/obj/main.go:29)	JCC	958
+(/data/home/rr-1654567/obj/main.go:29)	MOVQ	main..autotmp_12+16(SP)(SI*8), R8
+(/data/home/rr-1654567/obj/main.go:29)	ADDQ	main..autotmp_12+24(SP)(SI*8), R8
+(/data/home/rr-1654567/obj/main.go:29)	MOVQ	R8, main..autotmp_12+16(SP)(SI*8)
+(/data/home/rr-1654567/obj/main.go:29)	JMP	79
+(/data/home/rr-1654567/obj/main.go:29)	PCDATA	$4, $9405
+(/data/home/rr-1654567/obj/main.go:29)	NOP
+(/data/home/rr-1654567/obj/main.go:29)	CALL	runtime.panicBounds(SB)
+(/data/home/rr-1654567/obj/main.go:29)	PCDATA	$4, $9405
+(/data/home/rr-1654567/obj/main.go:29)	CALL	runtime.panicBounds(SB)
+

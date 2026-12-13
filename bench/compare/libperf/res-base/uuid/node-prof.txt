@@ -1,0 +1,27 @@
+ 30.25%  unsafeStringify bundle.mjs:21
+ 18.20%  parse bundle.mjs:127
+  9.36%  (garbage collector) :0
+  8.17%  run bundle.mjs:290
+  6.01%  (anon) bundle.mjs:305
+  4.66%  RegExp: ^(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ :0
+  3.42%  _v1ToV6 bundle.mjs:159
+  3.15%  (anon) bundle.mjs:297
+  2.00%  validate bundle.mjs:11
+  1.95%  v1Bytes bundle.mjs:67
+  1.78%  v4 bundle.mjs:104
+  1.75%  _v6ToV1 bundle.mjs:264
+  1.44%  v1ToV6 bundle.mjs:154
+  1.41%  v6 bundle.mjs:181
+  1.37%  v7 bundle.mjs:198
+  1.26%  (anon) bundle.mjs:314
+  1.02%  v6ToV1 bundle.mjs:259
+  0.98%  (program) :0
+  0.73%  v7Bytes bundle.mjs:224
+  0.30%  (anon) bundle.mjs:322
+  0.18%  compileForInternalLoader realm:383
+  0.11%  (anon) run_main_module:1
+  0.09%  Writable.write writable:506
+  0.09%  consoleCall :0
+  0.09%  compileSourceTextModule utils:317
+  0.09%  (idle) :0
+  0.09%  createWritableStdioStream is_main_thread:50

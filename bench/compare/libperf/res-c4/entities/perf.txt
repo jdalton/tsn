@@ -1,0 +1,44 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 616  of event 'cycles:P'
+# Event count (approx.): 683500493
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    19.16%  [.] tsn_sv_seek
+    16.05%  [.] main
+    13.11%  [.] f_M927357986_encodeHTMLTrieRe
+    11.43%  [.] tsn_s_unit_slow
+     9.26%  [.] tsn_sv_sub
+     4.28%  [.] fi_M375196954_findSlotHtml
+     3.75%  [.] lre_exec_backtrack_3
+     2.40%  [.] tsn_append_wide_in
+     2.39%  [.] tsn_re_test
+     2.06%  [.] f_M375196954_nextOffset
+     1.20%  [.] fi_M375196954_emitHtmlValue
+     1.14%  [.] tsn_s_sub_slow
+     0.86%  [.] 0x000000000017b853
+     0.83%  [k] asm_exc_page_fault
+     0.69%  [.] gc_allocate_slow
+     0.69%  [.] tsn_s_char_at_slow
+     0.68%  [.] tsn_concat_arr
+     0.66%  [.] tsn_append_slow_in
+     0.60%  [k] clear_page_erms
+     0.51%  [.] 0x000000000017b835
+     0.47%  [.] tsn_map_hash_of
+     0.34%  [.] 0x000000000017b8a7
+     0.34%  [.] tsn_sv_unit_of
+     0.34%  [.] tsn_re_find
+     0.34%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.34%  [.] tsn_map_find
+     0.34%  [k] mas_walk
+     0.34%  [k] sync_regs
+
+
+#
+# (Tip: Create an archive with symtabs to analyse on other machine: perf archive)
+#

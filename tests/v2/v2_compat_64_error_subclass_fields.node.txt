@@ -1,0 +1,4 @@
+2 Error>HttpStatusError
+503 put 0 {}
+1 Symbol(app.directUploadStage) true
+Error: upload failed (503) true true [object Error]

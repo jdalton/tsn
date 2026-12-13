@@ -1,0 +1,69 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1597928474
+#
+# Overhead  Symbol                                                  
+# ........  ........................................................
+#
+    27.93%  [.] m_M19112029_Tokenizer_parse
+     7.26%  [.] m_M525936037_Parser_getSlice
+     4.54%  [.] m_M525936037_Parser_emitOpenTag
+     4.11%  [.] m_M525936037_Parser_readTagName
+     4.03%  [.] tsn_map_hash_of
+     3.74%  [.] m_M525936037_Parser_isVoidElement
+     3.44%  [.] m_M525936037_Parser_onattribdata
+     3.23%  [.] m_M19112029_Tokenizer_stateText
+     2.86%  [.] m_M19112029_Tokenizer_stateBeforeTagName
+     2.62%  [.] m_M800855098_HtmlEntityDecoder_stateNamedEntity
+     2.20%  [.] m_M19112029_Tokenizer_stateBeforeAttributeName
+     1.91%  [.] tsn_s_from_points
+     1.62%  [.] m_M19112029_Tokenizer_handleInAttributeValue
+     1.61%  [.] m_M525936037_Parser_popElement
+     1.61%  [.] m_M525936037_Parser_onattribend
+     1.54%  [.] m_M525936037_Parser_onclosetag
+     1.25%  [.] tsn_map_set_kh
+     1.25%  [.] m_M525936037_Parser_endOpenTag
+     1.10%  [.] fi_M800855098_findSlotHtml
+     1.10%  [.] m_M19112029_Tokenizer_stateInAttributeName
+     0.95%  [.] m_M800855098_EntityDecoderBase_write
+     0.88%  [.] malloc
+     0.88%  [.] 0x000000000017c10e
+     0.87%  [.] tsn_map_key_eq
+     0.81%  [.] tsn_s_case
+     0.81%  [.] 0x000000000017b8a7
+     0.73%  [.] tsn_s_unit_slow
+     0.73%  [.] m_M19112029_Tokenizer_startEntity
+     0.73%  [.] 0x000000000017c115
+     0.73%  [.] m_M800855098_EntityDecoderBase_stateNumericHex
+     0.66%  [.] m_M19112029_Tokenizer_stateInClosingTagName
+     0.66%  [.] 0x000000000017c107
+     0.66%  [.] m_M525936037_Parser_onattribentity
+     0.65%  [.] mv_M525936037_Parser_isInForeignContext_3fd5f6dc84c6
+     0.59%  [.] m_M19112029_Tokenizer_stateInTagName
+     0.51%  [.] m_M19112029_Tokenizer_stateInEntity
+     0.44%  [.] m_M19112029_Tokenizer_stateAfterAttributeName
+     0.44%  [.] m_M19112029_Tokenizer_stateInSelfClosingTag
+     0.44%  [.] tsn_alloc
+     0.37%  [.] m_M19112029_Tokenizer_stateInCommentLike
+     0.37%  [.] m_M19112029_Tokenizer_stateInAttributeValueNoQuotes
+     0.37%  [.] 0x000000000017c11c
+     0.37%  [.] m_M525936037_Parser_ontext
+     0.37%  [.] m_M800855098_HtmlEntityDecoder_emitSlot
+     0.36%  [.] m_M800855098_EntityDecoderBase_stateNumericStart
+     0.29%  [.] m_M19112029_Tokenizer_stateBeforeDeclaration
+     0.29%  [.] lam_top_272
+     0.29%  [.] lam_top_270
+     0.29%  [.] m_M19112029_Tokenizer_stateBeforeClosingTagName
+     0.29%  [.] m_M19112029_Tokenizer_fastForwardTo
+     0.22%  [k] clear_page_erms
+     0.22%  [.] lam_top_271
+     0.22%  [.] m_M525936037_Parser_oncomment
+
+
+#
+# (Tip: Use parent filter to see specific call path: perf report -p <regex>)
+#

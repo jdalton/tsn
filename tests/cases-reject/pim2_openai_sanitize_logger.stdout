@@ -1,0 +1,8 @@
+request https://[REDACTED]@example.com/v1?api_key=[REDACTED]&x=1 authorization: [REDACTED] 7
+token: [REDACTED], mode: fast 42 true
+no extra arguments
+I request https://[REDACTED]@example.com/v1?api_key=[REDACTED]&x=1 ["authorization: [REDACTED]",7]
+D token: [REDACTED], mode: fast [42,true]
+W plain warning ["Cookie: [REDACTED]"]
+E failed /v1/files?token=[REDACTED]&ok=1 ["password=[REDACTED];user=u",false]
+I no extra arguments []

@@ -1,0 +1,11 @@
+import { Shape, Square, Empty, Alias, DEFAULTS, inner } from "./shapes.ts";
+import { Point, Point3, P } from "./pure.ts";
+export {};
+const s = new Square(3);
+console.log(s.area(), s.label, String(s), Shape.count, Shape.kind, Alias === Square, DEFAULTS.shape === Square);
+s.size = 5;
+console.log(s.area(), s instanceof Shape, Object.getPrototypeOf(Square) === Shape, Shape.make("x").label, inner.who());
+console.log(Object.getOwnPropertyNames(Shape.prototype), Object.keys(Shape), typeof Empty, new Empty() instanceof Empty);
+const p = new Point(1, 2).add(Point.origin()).add(new Point3(3, 4, 5));
+console.log(p, new Point3(1, -2, 3).norm1, P === Point, Point3.name, Point3.length, Object.getOwnPropertyNames(Point3.prototype));
+console.log(Object.getOwnPropertyDescriptor(Point3.prototype, "norm1")?.get !== undefined, Point.prototype.constructor === Point);

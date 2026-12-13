@@ -1,0 +1,3 @@
+# Shape assertions (tests/run-shape.sh); format: see bench/sieve/shape.txt. Vectorization study: docs/REPORT-vec.md.
+有	tsn_ta_get_h\(tp[0-9]+, v_i, 8\)	unchecked Float64Array read
+有	tsn_ta_put_h\(tp[0-9]+, v_i, 8,	unchecked Float64Array store

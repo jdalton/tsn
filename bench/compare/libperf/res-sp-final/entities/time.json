@@ -1,0 +1,24 @@
+{
+ "name": "entities",
+ "tsn_rc": 0,
+ "node_rc": 0,
+ "same_output": true,
+ "tsn_stderr": "ms 140\n",
+ "node_stderr": "ms 97\n",
+ "tsn_ms": 144.1,
+ "node_ms": 123.1,
+ "tsn_all": [
+  142.6,
+  164.3,
+  144.1,
+  143.1,
+  144.1
+ ],
+ "node_all": [
+  129.4,
+  123.1,
+  122.3,
+  124.5,
+  122.7
+ ]
+}

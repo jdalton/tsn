@@ -1,0 +1,71 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 927  of event 'cycles:P'
+# Event count (approx.): 1042937052
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    98.76%     1.34%  [.] main
+    98.23%     0.00%  [.] 0x00007f6c9959aca8
+    31.74%     0.89%  [.] f_M873201360_parseURL
+    31.16%     2.24%  [.] gc_allocate_slow
+    24.16%     2.68%  [.] tsn_re_exec_t
+    24.15%     1.34%  [.] tsn_re_exec_off
+    23.63%     0.34%  [.] tsn_map_set_kh
+    22.49%     4.13%  [.] tsn_re_find
+    21.78%     0.00%  [.] collect
+    21.78%     0.00%  [.] trigger_collection
+    19.54%    14.39%  [.] gc_tracer_trace
+    18.14%     1.56%  [.] lre_exec_f
+    16.04%     0.53%  [.] f_M285866545_parseQuery_g4c36492aa129
+    14.60%     0.78%  [.] f_M285866545_stringifyQuery
+    12.26%     4.47%  [.] tsn_re_replace
+    12.26%     1.45%  [.] f_M644787162_encodeHost
+    10.73%    10.62%  [.] lre_exec_backtrack_0
+     8.83%     0.11%  [.] f_M644787162_encodeQueryValue
+     7.94%     0.89%  [.] nofl_allocator_next_hole_in_block_of_size
+     6.37%     0.45%  [.] f_M873201360_parsePath
+     5.40%     5.29%  [.] lre_exec_backtrack_3
+     5.24%     0.11%  [.] f_M873201360_markProtocolRelative
+     4.56%     2.80%  [.] tsn_re_sub
+     4.47%     0.22%  [.] f_M644787162_encodeQueryKey
+     4.36%     4.25%  [.] nofl_allocator_next_hole_in_block
+     4.29%     0.10%  [k] asm_exc_page_fault
+     4.19%     0.11%  [k] exc_page_fault
+     4.08%     0.22%  [k] do_user_addr_fault
+     4.02%     0.11%  [.] tsn_re_test
+     3.86%     0.21%  [k] __handle_mm_fault
+     3.86%     0.00%  [k] handle_mm_fault
+     3.70%     3.36%  [.] trace_conservative_edges_wrapper
+     3.66%     1.08%  [.] tsn_arr_reserve
+     3.54%     0.00%  [k] handle_pte_fault
+     3.45%     0.34%  [.] f_M873201360_stringifyParsedURL
+     3.22%     0.34%  [k] do_anonymous_page
+     3.02%     3.02%  [.] large_object_space_mark_conservative_ref
+     2.79%     2.46%  [.] f_js_array_join_g137b78fc0905
+     2.56%     1.45%  [.] tsn_s_split
+     2.21%     0.11%  [k] alloc_anon_folio
+     2.01%     2.01%  [.] 0x0000000000171fa3
+     2.01%     0.00%  [.] 0x00007f6c996e2fa3
+     2.01%     2.01%  [.] tsn_concat
+     1.90%     1.90%  [.] tsn_re_subj_init
+     1.90%     0.56%  [.] tsn_map_keys_obj
+     1.79%     0.67%  [.] f_M644787162_encode
+     1.66%     0.65%  [.] tsn_concat_arr
+     1.44%     0.00%  [k] alloc_pages_mpol
+     1.43%     1.12%  [.] tsn_s_make_long
+     1.34%     0.00%  [k] vma_alloc_folio_noprof
+     1.23%     0.89%  [.] tsn_ord_put
+     1.23%     0.78%  [.] f_M644787162_decode
+     1.22%     0.00%  [k] __alloc_frozen_pages_noprof
+     1.11%     0.11%  [k] get_page_from_freelist
+     1.01%     0.00%  [.] f_M644787162_decodeQueryValue
+
+
+#
+# (Tip: Limit to show entries above 5% only: perf report --percent-limit 5)
+#

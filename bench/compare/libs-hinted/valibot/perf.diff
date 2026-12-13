@@ -1,0 +1,34 @@
+--- a/src-upstream/library/src/schemas/object/object.ts
++++ b/src-upstream/library/src/schemas/object/object.ts
+@@ -85,6 +85,11 @@
+   entries: ObjectEntries,
+   message?: ErrorMessage<ObjectIssue>
+ ): ObjectSchema<ObjectEntries, ErrorMessage<ObjectIssue> | undefined> {
++  // tsn perf TSNP102 (`for…in` + `this.entries[key]`: a dictionary walk and a by-name lookup per key per run): the keys and
++  // schemas as arrays, computed again only when `this.entries` is another object (derived schemas copy `~run`)
++  let cacheFor: ObjectEntries | undefined = undefined;
++  let cacheKeys: string[] = [];
++  let cacheSchemas: ObjectEntries[string][] = [];
+   return _standardSchema({
+     kind: 'schema',
+     type: 'object',
+@@ -105,8 +110,17 @@
+         dataset.value = {};
+ 
+         // Process each object entry of schema
+-        for (const key in this.entries) {
+-          const valueSchema = this.entries[key];
++        const entries = this.entries;
++        if (entries !== cacheFor) {
++          cacheFor = entries;
++          cacheKeys = Object.keys(entries);
++          cacheSchemas = cacheKeys.map((k) => entries[k]);
++        }
++        const keys = cacheKeys;
++        const schemas = cacheSchemas;
++        for (let ki = 0; ki < keys.length; ki++) {
++          const key = keys[ki];
++          const valueSchema = schemas[ki];
+           const isKeyPresent = key in input;
+ 
+           // If key is present or its an optional schema with a default value,

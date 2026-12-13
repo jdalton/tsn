@@ -1,0 +1,6 @@
+# scule: https://github.com/unjs/scule commit 5bc68048caad7c0e7de35842c83a510e8e1a7c4f (main on 2026-03-11, after v1.3.0)
+# written by tools/libs-pristine.py record; checked by tools/libs-pristine.py check
+46231df5a7733c3f52f11b71f3df61813007745b62b09031acfb45fb42d75082  LICENSE
+8bb6ae6c5fe343ee5cbd540231e0072e17e1d0551dd7c27a4645288c6b9c31aa  package.json
+67c45e07f3f215279c2ed4f599196149312f351d82675dbe87d8fffe1f0a73a9  src/index.ts
+5c034038d39b47f487ad2b9cac24153325590e9ca4a14be922b130c112c1073b  src/types.ts

@@ -1,0 +1,31 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 5K of event 'cycles:P'
+# Event count (approx.): 6578243710
+#
+# Overhead  Symbol                                           
+# ........  .................................................
+#
+    54.03%  [.] m_M992382277_SHA512_process
+    13.64%  [.] main
+    12.12%  [.] m_M992382277_SHA256_process
+     6.50%  [.] m_M772711056_SHA1_process
+     5.97%  [.] m_M772711056_MD5_process
+     1.60%  [.] f_M462351506_clean
+     0.59%  [.] m_HashMD_e_digestInto
+     0.34%  [.] tsn_arr_reserve
+     0.28%  [.] m_M992382277_SHA256_get
+     0.26%  [.] 0x000000000017c10e
+     0.23%  [.] m_M992382277_SHA256_set
+     0.23%  [.] tsn_bin_obj_get
+     0.23%  [.] tsn_dyn_get_slow
+     0.21%  [.] m_HashMD_e_update
+     0.21%  [.] tsn_cls_get_impl
+
+
+#
+# (Tip: To adjust path to source files to local file system use perf report --prefix=... --prefix-strip=...)
+#

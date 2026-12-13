@@ -1,0 +1,62 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 431  of event 'cycles:P'
+# Event count (approx.): 467290095
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    53.85%  [.] f_M369947537_splitByCase_gf62b7242dc66
+     6.52%  [.] lre_exec_backtrack_0
+     6.39%  [.] tsn_concat
+     5.44%  [.] f_js_array_join_g137b78fc0905
+     3.75%  [.] tsn_re_test
+     3.50%  [.] tsn_s_case
+     1.97%  [.] tsn_re_find
+     1.46%  [.] main
+     1.25%  [.] f_M369947537_upperFirst_ga7d0f3ca4d47
+     1.00%  [.] tsn_s_slice_i
+     1.00%  [.] 0x000000000017c115
+     0.98%  [.] 0x000000000017b85c
+     0.89%  [k] clear_page_erms
+     0.75%  [.] memcpy@plt
+     0.75%  [.] tsn_arr_reserve
+     0.75%  [.] f_M369947537_kebabCase_g6627a19423c8
+     0.75%  [k] mas_walk
+     0.75%  [.] 0x000000000017c187
+     0.50%  [.] 0x000000000017c107
+     0.50%  [.] tsn_append_grow_in
+     0.48%  [k] asm_exc_page_fault
+     0.34%  [k] rmqueue.isra.0
+     0.25%  [.] 0x000000000017b800
+     0.25%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.25%  [.] gc_tracer_trace
+     0.25%  [.] 0x000000000017c10e
+     0.25%  [k] __list_del_entry_valid_or_report
+     0.25%  [.] tsn_sv_unit
+     0.25%  [.] tsn_append_slow_in
+     0.25%  [.] 0x000000000017b83d
+     0.25%  [.] lre_exec_f
+     0.25%  [.] 0x000000000017b84d
+     0.25%  [.] 0x000000000017b86a
+     0.25%  [.] 0x000000000017c11c
+     0.25%  [k] percpu_counter_add_batch
+     0.25%  [.] 0x000000000017c0c7
+     0.25%  [.] nofl_allocator_next_hole_in_block
+     0.25%  [.] f_M369947537_pascalCase_g044eeff0989d
+     0.25%  [.] 0x000000000017c086
+     0.25%  [k] policy_nodemask
+     0.25%  [k] try_charge_memcg
+     0.25%  [k] pollwake
+     0.25%  [k] folio_add_new_anon_rmap
+     0.25%  [k] __rcu_read_lock
+     0.25%  [.] 0x000000000017c0cf
+     0.25%  [k] handle_mm_fault
+
+
+#
+# (Tip: For a higher level overview, try: perf report --sort comm,dso)
+#

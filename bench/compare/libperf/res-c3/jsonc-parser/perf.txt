@@ -1,0 +1,56 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 675  of event 'cycles:P'
+# Event count (approx.): 749466466
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    27.47%  [.] lam_f_M634822057_createScanner_6
+    12.95%  [.] compiler_rt.memcpy.memcpyFast
+     9.45%  [.] compiler_rt.fastMemset
+     9.00%  [.] lam_f_M634822057_createScanner_5
+     7.02%  [.] lam_f_M726629574_visit_1
+     2.48%  [.] gc_tracer_trace
+     2.01%  [.] large_object_space_mark_conservative_ref
+     1.70%  [.] gc_allocate_slow
+     1.55%  [.] lam_f_M634822057_createScanner_4
+     1.25%  [.] lam_f_M634822057_createScanner_13
+     1.23%  [.] lam_f_M726629574_visit_3
+     1.07%  [.] lam_f_M726629574_parseTree_9
+     0.93%  [.] lam_f_M726629574_visit_6
+     0.93%  [.] lam_f_M634822057_createScanner_10
+     0.78%  [.] lam_f_M634822057_createScanner_16
+     0.78%  [.] lam_f_M726629574_visit_5
+     0.78%  [.] lam_lam_f_M726629574_visit_14_1
+     0.78%  [k] clear_page_erms
+     0.77%  [.] hash_map_do_insert
+     0.62%  [.] lam_f_M634822057_createScanner_12
+     0.62%  [.] tsn_s_substring
+     0.62%  [.] t_M726629574_stripComments
+     0.62%  [.] lam_f_M634822057_createScanner_14
+     0.62%  [.] lam_lam_f_M726629574_visit_11_1
+     0.62%  [.] large_object_space_free_run
+     0.62%  [.] 0x00000000000974ac
+     0.62%  [.] address_map_remove
+     0.62%  [.] nofl_allocator_next_hole_in_block
+     0.51%  [k] asm_exc_page_fault
+     0.50%  [k] rmqueue.isra.0
+     0.47%  [.] tsn_map_set_kh
+     0.47%  [.] lam_f_M726629574_visit_4
+     0.47%  [k] rmqueue_bulk
+     0.46%  [.] collect
+     0.45%  [.] lam_f_M726629574_parseTree_6
+     0.31%  [.] lam_f_M726629574_visit_7
+     0.31%  [.] lam_lam_f_M726629574_visit_13_1
+     0.31%  [k] try_charge_memcg
+     0.31%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.31%  [.] nofl_space_shrink
+
+
+#
+# (Tip: Treat branches as callchains: perf record -b ... ; perf report --branch-history)
+#

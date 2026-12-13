@@ -1,0 +1,54 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1645299250
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    99.71%     0.00%  [.] 0x00007fb632d19ca8
+    94.38%    11.16%  [.] main
+    15.73%    12.22%  [.] tsn_concat
+    14.71%     7.31%  [.] f_M803466571_encodeTime
+    14.42%     6.12%  [.] fi_M803466571_encodeRandom
+    10.82%     0.43%  [.] lam_f_M803466571_monotonicFactory_1
+    10.09%     2.92%  [.] tsn_arr_reserve
+     9.52%     2.06%  [.] tsn_s_split
+     9.43%     1.56%  [.] tsn_re_exec_off
+     9.12%     8.70%  [.] compiler_rt.memcpy.memcpyFast
+     7.86%     1.27%  [.] tsn_re_find
+     7.11%     4.55%  [.] f_js_array_join_g137b78fc0905
+     6.80%     1.35%  [.] lre_exec_f
+     6.61%     0.57%  [.] tsn_re_match
+     5.96%     0.48%  [.] gc_allocate_slow
+     5.45%     5.45%  [.] lre_exec_backtrack_0
+     5.27%     5.27%  [.] tsn_s_index_of_i
+     4.83%     0.07%  [.] tsn_re_test
+     4.34%     4.34%  [.] compiler_rt.fastMemset
+     3.61%     3.55%  [.] compiler_rt.memmove.memmoveFast
+     3.41%     2.42%  [.] lamc_lcg
+     2.77%     2.70%  [.] tsn_re_sub
+     2.49%     0.00%  [.] nofl_allocator_next_hole_in_block_of_size
+     2.42%     0.43%  [.] nofl_allocator_next_hole_in_block
+     2.21%     0.00%  [.] nofl_allocator_acquire_empty_block
+     2.15%     0.64%  [.] fi_M439488976_replaceCharAt
+     1.28%     1.28%  [.] compiler_rt.fmod.fmod
+     1.28%     0.14%  [k] asm_exc_page_fault
+     1.14%     0.07%  [k] exc_page_fault
+     1.14%     1.14%  [.] 0x0000000000171f8b
+     1.14%     0.00%  [.] 0x00007fb632e61f8b
+     1.07%     0.00%  [k] __handle_mm_fault
+     1.07%     0.00%  [k] do_user_addr_fault
+     1.07%     0.00%  [k] handle_mm_fault
+     1.07%     0.00%  [k] handle_pte_fault
+     1.07%     1.07%  [.] pow
+     1.03%     0.00%  [k] alloc_anon_folio
+     1.03%     0.00%  [k] do_anonymous_page
+
+
+#
+# (Tip: To show context switches in perf report sample context add --switch-events to perf record.)
+#

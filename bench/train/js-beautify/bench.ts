@@ -1,0 +1,22 @@
+// js-beautify: reformat generated minified JavaScript, CSS and HTML with several option sets (indentation, brace styles,
+// wrapping, preserved newlines, inline elements, selector separators).
+import beautify from "js-beautify";
+
+let seed = 12345;
+function rnd(n: number): number { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) % n; }
+const words = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "lambda", "mu", "server", "client", "timeout", "retry", "path", "name", "value", "enabled"];
+function word(): string { return words[rnd(words.length)]; }
+function hash(h: number, s: string): number { for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return h; }
+function ex(d: number): string { switch (rnd(d > 3 ? 4 : 9)) { case 0: return String(rnd(1000)); case 1: return word(); case 2: return "\"" + word() + "\""; case 3: return word() + "." + word(); case 4: return "(" + ex(d + 1) + "+" + ex(d + 1) + ")"; case 5: return word() + "(" + ex(d + 1) + "," + ex(d + 1) + ")"; case 6: return ex(d + 1) + "?" + ex(d + 1) + ":" + ex(d + 1); case 7: return "{" + word() + ":" + ex(d + 1) + ",\"" + word() + "-x\":[" + ex(d + 1) + "," + ex(d + 1) + "]}"; default: return "function(" + word() + "){return " + ex(d + 1) + "}"; } }
+function st(d: number): string { switch (rnd(d > 2 ? 3 : 8)) { case 0: return "var " + word() + "=" + ex(0) + ";"; case 1: return word() + "(" + ex(1) + ");"; case 2: return "return " + ex(1) + ";"; case 3: return "if(" + ex(1) + "){" + st(d + 1) + "}else if(" + ex(2) + "){" + st(d + 1) + "}else{" + st(d + 1) + "}"; case 4: return "for(var i=0;i<" + rnd(99) + ";i++){" + st(d + 1) + st(d + 1) + "}"; case 5: return "try{" + st(d + 1) + "}catch(e){" + st(d + 1) + "}finally{" + st(d + 1) + "}"; case 6: return "switch(" + ex(2) + "){case 1:" + st(d + 1) + "break;default:" + st(d + 1) + "}"; default: return "/* " + word() + " */class " + word() + "X extends Base{constructor(){super();this." + word() + "=" + ex(1) + "}get v(){return `t${" + ex(2) + "}`}}"; } }
+function js(): string { let s = "\"use strict\";"; const n = 3 + rnd(8); for (let i = 0; i < n; i++) s += "function " + word() + i + "(a,b){" + st(0) + st(0) + st(0) + "}"; return s; }
+function css(): string { let s = "@import url(x.css);"; const n = 4 + rnd(10); for (let i = 0; i < n; i++) s += (rnd(5) == 0 ? "@media (max-width:" + rnd(999) + "px){" : "") + "." + word() + ">#" + word() + rnd(9) + "," + word() + ":hover::before{color:#" + (rnd(4096) + 4096).toString(16).slice(1) + ";margin:" + rnd(9) + "px " + rnd(9) + "em;background:url(\"a b.png\") no-repeat;font:12px/1.5 \"" + word() + "\",serif}" + (s.split("{").length > s.split("}").length ? "}" : ""); return s + "/*end*/"; }
+function html(d: number): string { let s = ""; const n = 1 + rnd(4); for (let i = 0; i < n; i++) s += d < 3 && rnd(2) ? "<div class=\"" + word() + "\" id=x" + rnd(99) + ">" + html(d + 1) + "</div>" : rnd(3) == 0 ? "<p>" + word() + " <b>" + word() + "</b> <a href='#" + word() + "'>" + word() + "</a> " + word() + "</p>" : rnd(3) == 0 ? "<ul><li>" + word() + "</li><li>" + word() + "<br></li></ul>" : "<span>" + word() + "</span><!-- " + word() + " --><img src=a.png>"; return s; }
+const jsOpts: any[] = [{}, { indent_size: 2, brace_style: "expand", space_in_paren: true }, { indent_with_tabs: true, brace_style: "end-expand", keep_array_indentation: true, wrap_line_length: 60 }, { indent_size: 3, break_chained_methods: true, space_after_anon_function: true, comma_first: true, operator_position: "after-newline" }];
+let h = 125, bytes = 0;
+for (let i = 0; i < 260; i++) {
+  const a = beautify.js(js(), jsOpts[i % 4]), b = beautify.css(css(), { indent_size: 1 + i % 4, selector_separator_newline: i % 2 == 0, newline_between_rules: i % 3 == 0, space_around_combinator: i % 2 == 1 });
+  const c = beautify.html("<!DOCTYPE html><html><head><title>" + word() + "</title><style>" + css() + "</style><script>" + js().slice(0, 300) + "}</script></head><body>" + html(0) + "<pre>  keep   this </pre><textarea> x </textarea></body></html>", { indent_size: 2, wrap_line_length: i % 2 ? 80 : 0, inline: i % 3 == 0 ? [] : undefined, indent_inner_html: i % 2 == 0, extra_liners: [], unformatted: ["b"], wrap_attributes: i % 4 == 0 ? "force-aligned" : "auto" } as any);
+  bytes += a.length + b.length + c.length; h = hash(hash(hash(h, a), b), c);
+}
+console.log("bytes", bytes, "hash", h);

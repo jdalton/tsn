@@ -1,0 +1,8 @@
+in the live hole: yes
+object 1: kind 1, slots 1 2 3
+object 2: kind 1, slots 2 4 6
+object 3: kind 1, slots 3 6 9
+object 4: kind 1, slots 4 8 12
+fn: nenv 2 env 0 0 flags 0
+collections: 1 minor, 1 major
+exit 0

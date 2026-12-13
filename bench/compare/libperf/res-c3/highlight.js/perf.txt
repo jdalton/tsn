@@ -1,0 +1,70 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 2K of event 'cycles:P'
+# Event count (approx.): 3176040492
+#
+# Overhead  Symbol                                         
+# ........  ...............................................
+#
+    22.02%  [.] gc_tracer_trace
+     9.86%  [.] lre_exec_backtrack_0
+     6.70%  [.] tsn_map_get_sh
+     5.79%  [.] nofl_allocator_next_hole_in_block
+     5.62%  [.] tsn_map_set_kh
+     4.67%  [.] compiler_rt.fastMemset
+     3.32%  [.] gc_allocate_slow
+     2.86%  [.] tsn_re_find
+     2.70%  [.] lam_ctor_M736920252_MultiRegex_3
+     1.81%  [.] lam_lam_top_91_1
+     1.78%  [.] tsn_re_exec_t
+     1.71%  [.] tsn_map_key_eq
+     1.70%  [.] lam_lam_lam_top_91_1_2
+     1.60%  [.] lam_lam_lam_top_91_1_12
+     1.31%  [.] tsn_re_sub
+     1.31%  [.] lre_exec_f
+     1.27%  [.] tsn_map_copy_into
+     1.26%  [.] tsn_re_repl_begin
+     1.24%  [.] large_object_space_mark_conservative_ref
+     1.19%  [.] compiler_rt.memcpy.memcpyFast
+     1.19%  [.] tsn_re_exec_off
+     1.09%  [.] lam_lam_lam_top_91_1_9
+     0.80%  [.] lam_lam_lam_top_91_1_5
+     0.69%  [.] tsn_dyn_get_slow
+     0.65%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.65%  [.] lam_lam_lam_top_91_1_8
+     0.62%  [.] m_M257537573_TokenTree_add
+     0.58%  [.] tsn_re_subj_init
+     0.55%  [.] compiler_rt.bcmp
+     0.54%  [.] m_M736920252_ResumableMultiRegex_getMatcher
+     0.54%  [.] tsn_dyn_at
+     0.51%  [.] sm_M257537573_TokenTree__walk
+     0.47%  [.] tsn_dec_9e184726585c
+     0.44%  [.] tsn_map_hash_of
+     0.43%  [.] tsn_arr_iter_next
+     0.40%  [.] tsn_alloc_np
+     0.40%  [.] lam_lam_top_91_7
+     0.39%  [.] tsn_alloc
+     0.36%  [.] m_M736920252_ResumableMultiRegex_exec
+     0.36%  [.] lam_lam_lam_top_91_1_4
+     0.36%  [.] tsn_concat
+     0.36%  [.] tsn_dyn_eq
+     0.36%  [.] tsn_map_rebuild
+     0.29%  [.] tsn_dyn_get_miss
+     0.29%  [.] tsn_re_compile
+     0.25%  [.] tsn_fmt_num
+     0.25%  [.] lam_lam_lam_top_91_1_1
+     0.25%  [.] 0x0000000000171fa3
+     0.24%  [.] lre_fs_walk
+     0.22%  [.] compiler_rt.floor_ceil.ceil
+     0.22%  [.] trace_conservative_edges_wrapper
+     0.22%  [.] tsn_re_repl_end
+     0.22%  [.] tsn_app_home
+     0.22%  [.] m_M12215824_HTMLRenderer_closeNode
+
+
+#
+# (Tip: To compute metrics for samples use perf record -e '{cycles,instructions}' ... ; perf script -F +metric)
+#

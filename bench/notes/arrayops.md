@@ -1,0 +1,1 @@
+`push` goes through `TSN_PUSH` (capacity doubling + `realloc`), and this part is about the same on both sides; the gap is in random read/write: 20M accesses each do an index bounds check and a double→size_t conversion in `tsn_arr_at`, whereas Go's slice index is int and the bounds checks are mostly hoisted away. Overall about 1.6×, one of the smaller tsn/Go gaps among all items.

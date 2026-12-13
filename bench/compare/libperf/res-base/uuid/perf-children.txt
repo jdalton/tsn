@@ -1,0 +1,43 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 3K of event 'cycles:P'
+# Event count (approx.): 4093394193
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.84%     0.00%  [.] f_run
+    99.84%     0.00%  [.] main
+    87.35%     0.00%  [.] 0x00007f813cd34ca8
+    55.48%     8.89%  [.] f_M303957046_unsafeStringify
+    43.83%    20.13%  [.] tsn_concat
+    38.15%     0.26%  [.] lam_top_40
+    36.26%     4.91%  [.] f_M262336500_parse
+    32.21%     0.63%  [.] lam_top_41
+    28.31%     0.03%  [.] f_M993421395_v4
+    20.12%    19.78%  [.] compiler_rt.memcpy.memcpyFast
+    19.99%     0.20%  [.] tsn_re_test
+    19.82%     0.20%  [.] tsn_re_find
+    19.36%     0.49%  [.] lre_exec_f
+    18.97%     0.11%  [.] lam_top_39
+    18.53%    18.47%  [.] lre_exec_backtrack_0
+    15.07%     1.08%  [.] f_M858941181_v1ToV6
+    12.50%     0.00%  [.] 0x00007f813cd34ca8
+    10.50%     0.09%  [.] lam_top_42
+     7.07%     0.06%  [.] gc_allocate_slow
+     6.42%     6.39%  [.] compiler_rt.fastMemset
+     6.25%     4.20%  [.] tsn_arr_reserve
+     5.76%     0.03%  [.] nofl_allocator_acquire_empty_block
+     4.17%     3.20%  [.] tsn_parse_int
+     4.14%     0.00%  [.] f_M384215482_v1
+     3.91%     1.40%  [.] tsn_ta_new_arr
+     3.28%     2.74%  [.] tsn_ta_alloc
+     2.88%     2.33%  [.] tsn_s_case
+
+
+#
+# (Tip: To add Node.js USDT(User-Level Statically Defined Tracing): perf buildid-cache --add `which node`)
+#

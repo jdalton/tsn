@@ -1,0 +1,17 @@
+ 44.47%  (anon) bundle.mjs:1
+ 18.40%  #set bundle.mjs:665
+ 10.70%  set bundle.mjs:650
+  7.62%  #evict bundle.mjs:803
+  5.89%  (garbage collector) :0
+  5.25%  #get bundle.mjs:1244
+  2.47%  (program) :0
+  2.22%  #moveToTail bundle.mjs:1295
+  0.73%  evaluate :0
+  0.49%  #isBackgroundFetch bundle.mjs:1051
+  0.30%  (anon) run_main_module:1
+  0.25%  #addItemSize bundle.mjs:436
+  0.24%  compileForInternalLoader realm:383
+  0.24%  Duplex duplex:64
+  0.24%  internalBinding realm:182
+  0.24%  get bundle.mjs:1228
+  0.24%  compileSourceTextModule utils:317

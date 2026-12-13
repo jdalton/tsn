@@ -1,0 +1,57 @@
+    67.09%  [.] lamc_M3_dflt                     -      -            
+    14.08%  [.] lam_20                           -      -            
+     7.75%  [.] lamc_M3_wbits16                  -      -            
+     3.22%  [.] f_M4_sum32                       -      -            
+     2.64%  [.] main                             -      -            
+     2.14%  [.] f_M4_makeTxt                     -      -            
+     1.61%  [.] lamc_M3_wblk                     -      -            
+     0.26%  [.] tsn_arr_sort.constprop.0         -      -            
+     0.26%  [.] lamc_M3_wbits                    -      -            
+     0.12%  [.] lamc_M3_hMap                     -      -            
+     0.11%  [.] lamc_M3_hTree                    -      -            
+     0.11%  [.] lam_11                           -      -            
+     0.10%  [.] __memmove_avx512_unaligned_erms  -      -            
+     0.08%  [.] __memset_avx512_unaligned_erms   -      -            
+     0.07%  [.] lamc_M3_ln                       -      -            
+     0.07%  [.] tsn_sort_merge_at                -      -            
+     0.06%  [.] tsn_sc_0                         -      -            
+     0.04%  [.] _int_malloc                      -      -            
+     0.02%  [.] lamc_M3_lc                       -      -            
+     0.02%  [.] memcpy@plt                       -      -            
+     0.02%  [.] lamc_M3_clen                     -      -            
+     0.02%  [.] realloc                          -      -            
+     0.01%  [.] _dl_relocate_object_no_relro     -      -            
+     0.01%  [.] lam_15.isra.0                    -      -            
+     0.01%  [.] tsn_ta_copy_elems.part.0         -      -            
+=== 按源码行（要 -g）
+    15.89%  tsn_bytes.h:220
+    12.13%  tsn_rt.h:281
+     9.46%  tsn_bytes.h:178
+     9.20%  tsn_bytes.h:219
+     7.83%  tsn_rt.h:26
+     5.16%  deflate_wperf.c:3728
+     3.98%  tsn_bytes.h:244
+     3.53%  deflate_wperf.c:3730
+     2.43%  tsn_bytes.h:166
+     1.79%  deflate_wperf.c:3653
+     1.55%  tsn_bytes.h:176
+     1.54%  deflate_wperf.c:3723
+     1.46%  tsn_rt.h:309
+     1.38%  deflate_wperf.c:3763
+     1.29%  deflate_wperf.c:3895
+     1.13%  tsn_bytes.h:202
+     1.10%  deflate_wperf.c:3734
+     0.91%  tsn_bytes.h:238
+     0.86%  deflate_wperf.c:3737
+     0.83%  tsn_rt.h:105
+     0.82%  tsn_bytes.h:204
+     0.71%  tsn_rt.h:311
+     0.68%  deflate_wperf.c:3751
+     0.63%  deflate_wperf.c:3647
+     0.63%  deflate_wperf.c:3689
+     0.56%  deflate_wperf.c:3747
+     0.53%  deflate_wperf.c:3702
+     0.53%  deflate_wperf.c:3692
+     0.52%  tsn_bytes.h:191
+     0.50%  tsn_bytes.h:242
+

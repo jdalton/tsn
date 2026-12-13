@@ -1,0 +1,68 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 836  of event 'cycles:P'
+# Event count (approx.): 933513200
+#
+# Children      Self  Symbol                                          
+# ........  ........  ................................................
+#
+    96.73%     0.00%  [.] main
+    96.34%     0.00%  [.] 0x00007f10600a8ca8
+    79.59%     2.98%  [.] f_M502763191_parse
+    37.71%     3.24%  [.] f_M121071541_extractValue
+    19.08%     6.94%  [.] f_M502763191_peekTable
+    17.00%     0.00%  [.] f_M528497153_stringify
+    16.88%     3.49%  [.] fi_M528497153_stringifyTable
+    16.04%     0.62%  [.] f_M121071541_parseDate
+    15.76%    12.28%  [.] f_M381998483_parseKey
+    15.16%     2.37%  [.] f_M121071541_readDate
+    12.17%     0.25%  [.] sm_M891072318_Date_new__v
+     9.93%     0.75%  [.] gc_allocate_slow
+     7.69%     4.60%  [.] m_M891072318_DateParser_tokenize
+     7.47%     5.85%  [.] f_M491639421_parseString
+     7.20%     1.86%  [.] tsn_arr_reserve
+     7.09%     7.09%  [.] compiler_rt.fastMemset
+     6.92%     6.92%  [.] f_M292546424_skipVoid
+     4.48%     0.12%  [.] nofl_allocator_acquire_empty_block
+     4.07%     2.32%  [.] tsn_map_set_kh
+     3.84%     0.37%  [.] f_M528497153_formatKey
+     3.24%     1.12%  [.] m_M891072318_DateParser_es5
+     3.23%     0.50%  [.] tsn_re_test
+     2.98%     0.13%  [.] nofl_allocator_next_hole_in_block_of_size
+     2.98%     1.62%  [.] f_M121071541_parseNumber
+     2.97%     0.48%  [.] tsn_re_exec_off
+     2.97%     2.10%  [.] m_M891072318_DateParser_push
+     2.86%     0.62%  [.] nofl_allocator_next_hole_in_block
+     2.49%     0.62%  [.] tsn_map_get_k
+     2.48%     0.25%  [.] tsn_re_find
+     2.23%     0.87%  [.] lre_exec_f
+     2.15%     0.25%  [k] asm_exc_page_fault
+     1.99%     0.12%  [.] m_M64069512_TomlDate_toISOString
+     1.99%     0.00%  [.] tsn_dm_toISOString_e10c2473
+     1.98%     1.36%  [.] tsn_dyn_has_own
+     1.90%     0.12%  [k] exc_page_fault
+     1.87%     0.99%  [.] tsn_map_get_sh
+     1.86%     1.86%  [.] tsn_map_hash_of
+     1.86%     0.12%  [.] m_M891072318_Date_toISOString
+     1.82%     0.62%  [.] tsn_dyn_set
+     1.72%     0.12%  [.] f_M528497153_formatString
+     1.67%     0.00%  [k] do_user_addr_fault
+     1.61%     0.50%  [.] tsn_append_grow_in
+     1.59%     0.75%  [.] f_M528497153_formatWellFormedStringUnchecked
+     1.54%     0.00%  [k] handle_mm_fault
+     1.54%     0.00%  [k] __handle_mm_fault
+     1.54%     0.00%  [k] handle_pte_fault
+     1.40%     0.00%  [k] do_anonymous_page
+     1.37%     0.12%  [.] fi_M528497153_stringifyArray
+     1.25%     1.25%  [.] tsn_map_key_eq
+     1.24%     1.24%  [.] lre_exec_backtrack_0
+     1.16%     0.00%  [k] alloc_anon_folio
+     1.12%     0.12%  [.] f_M528497153_stringifyValue
+
+
+#
+# (Tip: See assembly instructions with percentage: perf annotate <symbol>)
+#

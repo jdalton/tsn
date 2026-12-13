@@ -1,0 +1,51 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 250  of event 'cycles:P'
+# Event count (approx.): 254958800
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    38.20%  [.] lre_exec_backtrack_0
+    13.23%  [.] tsn_re_exec_t
+     8.22%  [.] main
+     5.51%  [.] tsn_d2d
+     4.56%  [.] tsn_concat
+     4.12%  [.] tsn_fmt_num
+     3.21%  [.] fi_M748013230_plural
+     2.26%  [.] 0x0000000000172227
+     2.23%  [.] 0x000000000017221a
+     1.84%  [.] tsn_re_m_named
+     1.38%  [.] 0x0000000000172221
+     1.38%  [.] 0x0000000000172225
+     1.37%  [.] 0x000000000017b835
+     1.35%  [.] 0x000000000017b85c
+     0.92%  [.] 0x000000000017b863
+     0.92%  [.] 0x000000000017b853
+     0.92%  [.] 0x000000000004b3a5
+     0.53%  [k] smp_call_function_many_cond
+     0.46%  [k] __rcu_read_unlock
+     0.46%  [.] 0x0000000000175848
+     0.46%  [k] clear_page_erms
+     0.46%  [.] 0x000000000017b800
+     0.46%  [.] 0x0000000000049e35
+     0.46%  [k] asm_exc_page_fault
+     0.46%  [.] 0x000000000004a228
+     0.46%  [.] lre_exec_f
+     0.46%  [.] 0x000000000004a5e0
+     0.46%  [.] 0x000000000005504b
+     0.46%  [.] tsn_s_case
+     0.46%  [.] 0x0000000000049c57
+     0.46%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.46%  [.] 0x000000000004bb66
+     0.45%  [.] 0x000000000004a3f6
+     0.38%  [k] __kvm_handle_async_pf
+     0.21%  [k] __lruvec_stat_mod_folio
+
+
+#
+# (Tip: When collecting LBR backtraces use --stitch-lbr to handle more than 32 deep entries: perf record --call-graph lbr ; perf report --stitch-lbr)
+#

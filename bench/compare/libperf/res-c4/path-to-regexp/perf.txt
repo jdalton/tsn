@@ -1,0 +1,71 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 900  of event 'cycles:P'
+# Event count (approx.): 1008480061
+#
+# Overhead  Symbol                                          
+# ........  ................................................
+#
+    34.49%  [.] lre_exec_backtrack_0
+     9.51%  [.] tsn_re_exec_t
+     4.50%  [.] lre_exec_f
+     4.14%  [.] lam_f_M748013230_match_g1f8c6a9b4eb6_9
+     3.22%  [.] tsn_re_exec_off
+     3.12%  [.] tsn_re_find
+     2.99%  [.] main
+     2.66%  [.] lre_fs_walk
+     2.42%  [.] tsn_gfv_decodeURIComponent_f_s_s
+     2.42%  [.] tsn_map_set_kh
+     2.07%  [.] tsn_re_compile
+     1.70%  [.] lre_canonicalize
+     1.61%  [.] tsn_map_keys_obj
+     1.26%  [.] 0x000000000017c107
+     1.15%  [.] lam_f_M748013230_parse_3
+     1.15%  [.] 0x000000000017c115
+     0.92%  [.] 0x000000000017b835
+     0.92%  [.] 0x000000000017b863
+     0.78%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.77%  [.] re_parse_term
+     0.69%  [.] 0x0000000000171fa3
+     0.69%  [.] 0x000000000017c10e
+     0.60%  [k] exc_page_fault
+     0.58%  [.] tsn_fa_e18c74c46488
+     0.58%  [.] lam_lam_f_M748013230_pathToRegexp_4_6
+     0.58%  [.] tsn_s_split
+     0.58%  [.] cfree
+     0.46%  [.] cr_op
+     0.46%  [.] 0x000000000017c11c
+     0.46%  [.] memset@plt
+     0.43%  [.] tsn_arr_reserve
+     0.35%  [.] tsn_s_make_long
+     0.35%  [k] __list_del_entry_valid_or_report
+     0.35%  [.] nofl_allocator_next_hole_in_block
+     0.35%  [.] realloc
+     0.35%  [.] tsn_fn_adapt
+     0.35%  [k] clear_page_erms
+     0.34%  [.] tsn_dfu_2aec3c8a9ff9
+     0.34%  [.] tsn_re_subj_init
+     0.34%  [.] tsn_map_rebuild
+     0.23%  [.] malloc
+     0.23%  [.] 0x000000000017c080
+     0.23%  [k] asm_exc_page_fault
+     0.23%  [.] tsn_dec_ce37243c285b
+     0.23%  [.] tsn_alloc
+     0.23%  [k] sync_regs
+     0.23%  [.] get_class_atom
+     0.23%  [k] __next_zones_zonelist
+     0.23%  [.] tsn_append_grow_in
+     0.23%  [.] gc_tracer_trace
+     0.23%  [.] f_M748013230_pathToRegexp
+     0.23%  [.] memcpy@plt
+     0.23%  [.] gc_scan_pending_ephemerons
+     0.23%  [.] f_M748013230_parse
+     0.23%  [k] __folio_batch_add_and_move
+
+
+#
+# (Tip: If you prefer Intel style assembly, try: perf annotate -M intel)
+#

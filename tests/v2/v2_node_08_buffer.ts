@@ -1,0 +1,23 @@
+import { Buffer as B2 } from "node:buffer";
+
+const b = Buffer.from("héllo wörld", "utf8");
+console.log(b.length, b.toString(), b.toString("hex"), b.toString("base64"), b.toString("latin1").length);
+console.log(B2 === Buffer, Buffer.isBuffer(b), b instanceof Uint8Array, Buffer.byteLength("€uro"), Buffer.byteLength("aGVsbG8=", "base64"));
+console.log(Buffer.from("68656c6c6f", "hex").toString(), Buffer.from("aGVsbG8gd29ybGQ", "base64").toString(), Buffer.from([104, 105, 300]).toString());
+const c = Buffer.concat([Buffer.from("ab"), Buffer.from("cd")]);
+console.log(c.toString(), c.equals(Buffer.from("abcd")), Buffer.compare(Buffer.from("a"), Buffer.from("b")), c.indexOf("cd"), c.includes("x"), c.slice(1, 3).toString());
+const n = Buffer.alloc(8);
+n.writeUInt32BE(0xdeadbeef, 0);
+n.writeInt16LE(-2, 4);
+console.log(n.toString("hex"), n.readUInt32BE(0).toString(16), n.readInt16LE(4), n.readUInt8(0));
+const u = new Uint8Array([1, 2, 3, 250]);
+u[1] = 260;
+console.log(u[0], u[1], u.length, u.byteLength, Array.from(u).join(","), u.subarray(1, 3).length);
+const f = new Float64Array(2);
+f[0] = 1.5;
+console.log(f[0], f[1], new Int16Array(new Uint8Array([1, 2, 3, 4]).buffer)[0]);
+const enc = new TextEncoder().encode("añ");
+console.log(enc.length, new TextDecoder().decode(enc), new TextDecoder().decode(new Uint8Array([0xff, 0x41])));
+console.log(b);
+console.log(new Uint8Array([1, 2, 3]), new Uint8Array(0), new ArrayBuffer(3));
+console.log(JSON.stringify(Buffer.from("hi")), atob(btoa("xyz")));

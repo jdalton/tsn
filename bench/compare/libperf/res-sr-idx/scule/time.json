@@ -1,0 +1,24 @@
+{
+ "name": "scule",
+ "tsn_rc": 0,
+ "node_rc": 0,
+ "same_output": true,
+ "tsn_stderr": "scule 128\n",
+ "node_stderr": "scule 211\n",
+ "tsn_ms": 129.4,
+ "node_ms": 233.3,
+ "tsn_all": [
+  129.4,
+  134.2,
+  129.0,
+  127.9,
+  130.8
+ ],
+ "node_all": [
+  238.5,
+  231.3,
+  239.1,
+  231.8,
+  233.3
+ ]
+}

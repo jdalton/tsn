@@ -1,0 +1,17 @@
+export {};
+const v: any = { s: "x\"y\\z\n\t\u0001é😀", n: 1.5, neg: -0, nan: NaN, inf: -Infinity, t: true, nul: null, u: undefined, f: () => 1, arr: [1, undefined, () => 2, NaN, "a"], nested: { deep: { deeper: [] }, e: {} }, 3: "three" };
+console.log(JSON.stringify(v));
+console.log(JSON.stringify(v, null, 2));
+console.log(JSON.stringify([1, [2, { a: [] }]], null, "--"));
+console.log(JSON.stringify({ a: 1, b: [1, 2] }, null, 20));
+console.log(JSON.stringify({ a: 1, b: 2, c: { a: 3, d: 4 } }, ["a", "c"]));
+console.log(JSON.stringify({ a: 1, b: "x", c: [1, 2] }, (k: string, val: any) => typeof val === "number" ? val * 10 : val));
+console.log(JSON.stringify("\uD800 lone \uDC00 pair 😀"), JSON.stringify(undefined), JSON.stringify(() => 1), JSON.stringify(null), JSON.stringify(42), JSON.stringify("s"), JSON.stringify([]), JSON.stringify({}));
+const withToJSON = { x: 1, toJSON: (key: string) => "custom:" + key };
+console.log(JSON.stringify({ k: withToJSON }), JSON.stringify(withToJSON));
+console.log(JSON.stringify(new Map([["a", 1]])), JSON.stringify(new Set([1])), JSON.stringify(new Error("boom")));
+const p = JSON.parse('{"a":[1,2,{"b":null}],"c":"\\u00e9\\ud83d\\ude00\\n","d":-1.5e3,"e":true,"f":false,"2":"two","1":"one","a":"dup"}');
+console.log(p, p.c.length, Object.keys(p));
+console.log(JSON.parse("  [ ]  "), JSON.parse('"\\ud800"').length, JSON.parse("1e400"), JSON.parse("-0"), JSON.parse("0.1"), JSON.parse('{"__proto__": 1}'));
+console.log(JSON.parse('{"a":1,"b":[1,2]}', (k: string, val: any) => typeof val === "number" ? val + 100 : val));
+console.log(JSON.stringify(JSON.parse(JSON.stringify(v))));

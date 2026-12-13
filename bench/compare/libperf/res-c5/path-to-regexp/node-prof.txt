@@ -1,0 +1,27 @@
+ 44.06%  (anon) bundle.mjs:1
+ 23.10%  match bundle.mjs:185
+  6.53%  (garbage collector) :0
+  4.80%  (anon) bundle.mjs:183
+  3.46%  (program) :0
+  2.45%  RegExp: ^(?:\/a\/([^\/]+)\/c(?:\/$)?|\/a\/c(?:\/$)?)$ :0
+  2.41%  RegExp: ^(?:\/user\/([^\/]+)(?:\/$)?)$ :0
+  1.60%  escape bundle.mjs:6
+  1.24%  RegExp: ^(?:\/shop\/([^\/]+)\/(?=([^\/]+?)\.)(?:\2)\.([^\/]+)(?:\/$)?|\/shop\/([^\/]+)\/([^\/]+)(?:\/$)?)$ :0
+  1.21%  consumeUntil bundle.mjs:21
+  1.20%  toRegExpSource bundle.mjs:246
+  1.20%  pathToRegexp bundle.mjs:201
+  0.80%  evaluate :0
+  0.80%  RegExp: ^(?:\/files\/([^]+)(?:\/$)?)$ :0
+  0.80%  parse bundle.mjs:17
+  0.46%  (anon) run_main_module:1
+  0.45%  RegExp: ^(?:\/user\/([^\/]+)\/posts\/([^\/]+)(?:\/$)?)$ :0
+  0.40%  _onceWrap node:events:633
+  0.40%  (anon) bundle.mjs:218
+  0.40%  createWritableStdioStream is_main_thread:50
+  0.40%  textRemaining bundle.mjs:261
+  0.40%  RegExp: ^(?:\/v1\/([^\/]+)\/([^\/]+)\/([^\/]+)(?:\/$)?)$ :0
+  0.40%  (anon) writable:1
+  0.39%  compileSourceTextModule utils:317
+  0.32%  (idle) :0
+  0.32%  (anon) abort_controller:1
+  0.01%  writePath bundle.mjs:24

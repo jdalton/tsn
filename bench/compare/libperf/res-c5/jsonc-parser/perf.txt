@@ -1,0 +1,68 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 677  of event 'cycles:P'
+# Event count (approx.): 752807177
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    26.45%  [.] lam_f_M634822057_createScanner_6
+    10.63%  [.] compiler_rt.memcpy.memcpyFast
+     9.26%  [.] lam_f_M634822057_createScanner_5
+     7.87%  [.] compiler_rt.fastMemset
+     4.77%  [.] lam_f_M726629574_visit_1
+     3.70%  [.] gc_tracer_trace
+     1.70%  [.] lam_f_M726629574_visit_3
+     1.54%  [.] tsn_map_set_kh
+     1.39%  [.] large_object_space_mark_conservative_ref
+     1.39%  [.] address_map_remove
+     1.38%  [.] lam_f_M726629574_visit_6
+     1.24%  [.] lam_f_M726629574_parseTree_9
+     1.09%  [.] lam_f_M634822057_createScanner_16
+     1.08%  [.] t_M726629574_stripComments
+     1.08%  [.] lam_f_M726629574_visit_7
+     0.93%  [.] lam_f_M726629574_visit_5
+     0.93%  [.] lam_f_M634822057_createScanner_10
+     0.93%  [.] nofl_allocator_next_hole_in_block
+     0.91%  [.] gc_allocate_slow
+     0.89%  [k] exc_page_fault
+     0.78%  [.] tsn_arr_reserve
+     0.78%  [.] lam_lam_f_M726629574_visit_14_1
+     0.77%  [.] hash_map_do_insert
+     0.77%  [.] 0x00000000000974ac
+     0.62%  [.] lam_f_M726629574_visit_4
+     0.62%  [.] gc_scan_pending_ephemerons
+     0.62%  [.] collect
+     0.59%  [k] clear_page_erms
+     0.47%  [.] lam_f_M726629574_visit_2
+     0.47%  [.] lam_f_M634822057_createScanner_1
+     0.47%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.47%  [.] lam_f_M726629574_parseTree_6
+     0.47%  [.] lam_f_M634822057_createScanner_4
+     0.47%  [.] lam_f_M634822057_createScanner_13
+     0.46%  [.] lam_f_M726629574_visit_8
+     0.46%  [.] large_object_space_add_hole
+     0.46%  [.] large_object_space_free_run
+     0.46%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.46%  [.] nofl_space_shrink
+     0.46%  [k] rmqueue.isra.0
+     0.46%  [.] lam_lam_f_M726629574_visit_15_1
+     0.46%  [.] lam_f_M634822057_createScanner_12
+     0.45%  [.] lam_f_M634822057_createScanner_9
+     0.31%  [.] lam_lam_f_M726629574_visit_11_2
+     0.31%  [.] lam_f_M634822057_createScanner_15
+     0.31%  [.] tsn_s_substring
+     0.31%  [.] lam_lam_f_M726629574_visit_11_1
+     0.31%  [.] lam_lam_f_M726629574_visit_13_1
+     0.31%  [.] lam_f_M726629574_parseTree_13
+     0.31%  [k] asm_exc_page_fault
+     0.31%  [.] main
+     0.31%  [.] pthread_mutex_lock
+
+
+#
+# (Tip: Show current config key-value pairs: perf config --list)
+#

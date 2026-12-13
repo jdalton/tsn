@@ -1,0 +1,51 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1606797564
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.77%     0.00%  [.] 0x00007f7bde720ca8
+    93.73%    10.92%  [.] main
+    15.15%    11.95%  [.] tsn_concat
+    13.08%     3.13%  [.] fi_M803466571_encodeRandom
+    12.29%     7.52%  [.] f_M803466571_encodeTime
+    11.43%     0.73%  [.] lam_f_M803466571_monotonicFactory_1
+     9.88%     9.38%  [.] compiler_rt.memcpy.memcpyFast
+     9.74%     2.98%  [.] tsn_s_split
+     9.38%     2.47%  [.] tsn_arr_reserve
+     8.51%     2.25%  [.] tsn_re_exec_off
+     7.86%     5.53%  [.] f_js_array_join_g137b78fc0905
+     6.33%     1.09%  [.] tsn_re_find
+     5.31%     5.31%  [.] tsn_s_index_of_i
+     5.24%     0.29%  [.] tsn_re_match
+     5.10%     0.22%  [.] gc_allocate_slow
+     5.09%     3.28%  [.] lamc_lcg
+     5.09%     0.73%  [.] lre_exec_f
+     5.00%     5.00%  [.] compiler_rt.memmove.memmoveFast
+     4.36%     4.29%  [.] lre_exec_backtrack_0
+     4.07%     0.07%  [.] tsn_re_test
+     3.27%     3.27%  [.] pow
+     3.06%     3.06%  [.] compiler_rt.fastMemset
+     2.26%     0.15%  [.] nofl_allocator_next_hole_in_block_of_size
+     2.25%     0.36%  [.] fi_M439488976_replaceCharAt
+     2.04%     0.36%  [.] nofl_allocator_next_hole_in_block
+     1.97%     1.89%  [.] tsn_re_sub
+     1.82%     1.82%  [.] tsn_mod
+     1.24%     0.22%  [.] collect
+     1.24%     0.00%  [.] trigger_collection
+     1.24%     0.00%  [.] nofl_allocator_acquire_empty_block
+     1.09%     1.09%  [.] 0x0000000000171f8b
+     1.09%     0.00%  [.] 0x00007f7bde868f8b
+     1.02%     1.02%  [.] 0x0000000000171fa3
+     1.02%     0.00%  [.] 0x00007f7bde868fa3
+     1.00%     0.44%  [.] tsn_concat_arr
+
+
+#
+# (Tip: To see callchains in a more compact form: perf report -g folded)
+#

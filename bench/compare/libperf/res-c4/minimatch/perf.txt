@@ -1,0 +1,60 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 3K of event 'cycles:P'
+# Event count (approx.): 4283374571
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    24.68%  [.] gc_tracer_trace
+     8.58%  [.] gc_allocate_slow
+     7.58%  [.] nofl_allocator_next_hole_in_block
+     5.16%  [.] lre_exec_backtrack_0
+     4.34%  [.] compiler_rt.fastMemset
+     4.09%  [.] sm_M873229085_AST_priv_parseAST
+     3.57%  [.] sm_M873229085_AST_priv_parseGlob
+     3.44%  [.] f_js_array_join_g137b78fc0905
+     3.22%  [.] tsn_re_replace
+     2.30%  [.] tsn_re_exec_off
+     2.17%  [.] m_M873229085_AST_toRegExpSource
+     2.17%  [.] tsn_arr_reserve
+     2.11%  [.] tsn_re_find
+     1.92%  [.] trace_conservative_edges_wrapper
+     1.57%  [.] large_object_space_mark_conservative_ref
+     1.43%  [.] m_M380786517_Minimatch_matchOne
+     1.22%  [.] m_M873229085_AST_toString
+     1.06%  [.] compiler_rt.memcpy.memcpyFast
+     1.00%  [.] ctor_M873229085_AST
+     0.98%  [.] lre_exec_f
+     0.97%  [.] tsn_concat_arr
+     0.95%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.95%  [.] tsn_map_hash_of
+     0.89%  [.] tsn_re_exec_t
+     0.78%  [.] tsn_re_subj_init
+     0.73%  [.] m_M873229085_AST_toMMPattern
+     0.70%  [.] tsn_re_sub
+     0.68%  [.] tsn_map_set_kh
+     0.65%  [.] m_M380786517_Minimatch_parse
+     0.62%  [.] tsn_map_find
+     0.57%  [.] m_M380786517_Minimatch_make
+     0.54%  [.] tsn_re_match
+     0.46%  [.] 0x0000000000171fa3
+     0.43%  [.] m_M873229085_AST_push
+     0.38%  [.] tsn_re_compile
+     0.35%  [.] compiler_rt.floor_ceil.ceil
+     0.33%  [.] m_M873229085_AST_isEnd
+     0.32%  [.] tsn_concat
+     0.32%  [.] m_M380786517_Minimatch_levelOneOptimize
+     0.30%  [.] lamc_M856416019_assertValidPattern
+     0.30%  [.] tsn_re_split
+     0.27%  [.] tsn_dyn_to_str
+     0.24%  [.] lamc_M380786517_braceExpand
+     0.22%  [.] lamc_M405682345_unescape
+
+
+#
+# (Tip: Profiling branch (mis)predictions with: perf record -b / perf report)
+#

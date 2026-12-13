@@ -1,0 +1,1260 @@
+# The diagnostic catalog (src/diag/catalog.rs): code<TAB>template (tools/diag-extract.py form)<TAB>English. Code * = context wrapper, - = not a diagnostic.
+-	  {}（{} 个{}）{}	  {} ({} item(s){}){}
+TSN2021	&&=、||=、??= 右边的 await 还不支持（可以改成 if）	await on the right side of &&=, ||=, ??= is not supported yet (rewrite it as an if)
+TSN2021	&&、||、?? 的左边没有值、右边又有 await，还不支持	&&, ||, ?? with a left side that has no value and an await on the right side is not supported yet
+TSN2022	...rest 参数写成解构的形式还不支持	a ...rest parameter written as a destructuring pattern is not supported yet
+TSN2017	...rest 形参不是数组	...rest parameter is not an array
+TSN2023	.concat() 的实参里还不支持 ...	... in the arguments of .concat() is not supported yet
+TSN2021	.finally() 不给回调还不支持	.finally() without a callback is not supported yet
+TSN2021	.finally() 的结果类型和原来的对不上，还不支持	the result type of .finally() does not match the original one, not supported yet
+TSN2031	.map() 的回调要返回数字	the callback of .map() must return a number
+TSN2020	.next() 的结果类型没认出来	the result type of .next() was not recognized
+TSN2031	.reduce() 的回调里，累计值的类型要和结果的类型一样	in the .reduce() callback, the accumulator type must be the same as the result type
+TSN2020	.return() 的结果类型没认出来	the result type of .return() was not recognized
+TSN2031	.set() 的来源现在只支持数字数组和类型化数组	currently only number arrays and typed arrays are supported as the source of .set()
+TSN2023	.splice() 的实参里还不支持 ...	... in the arguments of .splice() is not supported yet
+TSN2023	.splice() 里 ... 展开的数组的元素类型和这个数组的不一样	the element type of the array spread with ... in .splice() differs from this array's
+TSN2030	.{}() 少了参数	.{}() is missing arguments
+TSN2031	.{}() 的回调参数要是 (元素: number, 下标: number, 数组) 的形式	the callback parameters of .{}() must be of the form (element: number, index: number, array)
+TSN2017	.{}() 的回调形参多过 {} 个还不支持	.{}() callbacks with more than {} parameters are not supported yet
+TSN2023	.{}() 的实参里还不支持 ...	... in the arguments of .{}() is not supported yet
+TSN2021	.{}() 的结果类型不是 Promise	the result type of .{}() is not Promise
+TSN2030	.{}() 还不支持	.{}() is not supported yet
+-	// 带上的条件：	// conditions to include: 
+TSN9001	?. 的结果类型不是可空的	the result type of ?. is not nullable
+TSN9001	?. 调用的结果类型不是可空的	the result type of a ?. call is not nullable
+TSN9001	?.() 调用的结果类型不是可空的	the result type of a ?.() call is not nullable
+TSN9001	?.{}.call(…) 的结果类型不是可空的	the result type of ?.{}.call(…) is not nullable
+TSN2024	?? 右边的类型和整个式子的类型不一样（左边按类型不会是空的），还不支持	the right side of ?? has a different type from the whole expression (the left side cannot be null by its type), not supported yet
+TSN2021	?? 的左边是 unknown、右边又有 await，还不支持	?? with an unknown left side and an await on the right side is not supported yet
+-	??= / ||= / &&= 当值用	??= / ||= / &&= used as a value
+TSN2024	??=、||=、&&= 的左边现在只支持变量和 变量.字段	currently only variables and variable.field are supported on the left side of ??=, ||=, &&=
+TSN2041	AbortSignal 的 {} 现在只支持 "abort" 事件，写成 {}("abort", 函数)	currently only the "abort" event is supported for AbortSignal's {}, written as {}("abort", function)
+TSN2001	Array 子类没有 extends	Array subclass has no extends
+TSN2030	Array.from 的第二个参数要是函数	the second argument of Array.from must be a function
+TSN2030	Array.from(x, f) 里 f 的参数多于两个（项、下标）	f in Array.from(x, f) has more than two parameters (item, index)
+TSN2030	Array.from(x, f)：x 收不成数组	Array.from(x, f): x cannot be collected into an array
+TSN2020	Array.from(x, f)：x 是这种东西（生成器、迭代器、可遍历的类实例……遍历时会执行代码）时还不支持	Array.from(x, f): not supported yet when x is this kind of thing (generators, iterators, iterable class instances... which run code when iterated)
+TSN2017	Array.prototype.push.apply 的第一个实参要是数组（这里是 {}）	the first argument of Array.prototype.push.apply must be an array (here it is {})
+TSN2017	Array.prototype.push.apply 的第二个实参要是数组（这里是 {}）	the second argument of Array.prototype.push.apply must be an array (here it is {})
+TSN2017	Array.prototype.push.apply 要正好两个实参	Array.prototype.push.apply needs exactly two arguments
+TSN2031	ArrayBuffer.isView 的这种参数还不支持	this kind of argument to ArrayBuffer.isView is not supported yet
+TSN2032	BigInt() 的参数现在只支持数字、字符串、布尔和 bigint	currently only number, string, boolean and bigint arguments are supported for BigInt()
+TSN2032	BigInt() 要正好一个参数	BigInt() needs exactly one argument
+TSN2032	BigInt.{} 的第二个参数要是 bigint	the second argument of BigInt.{} must be a bigint
+TSN2031	BigInt64Array / BigUint64Array 上还不支持 .{}()	.{}() is not supported yet on BigInt64Array / BigUint64Array
+TSN2031	BigInt64Array / BigUint64Array 的元素上还不支持 ++ / --	++ / -- on BigInt64Array / BigUint64Array elements is not supported yet
+TSN2031	BigInt64Array / BigUint64Array 的元素上还不支持 +=、-= 这类赋值（先取出来算好再用 = 存回去）	assignments like +=, -= on BigInt64Array / BigUint64Array elements are not supported yet (read the value out, compute it, then store it back with =)
+TSN2031	Buffer 的 copy 的目标要是 Buffer 或 Uint8Array	the target of Buffer copy must be a Buffer or Uint8Array
+TSN2031	Buffer 的 write 的参数形式还不支持	this argument form of Buffer write is not supported yet
+TSN2031	Buffer 的 {} 的参数个数不对	wrong number of arguments to Buffer {}
+TSN2031	Buffer 的 {} 的参数要是 Buffer 或 Uint8Array	the argument of Buffer {} must be a Buffer or Uint8Array
+TSN2031	Buffer 的 {} 的参数要是字符串、数字、Buffer 或 Uint8Array	the argument of Buffer {} must be a string, number, Buffer or Uint8Array
+TSN2031	Buffer.alloc 的填充值现在只支持数字和字符串	currently only numbers and strings are supported as the fill value of Buffer.alloc
+TSN2031	Buffer.byteLength 的参数现在只支持字符串、类型化数组和 ArrayBuffer	currently only strings, typed arrays and ArrayBuffer are supported as the argument of Buffer.byteLength
+TSN2031	Buffer.compare 的参数要是 Buffer 或 Uint8Array	the arguments of Buffer.compare must be Buffer or Uint8Array
+TSN2031	Buffer.concat 的第一个参数要是 Buffer / Uint8Array 的数组	the first argument of Buffer.concat must be an array of Buffer / Uint8Array
+TSN2031	Buffer.from 的这种参数还不支持（现在支持：字符串加编码、数字数组、类型化数组或 Buffer、ArrayBuffer 加偏移和长度）	this kind of argument to Buffer.from is not supported yet (currently supported: a string with an encoding, a number array, a typed array or Buffer, an ArrayBuffer with offset and length)
+TSN2031	Buffer.isBuffer 的这种参数还不支持	this kind of argument to Buffer.isBuffer is not supported yet
+TSN2031	DataView.{} 少了参数	DataView.{} is missing arguments
+TSN2031	DataView.{} 的参数个数不对	wrong number of arguments to DataView.{}
+TSN2033	Error 的子类（{}）输出成 JSON 还不支持	converting an Error subclass ({}) to JSON is not supported yet
+TSN2038	Error.captureStackTrace 的实参个数不对（Node 是 captureStackTrace(目标, 构造函数可选)）	wrong number of arguments to Error.captureStackTrace (Node's form is captureStackTrace(target, optional constructor))
+TSN2020	IteratorResult 缺少类型参数	IteratorResult is missing a type argument
+TSN2061	JSON 模块里没有值	the JSON module has no value
+TSN2033	JSON 的调用里还不支持 ...展开	...spread in a JSON call is not supported yet
+TSN2033	JSON.parse 少了参数	JSON.parse is missing arguments
+TSN2033	JSON.parse 的 reviver 里用到 this（持有这一项的对象）还不支持	using this (the object holding the entry) in a JSON.parse reviver is not supported yet
+TSN2033	JSON.parse 的第二个参数（reviver）只支持函数	only a function is supported as the second argument of JSON.parse (reviver)
+TSN2033	JSON.stringify 少了参数	JSON.stringify is missing arguments
+TSN2033	JSON.stringify 的第二个参数（replacer）现在只支持函数（键的数组还不支持）	currently only a function is supported as the second argument of JSON.stringify (replacer) (an array of keys is not supported yet)
+TSN2033	JSON.stringify 的结果在这里一定是 undefined（传进去的是 undefined 或函数），又被当成字符串用：还不支持	the result of JSON.stringify here is always undefined (undefined or a function was passed in), but it is used as a string: not supported yet
+TSN2033	JSON.stringify 的缩进参数只支持数字或字符串	only a number or string is supported as the indent argument of JSON.stringify
+TSN2033	JSON.stringify：BigInt64Array / BigUint64Array 输出成 JSON 还不支持（Node 会抛 TypeError）	JSON.stringify: converting BigInt64Array / BigUint64Array to JSON is not supported yet (Node throws TypeError)
+TSN2030	Map/Set 的键现在只支持字符串、数字和对象：{}	currently only strings, numbers and objects are supported as Map/Set keys: {}
+-	Math.{} 的参数不是整数	the argument of Math.{} is not an integer
+TSN2023	Math.{}(...xs) 还不支持	Math.{}(...xs) is not supported yet
+TSN2023	Math.{}(...xs) 里的 xs 要是数字数组	xs in Math.{}(...xs) must be a number array
+TSN2030	Math[k]：k 可能是 "{}"，只支持收一个数字、给一个数字的那些函数	Math[k]: k may be "{}"; only functions that take one number and return one number are supported
+TSN2030	Math[k]：k 要是字符串	Math[k]: k must be a string
+TSN2030	Math[k]：只支持 k 的类型是几个方法名（字符串字面量）的联合	Math[k]: only supported when the type of k is a union of a few method names (string literals)
+TSN2040	Node 的内置模块 "{}" 还不支持	Node built-in module "{}" is not supported yet
+*	Object.assign 往字典里抄：{}	Object.assign copying into a dictionary: {}
+TSN2030	Object.assign 往字典里抄：来源（{}）还不支持	Object.assign copying into a dictionary: the source ({}) is not supported yet
+TSN2030	Object.assign 往类 {} 的实例上写 {}：它是方法或访问器，还不支持	Object.assign onto an instance of class {}, writing {}: it is a method or accessor, not supported yet
+*	Object.assign 往类 {} 的实例上写字段 {}：{}	Object.assign onto an instance of class {}, writing field {}: {}
+TSN2030	Object.assign 往类 {} 的实例上写类里没有声明的 {}，还不支持	Object.assign onto an instance of class {}, writing {} which is not declared in the class, not supported yet
+TSN2014	Object.assign 现在只支持定长的对象（结构体），而且目标的类型要能由调用处定下来	currently only fixed-shape objects (structs) are supported by Object.assign, and the target's type must be determinable from the call site
+TSN2014	Object.assign 现在只支持定长的对象（结构体）：来源里有一个不是（{}）	currently only fixed-shape objects (structs) are supported by Object.assign: one of the sources is not ({})
+TSN2014	Object.assign 的目标和结果不是同一种对象，还不支持（目标 {} → 结果 {}）	the target and the result of Object.assign are not the same kind of object, not supported yet (target {} → result {})
+TSN2012	Object.assign 的目标是值类型的对象（程序里没有地方给它的字段赋过值）：Node 里会改到目标自己，这里改不到，还不支持	the target of Object.assign is a value-type object (no field of it is assigned anywhere in the program): in Node it would modify the target itself, here it cannot, not supported yet
+TSN2030	Object.assign 的目标还不支持	the target of Object.assign is not supported yet
+TSN2030	Object.assign 给内置对象加字段：只支持写出来的字段	Object.assign adding fields to a built-in object: only written-out fields are supported
+TSN2030	Object.assign 给内置对象加字段：来源只支持对象字面量和定长的对象（这里是 {}）	Object.assign adding fields to a built-in object: only object literals and fixed-shape objects are supported as the source (here it is {})
+TSN2030	Object.assign 给内置对象加字段：来源是联合类型的对象，还不支持	Object.assign adding fields to a built-in object: a source that is a union-typed object is not supported yet
+TSN2030	Object.assign 给内置对象加字段：来源的结构体不认识	Object.assign adding fields to a built-in object: the source struct is not recognized
+TSN2030	Object.assign 给类 {} 的实例加它没有的字段 {}，还不支持	Object.assign adding to an instance of class {} a field {} it does not have, not supported yet
+-	Object.assign 给类 {} 的实例抄字段 {}：{}	Object.assign onto an instance of class {}, copying field {}: {}
+TSN2030	Object.assign 给类 {} 的实例抄字段 {}：来源上这个字段的类型还不支持	Object.assign onto an instance of class {}, copying field {}: the type of this field on the source is not supported yet
+TSN2030	Object.assign 给类 {} 的实例抄字段 {}：目标上这个名字是存取器，还不支持	Object.assign onto an instance of class {}, copying field {}: this name is an accessor on the target, not supported yet
+TSN2030	Object.assign 给类 {} 的实例抄字段：来源（{}）还不支持	Object.assign onto an instance of class {}, copying fields: the source ({}) is not supported yet
+TSN2023	Object.assign 里展开的要是数组	what is spread in Object.assign must be an array
+TSN2014	Object.assign：字段 {} 只有可能没有值的来源给它，新造的目标没法初始化它	Object.assign: field {} is only provided by sources that may have no value, so the newly created target cannot initialize it
+TSN2014	Object.assign：字段 {} 的类型（交叉出来的）只能是 null / undefined，来源里却可能有别的值，还不支持	Object.assign: the type of field {} (from the intersection) can only be null / undefined, but the sources may have other values, not supported yet
+TSN2014	Object.assign：来源里都没有字段 {}，新造的目标没法初始化它	Object.assign: none of the sources has field {}, so the newly created target cannot initialize it
+TSN2036	Object.create 定义不可写 / 不可枚举 / 不可配置的属性 {}，还不支持	Object.create defining non-writable / non-enumerable / non-configurable property {}, not supported yet
+TSN1002	Object.create 的原型是这种值（{}）还不支持	Object.create with this kind of value ({}) as the prototype is not supported yet
+TSN2030	Object.create 的参数太多	too many arguments to Object.create
+TSN2036	Object.create 的描述对象里只支持 键: { value: … } 这种写法	only the key: { value: … } form is supported in the descriptor object of Object.create
+TSN2036	Object.create 的描述对象里，键只支持写出来的名字和 symbol 常量	in the descriptor object of Object.create, only written-out names and symbol constants are supported as keys
+TSN2036	Object.create 的第二个参数只支持写出来的描述对象和 Object.getOwnPropertyDescriptors(…)	only a written-out descriptor object and Object.getOwnPropertyDescriptors(…) are supported as the second argument of Object.create
+TSN1002	Object.create(Object.getPrototypeOf(x), Object.getOwnPropertyDescriptors(x))：x 不是类的实例的，还不支持	Object.create(Object.getPrototypeOf(x), Object.getOwnPropertyDescriptors(x)): x that is not a class instance is not supported yet
+TSN2014	Object.create(null) 只支持当字典（{ [k: string]: V }）用	Object.create(null) is only supported as a dictionary ({ [k: string]: V })
+TSN2014	Object.create(null)：要放进一个字典类型的变量（{ [k: string]: V }）	Object.create(null): must be put into a variable of dictionary type ({ [k: string]: V })
+TSN2036	Object.create：描述只支持 { value, writable, enumerable, configurable }	Object.create: descriptors only support { value, writable, enumerable, configurable }
+TSN2036	Object.create：描述里只支持 value	Object.create: only value is supported in descriptors
+TSN2036	Object.create：类 {} 上没有字段 {}	Object.create: class {} has no field {}
+TSN2036	Object.defineProperty 定义不可枚举的属性 {}：只支持构造函数里直接写的	Object.defineProperty defining non-enumerable property {}: only supported when written directly in the constructor
+TSN2036	Object.defineProperty 定义只读的属性 {}，还不支持	Object.defineProperty defining read-only property {}, not supported yet
+TSN2036	Object.defineProperty 定义存取器：只支持构造函数里给 this 定义、set 里只有一句 throw 的	Object.defineProperty defining accessors: only supported when defined on this in the constructor, with a set that contains only a single throw
+TSN2036	Object.defineProperty 给字典定义不可写 / 不可枚举 / 不可配置的键 {}，还不支持	Object.defineProperty defining non-writable / non-enumerable / non-configurable key {} on a dictionary, not supported yet
+TSN2036	Object.defineProperty 给类 {} 的实例定义它没有的属性 {}，还不支持	Object.defineProperty defining on an instance of class {} a property {} it does not have, not supported yet
+TSN2036	Object.defineProperty：字段 {} 一定有值，不能变成只有 set 的存取器	Object.defineProperty: field {} always has a value and cannot become a set-only accessor
+TSN9001	Object.defineProperty：描述符的表示不是对象（{}）	Object.defineProperty: the representation of the descriptor is not an object ({})
+TSN2036	Object.defineProperty：描述符里没有 value	Object.defineProperty: there is no value in the descriptor
+TSN2036	Object.defineProperty：描述里没有 value	Object.defineProperty: the descriptor has no value
+TSN2036	Object.defineProperty：目标是这种值（{}）还不支持	Object.defineProperty: this kind of target ({}) is not supported yet
+TSN2036	Object.getOwnPropertyDescriptor：在这种值（{}）上读属性描述符还不支持	Object.getOwnPropertyDescriptor: reading a property descriptor on this kind of value ({}) is not supported yet
+TSN1002	Object.getPrototypeOf：这种值（{}）的原型还不支持	Object.getPrototypeOf: the prototype of this kind of value ({}) is not supported yet
+TSN2030	Object.hasOwn 现在只支持字典、动态值，和定长对象加写死的键	currently only dictionaries, dynamic values, and fixed-shape objects with hard-coded keys are supported by Object.hasOwn
+TSN2030	Object.prototype.toString.call(x, …) 只支持正好一个实参 x	Object.prototype.toString.call(x, …) only supports exactly one argument x
+TSN2021	Promise 和别的值之间的转换还不支持（比如拿另一个 Promise 去 resolve）	conversion between Promise and other values is not supported yet (e.g. resolving with another Promise)
+TSN2021	Promise 组合子的参数现在要是 Promise 的数组	the argument of a Promise combinator must currently be an array of Promises
+TSN2021	Promise 组合子的各项类型不一样，还不支持	Promise combinator items of different types are not supported yet
+TSN2023	Promise 组合子的数组字面量里还不支持 ...	... in the array literal of a Promise combinator is not supported yet
+TSN2021	Promise 组合子的数组里的这种值还不支持	this kind of value in a Promise combinator array is not supported yet
+TSN2021	Promise 缺少类型参数	Promise is missing a type argument
+TSN2021	Promise 里的值要从一种表示（{}）换成另一种（{}），还不支持	the value in the Promise needs to be converted from one representation ({}) to another ({}), not supported yet
+TSN2021	Promise.all 的结果类型和各项的类型对不上，还不支持	the result type of Promise.all does not match the item types, not supported yet
+TSN2021	Promise.allSettled 的结果类型没认出来	the result type of Promise.allSettled was not recognized
+TSN2021	Promise.allSettled 的这种结果类型还不支持	this kind of Promise.allSettled result type is not supported yet
+TSN2021	Promise.resolve 的参数和结果的类型对不上，还不支持	the argument and result types of Promise.resolve do not match, not supported yet
+TSN2021	Promise.{} 少了参数	Promise.{} is missing arguments
+TSN2021	Promise.{} 的结果类型不是 Promise	the result type of Promise.{} is not Promise
+TSN2021	Promise.{} 的结果类型和各项的类型对不上，还不支持	the result type of Promise.{} does not match the item types, not supported yet
+TSN9001	PropertyDescriptor 的字段 {} 的表示（{}）不对	PropertyDescriptor field {} has the wrong representation ({})
+TSN9001	PropertyDescriptor 的表示不是对象（{}）	the representation of PropertyDescriptor is not an object ({})
+TSN2036	Reflect.defineProperty 现在只支持给内置对象（正则、数组、Map、Set）挂字段：别的对象没有旁表可放	currently only attaching fields to built-in objects (regex, array, Map, Set) is supported by Reflect.defineProperty: other objects have no side table to hold them
+TSN2036	Reflect.defineProperty 的描述对象只支持写出来的 { value: … }	the descriptor object of Reflect.defineProperty only supports a written-out { value: … }
+TSN2036	Reflect.defineProperty 的描述对象现在只支持 value	currently only value is supported in the descriptor object of Reflect.defineProperty
+TSN2036	Reflect.defineProperty 的描述对象里没有 value	the descriptor object of Reflect.defineProperty has no value
+TSN2036	Reflect.defineProperty 的描述对象里还不支持这种写法	this form in the descriptor object of Reflect.defineProperty is not supported yet
+TSN2036	Reflect.defineProperty 的键现在只支持字符串字面量	currently only string literals are supported as Reflect.defineProperty keys
+TSN2036	Reflect.ownKeys：在这种值（{}）上列出自己的键还不支持	Reflect.ownKeys: listing own keys on this kind of value ({}) is not supported yet
+TSN2030	String.{} 的参数要是数字	the argument of String.{} must be a number
+TSN2023	String.{} 里的 ... 只支持单独一个参数的写法	... in String.{} is only supported as a single argument
+TSN2023	String.{}(...x) 里的 x 要是数字数组	x in String.{}(...x) must be a number array
+TSN2017	String.{}.apply(_, x) 里的 x 要是数字数组或类型化数组	x in String.{}.apply(_, x) must be a number array or typed array
+TSN2037	Symbol.for 的参数要是字符串	the argument of Symbol.for must be a string
+TSN2031	TextDecoder 的选项 {} 还不支持	TextDecoder option {} is not supported yet
+TSN2031	TextDecoder.decode 的参数个数不对	wrong number of arguments to TextDecoder.decode
+TSN2031	TextDecoder.decode 的参数要是类型化数组、DataView 或 ArrayBuffer	the argument of TextDecoder.decode must be a typed array, DataView or ArrayBuffer
+TSN2031	TextDecoder.decode 的选项现在只支持写出来的 { stream: … }	currently only a written-out { stream: … } is supported as TextDecoder.decode options
+TSN2031	TextDecoder.decode 的选项里现在只认 stream	currently only stream is recognized in TextDecoder.decode options
+TSN2031	TextEncoder.encodeInto 的第一个参数要是字符串	the first argument of TextEncoder.encodeInto must be a string
+TSN2031	TextEncoder.encodeInto 的第二个参数要是 Uint8Array	the second argument of TextEncoder.encodeInto must be a Uint8Array
+TSN2031	TextEncoder.encodeInto 的结果多了字段 {}	the result of TextEncoder.encodeInto has an extra field {}
+TSN2031	TextEncoder.encodeInto 的结果是这种表示还不支持（{}）	this representation of the TextEncoder.encodeInto result is not supported yet ({})
+TSN2041	Timeout.{} 的参数还不支持	the arguments of Timeout.{} are not supported yet
+TSN2041	Timeout.{} 还不支持	Timeout.{} is not supported yet
+TSN2041	Timeout.{}() 还不支持	Timeout.{}() is not supported yet
+-	TypeError: 函数里的 this 要的是 %s，调用时给的是 %s\n	TypeError: the function's this should be %s, but the call gave %s\n
+TSN2020	[Symbol.iterator]() 方法带参数还不支持	a [Symbol.iterator]() method with parameters is not supported yet
+TSN2020	[Symbol.iterator]() 返回{}还不支持（要返回生成器 / Iterator<…>）	[Symbol.iterator]() returning {} is not supported yet (it must return a generator / Iterator<…>)
+TSN2020	[Symbol.iterator]() 返回的迭代器类写了 return()，还不支持	the iterator class returned by [Symbol.iterator]() defines return(), not supported yet
+TSN9001	__tiGet 没有名字	__tiGet has no name
+TSN2041	abort 的监听函数带参数（事件对象）还不支持	an abort listener with parameters (the event object) is not supported yet
+TSN2041	addEventListener 的第二个参数要是函数	the second argument of addEventListener must be a function
+TSN2041	addEventListener 的选项现在只支持 { once: true }	currently only { once: true } is supported as addEventListener options
+-	any（判错）	any (error)
+TSN1005	arguments 对象还不支持（只有 arguments.length 可以编译，运行到时停下）	the arguments object is not supported yet (only arguments.length compiles, and it stops when reached at runtime)
+-	array（{} 项）	array ({} items)
+-	array（至少 {} 项）	array (at least {} items)
+TSN2018	assert：取出成这种表示还不支持（{}）	assert: extracting into this representation is not supported yet ({})
+-	async 函数或生成器的参数	parameter of an async function or generator
+-	async 函数或生成器的结果	result of an async function or generator
+-	async 函数的返回值进了 Promise	return value of an async function went into a Promise
+TSN2021	async 函数的返回类型不是 Promise	the return type of the async function is not Promise
+TSN2021	async 函数里内层的变量 {} 和外层的同名、中间又有 await，还不支持（可以改个名字）	inner variable {} in an async function has the same name as an outer one, with an await in between, not supported yet (you can rename it)
+TSN2021	async 函数里，从带 finally 的 try 里面 break/continue 到 try 外面还不支持	in an async function, break/continue from inside a try with finally to outside the try is not supported yet
+-	async 生成器	async generator
+TSN2020	async 生成器的 .{}() 的结果类型没认出来	the result type of .{}() on an async generator was not recognized
+TSN2020	async 生成器的 .{}(…) 这种用法还不支持	this use of .{}(…) on an async generator is not supported yet
+TSN2020	async 生成器的返回类型要写成 AsyncGenerator<…>	the return type of an async generator must be written as AsyncGenerator<…>
+TSN2020	async 生成器缺少类型参数	async generator is missing type arguments
+TSN2020	async 生成器里 return 一个 Promise 还不支持（可以先 await）	returning a Promise in an async generator is not supported yet (you can await it first)
+TSN2021	await 出现在这种位置还不支持（可以先 await 到一个变量里）	await in this position is not supported yet (you can await into a variable first)
+TSN2021	await 出现在这种表达式里还不支持：{}	await in this kind of expression is not supported yet: {}
+TSN2021	await 前面先读了字典的键，这种写法还不支持（可以先读到一个变量里）	reading a dictionary key before an await is not supported yet (you can read it into a variable first)
+TSN2021	await 只能用在 async 函数里（顶层的 await 还不支持）	await can only be used in async functions (top-level await is not supported yet)
+TSN2021	await 和别的表达式混在一起的这种写法还不支持（可以先 await 到一个变量里）	this form mixing await with other expressions is not supported yet (you can await into a variable first)
+-	await 的结果	result of await
+TSN2032	bigint 上不能用这个一元运算符	this unary operator cannot be used on bigint
+TSN2032	bigint 上还不支持 .{}()	.{}() is not supported yet on bigint
+TSN2032	bigint 上还不支持的赋值 {}	assignment {} on bigint is not supported yet
+TSN2032	bigint 上还不支持的运算符 {}	operator {} on bigint is not supported yet
+TSN2032	bigint 只能和 bigint 做算术（混着 number、或者可能没有值的，还不支持）	bigint can only do arithmetic with bigint (mixing with number, or with values that may have no value, is not supported yet)
+TSN2032	bigint 和别的类型之间的转换还不支持（用 BigInt() / Number() / String() 明确地转）	conversion between bigint and other types is not supported yet (convert explicitly with BigInt() / Number() / String())
+TSN2032	bigint 和类型不定的值之间的 == 还不支持（用 ===）	== between bigint and a value of undetermined type is not supported yet (use ===)
+TSN2032	bigint 和这种值的大小比较还不支持	relational comparison between bigint and this kind of value is not supported yet
+TSN2032	bigint 和这种值的相等比较还不支持	equality comparison between bigint and this kind of value is not supported yet
+TSN2032	bigint 字面量 {}	bigint literal {}
+TSN9001	bigint 字面量的值取不到	cannot get the value of the bigint literal
+-	bigint 字面量类型	bigint literal type
+TSN2032	bigint 的 toString(进制) 的参数要是数字	the argument of bigint toString(radix) must be a number
+TSN2032	bigint 的复合赋值两边都要是 bigint（可能没有值的还不支持）	both sides of a bigint compound assignment must be bigint (values that may have no value are not supported yet)
+TSN2032	bigint 输出成 JSON 还不支持（Node 会抛 TypeError）	converting bigint to JSON is not supported yet (Node throws TypeError)
+TSN2017	bind 的实参带副作用，还不支持	bind arguments with side effects are not supported yet
+TSN2021	case 后面的 await 还不支持	await after case is not supported yet
+-	catch 到的东西	the caught value
+TSN2038	catch 的变量没有名字	the catch variable has no name
+TSN2022	catch 里的解构还不支持	destructuring in catch is not supported yet
+TSN2041	clearTimeout 的参数要是 setTimeout 返回的编号	the argument of clearTimeout must be an id returned by setTimeout
+TSN2030	concat 的实参和数组的元素类型不一样：{}	the concat argument has a different element type from the array: {}
+TSN2010	concat 的实参是动态值：{}	the concat argument is a dynamic value: {}
+TSN2041	console.error 还只能打印能转成字符串的值	console.error can still only print values that can be converted to strings
+TSN2023	console.log / console.error 里展开的实参只支持数组、类型化数组和字符串	only arrays, typed arrays and strings are supported as spread arguments in console.log / console.error
+TSN2041	console.log 还只能打印数字、字符串和布尔	console.log can still only print numbers, strings and booleans
+TSN2041	console[k](…)：k 可能是 "{}"，只支持 log / info / debug / warn / error	console[k](…): k may be "{}"; only log / info / debug / warn / error are supported
+TSN2041	console[k](…)：k 要是字符串	console[k](…): k must be a string
+TSN2041	console[k](…)：实参现在只支持字符串	console[k](…): currently only string arguments are supported
+TSN2031	crypto.getRandomValues 的参数要是类型化数组	the argument of crypto.getRandomValues must be a typed array
+TSN2040	crypto.{} 的参数个数不对	wrong number of arguments to crypto.{}
+TSN2024	delete 一个一定有值的字段（.{}）还不支持：这种表示里没有“没有这个键”	deleting a field that always has a value (.{}) is not supported yet: this representation has no "key absent" state
+TSN2024	delete 只支持删可选字段（{} 不是可选的）	delete only supports deleting optional fields ({} is not optional)
+TSN2024	delete 现在只支持删索引签名的对象（Record）的键	currently only deleting keys of objects with an index signature (Record) is supported by delete
+TSN2061	export = 还不支持	export = is not supported yet
+TSN2061	export default 后面只支持顶层声明的名字，或者一个算出值的表达式	export default only supports a name declared at top level, or an expression that computes a value
+TSN2061	export default 的值是 undefined 或 null，还不支持	an export default value of undefined or null is not supported yet
+TSN2001	extends Array 没写元素类型，还不支持	extends Array without an element type is not supported yet
+TSN2003	extends 后面不是类名	what follows extends is not a class name
+TSN2017	f.apply 的第二个实参要是数组	the second argument of f.apply must be an array
+TSN2017	f.apply(this) 没给实参数组，而目标有必填的形参	f.apply(this) gives no argument array, but the target has required parameters
+TSN2017	f.apply：目标的 ...rest 形参前面还有别的形参，还不支持	f.apply: the target's ...rest parameter is preceded by other parameters, not supported yet
+TSN2017	f.bind(null, …) 的结果不是函数	the result of f.bind(null, …) is not a function
+TSN2017	f.bind(null, …)：f 有 ...rest 或解构形参，还不支持	f.bind(null, …): f has ...rest or destructured parameters, not supported yet
+TSN2017	f.bind(null, …)：绑定的实参比形参多，还不支持	f.bind(null, …): more bound arguments than parameters, not supported yet
+TSN2017	f.bind(null, …)：结果的函数类型少了 f 要的必填形参	f.bind(null, …): the resulting function type lacks required parameters that f needs
+TSN2017	f.bind(x, …)：thisArg 现在只支持 null / undefined	f.bind(x, …): currently only null / undefined is supported as thisArg
+TSN2023	f.{}(…) 的实参里还不支持展开	spread in the arguments of f.{}(…) is not supported yet
+TSN2030	flat 只收一个实参（深度）	flat takes only one argument (depth)
+-	flow 普查：函数体 {} 个（一处文本都没有的 {}）；分配点 {}（是 New 节点的 {}，其中填的值认得出来的 {}，在没有文本的函数里的 {}）；New 的去处：{}；值节点 {}（Opaque {}，局部变量的读 {}）；语句节点 {}（Text / Raw {}）；调用 {}（直接函数 {}，记着被调声明的 {}）；装着分配点的变量 {}（每次引用都在树上的 {}）；内置操作节点 {}	flow census: function bodies {} ({} with no text at all); allocation sites {} ({} are New nodes, of which {} have recognizable filled values, {} in functions without text); New destinations: {}; value nodes {} (Opaque {}, local variable reads {}); statement nodes {} (Text / Raw {}); calls {} (direct functions {}, {} remembering the callee declaration); variables holding allocation sites {} ({} with every reference on the tree); built-in operation nodes {}
+TSN2020	for await 现在只支持遍历 async 生成器	currently only iterating async generators is supported in for await
+TSN2025	for await 的循环体里用带标签的 break / continue 跳到外面还不支持	labeled break / continue jumping out of a for await loop body is not supported yet
+TSN2025	for await 的循环变量要在这里用 const/let 声明	the for await loop variable must be declared here with const/let
+TSN2021	for 的条件或步进里的 await 还不支持（可以放进循环体）	await in a for condition or step is not supported yet (you can move it into the loop body)
+TSN2025	for-in 现在只支持索引签名的对象（Record）	currently only objects with an index signature (Record) are supported by for-in
+TSN2025	for-in 的循环变量要在这里用 const/let 声明	the for-in loop variable must be declared here with const/let
+-	for-of / for-in 的循环变量	for-of / for-in loop variable
+TSN2020	for-of 只支持数组	for-of only supports arrays
+TSN2017	for-of 的循环变量被闭包抓住之后又被重新赋值，还不支持	the for-of loop variable is captured by a closure and then reassigned, not supported yet
+TSN2025	for-of 的循环变量要在这里用 const/let 声明	the for-of loop variable must be declared here with const/let
+TSN2022	for-of 遍历字符串时还不支持解构	destructuring is not supported yet when iterating a string with for-of
+TSN2031	for-of 遍历类型化数组时不能解构	destructuring is not allowed when iterating a typed array with for-of
+TSN2030	groups 的键要是字符串	groups keys must be strings
+TSN2061	import x = … 还不支持	import x = … is not supported yet
+TSN1006	import("{}")：这个模块没有编进程序	import("{}"): this module is not compiled into the program
+TSN1006	import(…) 的模块名不是写死的字符串：运行时才定的模块还不支持	the module name in import(…) is not a hard-coded string: modules determined at runtime are not supported yet
+TSN9001	import(…) 的类型不是 Promise	the type of import(…) is not Promise
+TSN2061	import.meta.{} 还不支持	import.meta.{} is not supported yet
+TSN9001	import.meta：找不到所在的文件	import.meta: cannot find the containing file
+TSN2024	in 现在只支持索引签名的对象（Record），这里右边是{}	currently only objects with an index signature (Record) are supported by in; here the right side is {}
+TSN2024	in 的右边现在只支持对象	currently only objects are supported on the right side of in
+TSN2024	in：字段 {} 没有初值、又关了 useDefineForClassFields，实例上有没有这个键要看运行时，还不支持	in: field {} has no initializer and useDefineForClassFields is off, so whether the instance has this key depends on runtime, not supported yet
+TSN2024	in：类的成员 {} 是库里声明的，实例上有没有这个键编译时定不下来，还不支持	in: class member {} is declared in a library, so whether the instance has this key cannot be determined at compile time, not supported yet
+TSN2024	in：键 {} 在类 {} 上有没有要看运行时（库里声明的成员），还不支持	in: whether key {} exists on class {} depends on runtime (member declared in a library), not supported yet
+*	lib/js 的 {}：{}	lib/js {}: {}
+TSN9001	lib/js 里的函数没有名字	a function in lib/js has no name
+TSN9001	lib/tsn/reflect.ts 里没有 {}	lib/tsn/reflect.ts has no {}
+TSN2035	localeCompare 带语言或选项参数还不支持	localeCompare with locale or options arguments is not supported yet
+TSN2030	new Array(n).fill(…) 里直接写数组或对象字面量时，要给 new Array 写上元素类型（比如 new Array<number[]>(n).fill([0])）	when writing an array or object literal directly in new Array(n).fill(…), give new Array an element type (e.g. new Array<number[]>(n).fill([0]))
+TSN2031	new ArrayBuffer 的第二个参数（可变长的缓冲区）还不支持	the second argument of new ArrayBuffer (resizable buffer) is not supported yet
+TSN2031	new Buffer(…) 已经废弃，还不支持（用 Buffer.from / Buffer.alloc）	new Buffer(…) is deprecated and not supported yet (use Buffer.from / Buffer.alloc)
+TSN2031	new DataView 的参数个数不对	wrong number of arguments to new DataView
+TSN2031	new DataView 的第一个参数要是 ArrayBuffer	the first argument of new DataView must be an ArrayBuffer
+TSN2030	new Map(...) / new Set(...) 的这种参数还不支持	this kind of argument to new Map(...) / new Set(...) is not supported yet
+TSN2021	new Promise 少了参数	new Promise is missing arguments
+TSN2021	new Promise 的 reject 参数类型没认出来：{}	the reject parameter type of new Promise was not recognized: {}
+TSN2021	new Promise 的 resolve 参数类型没认出来	the resolve parameter type of new Promise was not recognized
+TSN2021	new Promise 的参数不是函数	the argument of new Promise is not a function
+TSN2021	new Promise 的参数最多接收 resolve 和 reject	the argument of new Promise accepts at most resolve and reject
+TSN2021	new Promise 的类型不是 Promise	the type of new Promise is not Promise
+TSN2034	new RegExp 的标志要是字符串	the flags of new RegExp must be a string
+TSN2034	new RegExp 的第一个参数要是字符串或正则	the first argument of new RegExp must be a string or regex
+TSN2034	new RegExp 要给一个或两个参数	new RegExp needs one or two arguments
+TSN2031	new TextDecoder 的参数个数不对	wrong number of arguments to new TextDecoder
+TSN2031	new TextDecoder 的选项现在只支持直接写成 { fatal: …, ignoreBOM: … }	currently only options written directly as { fatal: …, ignoreBOM: … } are supported for new TextDecoder
+TSN2031	new TextEncoder 不带参数	new TextEncoder takes no arguments
+TSN2003	new this.constructor()：没有能 new 的类	new this.constructor(): there is no class that can be instantiated
+TSN2003	new this.constructor(…) 带实参还不支持	new this.constructor(…) with arguments is not supported yet
+TSN2003	new x.constructor(…)：x 带副作用，还不支持	new x.constructor(…): x has side effects, not supported yet
+TSN2003	new x.constructor(…)：类 {} 有后代，运行时是哪个类还不支持按实例挑	new x.constructor(…): class {} has descendants; choosing the runtime class per instance is not supported yet
+TSN2031	new {} 带偏移和长度时，第一个参数要是 ArrayBuffer	with offset and length, the first argument of new {} must be an ArrayBuffer
+TSN2031	new {} 的参数个数不对	wrong number of arguments to new {}
+TSN2016	new {} 的类型实参定不下来	the type arguments of new {} cannot be determined
+TSN2001	new {}(…) 现在只支持一个实参（长度）	currently only one argument (length) is supported for new {}(…)
+TSN2031	new {}(…) 的这种参数还不支持	this kind of argument to new {}(…) is not supported yet
+TSN2031	new {}(…) 的这种参数还不支持（现在支持：长度、数字数组、另一个类型化数组、ArrayBuffer 加偏移和长度；这里是 {}）	this kind of argument to new {}(…) is not supported yet (currently supported: length, number array, another typed array, ArrayBuffer with offset and length; here it is {})
+TSN2003	new 一个“类型化数组或数组”的构造函数值：现在只支持一个实参（长度）	new on a "typed array or array" constructor value: currently only one argument (length) is supported
+TSN2003	new 一个类值：{} 和它的后代里没有能 new 的类	new on a class value: neither {} nor its descendants have a class that can be instantiated
+TSN2003	new 一个类值：值是 {} 这一份，这里要的是 {}（泛型类当成值只支持按默认类型实参用），还不支持	new on a class value: the value is the {} instance, but {} is required here (a generic class used as a value is only supported with default type arguments), not supported yet
+TSN2003	new 一个类值：找不到类 {}	new on a class value: class {} not found
+TSN2003	new 一个类值：类 {} 的构造函数形参和 {} 的不一样，还不支持	new on a class value: the constructor parameters of class {} differ from those of {}, not supported yet
+TSN2002	new.target 还不支持	new.target is not supported yet
+TSN2030	normalize 最多一个参数	normalize takes at most one argument
+TSN2030	normalize 的参数要是字符串	the argument of normalize must be a string
+TSN2030	normalize 的形式只能是 NFC、NFD、NFKC、NFKD，这里写的是 {}	the form of normalize can only be NFC, NFD, NFKC, NFKD; here it is {}
+TSN2018	parse：取出成这种表示还不支持（{}）	parse: extracting into this representation is not supported yet ({})
+TSN2040	process.nextTick 少了回调	process.nextTick is missing a callback
+TSN2040	process.nextTick 的回调不是函数	the callback of process.nextTick is not a function
+TSN2040	process.nextTick：回调的这个形参没有对应的实参（又不能是 undefined）	process.nextTick: this parameter of the callback has no matching argument (and it cannot be undefined)
+TSN2040	process.{} 还不支持	process.{} is not supported yet
+TSN2023	push(...xs) 里 xs 的元素类型和数组的不一样	the element type of xs in push(...xs) differs from the array's
+TSN2041	removeEventListener 的第二个参数要是函数	the second argument of removeEventListener must be a function
+TSN2030	replace 的第二个参数要是字符串或函数	the second argument of replace must be a string or function
+TSN2017	rest 形参不是数组	rest parameter is not an array
+TSN2021	return 的 Promise 和函数的返回类型对不上，还不支持	the returned Promise does not match the function's return type, not supported yet
+TSN2030	sort 的比较函数不是函数	the sort comparator is not a function
+TSN2030	sort 的比较函数要是 (a, b) => number 的形式，参数类型和元素一样	the sort comparator must be of the form (a, b) => number, with parameter types matching the elements
+TSN2030	split 的个数上限要是数字	the limit of split must be a number
+TSN2002	super 只能用在类里	super can only be used in a class
+-	super(…)（{} 的构造）	super(…) (constructor of {})
+TSN2032	switch 里 bigint 和别的值（或可能没有值的 bigint）比较还不支持	comparing bigint with other values (or a bigint that may have no value) in switch is not supported yet
+TSN2038	throw 后面没有值	throw has no value
+TSN2030	toString(进制) 的参数要是数字	the argument of toString(radix) must be a number
+TSN2018	tsn:reflect：函数没有类型参数	tsn:reflect: the function has no type parameters
+TSN2018	tsn:reflect：推不出类型实参，请写出来（typeInfo<T>()）	tsn:reflect: cannot infer the type argument, please write it out (typeInfo<T>())
+TSN2018	tsn:reflect：调用没有声明	tsn:reflect: the call has no declaration
+TSN2016	typeInfo / 受检转换的类型实参在这里还是没定下来的类型参数 {}（泛型函数按擦除生成，或者经函数值调用）：还不支持	the type argument of typeInfo / checked conversion is still an undetermined type parameter {} here (generic functions are generated by erasure, or called through a function value): not supported yet
+TSN2018	typeInfo：元组的 ...rest 不在最后：还不支持	typeInfo: a tuple ...rest not at the end: not supported yet
+TSN2018	typeInfo：元组里的 ...T（可变长的部分不在最后）还不支持	typeInfo: ...T in a tuple (variadic part not at the end) is not supported yet
+TSN2018	typeInfo：这种类型还不支持（{}）	typeInfo: this kind of type is not supported yet ({})
+TSN2018	typeInfo：递归类型的环上没有有名字的类型（接口或类型别名），具名引用放不了：还不支持	typeInfo: the cycle of a recursive type has no named type (interface or type alias), so a named reference cannot be placed: not supported yet
+TSN2020	typeof {}[Symbol.iterator] 还不支持	typeof {}[Symbol.iterator] is not supported yet
+TSN2010	unknown 当迭代器用还不支持（里面的值转不过来）	using unknown as an iterator is not supported yet (its values cannot be converted)
+-	unknown（动态）	unknown (dynamic)
+-	util 的 promisify	util's promisify
+TSN2040	util.promisify 现在只支持内置模块的 exec / execFile，而且要直接调用结果：promisify(exec)(…)（存进变量再调还不支持）	currently only the built-in exec / execFile are supported by util.promisify, and the result must be called directly: promisify(exec)(…) (storing it in a variable before calling is not supported yet)
+TSN2040	util.promisify 现在只支持内置模块的函数（child_process 的 exec / execFile）	currently only built-in module functions (exec / execFile of child_process) are supported by util.promisify
+TSN2001	x instanceof {}：它是只填好初值的 Array 子类，实例就用数组表示，和普通数组分不出来，还不支持	x instanceof {}: it is an Array subclass that only fills initial values, so its instances are represented as arrays and cannot be distinguished from plain arrays, not supported yet
+TSN2020	yield 一个 Promise 还不支持（可以先 await）	yielding a Promise is not supported yet (you can await it first)
+-	yield 出去	yielded out
+TSN2020	yield 出现在这种位置还不支持	yield in this position is not supported yet
+TSN2020	yield 只能用在生成器里	yield can only be used in generators
+TSN2020	yield 的值是 undefined 的生成器还不支持	generators whose yield value is undefined are not supported yet
+-	yield 的结果	result of yield
+TSN2020	yield* 后面没有东西	nothing follows yield*
+TSN2020	yield* 的值转成{}还不支持	converting the value of yield* to {} is not supported yet
+TSN2020	yield* 还不支持	yield* is not supported yet
+-	{ /* 随后 delete */ }	{ /* deleted later */ }
+TSN2037	{} in …：程序里有类带这个 symbol 键的成员，这种对象上问还不支持	{} in …: some class in the program has a member with this symbol key; asking on this kind of object is not supported yet
+TSN2037	{} in 原始值：JS 里会抛 TypeError，还不支持	{} in a primitive: JS would throw TypeError, not supported yet
+TSN2037	{} in 可能是 undefined 的值：还不支持	{} in a value that may be undefined: not supported yet
+TSN2037	{} in 类 {} 的实例：只有它的某些后代有这个成员，还不支持	{} in an instance of class {}: only some of its descendants have this member, not supported yet
+-	{} {\nif (d.tag == (uint64_t)(uintptr_t)&{}) {} // 本来就是这种对象：原样拿回，还是同一个\n	{} {\nif (d.tag == (uint64_t)(uintptr_t)&{}) {} // already this kind of object: return it as is, still the same one\n
+TSN2030	{} 上还不支持 .{}()	.{1}() on {0} is not supported yet
+TSN2031	{} 上还不支持 .{}()（或者这种参数形式）	.{1}() on {0} is not supported yet (or this argument form)
+TSN2040	{} 不是函数	{} is not a function
+TSN2031	{} 不能用 for-of 遍历	{} cannot be iterated with for-of
+-	{} 个分支的带标签联合	tagged union with {} branches
+TSN2061	{} 只是类型：导入或导出它要写 type（import type / export type），否则在 Node 里会报错	{} is only a type: importing or exporting it requires type (import type / export type), otherwise Node reports an error
+TSN2031	{} 和 {} 之间的转换还不支持（类型化数组、ArrayBuffer 这些只能当成它自己的类型来用）	conversion between {} and {} is not supported yet (typed arrays, ArrayBuffer and the like can only be used as their own type)
+TSN2002	{} 和它的父类各有一个同名的私有字段 {}（它们是两个不同的字段），还不支持	{} and its parent class each have a private field with the same name {} (they are two different fields), not supported yet
+TSN2060	{} 在替身里只是类型，不能当成值来用	{} is only a type in the stub and cannot be used as a value
+TSN2060	{} 在替身里有几种参数形态，当成值来用还不支持（只能直接调用）	{} has several parameter shapes in the stub; using it as a value is not supported yet (it can only be called directly)
+TSN2041	{} 少了回调	{} is missing a callback
+*	{} 当值用：{}	{} used as a value: {}
+TSN2017	{} 当值用：它的类型不是函数（{}）	{} used as a value: its type is not a function ({})
+TSN2017	{} 当值用：形参是这种表示还不支持（{}）	{} used as a value: this parameter representation is not supported yet ({})
+TSN2017	{} 当值用：要去的地方的函数一个形参都没有	{} used as a value: the destination function type has no parameters
+TSN2061	{} 是用 namespace 合并声明成类 {} 的，只支持把这个类本身赋给它	{} is declared as class {} via namespace merging; only assigning the class itself to it is supported
+TSN2060	{} 是类，不能直接调用（要用 new）	{} is a class and cannot be called directly (use new)
+TSN2034	{} 用的正则必须带 g 标志	the regex used by {} must have the g flag
+-	{} 的 {}	{1} of {0}
+-	{} 的 {}.{}	{1}.{2} of {0}
+TSN2040	{} 的不定个数参数不是数组	the variadic arguments of {} are not an array
+TSN2030	{} 的参数个数不对	wrong number of arguments to {}
+TSN2030	{} 的参数要是字符串	the argument of {} must be a string
+TSN2041	{} 的回调不是函数	the callback of {} is not a function
+TSN2031	{} 的实参里还不支持 ...	... in the arguments of {} is not supported yet
+TSN2030	{} 的第 1 个参数是 string | RegExp、第 2 个参数是回调时还不支持	{} with a string | RegExp first argument and a callback second argument is not supported yet
+TSN2040	{} 的类型不是函数	the type of {} is not a function
+TSN2016	{} 的类型参数没有约束，当成值还不支持	the type parameter of {} has no constraint; using it as a value is not supported yet
+TSN2030	{} 的这个参数还不支持	this argument of {} is not supported yet
+TSN2030	{} 的这种用法还不支持（参数的个数或形式、或者要的返回类型，lib/classes 里还没有对应的实现）	this use of {} is not supported yet (the argument count or form, or the required return type, has no matching implementation in lib/classes yet)
+TSN2040	{} 的这种用法还不支持（参数的个数或形式、或者要的返回类型，lib/node 里还没有对应的实现）	this use of {} is not supported yet (the argument count or form, or the required return type, has no matching implementation in lib/node yet)
+TSN2060	{} 的这种用法还不支持（参数的个数）	this use of {} is not supported yet (argument count)
+TSN2060	{} 的这种用法还不支持（第 {} 个参数的形式）	this use of {} is not supported yet (form of argument {})
+-	{} 第 {} 行附近	{} near line {}
+TSN2020	{} 缺少类型参数	{} is missing type arguments
+TSN2041	{} 还不支持给回调带额外的参数	{} does not support passing extra arguments to the callback yet
+-	{} 选 1 的编号	one-of-{} tag
+TSN2002	{} 重新声明了父类的字段 {}，但类型和父类里的存法不一样，还不支持	{} redeclares parent class field {}, but its type differs from how the parent class stores it, not supported yet
+TSN2002	{} 重新声明了父类的字段 {}，没给初值（{}!）：运行时它会被重置成 undefined，还不支持；只是想改类型的话写成 declare {}: …	{} redeclares parent class field {} without an initializer ({}!): at runtime it would be reset to undefined, not supported yet; if you only want to change the type, write declare {}: …
+TSN2032	{}() 的参数是 bigint（或可能是 bigint）的这种用法还不支持	this use of {}() with a bigint (or possibly bigint) argument is not supported yet
+TSN2031	{}() 要正好一个参数	{}() needs exactly one argument
+TSN2026	{}(类 {} 的实例) 还不支持（没有 valueOf）	{}(instance of class {}) is not supported yet (no valueOf)
+TSN2023	{}.call(…) 的实参里还不支持展开	spread in the arguments of {}.call(…) is not supported yet
+TSN2017	{}.call(别的 this, …)：方法里用到了 this，而给的 this 不是 {} 的实例，还不支持	{}.call(another this, …): the method uses this, and the given this is not an instance of {}, not supported yet
+TSN2031	{}.from 带映射函数时，来源现在只支持数字数组和类型化数组	currently only number arrays and typed arrays are supported as the source of {}.from with a mapping function
+TSN2031	{}.from 带映射函数的形式还不支持	{}.from with a mapping function is not supported yet
+TSN2031	{}.from 的参数要是数组或能遍历的东西	the argument of {}.from must be an array or something iterable
+TSN2031	{}.from 的映射函数要是 (元素: number, 下标: number) => number 的形式	the mapping function of {}.from must be of the form (element: number, index: number) => number
+TSN2031	{}.from(字符串, 映射函数) 的映射函数要是 (字符: string, 下标: number) => number 的形式	the mapping function in {}.from(string, mapFn) must be of the form (char: string, index: number) => number
+TSN2031	{}.of(...) 的参数要是 bigint	the arguments of {}.of(...) must be bigint
+TSN2031	{}.of(...) 的参数要是数字	the arguments of {}.of(...) must be numbers
+TSN2031	{}.of(...) 的参数要是数字（用 TypeScript 写的程序里这里要是个 number）	the arguments of {}.of(...) must be numbers (in a program written in TypeScript this must be a number)
+TSN2017	{}.prototype.{}.call 的接收者是 {}（元素种类不同），还不支持	the receiver of {}.prototype.{}.call is {} (different element kind), not supported yet
+TSN2017	{}.prototype.{}.call 还不支持	{}.prototype.{}.call is not supported yet
+TSN2030	{}.{} 少了参数	{}.{} is missing arguments
+TSN2032	{}.{} 的参数是 bigint 的用法还不支持	{}.{} with a bigint argument is not supported yet
+TSN2040	{}.{} 还不支持	{}.{} is not supported yet
+TSN2040	{}.{}.{} 还不支持	{}.{}.{} is not supported yet
+TSN2021	{}:{}: 还不支持：被导入的模块里的顶层 await（只有入口文件里的可以）	{}:{}: not supported yet: top-level await in an imported module (only allowed in the entry file)
+-	{}<擦除>	{}<erased>
+-	{}的数组	array of {}
+TSN2030	{}（{}）还不支持	{}({}) is not supported yet
+TSN2023	{}：...rest 之前的位置展开实参还不支持	{}: spreading arguments at positions before ...rest is not supported yet
+TSN9002	{}：先是 {}，后来报错（{}）	{}: first {}, later an error ({})
+TSN9002	{}：先是 {}，后来是 {}	{}: first {}, later {}
+TSN3001	{}：多文件程序里，“M数字_”开头的名字（{}）留给编译器用，还不支持	{}: in multi-file programs, names starting with "M<digits>_" ({}) are reserved for the compiler, not supported yet
+-	{}：字段没有看得见的写	{}: field has no visible write
+TSN2060	{}：它所在的替身文件没有算进这个程序，还不支持	{}: the stub file it is in is not included in this program, not supported yet
+TSN2013	{}：对象字面量里字段的先后和类型声明的不一样（或者带展开），Node 按字面量的顺序输出，还不支持	{}: the field order in the object literal differs from the type declaration (or it has a spread); Node outputs in literal order, not supported yet
+TSN2014	{}：对象的字段 {} 在有的地方被赋过可能是 undefined 的值（Node 里赋过 undefined 也算有这个键，这里分不出“赋过 undefined”和“没赋过”），还不支持	{}: field {} of the object is assigned a possibly-undefined value in some places (in Node, assigning undefined still counts as having the key; here "assigned undefined" and "never assigned" cannot be distinguished), not supported yet
+TSN9001	{}：找不到这个对象的字段	{}: cannot find the fields of this object
+TSN2060	{}：替身给的类型和包的类型声明对不上（替身是 {}，声明是 {}），还不支持：{}	{}: the type the stub gives does not match the package's type declaration (stub is {}, declaration is {}), not supported yet: {}
+TSN2060	{}：死期分析没有把这个调用连到替身里的实现上，还不支持	{}: dead-code analysis did not link this call to the implementation in the stub, not supported yet
+TSN2016	{}：泛型函数的 ...rest 参数还不支持	{}: ...rest parameters of generic functions are not supported yet
+TSN9002	{}：登记完之前是 {}，之后是 {}	{}: before registration it was {}, after it was {}
+-	{}：类 {}	{}: class {}
+TSN9001	{}：这个对象没有字段	{}: this object has no fields
+TSN2013	{}：这个对象的字段声明顺序没有记下来，枚举出来的先后没法保证和 Node 一样，还不支持	{}: the field declaration order of this object was not recorded, so enumeration order cannot be guaranteed to match Node, not supported yet
+TSN2014	{}：这个对象（字段：{}）有只能是 undefined 的字段，Node 里赋过 undefined 也算有这个键，这里表示不出来，还不支持	{}: this object (fields: {}) has fields that can only be undefined; in Node, assigning undefined still counts as having the key, which cannot be represented here, not supported yet
+TSN2017	{}：这种参数个数或展开的形式还不支持	{}: this argument count or spread form is not supported yet
+-	〔{} 第 {} 行〕	[{} line {}]
+TSN2021	一条声明里有好几个变量、靠后的初值里又有 await，还不支持（可以拆成几条）	a declaration with several variables where a later initializer contains await is not supported yet (you can split it into several declarations)
+-	下标访问 / in / instanceof / delete / 二元运算	index access / in / instanceof / delete / binary operation
+-	不占位	zero-size
+TSN2020	不带值的 yield 还不支持	yield without a value is not supported yet
+TSN2030	不带比较函数的 sort 现在只支持字符串数组和数字数组	currently only string arrays and number arrays are supported by sort without a comparator
+-	不是位置	not a location
+TSN9001	不是函数	not a function
+-	不是数字位置	not a numeric location
+-	不知道是什么类的实例	instance of an unknown class
+-	不知道是谁的函数返回的对象	object returned by an unknown function
+TSN2031	不给初始值的 .reduce() 结果要是数字	the result of .reduce() without an initial value must be a number
+TSN2011	两种{}之间的转换还不支持：里面的对象字段不一样或存放方式不一样，而容器是两边共用的，不能抄一份	conversion between two kinds of {} is not supported yet: the object fields inside differ or are stored differently, and the container is shared by both sides so it cannot be copied
+-	临时变量	temporary variable
+-	乘方	exponentiation
+-	乘法（可能是 -0，存储已定的位置）	multiplication (may be -0, at a location with fixed storage)
+-	交给 Promise	given to a Promise
+-	交给回收器	handed to the garbage collector
+-	从命名空间、类或内置对象上读出来的	read from a namespace, class, or built-in object
+-	从容器里读出来又去向不明	read from a container with unknown destination
+-	从容器里读出来又被存到了别处	read from a container and stored elsewhere
+TSN2003	从类值上读静态成员 {}：各个类上它的表示不一样，还不支持	reading static member {} from a class value: its representation differs between classes, not supported yet
+-	会留着东西的库函数的结果	result of a library function that retains things
+-	传给不定个数的参数	passed to a variable number of parameters
+-	传给作为参数传进来的函数	passed to a function passed in as a parameter
+-	传给只有声明没有实现的函数	passed to a function that is only declared, not implemented
+-	传给存在变量或字段里的函数	passed to a function stored in a variable or field
+-	传给实例上可以换掉的方法	passed to a method that can be replaced on the instance
+-	传给找不到的构造函数	passed to a constructor that cannot be found
+-	传给找不到的父类构造函数	passed to a parent class constructor that cannot be found
+-	传给没有当场 await 的 async 函数	passed to an async function that is not awaited immediately
+-	传给第三方库	passed to a third-party library
+TSN2017	传给类型是 void / never 的形参的实参带副作用，还不支持（可以先把它单独写成一条语句）	an argument with side effects passed to a parameter of type void / never is not supported yet (write it as a separate statement first)
+-	传给编译时不知道是谁的函数	passed to a function not known at compile time
+-	传给通过接口调用的方法	passed to a method called through an interface
+TSN2024	位运算的赋值左边现在只支持变量、字段和数组元素	the left side of a bitwise compound assignment currently only supports variables, fields, and array elements
+TSN2024	位运算的赋值现在只支持数字	bitwise compound assignment currently only supports numbers
+-	值是{}的字典	dictionary with values of {}
+TSN2030	元素只能是 undefined 的数组不能按下标写	an array whose elements can only be undefined cannot be written by index
+TSN2020	元素是 undefined 的数组（比如 .map() 的回调没有返回值）还不能遍历	arrays whose elements are undefined (e.g. a .map() callback with no return value) cannot be iterated yet
+TSN2020	元素是 undefined 的迭代器还不能展开	iterators whose elements are undefined cannot be spread yet
+TSN2020	元素是 undefined 的迭代器还不能收成数组	iterators whose elements are undefined cannot be collected into an array yet
+TSN2020	元素是 undefined 的迭代器还不能遍历	iterators whose elements are undefined cannot be iterated yet
+-	元组	tuple
+TSN2041	全局函数 {} 的实现没有算进这个程序，还不支持	the implementation of global function {} is not included in this program, not supported yet
+TSN9001	全局函数的实现没有名字	global function implementation has no name
+-	全部	all
+-	其中存进了临时变量的	of which stored in temporary variables
+-	其他	other
+TSN2017	内置函数 {} 当成值来用还不支持	using built-in function {} as a value is not supported yet
+TSN2017	内置函数 {} 当成值来用还不支持（签名对不上）	using built-in function {} as a value is not supported yet (signature mismatch)
+TSN9001	内置函数没有名字	built-in function has no name
+TSN2040	内置模块 {} 的 {} 还不支持	built-in module {}: {} is not supported yet
+TSN9001	内置模块的变量没有名字	built-in module variable has no name
+TSN9001	内置模块的变量没有符号	built-in module variable has no symbol
+TSN2031	内置的静态方法还不支持：Buffer.{}()（或者这种参数形式）	built-in static method not supported yet: Buffer.{}() (or this argument form)
+TSN2030	内置的静态方法还不支持：{}.{}()	built-in static method not supported yet: {}.{}()
+TSN2030	内置类 {} 的实现没有算进这个程序（它只在类型里间接出现），还不支持	the implementation of built-in class {} is not included in this program (it only appears indirectly in types), not supported yet
+TSN9001	内置类 {} 的类型实参对不上实现	type arguments of built-in class {} do not match the implementation
+TSN9001	内置类 {} 要等类都登记好才能定表示	the representation of built-in class {} cannot be determined until all classes are registered
+-	内联的值	inline value
+TSN9001	内部错误（K1）：变量 {} 在两份函数体里的声明对不上（F64 {} / Int {}，声明 @{}，标号 @{}）	internal error (K1): declarations of variable {} do not match between the two function bodies (F64 {} / Int {}, declaration @{}, label @{})
+TSN9001	内部错误（K1）：转移点不见了	internal error (K1): jump point is missing
+TSN9001	内部错误：Int 类的值不是数字	internal error: value of an Int class is not a number
+TSN9001	内部错误：ak_read_i 的数组不是整数元素的数组	internal error: the array in ak_read_i is not an integer-element array
+TSN9001	内部错误：async 函数体里有认不出来的 C 结构	internal error: unrecognized C structure in async function body
+TSN9001	内部错误：async 函数的状态丢了	internal error: async function state lost
+TSN9001	内部错误：maybe 整数变量没有初值的代码	internal error: maybe-integer variable has no initializer code
+TSN9001	内部错误：{} 上的复合赋值	internal error: compound assignment on {}
+TSN9001	内部错误：{} 不是整数变量	internal error: {} is not an integer variable
+TSN9001	内部错误：{} 不是整数表达式	internal error: {} is not an integer expression
+TSN9001	内部错误：{} 不是整数运算	internal error: {} is not an integer operation
+TSN9001	内部错误：{} 在这里要按可能是 undefined 读	internal error: {} must be read as possibly undefined here
+TSN9001	内部错误：{} 比大小要先查 undefined（ints.rs 的比较）	internal error: {} must be checked for undefined before comparison (comparison in ints.rs)
+TSN9001	内部错误：{} 读出来是 {}	internal error: {} reads as {}
+TSN9001	内部错误：元素按 int64 存的数组字面量要交给动态值（位置类漏了边）	internal error: an array literal with int64-stored elements must be handed to a dynamic value (the location class is missing an edge)
+TSN9001	内部错误：写进 {} 的值不是整数	internal error: the value written to {} is not an integer
+TSN9001	内部错误：找不到结构体 {} 的字段	internal error: cannot find fields of struct {}
+TSN9001	内部错误：接收者不是数组	internal error: receiver is not an array
+TSN9001	内部错误：整数元素的数组上的 {} 没有接（arrkinds.rs 不该放行）	internal error: {} on an integer-element array is not handled (arrkinds.rs should not allow it)
+TSN9001	内部错误：整数元素的数组上的复合赋值没有接（arrkinds.rs 不该放行）	internal error: compound assignment on an integer-element array is not handled (arrkinds.rs should not allow it)
+TSN9001	内部错误：整数元素的数组的元素位置不是 Int（arrkinds 和 kind_of 对不上）	internal error: the element location of an integer-element array is not Int (arrkinds and kind_of disagree)
+TSN9001	内部错误：整数元素的数组的这种写法没有接（arrkinds.rs 只放行 a[i] = e，它在 assign.rs 的 arr_assign 里）	internal error: this form on an integer-element array is not handled (arrkinds.rs only allows a[i] = e, which is in arr_assign in assign.rs)
+TSN9001	内部错误：整数元素的数组（TsnArrI）不该到 JSON 这里（codegen/arrkinds.rs 只放行下标读写、length、push）	internal error: integer-element arrays (TsnArrI) should not reach JSON (codegen/arrkinds.rs only allows index reads/writes, length, push)
+TSN9001	内部错误：整数元素的数组（TsnArrI）和 {} 之间没有转换：位置类漏了边（codegen/arrkinds.rs）	internal error: no conversion between integer-element arrays (TsnArrI) and {}: the location class is missing an edge (codegen/arrkinds.rs)
+TSN9001	内部错误：整数变量上的赋值 {}	internal error: assignment {} on an integer variable
+TSN9001	内部错误：整数变量的值不是数字	internal error: value of an integer variable is not a number
+TSN9001	内部错误：状态机的作用域记录丢了	internal error: state machine scope record lost
+TSN9001	内部错误：状态机里此刻在作用域里的 C 局部变量，按结构报的和生成的 C 里认出来的对不上（只在 C 里的：[{}]；只按结构报了的：[{}]）	internal error: the C local variables in scope in the state machine reported by structure do not match those recognized in the generated C (only in C: [{}]; only reported by structure: [{}])
+TSN9001	内部错误：状态机里的语句写进了另一段缓冲	internal error: a state machine statement was written into another buffer
+TSN9001	内部错误：编码函数的开头不是预期的样子，没法加“丢了键”的检查	internal error: the start of the encoding function is not as expected, cannot add the "missing key" check
+TSN9001	内部错误：要去元素按 int64 存的数组，字面量的元素位置却不是 Int（arrkinds 和 kind_of 对不上）	internal error: going to an array with int64-stored elements, but the literal's element location is not Int (arrkinds and kind_of disagree)
+TSN9001	内部错误：试算的算式里有认不出的部分	internal error: unrecognized part in the trial expression
+TSN9001	内部错误：这个 length 不是整数	internal error: this length is not an integer
+TSN9001	内部错误：这个字面量不是整数	internal error: this literal is not an integer
+TSN9001	内部错误：这个调用不是整数	internal error: this call is not an integer
+TSN9001	内部错误：顶层 await 的状态丢了	internal error: top-level await state lost
+TSN9001	几个类的实例的联合：拿不到是哪几个类	union of instances of several classes: cannot determine which classes
+-	函数	function
+TSN2017	函数 {} 只有声明没有函数体（declare）：调用它还不支持	function {} is only declared without a body (declare): calling it is not supported yet
+TSN2017	函数交给 ...rest 形参的函数类型：形参转不过去（{}），还不支持	function type with a ...rest parameter receiving a function: parameter cannot be converted ({}), not supported yet
+TSN2017	函数当成值：{} 没有返回值，这里要返回 {}，还不支持	function as a value: {} has no return value but {} must be returned here, not supported yet
+TSN2017	函数当成值：要的函数类型比 {} 少了必填的形参，还不支持	function as a value: the expected function type has fewer required parameters than {}, not supported yet
+TSN2017	函数挂了属性、又有 ...rest 或解构形参：当成值还不支持	function with attached properties and a ...rest or destructured parameter: using it as a value is not supported yet
+TSN9001	函数没有名字	function has no name
+TSN9001	函数没有符号	function has no symbol
+TSN2017	函数没有返回值，要的却有	function has no return value, but one is expected
+-	函数的区域	function region
+TSN9001	函数表达式的类型不是函数	type of function expression is not a function
+TSN2017	函数里的 this 是 {}（不是对象），还不支持	this inside a function is {} (not an object), not supported yet
+*	函数里的 this：{}	this inside a function: {}
+TSN2025	函数里面声明的函数 {} 在声明之前就被用到，还不支持	function {} declared inside a function is used before its declaration, not supported yet
+TSN2016	函数里面声明的泛型函数还不支持	generic functions declared inside a function are not supported yet
+TSN2016	函数里面声明的泛型类还不支持	generic classes declared inside a function are not supported yet
+TSN2002	函数里面声明的类 {} 带 static { } 块还不支持	class {} declared inside a function with a static { } block is not supported yet
+TSN2002	函数里面声明的类没有登记（外层是泛型类的方法？）还不支持	class declared inside a function is not registered (method of an enclosing generic class?), not supported yet
+TSN2017	函数重载（只有声明没有函数体）还不支持	function overloads (declarations without a body) are not supported yet
+TSN2014	分不清对象字面量是联合里的哪一种	cannot tell which member of the union the object literal is
+-	初值不是数组字面量或数组位置	initializer is not an array literal or array location
+-	初始化变量	variable initialization
+-	别的	other
+-	别的值的操作数	operand of another value
+-	别的类型	other type
+-	剩余形参	rest parameter
+-	剩余形参或有默认值	rest parameter or has a default value
+-	动态值	dynamic value
+TSN2010	动态值上的 a?.b.c（?. 后面接着不带 ? 的访问）还不支持，后面也写成 ?. 就可以	a?.b.c on a dynamic value (?. followed by access without ?) is not supported yet; write ?. for the later accesses too
+TSN2010	动态值上调 .{}()：程序里没有类有这个方法	calling .{}() on a dynamic value: no class in the program has this method
+TSN2010	动态值上调 .{}(...) 带展开的实参还不支持	calling .{}(...) on a dynamic value with spread arguments is not supported yet
+TSN2010	动态值的字段上的复合赋值（+= 这些）还不支持，写成 a.x = a.x + 1 可以	compound assignment (+= etc.) on a field of a dynamic value is not supported yet; a.x = a.x + 1 works
+TSN2010	动态值（any / unknown）上的 ++ / -- 还不支持	++ / -- on a dynamic value (any / unknown) is not supported yet
+TSN2010	动态值（any / unknown）上的位运算还不支持	bitwise operations on a dynamic value (any / unknown) are not supported yet
+TSN2010	动态值（any / unknown）和这种值做算术还不支持	arithmetic between a dynamic value (any / unknown) and this kind of value is not supported yet
+TSN2010	动态值（any / unknown）和这种值比大小还不支持	comparing a dynamic value (any / unknown) with this kind of value is not supported yet
+TSN2010	动态值（any / unknown）和这种值相加还不支持	adding a dynamic value (any / unknown) and this kind of value is not supported yet
+-	动态值（any）存成这个类型	dynamic value (any) stored as this type
+-	匹配结果	match result
+TSN2034	匹配结果的下标要是数字	index into a match result must be a number
+TSN2002	匿名的类还不支持	anonymous classes are not supported yet
+TSN3001	原生函数 {} 的参数个数不对	native function {} has the wrong number of parameters
+TSN3001	原生函数 {} 的参数和返回值只能是数字、字符串、布尔、字符串数组、数字数组或字节数组	parameters and return value of native function {} can only be numbers, strings, booleans, string arrays, number arrays, or byte arrays
+TSN3001	原生函数的类型不是函数	type of native function is not a function
+TSN2002	参数属性是 ...rest 还不支持	a parameter property that is ...rest is not supported yet
+TSN2002	参数属性的名字是解构模式还不支持	a parameter property whose name is a destructuring pattern is not supported yet
+TSN2011	参数或返回值的表示不一样的两种函数之间的转换还不支持（比如形参的对象类型字段不一样：{} → {}）	conversion between two function types whose parameters or return values have different representations is not supported yet (e.g. the object-type fields of a parameter differ: {} → {})
+-	取余（负数得 -0、除数 0 得 NaN）	remainder (negative gives -0, divisor 0 gives NaN)
+-	取负（可能是 -0）	negation (may be -0)
+TSN2011	受检转换：{} 上的约束标签 {} 还不支持	checked conversion: constraint tag {1} on {0} is not supported yet
+TSN2011	受检转换：{} 还不支持	checked conversion: {} is not supported yet
+TSN2011	受检转换：数组上的约束标签 {} 还不支持	checked conversion: constraint tag {} on arrays is not supported yet
+TSN2014	受检转换：键不是 string 的字典还不支持	checked conversion: dictionaries whose keys are not string are not supported yet
+-	变量声明	variable declaration
+TSN2022	只支持对数组做数组解构	array destructuring is only supported on arrays
+TSN2014	只支持对数组用下标	indexing is only supported on arrays
+TSN2023	只支持展开对象	only objects can be spread
+-	只求值	evaluate only
+-	只读字段	readonly field
+-	只读常量小数组（constarr.rs）	read-only constant small array (constarr.rs)
+TSN2024	可空值的 && 结果表示不对还不支持	&& on nullable values with a mismatched result representation is not supported yet
+-	可空的{}	nullable {}
+TSN2032	可能是 bigint、也可能是别的东西的值上调用 .{}() 还不支持	calling .{}() on a value that may be a bigint or something else is not supported yet
+TSN2032	可能是 bigint、也可能是别的东西的值，还不支持 ++ / --	++ / -- on a value that may be a bigint or something else is not supported yet
+TSN2032	可能是 bigint、也可能是别的东西的值，还不支持直接做运算（先用 typeof 分开）	direct arithmetic on a value that may be a bigint or something else is not supported yet (separate them with typeof first)
+TSN2020	可能是 undefined 的对象当可迭代对象用还不支持	using a possibly undefined object as an iterable is not supported yet
+TSN2020	可能是 undefined 的数组当可迭代对象用还不支持	using a possibly undefined array as an iterable is not supported yet
+-	可能经过动态值看的	possibly viewed through a dynamic value
+TSN9001	可调用对象没有 __call 字段	callable object has no __call field
+TSN2010	右边是动态值（any / unknown）的复合赋值：左边只支持变量和字段	compound assignment with a dynamic value (any / unknown) on the right: the left side only supports variables and fields
+TSN2010	右边是动态值（any / unknown）的复合赋值：左边只支持数字或字符串	compound assignment with a dynamic value (any / unknown) on the right: the left side only supports numbers or strings
+TSN2010	右边是动态值（any / unknown）的这种复合赋值还不支持	this kind of compound assignment with a dynamic value (any / unknown) on the right is not supported yet
+TSN2018	各项类型不一样的元组还不支持：{}	tuples with elements of different types are not supported yet: {}
+TSN2024	各项类型不同的元组上的 +=、-= 这类赋值还不支持（先取出来算好再用 = 存回去）	+=, -= and similar assignments on tuples with elements of different types are not supported yet (take the value out, compute, then store it back with =)
+-	和模块顶层的东西连在一起	connected to module top-level things
+TSN9001	回调不是函数	callback is not a function
+-	回调的结果进了 Promise	callback result goes into a Promise
+-	回调的返回值去向不明	callback return value has unknown destination
+TSN2021	回调返回的 Promise 和结果的类型对不上，还不支持（{} 对 {}）	the Promise returned by the callback does not match the result type, not supported yet ({} vs {})
+TSN2023	在 ...rest 之前的位置展开实参还不支持	spreading arguments at positions before ...rest is not supported yet
+-	在 async 函数里，可能活过 await	in an async function, may live across await
+*	在 {} 上：{}	on {}: {}
+-	在函数里创建、存进了模块顶层的变量（程序里有事件循环）	created in a function and stored in a module top-level variable (the program has an event loop)
+TSN2061	在函数里给 declare global 声明的全局变量 {} 赋值还不支持（只支持在模块的顶层赋值）	assigning global variable {} declared with declare global inside a function is not supported yet (only assignment at module top level is supported)
+TSN2021	在遍历 Map / Set 的循环里 await 还不支持（可以先把要用的东西收进数组）	await inside a loop over a Map / Set is not supported yet (collect what you need into an array first)
+-	块	block
+-	填进别的分配	filled into another allocation
+-	声明的初值	declaration initializer
+-	大整数	bigint
+-	字典	dictionary
+-	字典的值	dictionary value
+TSN2024	字典的键上 &&=：没有这个键时结果是 undefined，这种值的表示装不下	&&= on a dictionary key: the result is undefined when the key is missing, which this value representation cannot hold
+TSN2011	字段 {} 在别处会被赋值的对象，转成字段不一样的对象类型（要抄一份）还不支持{}	converting an object whose field {} is assigned elsewhere to an object type with different fields (requires a copy) is not supported yet{}
+TSN2011	字段固定的对象转成字典（Record）还不支持	converting an object with fixed fields to a dictionary (Record) is not supported yet
+TSN2011	字段或存放方式不一样的两种对象类型之间的转换还不支持（{} → {}）	conversion between two object types with different fields or storage is not supported yet ({} → {})
+TSN9001	字段没有值	field has no value
+TSN9001	字段没有名字	field has no name
+-	字符串	string
+TSN2030	字符串上读 .{}：类型说一定有，原始字符串上却没有这个属性（字符串包装对象还不支持）	reading .{} on a string: the type says it exists, but the primitive string does not have this property (string wrapper objects are not supported yet)
+TSN2030	字符串的 {} 的第 1 个参数是 string | RegExp 这种动态值时还不支持	string {} with a dynamic value like string | RegExp as the first argument is not supported yet
+TSN2030	字符串的 {} 的第 {} 个参数要是{}	string {}: argument {} must be {}
+TSN2023	字符串的 {} 还不支持用 ... 展开参数	string {}: spreading arguments with ... is not supported yet
+TSN2030	字符串的 {} 这样的参数个数还不支持	string {}: this number of arguments is not supported yet
+TSN2030	字符串的下标要是数字	string index must be a number
+TSN9001	字面量类型的值取不到	cannot get the value of a literal type
+-	字面量编号	literal tag
+TSN2011	存成另一种表示（{}，读出来是 {}）的位置上的 {} 还不支持	{2} at a location stored in another representation ({0}, read as {1}) is not supported yet
+-	存进了 Map/Set	stored into a Map/Set
+-	存进了别的对象的字段	stored into a field of another object
+-	存进了参数传进来的对象	stored into an object passed in as a parameter
+-	存进了外层作用域的容器	stored into a container in an outer scope
+-	存进了字典	stored into a dictionary
+-	存进了对象的字段（参数属性）	stored into an object field (parameter property)
+-	存进了来历不明的容器	stored into a container of unknown origin
+-	存进了类的静态字段或内置对象	stored into a static class field or built-in object
+-	存进集合，或交给会留着它的库函数	stored into a collection, or given to a library function that retains it
+TSN2014	定长对象的字面量里，算出来的字段名（[表达式]: 值）还不支持	computed field names ([expression]: value) in fixed-shape object literals are not supported yet
+-	实参	argument
+TSN2002	对 get/set 属性的 ++/-- 还不支持	++/-- on a get/set property is not supported yet
+TSN2002	对 get/set 属性的复合赋值还不支持	compound assignment on a get/set property is not supported yet
+TSN2024	对 {} 这种值做 instanceof Object 还不支持	instanceof Object on a value like {} is not supported yet
+TSN2024	对 {} 这种可空的值做 instanceof Object 还不支持	instanceof Object on a nullable value like {} is not supported yet
+TSN2024	对内置类的 instanceof 还不支持：{}	instanceof on a built-in class is not supported yet: {}
+TSN2024	对内置类的 instanceof 还不支持：{}（左边的类型不定）	instanceof on a built-in class is not supported yet: {} (the type of the left side is not fixed)
+TSN2022	对可迭代对象做不带 ...rest 的数组解构还不支持	array destructuring without ...rest on an iterable is not supported yet
+-	对象	object
+-	对象 / 接口类型	object / interface type
+-	对象 { {} }	object { {} }
+TSN2014	对象上没有字段 {}	object has no field {}
+TSN2024	对象之间比大小（<、>、<=、>=）还不支持	comparing objects (<, >, <=, >=) is not supported yet
+TSN2012	对象从一种类型转成另一种时抄了一份，而字段 {} 后来被改（改动在另一边看不见）：还不支持	the object was copied when converted from one type to another, and field {} is modified later (the change is not visible on the other side): not supported yet
+-	对象字面量	object literal
+TSN2014	对象字面量不知道是联合里的哪一种	cannot tell which member of the union the object literal is
+TSN2014	对象字面量多了字段 {}	object literal has extra field {}
+TSN2014	对象字面量多了字段 {}（{}）	object literal has extra field {} ({})
+TSN2014	对象字面量对不上联合里的任何一种	object literal does not match any member of the union
+TSN2014	对象字面量少了成员 {}	object literal is missing member {}
+*	对象字面量方法里的 this：{}	this in an object literal method: {}
+TSN9001	对象字面量的 get {} 没有登记	get {} of the object literal is not registered
+TSN9001	对象字面量的成员没有名字	object literal member has no name
+TSN2014	对象字面量的类型不是对象（{}）	type of object literal is not an object ({})
+TSN2014	对象字面量缺少字段 {}	object literal is missing field {}
+TSN2014	对象字面量缺少字段 {}（只在某些分支里有）	object literal is missing field {} (only present in some branches)
+TSN2014	对象字面量里 {} 写了两次，还不支持	{} is written twice in the object literal, not supported yet
+-	对象字面量里同名的存取器 / 方法	accessors / methods with the same name in an object literal
+TSN2021	对象字面量里既有算出来的键又有 await，还不支持	an object literal with both computed keys and await is not supported yet
+-	对象字面量里有展开	spread in an object literal
+TSN2014	对象字面量里的方法 {}，字段的类型不是函数，还不支持	method {} in an object literal: the field's type is not a function, not supported yet
+TSN2020	对象字面量里的生成器方法还不支持	generator methods in object literals are not supported yet
+TSN2021	对象字面量里的这种成员和 await 一起用还不支持	this kind of member in an object literal together with await is not supported yet
+TSN2014	对象字面量里还不支持 {}	{} in an object literal is not supported yet
+TSN2014	对象字面量里还不支持这种键 {}	this kind of key in an object literal is not supported yet: {}
+-	对象指针	object pointer
+TSN2013	对象的可选字段 {} 可能是之后才赋值补上的（在 Node 里按赋值的先后排在最后），各处字面量的先后又不一样，输出成 JSON 还不支持	optional field {} of the object may be filled in by a later assignment (in Node it is ordered last by assignment order), and the order differs between literals; output as JSON is not supported yet
+TSN2014	对象的键上还不支持这种赋值 {}	this kind of assignment on an object key is not supported yet: {}
+TSN2014	对象的键现在只支持字符串和数字：键的表示是 {}	object keys currently only support strings and numbers: the key's representation is {}
+TSN2013	对象类型 {} 有的值是从另一种类型的对象抄出来的（在 Node 里那还是原来的对象：多出来的字段、键的先后都照原来的），输出成 JSON 还不支持	some values of object type {} are copied from objects of another type (in Node they are still the original objects: extra fields and key order follow the original); output as JSON is not supported yet
+TSN2013	对象类型 {} 的可选字段 {} 可能是之后才赋值补上的（在 Node 里它会排到最后），输出成 JSON 的顺序对不上，还不支持	optional field {1} of object type {0} may be filled in by a later assignment (in Node it goes last), so the JSON output order does not match, not supported yet
+TSN2013	对象类型 {} 的字段声明顺序没有记下来，输出成 JSON 还不支持	the field declaration order of object type {} was not recorded; output as JSON is not supported yet
+-	对象（{} 是 {}）	object ({} is {})
+-	小数字面量	decimal literal
+TSN3001	少了实参	missing argument
+-	少传的实参	missing argument
+-	就地展开的内置方法 / 整体认出来的调用（接收者和实参）	inline-expanded built-in methods / calls recognized as a whole (receiver and arguments)
+-	展开	spread
+-	展开成实参	spread into arguments
+-	展开的实参	spread argument
+TSN2023	展开的实参后面还有实参，多出来的实参带副作用，还不支持	there are arguments after the spread argument, and the extra arguments have side effects, not supported yet
+TSN2023	展开的实参后面还有实参，展开的不是定长元组，还不支持	there are arguments after the spread argument, and the spread value is not a fixed-length tuple, not supported yet
+TSN2023	展开的实参后面还有实参，展开的东西带副作用，还不支持	there are arguments after the spread argument, and the spread value has side effects, not supported yet
+TSN2023	展开的实参后面还有实参，还不支持	arguments after a spread argument are not supported yet
+TSN2023	展开的实参带副作用，这种调用方式还不支持（可以先存进变量）	the spread argument has side effects, this call form is not supported yet (store it in a variable first)
+TSN2023	展开的实参现在只支持数组	spread arguments currently only support arrays
+TSN2023	展开类 {} 的实例：它有索引签名，随时加的属性编译时不知道，还不支持	spreading an instance of class {}: it has an index signature, so properties added at any time are not known at compile time, not supported yet
+TSN2023	展开类的实例：{} 不是字段（方法、访问器在原型上，不抄），还不支持	spreading a class instance: {} is not a field (methods and accessors are on the prototype and are not copied), not supported yet
+TSN2023	展开联合类型的对象还不支持（有的字段只在其中几种里有）	spreading an object of a union type is not supported yet (some fields only exist in some of the members)
+TSN2023	展开进 ...rest 参数的要是一个数组	what is spread into a ...rest parameter must be an array
+TSN2036	属性描述符的键现在只支持字符串和数字	property descriptor keys currently only support strings and numbers
+-	布尔	boolean
+TSN2025	带 finally 的 try 里的这种 break/continue 还不支持	this kind of break/continue inside a try with finally is not supported yet
+TSN2033	带 toJSON 的对象输出成 JSON 还不支持	outputting objects with toJSON as JSON is not supported yet
+TSN2024	带标签的模板（tag`…`）还不支持：只支持 String.raw	tagged templates (tag`…`) are not supported yet: only String.raw is supported
+TSN2024	带标签的模板（tag`…`）还不支持：只支持 String.raw 和第一个参数是字符串数组的函数	tagged templates (tag`…`) are not supported yet: only String.raw and functions whose first parameter is a string array are supported
+-	带标签联合	tagged union
+-	序列化	serialization
+-	序列化和枚举键	serialization and key enumeration
+TSN2034	当成 RegExp 用的对象字面量现在只支持只有 exec 的（{ exec: … } as unknown as RegExp）	object literals used as a RegExp currently only support ones with only exec ({ exec: … } as unknown as RegExp)
+TSN2034	当成 RegExp 用的对象字面量里没有 exec	object literal used as a RegExp has no exec
+TSN2034	当成 RegExp 用的对象的 exec 不是函数	exec of an object used as a RegExp is not a function
+*	当成 RegExp 用的对象的 exec：{}	exec of an object used as a RegExp: {}
+TSN2033	当成接口用的对象字面量输出成 JSON 还不支持	outputting object literals used as an interface as JSON is not supported yet
+TSN2023	当成接口用的对象字面量里展开 {} 还不支持	spreading {} in an object literal used as an interface is not supported yet
+TSN2036	当成接口用的对象字面量里还不支持 set	set in object literals used as an interface is not supported yet
+TSN2014	当成接口用的对象字面量里，成员名只支持直接写出来的名字	in object literals used as an interface, member names must be written literally
+TSN2036	当成接口用的对象字面量里，用到 this 的 get 访问器还不支持	get accessors that use this in object literals used as an interface are not supported yet
+-	形参不在 ro_arr_params 里	parameter not in ro_arr_params
+TSN9001	形参对不上	parameters do not match
+TSN9001	形参没有符号	parameter has no symbol
+-	形参：函数不只被按名字直调	parameter: function is not only called directly by name
+-	形参：函数没有直调	parameter: function has no direct calls
+-	循环	loop
+-	循环体的区域	loop body region
+TSN2021	循环条件里的 await 还不支持（可以放进循环体）	await in a loop condition is not supported yet (move it into the loop body)
+TSN2020	手写的迭代器对象没有 next()	hand-written iterator object has no next()
+TSN2020	手写的迭代器对象里只支持不用 this 的 next() / return() 方法	hand-written iterator objects only support next() / return() methods that do not use this
+TSN2020	手写的迭代器对象里的 {} 还不支持	{} in hand-written iterator objects is not supported yet
+TSN2020	手写的迭代器的 next() 要返回 { value, done }：给 next() 写上返回类型 IteratorResult<…>	next() of a hand-written iterator must return { value, done }: give next() the return type IteratorResult<…>
+TSN2020	手写的迭代器的 next(值) 带参数还不支持	next(value) with an argument on a hand-written iterator is not supported yet
+TSN2020	手写的迭代器的 return(值) 带参数还不支持	return(value) with an argument on a hand-written iterator is not supported yet
+TSN2020	手写的迭代器里，[Symbol.iterator]() 只支持 { return this }	in hand-written iterators, [Symbol.iterator]() only supports { return this }
+TSN9001	找不到 break/continue 要跳去的循环	cannot find the loop that break/continue jumps to
+TSN9001	找不到标签 {}	cannot find label {}
+TSN2061	找不到模块 "{}"（只支持导入本工程里的 .ts 文件）	cannot find module "{}" (only .ts files in this project can be imported)
+TSN9001	找不到模板的反引号	cannot find the backtick of the template
+TSN9001	找不到这个对象类型的字段	cannot find the field of this object type
+TSN2041	把 Timeout.{} 当成值来用还不支持（只能调用，或者在条件里判断有没有）	using Timeout.{} as a value is not supported yet (it can only be called, or tested for existence in a condition)
+TSN2032	把 bigint 复合赋值给不是 bigint 的东西还不支持	compound assignment of a bigint to something that is not a bigint is not supported yet
+TSN2040	把 {} 当成值来用还不支持（只能直接调用）	using {} as a value is not supported yet (it can only be called directly)
+TSN2003	把 {} 当成造 {} 的函数传还不支持	passing {} as a function that constructs {} is not supported yet
+TSN2011	把{}当成{}用还不支持	using {} as {} is not supported yet
+TSN2040	把内置模块 {} 整个当成值来用还不支持，只能写 {}.名字	using the whole built-in module {} as a value is not supported yet; only {}.name can be written
+TSN2017	把几种不同签名的函数值（{}）按 {} 调还不支持	calling function values with several different signatures ({}) as {} is not supported yet
+*	把函数值装进动态值：{}	putting a function value into a dynamic value: {}
+*	把动态值里的函数取出来用：{}	taking a function out of a dynamic value: {}
+TSN2011	把可以遍历的内置类实例收成的数组（{}）当成 {} 用还不支持	using the array collected from an iterable built-in class instance ({}) as {} is not supported yet
+TSN2011	把对象字面量当成接口 {} 用还不支持（现在只有类的实例可以；{} → {}）	using an object literal as interface {} is not supported yet (currently only class instances can be; {} → {})
+TSN2014	把对象字面量当成接口用：这个位置还不支持	using an object literal as an interface: not supported yet at this position
+TSN2060	把整个包（{}）当成值来用还不支持，只能写 包.名字	using the whole package ({}) as a value is not supported yet; only package.name can be written
+TSN2060	把整个包（{}）当成函数来调用还不支持（替身里要有 export default）	calling the whole package ({}) as a function is not supported yet (the stub needs an export default)
+TSN2061	把整个模块（{}）当成值来用还不支持，只能写 模块.名字	using the whole module ({}) as a value is not supported yet; only module.name can be written
+TSN2099	把枚举整个当成值用（传走、Object.keys 这一类）还不支持	using a whole enum as a value (passing it around, Object.keys and the like) is not supported yet
+TSN2003	把泛型类 {} 本身当成值来用还不支持（每组类型实参是一个单独的类，编译时定不下是哪一个）	using generic class {} itself as a value is not supported yet (each set of type arguments is a separate class, and which one cannot be determined at compile time)
+TSN2016	把类 {} 的实例当成 {} 用还不支持：它继承的是同一个泛型类按别的类型实参生成的那一份，字段或方法的表示不一样	using an instance of class {} as {} is not supported yet: it extends the copy of the same generic class generated for other type arguments, and the representation of fields or methods differs
+TSN2003	把类值上的静态方法 {} 当成值用还不支持（直接调，或者 typeof … === "function" 检测）	using static method {} on a class value as a value is not supported yet (call it directly, or test it with typeof … === "function")
+TSN2003	把类本身当成值来用还不支持（{} 造出来的是 Object）	using a class itself as a value is not supported yet ({} constructs Object)
+TSN2003	把类本身当成值来用还不支持（{} 造出来的是 {}）	using a class itself as a value is not supported yet ({} constructs {})
+-	抛出的错误	thrown error
+TSN2099	按不是数字的下标读枚举还不支持	reading an enum by a non-numeric index is not supported yet
+*	按任意字符串读字段 {}：{}	reading field {} by an arbitrary string: {}
+TSN2011	按值存放的小对象和按指针存放的对象之间的转换还不支持	conversion between small objects stored by value and objects stored by pointer is not supported yet
+TSN2010	按动态值调用函数（{}）时用 ... 展开实参还不支持	spreading arguments with ... when calling a function through a dynamic value ({}) is not supported yet
+-	接口 {}	interface {}
+TSN9001	接口方法的类型不是函数	type of interface method is not a function
+TSN2014	接口里没有成员 {}	interface has no member {}
+-	接收者的类型太深	receiver type is too deep
+TSN2036	描述对象的成员没有名字	member of the descriptor object has no name
+TSN9001	擦除的泛型类实例不是类	erased generic class instance is not a class
+TSN9001	擦除的泛型类的方法：形参和签名对不上	method of erased generic class: parameters do not match the signature
+-	数字	number
+TSN9001	数字字面量 {}	numeric literal {}
+-	数组	array
+-	数组元素	array element
+TSN2024	数组元素上的 ??=：元素的表示装不下 undefined / null，还不支持	??= on an array element: the element representation cannot hold undefined / null, not supported yet
+TSN2024	数组元素上还不支持这种赋值 {}（元素或右边的类型不合适）	this kind of assignment on an array element is not supported yet: {} (the type of the element or right side is unsuitable)
+-	数组和元组	arrays and tuples
+-	数组字面量	array literal
+TSN9001	数组字面量的类型不是数组	type of array literal is not an array
+TSN2023	数组字面量里展开的东西要是元素类型相同的数组	what is spread in an array literal must be an array with the same element type
+TSN2023	数组字面量里展开的东西要是同一种数组	what is spread in an array literal must be the same kind of array
+TSN2030	数组字面量里的空位（[a, , b]）还不支持：只支持只用下标读的 const 数组（空位和 undefined 在 forEach、in 这些地方表现不一样）	holes in array literals ([a, , b]) are not supported yet: only const arrays read by index only are supported (holes and undefined behave differently in forEach, in, etc.)
+-	数组的元素	array element
+TSN2011	数组的元素从{}换成{}还不支持	changing array elements from {} to {} is not supported yet
+TSN2022	数组解构赋值的右边要是数组	the right side of an array destructuring assignment must be an array
+-	整个包（{}）	whole package ({})
+-	整数元素的数字数组（TsnArrI）	number array with integer elements (TsnArrI)
+-	文本（没迁的语句）	text (statements not migrated)
+TSN2024	断言成数字以外的类型再 ++ / -- / += 这类还不支持	++ / -- / += and similar after asserting to a type other than number are not supported yet
+-	断言成这个类型	asserted to this type
+TSN2024	断言过的左边上的 ++ / -- / += 这类：这种左边还不支持	++ / -- / += and similar on an asserted left side: this kind of left side is not supported yet
+TSN2017	方法 {} 当成值：少传了必填的参数	method {} as a value: required parameters are missing
+TSN2017	方法 {} 当成值：形参的表示和要的函数类型对不上，还不支持	method {} as a value: parameter representation does not match the expected function type, not supported yet
+TSN2017	方法 {} 有 ...rest 或带默认值的解构形参，当成值还不支持	method {} has a ...rest or destructured parameter with a default value, using it as a value is not supported yet
+TSN2017	方法 {} 的解构形参，当成值还不支持	method {} has destructured parameters, using it as a value is not supported yet
+TSN9001	方法的类型不是函数	type of method is not a function
+TSN9001	映射函数不是函数	mapping function is not a function
+-	普通调用的接收者 / 函数值	receiver / function value of ordinary calls
+TSN2034	替换回调用到了整体以外的参数，但编译时看不出这个正则有几个分组（把正则字面量直接写在这里，或者放在一个不再改的变量里）	the replace callback uses parameters beyond the whole match, but the number of groups in this regex cannot be determined at compile time (write the regex literal directly here, or put it in a variable that is not changed)
+TSN2034	替换回调的第 {} 个参数是分组，类型要是 string 或 string | undefined	parameter {} of the replace callback is a group, its type must be string or string | undefined
+TSN2034	替换回调的第 {} 个参数的类型还不支持（编译时看不出正则有几个分组）	the type of parameter {} of the replace callback is not supported yet (the number of groups in the regex cannot be determined at compile time)
+TSN2034	替换回调的第 {} 个参数还不支持（分组之后依次是位置 number、原字符串 string）	parameter {} of the replace callback is not supported yet (after the groups come the position number and the original string string)
+TSN2034	替换回调的第一个参数（匹配到的整体）要是 string	the first parameter of the replace callback (the whole match) must be string
+TSN2034	替换回调要返回字符串	the replace callback must return a string
+TSN2034	替换回调里没写类型的参数（类型是 any）只能直接当字符串用：调字符串方法、拼接、放进模板字符串、传给 Number()/parseInt()/String()、和字符串比较、直接返回。别的用法请给参数写上类型，比如 (m: string, p1: string) => …	untyped parameters in a replace callback (type any) can only be used directly as strings: calling string methods, concatenation, placing in template strings, passing to Number()/parseInt()/String(), comparing with strings, returning directly. For other uses, give the parameters types, e.g. (m: string, p1: string) => …
+TSN2034	替换回调里的 ...args 还不支持	...args in a replace callback is not supported yet
+-	替身里 {}.{}	{}.{} in the stub
+TSN2060	替身里带类型参数的类型（{}）对到包的声明上还不支持	matching a type with type parameters ({}) in the stub to the package declaration is not supported yet
+TSN9001	替身里的函数没有名字	function in the stub has no name
+TSN9001	替身里的变量没有符号	variable in the stub has no symbol
+TSN9001	替身里的声明没有名字	declaration in the stub has no name
+TSN2060	替身里的类 {} 没有算进这个程序（它只在类型里间接出现），还不支持	class {} in the stub is not included in this program (it only appears indirectly in types), not supported yet
+TSN2013	有一种对象（字段：{}）被 Object.keys / values / entries 枚举了字段，但程序里有的地方创建它时字段的先后和声明的不一样（或者是从另一种类型的对象抄出来的）：Node 按创建时的先后枚举，顺序对不上，还不支持	an object kind (fields: {}) has its fields enumerated by Object.keys / values / entries, but some places in the program create it with fields in an order different from the declaration (or copy it from an object of another type): Node enumerates in creation order, so the order does not match, not supported yet
+TSN2013	有一种对象（字段：{}）被 Object.keys / values / entries 枚举了字段，它有可选字段、而有的字段是创建之后才赋值的：Node 里后补的键排在最后，这里按声明顺序枚举，顺序对不上，还不支持	an object kind (fields: {}) has its fields enumerated by Object.keys / values / entries, it has optional fields, and some fields are assigned after creation: in Node later-added keys go last, but here fields are enumerated in declaration order, so the order does not match, not supported yet
+TSN2013	有一种对象（字段：{}）被枚举了字段（展开进字典或转成 JSON），但程序里有的地方创建它时字段的先后和声明的不一样：枚举出来的顺序没法保证和 Node 一致，还不支持	an object kind (fields: {}) has its fields enumerated (spread into a dictionary or converted to JSON), but some places in the program create it with fields in an order different from the declaration: the enumeration order cannot be guaranteed to match Node, not supported yet
+TSN2012	有一种按值存放的小对象被按身份使用了（===、当 Map/Set 的键、交给 unknown），而编译器没能把它改成按指针存放：还不支持	a small object stored by value is used by identity (===, as a Map/Set key, given to unknown), and the compiler could not change it to be stored by pointer: not supported yet
+TSN9001	有重载的函数里，...rest 形参不是数组	in an overloaded function, the ...rest parameter is not an array
+TSN2017	有重载的函数里，解构参数和 ...rest 参数还不支持	destructured parameters and ...rest parameters in overloaded functions are not supported yet
+-	未处理	unhandled
+-	未处理：{}	unhandled: {}
+-	来历不明的变量	variable of unknown origin
+TSN2099	枚举和 namespace / 类 / 函数合并还不支持	merging an enum with a namespace / class / function is not supported yet
+TSN2099	枚举成员 {} 的值不是编译时能算出来的常量，还不支持	the value of enum member {} is not a constant computable at compile time, not supported yet
+TSN2099	枚举成员的值不是常量，还不支持	the value of the enum member is not a constant, not supported yet
+TSN9001	枚举没有符号	enum has no symbol
+-	枚举键	enumerate keys
+-	某处	somewhere
+TSN9001	检查的节点还没填好	the checked node is not filled in yet
+TSN2061	模块 "{}" 不是一个源文件，还不支持	module "{}" is not a source file, not supported yet
+TSN2061	模块 "{}" 不是本工程里的 .ts 文件，还不支持	module "{}" is not a .ts file in this project, not supported yet
+TSN9001	模块没有符号	module has no symbol
+TSN2061	模块的命名空间对象的这种表示（{}）还不支持	this representation of a module namespace object ({}) is not supported yet
+TSN2061	模块的命名空间对象：导出 {} 是 let / var（活绑定，值还会变），还不支持	module namespace object: export {} is a let / var (live binding whose value can still change), not supported yet
+TSN2061	模块的命名空间对象：导出 {} 没有声明	module namespace object: export {} has no declaration
+TSN2061	模块的命名空间对象：导出 {} 的这种声明还不支持	module namespace object: this kind of declaration for export {} is not supported yet
+TSN2061	模块的命名空间对象：导出里没有 {}	module namespace object: no {} among the exports
+TSN9001	模块的命名空间对象：找不到结构体 {}	module namespace object: cannot find struct {}
+-	模块顶层的 this	module top-level this
+TSN9001	模板不在源文件里	template is not in a source file
+-	正则	regex
+TSN2034	正则上还不支持调用 .{}()	calling .{}() on a regex is not supported yet
+TSN2034	正则字面量的写法没认出来	regex literal syntax not recognized
+TSN2034	正则的标志不对：{}	invalid regex flags: {}
+TSN2034	没写类型的分组参数后面的 ?? 现在只支持接字符串	?? after an untyped group parameter currently only supports a string on the right
+TSN9001	没有名字	no name
+TSN2061	没有实现的 declare 变量 {} 还不支持	declare variable {} without an implementation is not supported yet
+-	没有当场 await 的 async 函数的结果	result of an async function that is not awaited immediately
+-	没有当场 await 的 async 方法的接收者	receiver of an async method that is not awaited immediately
+-	没有种类	no kind
+TSN2011	没有继承关系的两个类（{}、{}）之间的转换还不支持：它们只是形状兼容，实例的排法和方法各是各的	conversion between two classes with no inheritance relationship ({}, {}) is not supported yet: they are only shape-compatible, with separate instance layouts and methods
+*	泛型函数 {} 当成值用：类型参数的约束 {}	generic function {} used as a value: type parameter constraint {}
+TSN2016	泛型函数 {} 有 ...rest 或解构形参，当成值还不支持	generic function {} has a ...rest or destructured parameter, using it as a value is not supported yet
+TSN2016	泛型函数当成值：这里的类型不是普通函数（{}），还不支持	generic function as a value: the type here is not a plain function ({}), not supported yet
+TSN9001	泛型函数没有名字	generic function has no name
+-	泛型参数	generic parameter
+TSN9001	泛型方法 {} 不在类 {} 的方法表里	generic method {} is not in the method table of class {}
+TSN2016	泛型方法 {} 当成值还不支持	using generic method {} as a value is not supported yet
+TSN2016	泛型方法 {} 的解构参数、...rest 参数还不支持	destructured parameters and ...rest parameters of generic method {} are not supported yet
+TSN2016	泛型方法 {} 被子类改写了，通过父类调用还不支持	generic method {} is overridden by a subclass, calling it through the parent class is not supported yet
+TSN2016	泛型类 {} 的实例一层套一层地展开（成员的类型里用到它自己的另一组类型实参），要擦除成一份	instances of generic class {} expand recursively (member types use another set of its own type arguments), must be erased into one copy
+TSN2016	泛型类 {} 的类型参数约束绕回它自己，擦除时定不下是哪一份，还不支持	the type parameter constraint of generic class {} refers back to itself, so which copy to erase to cannot be determined, not supported yet
+TSN2016	泛型类 {} 的类型实参不全	type arguments of generic class {} are incomplete
+TSN2016	泛型静态方法还不能按类记录分派	generic static methods cannot be dispatched per class record yet
+-	父类构造函数找不到	parent class constructor not found
+TSN9001	父类里没有方法 {}	parent class has no method {}
+TSN2020	生成器函数还不支持（async 生成器可以）	generator functions are not supported yet (async generators are)
+-	生成器的结果对象	generator result object
+TSN2011	生成器的结果对象（{ value, done }）和别的值之间的转换还不支持	conversion between generator result objects ({ value, done }) and other values is not supported yet
+TSN2020	生成器的返回类型要写成 Generator<…> / Iterable<…> 这些（现在是 {}）	the return type of a generator must be written as Generator<…> / Iterable<…> and the like (currently {})
+TSN2020	生成器里内层的变量 {} 和外层的同名、中间又有 yield，还不支持（可以改个名字）	inner variable {} in a generator has the same name as an outer one, with a yield in between, not supported yet (rename it)
+TSN2037	用 symbol 当键写：现在只支持类的实例	writing with a symbol as key: currently only class instances are supported
+TSN2037	用 symbol 当键读：这种对象还不支持	reading with a symbol as key: this kind of object is not supported yet
+TSN2014	用下标写对象的字段：对象上没有字段 {}	writing an object field by index: the object has no field {}
+TSN2014	用下标读出来当函数用：字段 {} 不是函数	used as a function after reading by index: field {} is not a function
+TSN2014	用下标读对象的字段：对象上没有字段 {}	reading an object field by index: the object has no field {}
+TSN2014	用下标读对象的字段：键 {} 还不支持	reading an object field by index: key {} is not supported yet
+TSN2014	用下标读联合类型的对象还不支持	reading an object of a union type by index is not supported yet
+TSN2014	用任意字符串当下标读对象的字段：字段 {} 的类型和结果的类型对不上，还不支持	reading an object field with an arbitrary string index: the type of field {} does not match the result type, not supported yet
+TSN2014	用任意字符串当下标读对象的字段：结果的类型还不支持	reading an object field with an arbitrary string index: the result type is not supported yet
+TSN2014	用字符串下标给字段固定的对象写字段还不支持	writing fields of a fixed-field object with a string index is not supported yet
+TSN2014	用字符串当下标读对象的字段：只支持键的类型是字符串字面量（或它们的联合）	reading an object field with a string index: only key types that are string literals (or unions of them) are supported
+-	用法 {} / {}	uses {} / {}
+-	直接看的	viewed directly
+-	程序级	program level
+TSN2012	程序里有两个动态值（any / unknown）之间按身份比较（===），而有一种对象（{}）被抄成了另一种（{}），两种都装进过动态值：抄出来的和原来的身份不同，还不支持	the program compares two dynamic values (any / unknown) by identity (===), and an object kind ({}) is copied into another kind ({}), both of which were put into dynamic values: the copy and the original have different identities, not supported yet
+-	程序里有地方写值是 {} 的字典	somewhere in the program writes a dictionary with values of {}
+TSN2003	程序里没有类能当这个类值用（{}）	no class in the program can be used as this class value ({})
+TSN2099	程序里自己定义了叫 {} 的类，又用到了内置的 {}：还不支持	the program defines its own class named {} and also uses the built-in {}: not supported yet
+TSN2031	程序里自己定义了叫 {} 的类，又用到了内置的二进制数据类型：名字相同，还不支持（给自己的类换个名字）	the program defines its own class named {} and also uses the built-in binary data types: same name, not supported yet (rename your class)
+TSN2033	程序里自己定义了名叫 SyntaxError 的类，同时又用了 JSON.parse（它失败时抛的是内置的 SyntaxError）：还不支持	the program defines its own class named SyntaxError and also uses JSON.parse (which throws the built-in SyntaxError when it fails): not supported yet
+-	第 {} 行附近	near line {}
+TSN2060	第三方包 "{}" 的替身（lib/npm/{}.ts）里还没有 {}，还不支持	the stub for third-party package "{}" (lib/npm/{}.ts) does not have {} yet, not supported yet
+TSN2060	第三方包 "{}" 还没有替身（lib/npm/{}.ts），只为副作用导入它（要执行包的代码）还不支持	third-party package "{}" has no stub yet (lib/npm/{}.ts); importing it only for side effects (which requires running the package's code) is not supported yet
+TSN2060	第三方包 "{}" 还没有替身（lib/npm/{}.ts），用到了它的运行时成员 {}	third-party package "{}" has no stub yet (lib/npm/{}.ts), its runtime member {} is used
+TSN2060	第三方包 "{}" 还没有替身（lib/npm/{}.ts），用到了它的运行时成员 {}.{}	third-party package "{}" has no stub yet (lib/npm/{}.ts), its runtime member {}.{} is used
+TSN2060	第三方包 "{}" 还没有替身（lib/npm/{}.ts），还不支持	third-party package "{}" has no stub yet (lib/npm/{}.ts), not supported yet
+-	第三方库的对象	third-party library object
+-	第三方库返回的对象	object returned by a third-party library
+TSN2014	算出来的字段名还不支持	computed field names are not supported yet
+-	类 {}	class {}
+TSN9001	类 {} 上没有找到方法 {}	method {1} not found on class {0}
+TSN2037	类 {} 上没有用 {} 当键的字段	class {} has no field keyed by {}
+TSN2017	类 {} 上还不支持读 .{}（把方法当成值用还不支持）	reading .{1} on class {0} is not supported yet (using a method as a value is not supported yet)
+TSN2001	类 {} 改写了内置类 {} 的方法 {}，形参或返回值和内置实现的不一样，还不支持（只能照内置实现的签名改写）	class {} overrides method {} of built-in class {} with parameters or return value different from the built-in implementation, not supported yet (only overrides matching the built-in signature are supported)
+TSN2013	类 {} 有 declare 出来、后来才赋值的字段：属性的先后由赋值的先后决定，输出成 JSON 时顺序定不下来，还不支持	class {} has fields declared with declare and assigned later: property order is determined by assignment order, so the JSON output order cannot be determined, not supported yet
+TSN2033	类 {} 有 toJSON 方法，输出成 JSON 还不支持	class {} has a toJSON method, outputting it as JSON is not supported yet
+-	类 {} 本身	class {} itself
+TSN2020	类 {} 的 __asyncIterator() 要返回 async 生成器	__asyncIterator() of class {} must return an async generator
+TSN2020	类 {} 的 __iterator() 要返回一个带 __next() 的类的实例	__iterator() of class {} must return an instance of a class with __next()
+TSN2020	类 {} 的 __next() 要返回“一项 | undefined”	__next() of class {} must return "item | undefined"
+TSN2001	类 {} 的 super(…) 要正好一个执行器函数（同 new Promise）	super(…) of class {} must take exactly one executor function (like new Promise)
+-	类 {} 的实例	instance of class {}
+TSN2020	类 {} 的实例不能遍历（没有 __next()）	instances of class {} are not iterable (no __next())
+TSN2024	类 {} 的实例之间比大小还不支持（它没有返回数字的 valueOf()）	comparing instances of class {} is not supported yet (it has no valueOf() returning a number)
+TSN2011	类 {} 的实例和接口/对象类型之间的转换还不支持（对象类型的字段 {}）	conversion between instances of class {} and interface/object types is not supported yet (field {} of the object type)
+*	类 {} 的成员 {} 用到了 {}，而 {}	member {1} of class {0} uses {2}, while {3}
+TSN2036	类 {} 的成员 {}：对象字面量里的 get / set 还不支持	class {} member {}: get / set in object literals is not supported yet
+TSN2002	类 {} 的成员 {}：算出来的成员名（[表达式]）还不支持（只支持用 symbol 常量当键的字段）	class {} member {}: computed member names ([expression]) are not supported yet (only fields keyed by symbol constants are supported)
+TSN2002	类 {} 的方法 {} 在实例上被换掉了，它的整数版还不支持	method {1} of class {0} is replaced on the instance, its integer version is not supported yet
+TSN2002	类 {} 的方法 {} 在实例上被换掉了，这种方法（async / 生成器 / 形参对不上）还不支持	method {1} of class {0} is replaced on the instance, this kind of method (async / generator / mismatched parameters) is not supported yet
+TSN2002	类 {} 的构造函数里没有找到顶层的 super(...) 调用	no top-level super(...) call found in the constructor of class {}
+TSN2016	类 {} 的泛型方法 {} 通过接口调用还不支持	calling generic method {1} of class {0} through an interface is not supported yet
+TSN2002	类 {} 的静态属性 {} 只有 get，不能赋值	static property {1} of class {0} only has get and cannot be assigned
+TSN2002	类 {} 的静态属性 {} 只有 set，不能读	static property {1} of class {0} only has set and cannot be read
+TSN2002	类 {} 继承一个捕获了外层变量的类表达式，还不支持	class {} extends a class expression that captures outer variables, not supported yet
+TSN2002	类 {} 继承了一个捕获外层变量的类表达式（{}），还不支持	class {} extends a class expression that captures outer variables ({}), not supported yet
+TSN2001	类 {} 继承内置的 Promise，但没有自己实现 {}，还不支持（只支持三个都覆盖的 Promise 子类）	class {} extends the built-in Promise but does not implement {} itself; not supported yet (only Promise subclasses that override all three are supported)
+TSN2001	类 {} 继承的不是本程序里定义的类，还不支持	class {} extends a class not defined in this program; not supported yet
+TSN2002	类 {} 里算出来的成员名（[表达式]）还不支持（只支持用 symbol 常量当键的字段）	computed member names ([expression]) in class {} are not supported yet (only fields keyed by a symbol constant are supported)
+TSN2002	类 {} 里还不支持 {}	{} in class {} is not supported yet
+*	类 {}：{}	class {}: {}
+TSN2003	类值上的 {} 不是函数，还不支持这样调用（静态字段按类值读还不支持）	{} on the class value is not a function; calling it like this is not supported yet (reading static fields through a class value is not supported yet)
+TSN2003	类值上的静态方法 {}：{} 和它的后代里没有类定义它	static method {} on the class value: neither {} nor any of its descendants defines it
+TSN2003	类值上的静态方法 {}：少了必填的参数	static method {} on the class value: missing a required argument
+TSN2003	类值上的静态方法 {}：有的类的实现用到了 this、有的没用到，按类记录分派还不支持	static method {} on the class value: some classes' implementations use this and some do not; per-class-record dispatch is not supported yet
+TSN2003	类值上的静态方法 {}：类 {} 的实现形参或返回值和声明的类型不一样（{} / {}），按类记录分派还不支持	static method {} on the class value: the implementation in class {} has parameter or return types different from the declared type ({} / {}); per-class-record dispatch is not supported yet
+TSN2031	类型化数组的元素上还不支持这种赋值 {}	this kind of assignment on typed array elements is not supported yet: {}
+TSN2031	类型化数组的元素上，+= 这类赋值的右边要是数字	on typed array elements, the right-hand side of assignments like += must be a number
+TSN2031	类型化数组的这种 sort 还不支持	this kind of sort on typed arrays is not supported yet
+TSN2012	类型参数 {} 的值会按身份比较（===），而前面已经把这种对象（{}）抄成了另一种类型的新对象：还不支持	values of type parameter {} are compared by identity (===), but this kind of object ({}) was earlier copied into a new object of another type: not supported yet
+TSN2011	类型参数不一样的 async 生成器对象之间、或者它和别的值之间的转换还不支持	conversion between async generator objects with different type arguments, or between one and another value, is not supported yet
+TSN9001	类型参数没有符号	type parameter has no symbol
+TSN2003	类本身当成值来用还不支持：{} 和 {} 没有继承关系，new 的时候定不下是哪个	using a class itself as a value is not supported yet: {} and {} are not related by inheritance, so which one to construct with new cannot be determined
+TSN2002	类没有名字	class has no name
+-	类的静态字段	static field of a class
+TSN2002	类表达式没有名字	class expression has no name
+TSN2002	类表达式里的静态字段带初始值还不支持（它的初始值要在这个表达式被执行到的时候才算）	static fields with initializers in class expressions are not supported yet (their initial values must be computed when the expression is evaluated)
+-	累乘（存储已定的位置）	repeated multiplication (location with fixed storage)
+TSN2018	约束标签 {} 的值不是字面量（{}）：还不支持	the value of constraint tag {} is not a literal ({}): not supported yet
+TSN2018	约束标签 {} 的值要是字符串	the value of constraint tag {} must be a string
+TSN2018	约束标签 {} 的值要是数	the value of constraint tag {} must be a number
+TSN2018	约束标签只能加在一个基本类型或数组上（{}）：还不支持	constraint tags can only be applied to a primitive type or an array ({}): not supported yet
+TSN2018	约束标签只能加在基本类型和数组上（这里是 {}）：还不支持	constraint tags can only be applied to primitive types and arrays (here it is {}): not supported yet
+-	经 any / unknown / object 的接收者写了键	key written through an any / unknown / object receiver
+-	经没有约束的类型参数写了键	key written through an unconstrained type parameter
+TSN2020	结果对象 { value, done } 的字面量里只能写 value 和 done	the result object literal { value, done } may only contain value and done
+TSN2020	结果对象字面量里多了字段 {}	extra field {} in the result object literal
+TSN2020	结果对象字面量里的 done 要直接写 true / false	done in the result object literal must be written directly as true / false
+TSN2020	结果对象的 done 在这里的类型没认出来	the type of the result object's done is not recognized here
+TSN2010	给动态值按下标赋值：下标只支持字符串或数字	index assignment on a dynamic value: only string or number indexes are supported
+-	给字段 {} 写这个值还不支持（{}）	writing this value to field {} is not supported yet ({})
+TSN2017	给实例上的方法 {} 赋值：没有登记它的函数值字段	assigning to instance method {}: no function-value field is registered for it
+TSN2014	给对象按任意字符串的下标赋值还不支持	assigning to an object with an arbitrary string index is not supported yet
+TSN2030	给数组元素赋值：下标要是数字	assigning to an array element: the index must be a number
+TSN2030	给数组元素赋值：左边不是数组	assigning to an array element: the left-hand side is not an array
+-	给方法 {} 换上这个函数还不支持（{}）	replacing method {} with this function is not supported yet ({})
+TSN2001	继承 {} 还不支持	extending {} is not supported yet
+TSN9001	编译器内部错误：.{}() 没有人接	internal compiler error: nothing handles .{}()
+TSN9001	编译器内部错误：.{}() 的接收者算出来不是事先看的那种表示	internal compiler error: the computed receiver of .{}() is not the representation that was checked in advance
+TSN9001	编译器内部错误：JSON 的调用没有人接	internal compiler error: nothing handles the JSON call
+TSN9001	编译器内部错误：TIR 语句没有所在的块	internal compiler error: TIR statement has no enclosing block
+TSN9001	编译器内部错误：return 语句应当由 stmt_t 建成树	internal compiler error: return statements should be built into a tree by stmt_t
+TSN9001	编译器内部错误：内置方法展开时要了一个没有声明过的操作数	internal compiler error: built-in method expansion requested an undeclared operand
+TSN9001	编译器内部错误：函数体的树印了两次	internal compiler error: the function body tree was printed twice
+TSN9001	编译器内部错误：数组的 .{}() 没有人接	internal compiler error: nothing handles array .{}()
+TSN9001	编译器内部错误：登记的函数没有印出来	internal compiler error: a registered function was not printed
+TSN9001	编译器内部错误：表达式语句应当由 stmt_t 建成树	internal compiler error: expression statements should be built into a tree by stmt_t
+TSN2015	联合类型的对象字面量里这种成员（计算出来的键、get / set）还不支持	this kind of member (computed keys, get / set) in object literals of a union type is not supported yet
+TSN2013	联合里的一种对象：可选字段 {} 可能是之后才赋值补上的（在 Node 里它会排到最后），而各处字面量的先后又不一样，输出成 JSON 还不支持	an object kind in a union: optional field {} may be assigned later (in Node it would be ordered last), and the order differs between literals; outputting it as JSON is not supported yet
+-	自加成倍（存储已定的位置）	repeated self-add doubling (location with fixed storage)
+TSN9002	表示漂移（TSN_REP_CHECK）：{}	representation drift (TSN_REP_CHECK): {}
+TSN9002	表示键 {} 对着两个不同的表示：{} 和 {}	representation key {} maps to two different representations: {} and {}
+-	表达式语句	expression statements
+-	被 await 的东西	awaited value
+-	被会留下来的闭包抓住	captured by a surviving closure
+-	被写的字典的值的表示算不出来	the representation of the written dictionary's values cannot be computed
+TSN2016	被分派的泛型方法的 ...rest 参数还不支持	...rest parameters of a dispatched generic method are not supported yet
+-	被方法或嵌套的函数声明用到的外层变量	outer variable used by a method or a nested function declaration
+TSN2017	被调用的不是函数	the callee is not a function
+TSN2017	被调用的东西的类型算不出来，实参没法按形参的表示传，还不支持	the type of the callee cannot be computed, so arguments cannot be passed in the parameters' representations; not supported yet
+TSN2021	被调用的变量会被重新赋值、实参里又有 await，还不支持	the called variable may be reassigned and the arguments contain await; not supported yet
+-	装在别的函数的对象里	stored in another function's object
+-	装在活得久的对象里	stored in a long-lived object
+-	装在返回给调用方的对象里	stored in an object returned to the caller
+-	解构	destructuring
+TSN2022	解构声明没有初值	destructuring declaration has no initializer
+-	解构赋值	destructuring assignment
+TSN2022	解构赋值的属性没有名字	property in destructuring assignment has no name
+TSN2022	解构赋值的属性没有目标	property in destructuring assignment has no target
+TSN2022	解构赋值给 get/set 属性还不支持	destructuring assignment to get/set properties is not supported yet
+TSN2022	解构赋值里的 ... 还不支持	... in destructuring assignment is not supported yet
+TSN2022	解构赋值里的默认值还不支持	default values in destructuring assignment are not supported yet
+TSN2022	解构赋值里算出来的属性名还不支持	computed property names in destructuring assignment are not supported yet
+TSN2022	解构里按算出来的键从{}里读还不支持	reading from {} by a computed key in destructuring is not supported yet
+TSN2022	解构里的 ... 没有名字	... in destructuring has no name
+TSN2023	解构里的 ...：从 {} 拆出 {} 还不支持	... in destructuring: extracting {} from {} is not supported yet
+TSN2023	解构里的 ...：从动态值拆出的剩下部分转不成 {}：{}	... in destructuring: the rest extracted from a dynamic value cannot be converted to {}: {}
+TSN2023	解构里的 ...：前面拆走的键是算出来的（[表达式]），还不支持	... in destructuring: the keys taken by earlier items are computed ([expression]); not supported yet
+TSN2023	解构里的 ...：前面拆走的键是运行时算出来的，只有字典（Record）能跳过它们	... in destructuring: the keys taken by earlier items are computed at runtime; only dictionaries (Record) can skip them
+TSN2023	解构里的 ...：前面的项没有名字	... in destructuring: an earlier item has no name
+TSN2023	解构里的 ...：剩下的对象要有字段 {}，被拆的对象上没有	... in destructuring: the rest object must have field {}, but the destructured object does not
+TSN2023	解构里的 ...：只支持对数组做数组解构	... in destructuring: only array destructuring of arrays is supported
+*	解构里的 ...：字段 {} {}	... in destructuring: field {} {}
+TSN2023	解构里的 ...：联合类型的对象还不支持	... in destructuring: objects of a union type are not supported yet
+TSN2022	解构里算出来的键是这种表示还不支持（{}）	computed keys with this representation in destructuring are not supported yet ({})
+TSN2022	解构：读不到字段 {}（来源的表示是 {}）	destructuring: cannot read field {} (the source representation is {})
+-	解码时停下	stopped while decoding
+-	解码时记丢键	lost keys recorded while decoding
+-	读	read
+TSN1009	读 Error 的 .stack 还不支持：Node 的 stack 是 V8 按自己的规则生成的调用栈文字（包括文件名和行号列号），tsn 编成 C 之后给不出和它一样的文字	reading Error's .stack is not supported yet: Node's stack is call stack text generated by V8 by its own rules (including file names and line and column numbers), which tsn cannot reproduce after compiling to C
+TSN2036	读属性描述符的 {} 还不支持（Object.freeze 现在不记录“冻结了”，答不对）	reading {} of a property descriptor is not supported yet (Object.freeze currently does not record "frozen", so the answer would be wrong)
+TSN2099	读枚举上不是成员的名字还不支持	reading a name on an enum that is not a member is not supported yet
+TSN2020	读生成器结果的 value 之前要先用 done 判断它是哪一种（两种情况下 value 的类型不一样）	before reading value of a generator result, check which kind it is with done first (value has a different type in the two cases)
+-	调	call
+TSN2016	调用 {} 时推不出类型参数 {}	cannot infer type parameter {1} when calling {0}
+TSN2023	调用 {} 时用 ... 展开参数还不支持	spreading arguments with ... when calling {} is not supported yet
+TSN2023	调用 {} 时这样用 ... 展开参数还不支持	spreading arguments with ... this way when calling {} is not supported yet
+TSN2021	调用存在字段里的函数、实参里又有 await，还不支持（可以先 await 到一个变量里）	calling a function stored in a field with await in the arguments is not supported yet (you can await into a variable first)
+-	调用方的区域	caller's region
+TSN2017	调用时少了参数	missing arguments in call
+-	调用的实参	call arguments
+-	调用（返回值不是数字位置）	call (return value is not a number location)
+-	赋值	assignment
+-	赋值的右边	right-hand side of assignment
+-	赋值的左边	left-hand side of assignment
+TSN2021	赋值的左边有 await，还不支持	await on the left-hand side of an assignment is not supported yet
+-	赋给了外层作用域的变量	assigned to a variable in an outer scope
+-	跨了函数，又不是简单地返回给调用方	crosses functions and is not simply returned to the caller
+-	跳转和标签	jumps and labels
+-	运算 {}	operation {}
+-	返回值	return value
+-	返回值所在的函数被当成值传来传去	the function containing the return value is passed around as a value
+-	返回给找不到的调用方（接口调用、导出给外部）	returned to an unknown caller (interface call, exported to outside)
+TSN2024	还不支持 ?.{}	?.{} is not supported yet
+TSN2032	还不支持 BigInt.{}	BigInt.{} is not supported yet
+TSN2033	还不支持 JSON.{}	JSON.{} is not supported yet
+TSN2026	还不支持 Math.{}	Math.{} is not supported yet
+TSN2026	还不支持 Number.{}	Number.{} is not supported yet
+TSN2021	还不支持 Promise.{}	Promise.{} is not supported yet
+TSN2021	还不支持 PromiseLike 类型	the PromiseLike type is not supported yet
+TSN2021	还不支持 PromiseLike 类型（只支持 Promise）	the PromiseLike type is not supported yet (only Promise is supported)
+TSN2003	还不支持 new {}	new {} is not supported yet
+TSN2021	还不支持 {} 的 .{}()	.{1}() of {0} is not supported yet
+TSN2021	还不支持 {}.{}	{}.{} is not supported yet
+TSN2035	还不支持 {}；和语言无关的大小写转换用 toUpperCase / toLowerCase	{} is not supported yet; for locale-independent case conversion use toUpperCase / toLowerCase
+TSN2014	还不支持带方法、属性名又不是标识符的对象：{}	objects with methods whose property names are not identifiers are not supported yet: {}
+TSN2014	还不支持带方法的对象：{}	objects with methods are not supported yet: {}
+TSN2030	还不支持把 Set 的每一项（[值, 值]）收成数组	collecting each entry of a Set ([value, value]) into an array is not supported yet
+TSN2024	还不支持的前缀运算符 {}	unsupported prefix operator {}
+TSN2024	还不支持的表达式 {}	unsupported expression {}
+TSN2025	还不支持的语句 {}	unsupported statement {}
+TSN2024	还不支持的赋值 {}	unsupported assignment {}
+TSN2024	还不支持的运算符 {}	unsupported operator {}
+TSN2099	还不支持给 .{} 赋值	assigning to .{} is not supported yet
+TSN2034	还不支持给匹配结果的 groups 赋值	assigning to groups of a match result is not supported yet
+TSN2034	还不支持给匹配结果的元素赋值	assigning to elements of a match result is not supported yet
+TSN2099	还不支持读 .{}	reading .{} is not supported yet
+TSN2031	还不支持读 {}.{}	reading {}.{} is not supported yet
+TSN2099	还不支持调用 .{}()	calling .{}() is not supported yet
+TSN2018	还不支持这个类型：{}	this type is not supported yet: {}
+TSN2016	还不支持这个类型：{}（它的约束：{}）	this type is not supported yet: {} (its constraint: {})
+TSN2015	还不支持这种联合类型：{}	this union type is not supported yet: {}
+TSN2038	还不支持：Error 构造的 options 是这种表示（{}）	not supported yet: Error constructor options with this representation ({})
+TSN2038	还不支持：Error 构造的 options 用展开写	not supported yet: Error constructor options written with spread
+TSN2036	还不支持：Object.defineProperty 把 Error 子类的 {} 定成只读，而程序里别处又写名叫 {} 的属性（写只读属性 Node 会抛 TypeError）	not supported yet: Object.defineProperty makes {} of an Error subclass read-only, while elsewhere the program writes a property named {} (Node throws TypeError when writing a read-only property)
+TSN2011	还不支持：boolean 值或对象被断言成 number（as unknown as number）后不是马上拿去做算术	not supported yet: a boolean value or object asserted as number (as unknown as number) that is not immediately used in arithmetic
+TSN2017	还不支持：new {}(…) 给的实参比构造函数收的多	not supported yet: new {}(…) is given more arguments than the constructor accepts
+TSN2038	还不支持：new {}(…, { cause })（内置的 Error 本身上读不到 cause）	not supported yet: new {}(…, { cause }) (cause cannot be read on the built-in Error itself)
+TSN2002	还不支持：super(…) 给的实参比父类 {} 的构造函数收的多	not supported yet: super(…) is given more arguments than the constructor of parent class {} accepts
+TSN2011	还不支持：{} 的实例被断言成 number 拿去做算术（它没有返回数字的 valueOf()）	not supported yet: an instance of {} asserted as number and used in arithmetic (it has no valueOf() returning a number)
+TSN2011	还不支持：从{}表示转成{}表示	not supported yet: conversion from {} representation to {} representation
+TSN2011	还不支持：从{}表示转成{}表示（不能复制：{}）	not supported yet: conversion from {} representation to {} representation (no copy: {})
+TSN2041	还不支持：把 globalThis（{}）当值用（只支持读它上面的全局，比如 {}.Buffer）	not supported yet: using globalThis ({}) as a value (only reading globals on it, such as {}.Buffer, is supported)
+TSN2041	还不支持：把探测环境选中的内置类 {}（{}）当值用	not supported yet: using the built-in class {} ({}) selected by environment detection as a value
+TSN2014	还不支持：断言出来的对象字面量缺少字段 {}（这种表示装不下缺了必填字段的对象）	not supported yet: asserted object literal is missing field {} (this representation cannot hold an object missing a required field)
+TSN2017	还不支持：类 {} 借用没有继承关系的类 {} 的方法 {}（.prototype.{}.bind(this)），调用它	not supported yet: class {0} borrows method {2} of unrelated class {1} (.prototype.{3}.bind(this)) and calls it
+TSN2002	还不支持：类 {} 只声明了 {} 的 setter，读它在 JS 里得到 undefined，这个属性的类型却说一定有值	not supported yet: class {} declares only a setter for {}; reading it gives undefined in JS, but the property's type says it always has a value
+TSN2002	还不支持：类 {} 只声明了静态属性 {} 的 setter，读它在 JS 里得到 undefined，这个属性的类型却说一定有值	not supported yet: class {} declares only a setter for static property {}; reading it gives undefined in JS, but the property's type says it always has a value
+TSN1002	还不支持：类 {} 的构造函数里把 this 的原型换成 {}.prototype，而它有子类（子类的实例会丢掉子类的方法）	not supported yet: the constructor of class {} replaces the prototype of this with {}.prototype, and it has subclasses (subclass instances would lose the subclass methods)
+TSN2099	还不支持：给原始字符串写属性 .{}（严格模式下是 TypeError，不严格时静默忽略；这个文件不是 ES 模块，分不出来）	not supported yet: writing property .{} on a primitive string (a TypeError in strict mode, silently ignored otherwise; this file is not an ES module, so it cannot be told which)
+TSN2002	还不支持：给只有 getter 的属性 {}（类 {}）赋值（严格模式下是 TypeError，不严格时静默忽略；这个文件不是 ES 模块，分不出来）	not supported yet: assigning to getter-only property {} (class {}) (a TypeError in strict mode, silently ignored otherwise; this file is not an ES module, so it cannot be told which)
+TSN2002	还不支持：给只有静态 getter 的属性 {}（类 {}）赋值（严格模式下是 TypeError，不严格时静默忽略；这个文件不是 ES 模块，分不出来）	not supported yet: assigning to static getter-only property {} (class {}) (a TypeError in strict mode, silently ignored otherwise; this file is not an ES module, so it cannot be told which)
+TSN2018	还没有调用签名：{}	no call signature yet: {}
+TSN2002	这个位置的类表达式还不支持	class expressions in this position are not supported yet
+TSN2020	这个值不能遍历	this value is not iterable
+TSN2040	这个对象传不进内置函数	this object cannot be passed to the built-in function
+TSN2020	这个生成器声明了要靠 next(值) 往里传值（第三个类型参数），不能用 for await 遍历	this generator declares that values are passed in via next(value) (the third type argument), so it cannot be iterated with for await
+TSN2020	这个生成器的 next() 要带一个值	next() of this generator must be given a value
+-	这个类上字段的表示和接口上的不一样	the field's representation on this class differs from the one on the interface
+-	这个类上字段的表示和接口上的不一样，转不过去	the field's representation on this class differs from the one on the interface and cannot be converted
+-	这个类上它是存取器	it is an accessor on this class
+TSN2002	这个类没有父类	this class has no parent class
+TSN2024	这个表达式里有几个带副作用的子表达式，编译器还保证不了它们按从左到右的顺序求值，还不支持（可以拆开，先把它们存进变量）	this expression has several subexpressions with side effects, and the compiler cannot yet guarantee they are evaluated left to right; not supported yet (you can split it and store them in variables first)
+TSN2021	这种 += await … 的写法还不支持（可以先 await 到一个变量里）	this form of += await … is not supported yet (you can await into a variable first)
+TSN2032	这种 bigint 上调用 .{}() 还不支持	calling .{}() on this kind of bigint is not supported yet
+TSN2032	这种 bigint 的 ++ / -- 还不支持	++ / -- on this kind of bigint is not supported yet
+TSN2032	这种 bigint 的一元运算还不支持	this kind of bigint unary operation is not supported yet
+TSN2032	这种 bigint 的复合赋值还不支持	this kind of bigint compound assignment is not supported yet
+TSN2022	这种位置还不能当解构赋值的目标	this kind of position cannot be a destructuring assignment target yet
+TSN2010	这种值和 unknown 之间的转换还不支持（{} → {}）	conversion between this kind of value and unknown is not supported yet ({} → {})
+TSN2033	这种值没有编码函数	this kind of value has no encoding function
+TSN2024	这种值的 ??= 还不支持	??= on this kind of value is not supported yet
+TSN2024	这种值的 ??=、||=、&&= 还不支持	??=, ||=, &&= on this kind of value are not supported yet
+TSN2011	这种值还不能转成字符串	this kind of value cannot be converted to a string yet
+TSN2033	这种值（正则、匹配结果、Promise、生成器）输出成 JSON 还不支持	outputting this kind of value (regex, match result, Promise, generator) as JSON is not supported yet
+TSN2030	这种元素的数组还不支持 .{}()	arrays of this element type do not support .{}() yet
+TSN2030	这种元素的数组还不支持 join	arrays of this element type do not support join yet
+TSN2024	这种复合赋值的右边有副作用，还不支持（可以先把右边算到一个变量里）	the right-hand side of this compound assignment has side effects; not supported yet (you can compute the right-hand side into a variable first)
+TSN2013	这种对象有的地方创建时字段的先后和声明的不一样，输出的顺序没法保证和 Node 一致，还不支持	some places create this kind of object with fields in a different order than declared, so the output order cannot be guaranteed to match Node; not supported yet
+TSN2016	这种带类型实参的表达式（f<T> 当成值）还不支持	this kind of expression with type arguments (f<T> as a value) is not supported yet
+TSN2021	这种循环（比如用 for-of 遍历字符串）里的 await 还不支持：可以先把要遍历的东西收进数组	await in this kind of loop (such as for-of over a string) is not supported yet: you can collect what is iterated into an array first
+TSN2023	这种方式给构造函数传 ...rest 参数还不支持	passing ...rest arguments to a constructor this way is not supported yet
+TSN2023	这种调用方式传 ...rest 参数还不支持	passing ...rest arguments with this kind of call is not supported yet
+TSN2021	这种赋值的右边有 await，还不支持	await on the right-hand side of this kind of assignment is not supported yet
+TSN2015	这里会得到 undefined，但它的类型是{}，放不下 undefined，还不支持	this gives undefined here, but its type is {}, which cannot hold undefined; not supported yet
+TSN2023	这里只支持展开同一种类型的字典（{} 展开进 {}）	only spreading a dictionary of the same type is supported here ({} spread into {})
+TSN2023	这里只支持展开同一种类型的字典（{}? 展开进 {}）	only spreading a dictionary of the same type is supported here ({}? spread into {})
+TSN2017	这里的回调不能带参数	the callback here cannot take parameters
+TSN2017	这里的回调最多只能有一个参数	the callback here can take at most one parameter
+TSN2030	这里的类型没认出来是 Map 还是 Set	the type here is not recognized as Map or Set
+TSN2017	这里要的是一个函数	a function is expected here
+TSN2015	这里读的变量（或字段）按类型检查器的推断只能是 undefined / null，但它声明的类型放得下别的值、可能已经被中间调用的函数改掉了；接它的地方又没写类型，照着编会把真正的值丢掉：还不支持，给接它的变量或返回值写上类型	the variable (or field) read here can only be undefined / null according to the type checker's inference, but its declared type can hold other values and may have been changed by a function called in between; the place receiving it has no type annotation, so compiling it as is would lose the real value: not supported yet, annotate the receiving variable or return value with a type
+TSN2017	这里还不支持 this	this is not supported here yet
+TSN2030	这里造出来的数组不知道元素是什么类型：给接它的变量写上类型	the element type of the array created here is unknown: annotate the receiving variable with a type
+-	连着 F64 的类（{}）	connected to an F64 class ({})
+-	迭代器	iterator
+TSN2020	迭代器上的 .{}(…) 还不支持	.{}(…) on iterators is not supported yet
+TSN2020	迭代器的 next 不是函数	the iterator's next is not a function
+TSN2020	迭代器装进 unknown 还不支持（里面的值转不成动态值）	putting an iterator into unknown is not supported yet (its values cannot be converted to dynamic values)
+TSN2020	迭代器里的值从{}换成{}还不支持	changing iterator values from {} to {} is not supported yet
+TSN2020	迭代器里的值太大（超过 32 字节）还不支持	iterator values that are too large (over 32 bytes) are not supported yet
+-	逃出	escapes
+TSN2040	选项对象的字段对不上	fields of the options object do not match
+TSN2018	递归的类型还不支持：{}	recursive types are not supported yet: {}
+-	递归返回	recursive return
+-	造出 {} 的类值	class value constructing {}
+TSN2020	遍历 [键, 值] 时，循环变量要写成 [k, v] 的形式	when iterating [key, value], the loop variable must be written in the form [k, v]
+TSN2020	遍历{}还不支持	iterating {} is not supported yet
+TSN2020	遍历迭代器的 for…of，循环体里用带标签的 break / continue 跳到外面还不支持	labeled break / continue out of the body of a for…of over an iterator is not supported yet
+TSN2020	遍历迭代器的 for…of，循环变量要在这里用 const/let 声明	the loop variable of a for…of over an iterator must be declared here with const/let
+-	都没有	neither
+TSN2021	里面的值表示不一样的两种 Promise 之间的转换还不支持（{} → {}）	conversion between two Promises whose inner value representations differ is not supported yet ({} → {})
+TSN2016	重载的泛型方法调用还不支持	calls to overloaded generic methods are not supported yet
+-	闭包	closure
+TSN2016	闭包化的类上的泛型静态方法 {} 还不支持	generic static method {} on a closure-converted class is not supported yet
+TSN2003	闭包化的类上的静态方法 {} 当成值还不支持	using static method {} on a closure-converted class as a value is not supported yet
+-	附近：	near: 
+-	除法	division
+TSN2003	静态方法 {} 有 ...rest 或解构形参，当成值还不支持	static method {} has ...rest or destructuring parameters; using it as a value is not supported yet
+TSN2003	静态方法的 ...rest 参数还不能按类记录分派	...rest parameters of static methods cannot be dispatched per class record yet
+TSN2002	静态方法的类型不是函数	the type of the static method is not a function
+-	（不在候选里）	 (not among candidates)
+-	（匿名）	 (anonymous)
+-	（按值）	 (by value)
+-	（文件 {}）	 (file {})
+-	（没有）	 (none)
+-	（第 {} 行）	 (line {})
+-	（语句在 {}）	 (statement in {})
+-	（读出的整数）	 (integer read)
+-	，可能是 undefined	, may be undefined
+-	，可选	, optional
+-	；类型层面：{}	; type level: {}
+-	{} 第 {} 行附近{}	position text (stripped by src/diag)
+-	〔{} 第 {} 行{}〕	position text (stripped by src/diag)
+-	第 {} 行附近{}	position text (stripped by src/diag)
+TSN2030	Array.from({ length: … }, f) 里 f 没有返回值，造出来的是一串 undefined：还不支持	Array.from({ length: … }, f) where f returns nothing (an array of undefined) is not supported yet
+TSN2030	Array.from({ length: … }, f) 里 f 的第一个参数总是 undefined，它的类型要放得下 undefined（一般不写类型就行）	in Array.from({ length: … }, f) the first parameter of f is always undefined, so its type must allow undefined (usually: leave it untyped)
+TSN2030	Array.from({ length: … }, …) 的 length 要是数字	the length in Array.from({ length: … }, …) must be a number
+TSN2030	Object.assign({}, 接口值, …)：后面的来源只支持写出来的字段	Object.assign({}, interface value, …): later sources only support fields written out explicitly
+TSN1002	Object.create({}.prototype, Object.getOwnPropertyDescriptors(x))：x 要正好是 {} 的实例	Object.create({0}.prototype, Object.getOwnPropertyDescriptors(x)): x must be exactly an instance of {1}
+TSN1002	Object.create({}.prototype, …) 造出来的实例：字段 {} 一定有值，可是在用这个实例之前没有赋上，还不支持	instance made by Object.create({}.prototype, …): field {} always has a value but is not assigned before the instance is used, not supported yet
+TSN1002	Object.create({}.prototype, …)：类 {} 有子类，还不支持	Object.create({}.prototype, …): class {} has subclasses, not supported yet
+TSN1002	Object.create({}.prototype, …)：要从用它的地方（比如变量写明的类型）看出是 {} 的实例，这种写法还不支持	Object.create({}.prototype, …): it must be clear from where it is used (e.g. a declared variable type) that it is an instance of {}; this form is not supported yet
+TSN2030	new Array(n) 造出来的是 n 个空位的数组，空位还没有表示：可以写 new Array(n).fill(初值)，或者 Array.from({ length: n }, (_, i) => …)	new Array(n) makes an array of n holes, and holes have no representation yet: write new Array(n).fill(initial value), or Array.from({ length: n }, (_, i) => …)
+TSN2040	util.promisify({}) 还不支持（lib/node/{}.ts 里没有它的 Promise 版本）	util.promisify({}) is not supported yet (lib/node/{}.ts has no Promise version of it)
+TSN2022	解构赋值（[a, b] = …、({ a, b } = …)）还不支持：先把右边取到变量里，再一个一个赋值	destructuring assignment ([a, b] = …, ({ a, b } = …)) is not supported yet: put the right side into a variable first, then assign one by one
+TSN2017	...rest 形参的类型是定长元组，元组的表示（{}）还不支持	a ...rest parameter of a fixed-length tuple type: the tuple representation ({}) is not supported yet
+TSN2017	...rest 形参的类型是带可选元素的元组，而函数里用到了 args 的长度（或把 args 整个交出去）：还不支持（省略的元素和显式传 undefined 在 args.length 上不一样）	a ...rest parameter whose type is a tuple with optional elements, while the function uses the length of args (or passes args on whole): not supported yet (an omitted element and an explicit undefined differ in args.length)
+TSN2035	localeCompare 的参数要是字符串	the argument of localeCompare must be a string
+TSN2035	localeCompare 的语言参数现在只支持 "en" / "en-US"（或 undefined）：别的语言有自己的排序规则	the locale argument of localeCompare currently only supports "en" / "en-US" (or undefined): other languages have their own collation rules
+TSN2035	localeCompare 的选项 {}: "{}" 还不支持（只有 sensitivity: base / accent / variant，usage: sort）	localeCompare option {}: "{}" is not supported yet (only sensitivity: base / accent / variant, usage: sort)
+TSN2035	localeCompare 的选项现在只支持 sensitivity / usage 写成字符串字面量	localeCompare options currently only support sensitivity / usage written as string literals
+TSN2035	localeCompare 的选项现在只支持直接写出来的对象字面量	localeCompare options currently only support an object literal written in place
+TSN2035	localeCompare 这样的参数个数还不支持	this number of arguments to localeCompare is not supported yet
+TSN2014	展开进字典：对象的字段 {} 只能是 undefined，有没有这个键表示不出来，还不支持	spreading into a dictionary: field {} of the object can only be undefined, and whether the key is present cannot be represented; not supported yet
+TSN2017	监听函数交给按事件名重载的接口方法：它的参数没法从动态值里取出来，还不支持	a listener passed to an interface method overloaded by event name: its parameters cannot be taken out of a dynamic value, not supported yet
+TSN2017	监听函数交给按事件名重载的接口方法：实参有副作用，还不支持（先存进变量）	a listener passed to an interface method overloaded by event name: the argument has side effects, not supported yet (store it in a variable first)
+-	census worker died（文件 {}）	census worker died (file {})
+TSN9001	path.posix_value 没有名字	path.posix_value has no name
+TSN9001	path.posix_value 没有符号	path.posix_value has no symbol
+TSN2040	path.{} 当成值来用要 lib/node/path+platform.ts（没有被带进程序）	using path.{} as a value needs lib/node/path+platform.ts (it was not brought into the program)
+TSN2020	异步迭代器的 {} 不是函数	{} of the async iterator is not a function
+TSN2020	手写的异步迭代器对象没有 next()	the hand-written async iterator object has no next()
+TSN2020	手写的异步迭代器对象没有 return() 还不支持（for await 提前退出时的时序）	a hand-written async iterator object without return() is not supported yet (the timing of an early exit from for await)
+TSN2020	手写的异步迭代器对象里只支持不用 this 的 next() / return() 方法	a hand-written async iterator object supports only next() / return() methods that do not use this
+TSN2020	手写的异步迭代器对象里的 {} 还不支持	{} in a hand-written async iterator object is not supported yet
+TSN2020	手写的异步迭代器的 {}() 要返回 Promise<IteratorResult<…>>（写成 async 方法）	{}() of a hand-written async iterator must return Promise<IteratorResult<…>> (write it as an async method)
+TSN2020	手写的异步迭代器的 {}() 要返回 { value, done }：给它写上返回类型 Promise<IteratorResult<…>>	{}() of a hand-written async iterator must return { value, done }: annotate its return type as Promise<IteratorResult<…>>
+TSN2020	手写的异步迭代器的 {}(值) 带参数还不支持	{}(value) with an argument on a hand-written async iterator is not supported yet
+TSN2020	手写的异步迭代器里的值从{}换成{}还不支持	converting a value of a hand-written async iterator from {} to {} is not supported yet
+TSN2020	手写的异步迭代器里，[Symbol.asyncIterator]() 只支持 { return this }	in a hand-written async iterator, [Symbol.asyncIterator]() supports only { return this }
+TSN2002	类 {} 的方法 {} 在实例上被换掉了，这种方法（生成器 / 形参对不上）还不支持	method {1} of class {0} is replaced on an instance; this kind of method (a generator / mismatched parameters) is not supported yet
+TSN2002	类 {} 的父类没能生成（{}）	the parent class of class {} could not be generated ({})
+TSN2001	继承的不是本程序里定义的类	the parent class is not a class defined in this program
+TSN2014	"{}" in 一个合并结构体的值（字段不能是 undefined，分不出有没有这个键）还不支持	"{}" in a value of a merged struct (its fields cannot be undefined, so a missing key cannot be told apart) is not supported yet
+TSN2025	for-in 的循环变量要在这里用 const/let 声明，或者是一个已声明的变量	the for-in loop variable must be declared here with const/let, or be an already declared variable
+TSN2017	方法 {} 当成值：返回值的表示和要的函数类型对不上，还不支持	method {} used as a value: its return representation does not match the expected function type, not supported yet
+TSN2060	替身里带类型参数的类型（{}）对到包的声明上：类型实参的个数对不上，还不支持	a generic type in the stub ({}) mapped onto the package's declaration: the number of type arguments differs, not supported yet
+TSN2061	模块的命名空间对象当成一个会被枚举（for-in / Object.keys）的结构体：命名空间的键按名字排序，和结构体的字段顺序不一样，还不支持	a module namespace object used as an enumerated struct (for-in / Object.keys): namespace keys are sorted by name, unlike struct field order, not supported yet
+-	解构里的 ...（剩下的部分是字典）	... in destructuring (the rest is a dictionary)
+-	解构里的 ...：从字典拆出的剩下部分是固定结构 {}（下一轮改成字典）	... in destructuring: the rest taken from a dictionary is the fixed struct {} (changed to a dictionary next round)
+TSN2017	带 ...rest 的函数交给别的函数类型：形参转不过去（{}），还不支持	passing a function with ...rest to another function type: the parameters cannot be converted ({}), not supported yet
+TSN2017	带 ...rest 的函数交给形参可以是 undefined 的函数类型（第 {} 个形参）：分不清调用处是没给还是给了 undefined，还不支持	passing a function with ...rest to a function type whose parameter may be undefined (parameter {}): an omitted argument and an explicit undefined cannot be told apart, not supported yet
+TSN2002	给类 {} 的实例换方法 {}（this.{} = …）：这种写法还认不出来，还不支持	replacing method {1} on an instance of class {0} (this.{2} = …): this form is not recognized yet, not supported yet
+TSN9001	zod 的替身不在程序里	the zod stub is not in the program
+TSN9001	zod 的替身里没有 zodNeverHook	the zod stub has no zodNeverHook
+TSN9001	zodNeverHook 没有名字	zodNeverHook has no name
+-	{} 的 {}.{}.{}	{1}.{2}.{3} of {0}
+TSN9001	不是条件展开	not a conditional spread
+TSN9001	没有被调用的东西	no callee
+TSN2017	函数挂了属性、又有解构形参：当成值还不支持	function with attached properties and a destructured parameter: using it as a value is not supported yet
+-	async 函数 / 生成器的闭包：调用后环境进了 async 帧或生成器对象，活过这次调用	closure of an async function / generator: after the call its environment is in the async frame or generator object and outlives the call
+-	从动态值解码联合 {}：各种之间没有区分的字段，下一轮把它们存成动态形状的对象	decoding union {} from a dynamic value: no field tells its members apart, they are stored as dynamic-shaped objects next round
+TSN2002	类 {} 的方法 {} 在实例上被换掉了，这种方法（生成器）还不支持	method {1} of class {0} is replaced on an instance; a generator method replaced this way is not supported yet
+TSN2002	类 {} 的方法 {} 在实例上被换掉了，它的签名还不支持	method {1} of class {0} is replaced on an instance; its signature is not supported yet
+TSN2002	类 {} 的方法 {} 在实例上被换掉了，第 {} 个参数转换不了：{}	method {1} of class {0} is replaced on an instance; argument {2} cannot be converted to the replacement's parameter: {3}
+TSN2002	类 {} 的方法 {} 在实例上被换掉了，换上的函数多出的第 {} 个参数不能省略，还不支持	method {1} of class {0} is replaced on an instance; the replacement's extra parameter {2} cannot be omitted, not supported yet
+TSN2002	类 {} 的方法 {} 在实例上被换掉了，换上的函数没有返回值，还不支持	method {1} of class {0} is replaced on an instance; the replacement returns nothing where the method returns a value, not supported yet
+TSN2002	类 {} 的方法 {} 在实例上被换掉了，返回值转换不了：{}	method {1} of class {0} is replaced on an instance; the replacement's result cannot be converted to the method's: {2}
+TSN2011	读 (… as …).{}：值的结构（{}）里没有这个字段，对象原本是否带着它（比如 JSON 解码时丢掉的键）编译时定不下来，还不支持	reading (… as …).{0}: the value's struct ({1}) has no such field, and whether the object originally carried it (e.g. a key dropped by JSON decoding) cannot be known at compile time; not supported yet

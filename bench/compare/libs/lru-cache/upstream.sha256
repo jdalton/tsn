@@ -1,0 +1,12 @@
+# lru-cache: https://github.com/isaacs/node-lru-cache commit 2056b03da35a12d3a234ce1984202de6e3cadbf3 (v11.5.4)
+# written by tools/libs-pristine.py record; checked by tools/libs-pristine.py check
+8a1af140fdfbf5afd3df27f7e662f989c5b963a300020dfafce42033cae9e004  LICENSE.md
+3c5f888468f929c9e923d48479d0d7fad8e9fe96065e064e903e5e4d84140e18  package.json
+55173ab064cf9664f8d03810582c480d0a6093e70ecb2b092206e4bdd3722283  src/diagnostics-channel-browser.ts
+caeb843c41acd2b0382f017abfcde2016751a490bc962e2b9843c2a4972923cb  src/diagnostics-channel-cjs.cts
+5ef6b78c26056ed7e08115f5b1b066e7ce0e4fd3648c0912c095b43adc23f92d  src/diagnostics-channel-esm.mts
+9573acc43bd1055bba65d68872909e64da9765ff2b219a970e1d552ca6e7e009  src/diagnostics-channel-node.ts
+0274ba771dddf11a4a4c67d2276052660b86d4aa69fb08a3b2e271eca1aa14f0  src/diagnostics-channel-react-native.ts
+8952a62f484e31c316e5b7275ff2e088cfcb517ad710b1c845aed69777d58fc5  src/diagnostics-channel.ts
+0ae274d999f58daf50c5d2f68032ec9f92030e035a0554b3ac5e598857f1f238  src/index.ts
+606c14864085e94d7f8c3bf8d58160007402a40945020196a3fa0092401ff1ef  src/perf.ts

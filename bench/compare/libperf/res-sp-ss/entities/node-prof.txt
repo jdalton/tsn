@@ -1,0 +1,22 @@
+ 30.76%  encodeHTMLTrieRe bundle.mjs:517
+ 21.53%  decodeHtmlText bundle.mjs:318
+  7.71%  (program) :0
+  6.55%  encodeHTML bundle.mjs:506
+  6.44%  (garbage collector) :0
+  5.19%  encodeNonAsciiHTML bundle.mjs:509
+  5.02%  decodeHTML bundle.mjs:402
+  2.81%  escapeWithRegex bundle.mjs:412
+  1.88%  (anon) bundle.mjs:1
+  1.87%  parseNumericEntity bundle.mjs:231
+  1.08%  resolve node:path:1245
+  0.94%  findSlotHtml bundle.mjs:180
+  0.94%  initDecodeData bundle.mjs:86
+  0.94%  (anon) abort_controller:1
+  0.94%  createWritableStdioStream is_main_thread:50
+  0.94%  replaceCodePoint bundle.mjs:39
+  0.94%  (anon) writable:1
+  0.93%  escapeUTF8 bundle.mjs:429
+  0.93%  Socket._write node:net:1335
+  0.93%  compileSourceTextModule utils:317
+  0.51%  (idle) :0
+  0.22%  RegExp: ["&'<>] :0

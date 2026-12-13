@@ -1,0 +1,17 @@
+ 38.77%  (anon) bundle.mjs:1
+ 20.38%  #set bundle.mjs:665
+ 12.18%  set bundle.mjs:650
+  8.32%  #evict bundle.mjs:803
+  5.88%  (garbage collector) :0
+  4.45%  #moveToTail bundle.mjs:1295
+  3.90%  #get bundle.mjs:1244
+  2.41%  (program) :0
+  1.29%  evaluate :0
+  0.59%  compileForInternalLoader realm:383
+  0.29%  pathToFileURL :0
+  0.26%  Duplex duplex:64
+  0.26%  rnd bundle.mjs:1431
+  0.26%  onwrite writable:617
+  0.26%  #addItemSize bundle.mjs:436
+  0.26%  LRUCache bundle.mjs:166
+  0.26%  compileSourceTextModule utils:317

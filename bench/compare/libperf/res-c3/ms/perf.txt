@@ -1,0 +1,53 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 283  of event 'cycles:P'
+# Event count (approx.): 294112976
+#
+# Overhead  Symbol                             
+# ........  ...................................
+#
+    35.77%  [.] lre_exec_backtrack_0
+    13.13%  [.] main
+     9.77%  [.] tsn_re_exec_t
+     6.71%  [.] tsn_concat
+     4.32%  [.] tsn_fmt_num
+     3.99%  [.] 0x000000000004b87c
+     3.92%  [.] tsn_d2d
+     3.89%  [.] fi_M748013230_plural
+     1.99%  [.] tsn_re_m_named
+     1.59%  [.] 0x000000000017b85c
+     1.56%  [.] 0x000000000017b863
+     0.80%  [.] 0x000000000017b835
+     0.80%  [.] 0x000000000017221a
+     0.80%  [.] lre_canonicalize
+     0.80%  [.] tsn_re_find
+     0.80%  [.] 0x000000000017b803
+     0.80%  [.] 0x000000000017b8b2
+     0.79%  [.] 0x000000000004bd84
+     0.40%  [k] sync_regs
+     0.40%  [.] 0x000000000004a228
+     0.40%  [k] folio_batch_move_lru
+     0.40%  [.] 0x000000000004b9d2
+     0.40%  [.] 0x000000000004ab0f
+     0.40%  [.] 0x000000000004aa46
+     0.40%  [.] 0x000000000004ba1b
+     0.40%  [.] 0x000000000017b853
+     0.40%  [.] tsn_s_case
+     0.40%  [.] 0x000000000004a5e0
+     0.40%  [.] lre_exec_f
+     0.40%  [.] 0x000000000004ab3a
+     0.40%  [.] 0x000000000004bd92
+     0.40%  [.] 0x000000000004c218
+     0.40%  [.] 0x000000000017585e
+     0.40%  [.] 0x000000000017b848
+     0.35%  [.] 0x000000000004c239
+     0.25%  [k] next_uptodate_folio
+     0.23%  [k] smp_call_function_many_cond
+
+
+#
+# (Tip: Use parent filter to see specific call path: perf report -p <regex>)
+#

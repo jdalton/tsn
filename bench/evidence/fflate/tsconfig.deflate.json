@@ -1,0 +1,1 @@
+{ "compilerOptions": { "strict": false, "noImplicitAny": true, "target": "esnext", "module": "nodenext", "noEmit": true, "allowImportingTsExtensions": true, "types": ["node"] }, "files": ["deflate.ts"] }

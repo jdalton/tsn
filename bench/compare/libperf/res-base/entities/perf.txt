@@ -1,0 +1,47 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 616  of event 'cycles:P'
+# Event count (approx.): 683483619
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    14.15%  [.] main
+    13.01%  [.] f_M927357986_encodeHTMLTrieRe
+    11.95%  [.] tsn_sv_sub
+    11.48%  [.] tsn_sv_seek
+     7.89%  [.] tsn_s_unit_slow
+     6.15%  [.] fi_M375196954_findSlotHtml
+     4.11%  [.] lre_exec_backtrack_3
+     4.11%  [.] tsn_append_wide_in
+     3.77%  [.] tsn_map_find
+     3.60%  [.] f_M375196954_nextOffset
+     2.40%  [.] tsn_s_sub_slow
+     2.23%  [.] tsn_re_test
+     0.96%  [k] asm_exc_page_fault
+     0.86%  [.] f_M375196954_findSlotHtml
+     0.86%  [.] tsn_concat_arr
+     0.69%  [.] 0x000000000017b8a7
+     0.69%  [.] tsn_map_hash_of
+     0.69%  [.] tsn_s_char_at_slow
+     0.68%  [.] fi_M375196954_isMidMatchHtml
+     0.52%  [.] tsn_append_slow_in
+     0.51%  [.] fi_M375196954_emitHtmlValue
+     0.51%  [.] tsn_re_find
+     0.51%  [.] tsn_sv_unit_of
+     0.48%  [.] tsn_int_str
+     0.47%  [.] 0x000000000017babd
+     0.34%  [.] 0x000000000017b848
+     0.34%  [.] tsn_s_cut
+     0.34%  [.] gc_allocate_slow
+     0.34%  [.] memcpy@plt
+     0.34%  [k] get_vma_policy
+     0.34%  [k] exc_page_fault
+
+
+#
+# (Tip: To analyze cache line scalability issues use perf c2c record ... ; perf c2c report)
+#

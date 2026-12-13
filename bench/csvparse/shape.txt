@@ -1,0 +1,8 @@
+# Shape assertions (tests/run-shape.sh): compile this benchmark and check each assertion in the generated C (grep -E). One per line, three tab-separated columns:
+#   have<TAB>regex<TAB>why    the C has at least one match
+#   none<TAB>regex<TAB>why    the C has no match
+# Add the shape a performance improvement needs when it lands; a failing assertion means some change lost that fast path (without waiting for a benchmark run to find it).
+有	^int64_t v_num\b	num = num * 10 + d 按整数存（位置型变量按写法定界，越界转 F64 版）
+有	^int32_t v_c = tsn_s_unit_h\(	charCodeAt 直接取码元
+有	^int64_t v_fields\b	计数是整数
+无	tsn_ck_num	没有“读出来查是不是 undefined”

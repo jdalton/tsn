@@ -1,0 +1,73 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 916  of event 'cycles:P'
+# Event count (approx.): 1031750731
+#
+# Children      Self  Symbol                                          
+# ........  ........  ................................................
+#
+    95.32%     0.00%  [.] 0x00007f30a97b9ca8
+    94.57%     2.26%  [.] main
+    76.48%     3.28%  [.] lam_f_M748013230_match_g1f8c6a9b4eb6_9
+    56.90%    11.12%  [.] tsn_re_exec_t
+    45.89%     1.92%  [.] tsn_re_exec_off
+    43.97%     3.40%  [.] tsn_re_find
+    39.78%     6.90%  [.] lre_exec_f
+    31.55%    31.55%  [.] lre_exec_backtrack_0
+    12.74%     0.34%  [.] f_M748013230_pathToRegexp
+     7.24%     0.34%  [.] gc_allocate_slow
+     7.09%     0.00%  [.] lam_f_M748013230_pathToRegexp_4
+     6.44%     1.13%  [.] tsn_map_set_kh
+     5.77%     0.23%  [.] tsn_dfu_2aec3c8a9ff9
+     5.32%     0.45%  [.] tsn_dfb_ac14005bb038
+     5.20%     0.34%  [.] tsn_fa_e18c74c46488
+     4.73%     0.11%  [.] f_M748013230_flatten
+     4.64%     0.79%  [.] tsn_re_compile
+     4.50%     0.66%  [.] lam_lam_f_M748013230_pathToRegexp_4_6
+     4.29%     0.33%  [k] asm_exc_page_fault
+     3.96%     0.00%  [k] do_user_addr_fault
+     3.96%     0.00%  [k] exc_page_fault
+     3.96%     0.11%  [.] nofl_allocator_next_hole_in_block_of_size
+     3.73%     0.11%  [k] handle_mm_fault
+     3.62%     0.11%  [k] handle_pte_fault
+     3.51%     0.00%  [k] __handle_mm_fault
+     3.40%     3.40%  [.] tsn_gfv_decodeURIComponent_f_s_s
+     3.22%     0.00%  [k] do_anonymous_page
+     3.04%     0.00%  [.] f_M748013230_parse
+     2.48%     0.91%  [.] lam_f_M748013230_parse_3
+     2.47%     0.00%  [k] alloc_anon_folio
+     2.38%     0.11%  [.] lam_lam_f_M748013230_match_g1f8c6a9b4eb6_6_1
+     2.38%     0.00%  [.] tsn_fa_f17b31d716a7
+     2.37%     0.68%  [.] f_M748013230_escape
+     2.26%     1.13%  [.] tsn_map_keys_obj
+     2.09%     0.11%  [k] vma_alloc_folio_noprof
+     2.04%     2.04%  [.] lre_fs_walk
+     1.92%     0.00%  [.] 0x00007f30a9831e34
+     1.86%     0.00%  [k] __alloc_frozen_pages_noprof
+     1.86%     0.00%  [k] alloc_pages_mpol
+     1.70%     0.34%  [.] tsn_arr_reserve
+     1.58%     1.02%  [.] re_parse_term
+     1.58%     0.00%  [.] re_parse_disjunction
+     1.58%     1.58%  [.] tsn_re_subj_init
+     1.55%     1.55%  [.] lre_canonicalize
+     1.47%     1.47%  [.] 0x000000000017c11c
+     1.47%     0.00%  [.] 0x00007f30a990c11c
+     1.32%     0.00%  [k] get_page_from_freelist
+     1.24%     1.24%  [.] 0x000000000017c10e
+     1.24%     0.00%  [.] 0x00007f30a990c10e
+     1.24%     1.24%  [.] 0x000000000017c107
+     1.24%     0.00%  [.] 0x00007f30a990c107
+     1.24%     1.24%  [.] 0x000000000017b863
+     1.24%     0.00%  [.] 0x00007f30a990b863
+     1.23%     0.23%  [k] rmqueue.isra.0
+     1.13%     1.13%  [.] tsn_s_make_long
+     1.02%     1.02%  [.] cfree
+     1.02%     0.00%  [.] 0x0000000000000021
+
+
+#
+# (Tip: When collecting LBR backtraces use --stitch-lbr to handle more than 32 deep entries: perf record --call-graph lbr ; perf report --stitch-lbr)
+#

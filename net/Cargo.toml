@@ -1,0 +1,42 @@
+# tsn's network layer: the native half of fetch. Built as the static library libtsn_net.a and used by the runtime through a C interface (see the top of src/lib.rs and rt/tsn_net.h).
+# Only programs that use fetch link it. Build: cd net && cargo build --release, output at net/target/release/libtsn_net.a.
+[package]
+name = "tsn_net"
+version = "0.0.1"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/typenoon/tsn"
+
+[lib]
+crate-type = ["staticlib"]
+
+[workspace]
+
+[dependencies]
+brotli-decompressor = "6.4.1"
+bytes = "1.12.2"
+flate2 = "1.1.11"
+http-body-util = "0.1.5"
+hyper = { version = "1.13.0", default-features = false, features = ["client", "http1"] }
+hyper-util = { version = "0.1.21", default-features = false, features = ["client-legacy", "http1", "tokio"] }
+libc = "0.2.191"
+rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pki-types = "1.16.0"
+rustls-webpki = { version = "0.103.17", default-features = false, features = ["ring", "std"] }
+tokio = { version = "1.54.1", default-features = false, features = ["rt-multi-thread", "net", "time", "sync"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+tower-service = "0.3.3"
+url = "2.5.9"
+webpki-roots = "1.0.12"
+webpki-root-certs = "1"
+ring = "0.17"
+# SQLite, for node:sqlite (rt/tsn2_sqlite.h): a member of the archive that only programs using it pull in
+libsqlite3-sys = { version = "0.40", features = ["bundled"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = "debuginfo"

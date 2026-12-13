@@ -1,0 +1,25 @@
+// Tests sorting an array of strings: the default sort orders by UTF-16 code unit, consistent with a hand-written comparison function.
+const items: string[] = ["香蕉", "apple", "Äpfel", "😀笑", "cherry", "Ａ全角", "苹果", "私用", "banana", "𠀀扩展", "Zebra", "éclair"];
+const a = items.slice();
+a.sort();
+console.log(a.join(" "));
+const b = items.slice();
+b.sort((x, y) => (x < y ? -1 : x > y ? 1 : 0));
+console.log(b.join(" ") === a.join(" "));
+const c = items.slice();
+c.sort((x, y) => (x > y ? -1 : x < y ? 1 : 0));
+console.log(c.join(" "));
+const byLen = items.slice();
+byLen.sort((x, y) => x.length - y.length);
+const lens: number[] = [];
+for (const s of byLen) lens.push(s.length);
+console.log(lens.join(","), byLen[0], byLen[byLen.length - 1]);
+const firsts: string[] = [];
+for (const s of a) firsts.push((s.codePointAt(0) ?? 0).toString(16));
+console.log(firsts.join(" "));
+let ordered = true;
+for (let i = 1; i < a.length; i++) if (!(a[i - 1] <= a[i])) ordered = false;
+console.log(ordered, a.indexOf("😀笑"), a.indexOf("私用"), a.indexOf("𠀀扩展"), a.indexOf("Ａ全角"));
+const nums: string[] = ["１０", "９", "10", "9", "一", "十", "二"];
+nums.sort();
+console.log(nums.join(" "));

@@ -1,0 +1,38 @@
+ 11.93%  parseRgbaString bundle.mjs:222
+ 11.37%  (garbage collector) :0
+ 10.58%  (anon) bundle.mjs:1
+  8.11%  hsvaToRgba bundle.mjs:136
+  7.07%  parseHsla bundle.mjs:163
+  4.88%  parseHslaString bundle.mjs:202
+  4.49%  (program) :0
+  4.35%  RegExp: ^hsla?\(\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)(deg|rad|grad|turn)?\s*,\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)%\s*,\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)%\s*(?:,\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)(%)?\s*)?\)$ :0
+  4.33%  lighten bundle.mjs:365
+  3.81%  saturate bundle.mjs:356
+  3.26%  RegExp: ^rgba?\(\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)(%)?\s*,\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)(%)?\s*,\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)(%)?\s*(?:,\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)(%)?\s*)?\)$ :0
+  2.73%  rgbaToHsva bundle.mjs:125
+  2.71%  brightness bundle.mjs:326
+  2.71%  rgbaToHex bundle.mjs:95
+  2.71%  parseHex bundle.mjs:68
+  1.10%  findValidColor bundle.mjs:254
+  1.09%  parseHue bundle.mjs:33
+  1.09%  clampRgba bundle.mjs:38
+  1.08%  colord bundle.mjs:389
+  1.08%  toHsl bundle.mjs:344
+  0.61%  normalizeString node:path:92
+  0.55%  RegExp: ^#([0-9a-f]{3,8})$ :0
+  0.55%  (anon) readable:1
+  0.55%  toRgbString bundle.mjs:341
+  0.55%  evaluate :0
+  0.54%  roundHsla bundle.mjs:157
+  0.54%  parse bundle.mjs:262
+  0.54%  clampHue bundle.mjs:26
+  0.54%  hue bundle.mjs:379
+  0.54%  (anon) observe:1
+  0.54%  hsvaToHsla bundle.mjs:183
+  0.54%  saturate bundle.mjs:281
+  0.54%  toHex bundle.mjs:335
+  0.54%  rgbaToHslaString bundle.mjs:214
+  0.54%  refresh colors:26
+  0.54%  compileSourceTextModule utils:317
+  0.47%  (idle) :0
+  0.28%  compileForInternalLoader realm:383

@@ -1,0 +1,24 @@
+== 2026-12-04 14:45:47 UTC，7 次取最小 
+变体                            ms      墙钟ms  输出一致
+wperf                      156.3     156.3  是
+master                     156.0     156.0  是
+go                         128.5     128.5  是
+node                       780.0     780.0  是
+a_intguard                 105.7     105.7  是
+i_signedmod                165.9     165.9  是
+i_branchless               106.0     106.0  是
+i_strictalias              156.7     156.7  是
+all                        114.7     114.7  是
+ideal_c                    119.2     119.2  是
+
+== 2026-12-04 15:21:39 UTC，variants.txt，7 次取最小 （只跑 i_novec,go）
+变体                            ms      墙钟ms  输出一致
+wperf                      155.3     155.3  是
+go                         127.9     127.9  是
+i_novec                    155.4     155.4  是
+
+== 2026-12-04 15:32:14 UTC，variants.txt，7 次取最小 （只跑 i_novec2）
+变体                            ms      墙钟ms  输出一致
+wperf                      155.5     155.5  是
+i_novec2                   155.9     155.9  是
+

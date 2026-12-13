@@ -1,0 +1,67 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1417951745
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    11.46%  [.] lamc_M264763791_hsvaToRgba
+     8.71%  [.] tsn_map_find
+     7.96%  [.] lre_exec_backtrack_0
+     6.09%  [.] lamc_M55435585_rgbaToHsla
+     6.01%  [.] lamc_M55435585_hsvaToHsla
+     5.84%  [.] large_object_space_mark_conservative_ref
+     4.77%  [.] compiler_rt.fastMemset
+     4.61%  [.] trace_conservative_edges_wrapper
+     4.57%  [.] lamc_M55435585_parseHsla
+     3.37%  [.] lamc_M55435585_roundHsla
+     3.29%  [.] tsn_map_set_kh
+     2.38%  [.] lamc_M264763791_rgbaToHsva
+     1.89%  [.] tsn_dyn_rec_dyn
+     1.81%  [.] lamc_M502763191_parse
+     1.40%  [.] tsn_map_get_sh
+     1.32%  [.] tsn_concat_arr
+     1.22%  [.] compiler_rt.memcpy.memcpyFast
+     1.07%  [.] lamc_M686746869_roundRgba
+     0.99%  [.] tsn_dec_b2d4edca9c1b
+     0.91%  [.] tsn_re_exec_t
+     0.82%  [.] tsn_keys_S_e10ddcba3ea5
+     0.82%  [.] lamc_M866294697_parseHue
+     0.82%  [.] tsn_re_find
+     0.82%  [.] tsn_dyn_to_num
+     0.66%  [.] tsn_s_trim
+     0.66%  [.] tsn_fn_adapt
+     0.58%  [.] lamc_M55435585_clampHsla
+     0.58%  [.] tsn_get_S_e10ddcba3ea5
+     0.58%  [.] main
+     0.58%  [.] tsn_alloc
+     0.57%  [.] tsn_str_to_num
+     0.49%  [.] lamc_M27225759_colord
+     0.49%  [.] tsn_map_new
+     0.49%  [.] lamc_M686746869_parseRgba
+     0.41%  [.] m_M27225759_Colord_toHsl
+     0.41%  [.] tsn_dfb_62e48005ef74
+     0.41%  [.] lamc_M832361400_lighten
+     0.33%  [.] 0x0000000000053b1d
+     0.33%  [k] __list_del_entry_valid_or_report
+     0.33%  [.] lamci_M982714355_byteAt
+     0.33%  [.] lre_exec_f
+     0.30%  [k] asm_exc_page_fault
+     0.25%  [.] lamc_M932808734_parseHslaString
+     0.25%  [.] 0x000000000017585e
+     0.25%  [.] tsn_map_rebuild
+     0.25%  [k] sync_regs
+     0.25%  [.] tsn_s_make_long
+     0.25%  [.] lre_canonicalize
+     0.25%  [.] lamc_M545252266_rgbaToRgbaString
+     0.25%  [.] lamc_M982714355_parseHex
+     0.24%  [.] lamc_M545252266_parseRgbaString
+
+
+#
+# (Tip: To separate samples by time use perf report --sort time,overhead,sym)
+#

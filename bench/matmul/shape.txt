@@ -1,0 +1,6 @@
+# Shape assertions (tests/run-shape.sh): compile this benchmark and check each assertion in the generated C (grep -E). One per line, three tab-separated columns:
+#   have<TAB>regex<TAB>why    the C has at least one match
+#   none<TAB>regex<TAB>why    the C has no match
+# Add the shape a performance improvement needs when it lands; a failing assertion means some change lost that fast path (without waiting for a benchmark run to find it).
+有	char \*hd[0-9]+ = 	循环外缓存了数组的头
+有	^int64_t v_k\b	内层下标是整数

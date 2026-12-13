@@ -1,0 +1,43 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 3K of event 'cycles:P'
+# Event count (approx.): 3845524632
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.84%     0.00%  [.] main
+    99.84%     0.00%  [.] 0x00007f3dc1f1fca8
+    99.79%     0.00%  [.] f_run
+    58.88%     8.48%  [.] f_M303957046_unsafeStringify
+    47.13%    21.75%  [.] tsn_concat
+    38.52%     0.18%  [.] lam_top_40
+    34.08%     3.86%  [.] f_M262336500_parse
+    30.98%     0.52%  [.] lam_top_41
+    28.66%     0.03%  [.] f_M993421395_v4
+    21.92%    21.57%  [.] compiler_rt.memcpy.memcpyFast
+    20.25%     0.12%  [.] tsn_re_test
+    20.12%     0.00%  [.] tsn_re_find
+    19.85%     0.55%  [.] lre_exec_f
+    19.66%     0.15%  [.] lam_top_39
+    18.82%    18.82%  [.] lre_exec_backtrack_0
+    13.37%     0.88%  [.] f_M858941181_v1ToV6
+    10.60%     0.00%  [.] lam_top_42
+     6.35%     0.09%  [.] gc_allocate_slow
+     5.93%     4.68%  [.] tsn_parse_int
+     5.80%     5.77%  [.] compiler_rt.fastMemset
+     5.50%     0.03%  [.] f_M384215482_v1
+     5.22%     0.00%  [.] nofl_allocator_acquire_empty_block
+     5.20%     3.19%  [.] tsn_ta_new_arr
+     3.60%     2.46%  [.] tsn_s_case
+     2.70%     2.00%  [.] tsn_ta_alloc
+     1.31%     1.31%  [.] compiler_rt.float_from_int.__floattidf
+     1.03%     0.82%  [.] f_M384215482_v1Bytes
+
+
+#
+# (Tip: For tracepoint events, try: perf report -s trace_fields)
+#

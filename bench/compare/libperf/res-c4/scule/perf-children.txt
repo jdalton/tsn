@@ -1,0 +1,41 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 426  of event 'cycles:P'
+# Event count (approx.): 460938890
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    99.03%     1.52%  [.] main
+    72.76%    54.78%  [.] f_M369947537_splitByCase_gf62b7242dc66
+    50.51%     0.00%  [.] 0x00007f28b3ca9ca8
+    49.28%     0.00%  [.] 0x00007f28b3ca9ca8
+    29.54%     0.51%  [.] f_M369947537_pascalCase_g044eeff0989d
+    23.10%     0.51%  [.] f_M369947537_kebabCase_g6627a19423c8
+    17.18%     6.10%  [.] tsn_re_test
+    11.08%     2.73%  [.] tsn_re_find
+     9.69%     8.44%  [.] f_js_array_join_g137b78fc0905
+     8.34%     0.25%  [.] lre_exec_f
+     8.09%     8.09%  [.] lre_exec_backtrack_0
+     4.57%     1.02%  [.] tsn_arr_reserve
+     4.57%     0.25%  [.] f_M369947537_upperFirst_ga7d0f3ca4d47
+     3.81%     3.81%  [.] tsn_concat
+     3.81%     0.25%  [.] gc_allocate_slow
+     2.62%     0.06%  [k] asm_exc_page_fault
+     2.56%     0.00%  [k] exc_page_fault
+     2.31%     0.25%  [k] __handle_mm_fault
+     2.31%     0.00%  [k] do_user_addr_fault
+     2.31%     0.00%  [k] handle_mm_fault
+     2.05%     0.00%  [k] handle_pte_fault
+     1.75%     0.00%  [k] do_anonymous_page
+     1.47%     1.47%  [.] tsn_s_slice_i
+     1.27%     1.27%  [.] tsn_s_case
+     1.01%     0.00%  [k] alloc_anon_folio
+
+
+#
+# (Tip: To compare hot regions in two workloads use perf record -b -o file ... ; perf diff --stream file1 file2)
+#

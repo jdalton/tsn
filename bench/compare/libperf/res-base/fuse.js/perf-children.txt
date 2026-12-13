@@ -1,0 +1,63 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 14K of event 'cycles:P'
+# Event count (approx.): 16950865675
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    99.89%     0.01%  [.] main
+    99.89%     0.00%  [.] 0x00007fe8b858aca8
+    94.36%     0.02%  [.] m_Fuse_e_search
+    85.04%     1.57%  [.] gc_allocate_slow
+    78.82%     0.45%  [.] tsn_map_set_kh
+    78.04%     0.01%  [.] lam_m_Fuse_e_search_13
+    78.04%     0.03%  [.] tsn_dfb_4e22ea40b7b6
+    78.03%     0.00%  [.] tsn_dfu_c8b2858ebc43
+    77.80%     0.14%  [.] tsn_dec_6fed777d392b
+    77.34%     0.06%  [.] tsn_dec_extra
+    73.03%     0.00%  [.] trigger_collection
+    72.88%     0.04%  [.] collect
+    72.66%    65.01%  [.] gc_tracer_trace
+    71.15%     0.01%  [.] m_M923134114_MaxHeap_insert
+    55.07%     0.31%  [.] m_Fuse_e__searchObjectList
+    32.30%     0.09%  [.] m_Fuse_e__searchStringList
+    14.17%     0.34%  [.] m_Fuse_e__findMatches
+    10.26%     0.67%  [.] nofl_allocator_next_hole_in_block_of_size
+     8.47%     8.11%  [.] nofl_allocator_next_hole_in_block
+     7.79%     0.88%  [.] m_M918008800_FuzzySearch_searchIn
+     6.50%     0.16%  [.] m_M689242423_ExtendedSearch_searchIn
+     6.26%     5.42%  [.] trace_conservative_edges_wrapper
+     5.53%     3.76%  [.] t_M605584670_myersSearch
+     4.85%     0.00%  [.] m_M923134114_MaxHeap__bubbleUp
+     4.44%     0.00%  [.] m_M923134114_MaxHeap__sinkDown
+     3.57%     0.01%  [.] m_Fuse_e_setCollection
+     3.57%     0.00%  [.] ctor_Fuse_e
+     3.50%     0.34%  [k] asm_exc_page_fault
+     3.41%     0.12%  [.] lam_lam_top_153_2
+     3.14%     0.25%  [k] exc_page_fault
+     3.11%     0.04%  [.] m_M384722975_TokenSearch_searchIn
+     3.08%     0.00%  [.] tsn_map_add_arr
+     2.82%     0.03%  [k] do_user_addr_fault
+     2.74%     0.19%  [.] tsn_s_case
+     2.60%     0.01%  [k] handle_mm_fault
+     2.57%     0.08%  [k] __handle_mm_fault
+     2.48%     0.03%  [k] handle_pte_fault
+     2.31%     0.03%  [k] do_anonymous_page
+     1.90%     0.01%  [k] alloc_anon_folio
+     1.78%     0.55%  [.] tsn_expando_find
+     1.74%     1.58%  [.] compiler_rt.fastMemset
+     1.69%     0.01%  [.] fi_makeDocs
+     1.40%     0.57%  [.] tsn_dyn_at
+     1.36%     0.03%  [k] vma_alloc_folio_noprof
+     1.32%     0.28%  [.] f_word
+     1.28%     0.03%  [k] alloc_pages_mpol
+     1.19%     0.12%  [k] __alloc_frozen_pages_noprof
+
+
+#
+# (Tip: Use parent filter to see specific call path: perf report -p <regex>)
+#

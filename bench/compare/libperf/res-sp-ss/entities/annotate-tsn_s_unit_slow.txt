@@ -1,0 +1,602 @@
+ Percent |	Source code & Disassembly of tsn-gc-fp for cycles:P (67 samples, percent: local period)
+-------------------------------------------------------------------------------------------------------
+         :
+         :
+         :
+         : 3       Disassembly of section .text:
+         :
+         : 5       000000000105ecf0 <tsn_s_unit_slow>:
+         :
+         : 7       // The index argument becomes an integer first: NaN is 0, fractions dropped (-0.5 is also 0).
+         : 8       static inline double tsn_s_int(double i) { return i != i ? 0 : i < 0 ? ceil(i) : floor(i); }
+         : 9       // Shared slow path: fetch the i-th code unit (i is the argument of methods like charCodeAt, rounded here).
+         : 10      // what: 0 = code-unit value, 1 = code point read from here. Out of range returns -1.
+         : 11      static __attribute__((noinline)) int32_t tsn_s_unit_slow(TsnStr s, double i, int what) {
+    3.01 :   105ecf0:        push   %rbp
+    0.00 :   105ecf1:        mov    %rsp,%rbp
+    1.50 :   105ecf4:        push   %r15
+    1.50 :   105ecf6:        push   %r14
+    1.50 :   105ecf8:        push   %r12
+    0.00 :   105ecfa:        push   %rbx
+    0.00 :   105ecfb:        sub    $0x40,%rsp
+    0.00 :   105ecff:        mov    %edx,%ebx
+    0.00 :   105ed01:        movabs $0x1fffffffc,%r14
+         : 21      TSN_SS(1);
+         : 22      if (__builtin_expect(s.len > 12 && s.u16 != 0 && s.u16 != s.len && i >= 0 && i < (double)s.u16, 1)) {
+    1.51 :   105ed0b:        mov    %rsi,%rax
+    4.51 :   105ed0e:        shr    $0x20,%rax
+    0.00 :   105ed12:        cmp    $0xd,%rax
+    0.00 :   105ed16:        jb     105f034 <tsn_s_unit_slow+0x344>
+    0.00 :   105ed1c:        test   %esi,%esi
+    1.51 :   105ed1e:        je     105f034 <tsn_s_unit_slow+0x344>
+    0.00 :   105ed24:        vcvtusi2sd %esi,%xmm15,%xmm1
+    7.48 :   105ed2a:        vucomisd %xmm0,%xmm1
+    0.00 :   105ed2e:        jbe    105f034 <tsn_s_unit_slow+0x344>
+    1.49 :   105ed34:        vxorpd %xmm1,%xmm1,%xmm1
+    0.00 :   105ed38:        vucomisd %xmm1,%xmm0
+    2.85 :   105ed3c:        jb     105f034 <tsn_s_unit_slow+0x344>
+    4.48 :   105ed42:        cmp    %eax,%esi
+    0.00 :   105ed44:        je     105f034 <tsn_s_unit_slow+0x344>
+         : 37      static inline size_t tsn_s_tail_off(size_t n) { return (n + 3) & ~(size_t)3; }
+    0.00 :   105ed4a:        lea    0x3(%rax),%rdx
+    0.00 :   105ed4e:        and    %r14,%rdx
+         : 40      // the most common case written out separately: a long non-ASCII string whose wanted position is right next to a recorded point (sequential, reverse, or two-ended access)
+         : 41      size_t k = (size_t)i; const unsigned char *d = (const unsigned char *)s.ptr;
+         : 42      uint32_t *t = (uint32_t *)(s.ptr + tsn_s_tail_off(s.len));
+         : 43      // the cache block's first cell is the marker (TSN_S_TAG): a mismatch means it was overwritten by a later in-place append, so take the general path below
+         : 44      // next to a recorded point (sequential, reverse, two-ended): walk; else the per-unit table if there is one
+         : 45      uint32_t *e = t[0] != TSN_S_TAG(s.len) ? NULL : k + 4 - t[1] <= 8 ? t + 1 : k + 4 - t[3] <= 8 ? t + 3 : NULL;
+    0.00 :   105ed51:        mov    %eax,%ecx
+    0.00 :   105ed53:        shl    $0x8,%ecx
+    0.00 :   105ed56:        or     $0xff,%ecx
+    0.00 :   105ed5c:        cmp    %ecx,(%rdi,%rdx,1)
+    3.00 :   105ed5f:        jne    105f034 <tsn_s_unit_slow+0x344>
+    0.00 :   105ed65:        vcvttsd2usi %xmm0,%rcx
+    3.00 :   105ed6b:        add    %rdi,%rdx
+    0.00 :   105ed6e:        lea    0x4(%rcx),%r8
+    1.50 :   105ed72:        mov    0x4(%rdx),%r11d
+    0.00 :   105ed76:        mov    %r8,%r9
+    1.50 :   105ed79:        sub    %r11,%r9
+    0.00 :   105ed7c:        cmp    $0x9,%r9
+    0.00 :   105ed80:        jae    105ed88 <tsn_s_unit_slow+0x98>
+    0.00 :   105ed82:        lea    0x4(%rdx),%r10
+    0.00 :   105ed86:        jmp    105ed9d <tsn_s_unit_slow+0xad>
+    0.00 :   105ed88:        mov    0xc(%rdx),%r11d
+    1.27 :   105ed8c:        sub    %r11,%r8
+    0.00 :   105ed8f:        cmp    $0x8,%r8
+    0.00 :   105ed93:        ja     105eea6 <tsn_s_unit_slow+0x1b6>
+    0.00 :   105ed99:        lea    0xc(%rdx),%r10
+         : 66      if (e) {
+         : 67      TSN_SS(3); size_t cu = e[0], cb = e[1];
+    0.00 :   105ed9d:        mov    0x4(%r10),%r9d
+    0.00 :   105eda1:        mov    %r9d,%r8d
+         : 70      while (cu < u && cb < len) {
+    0.00 :   105eda4:        cmp    %rcx,%r11
+    0.00 :   105eda7:        setb   %r15b
+    0.00 :   105edab:        cmp    %eax,%r9d
+    0.00 :   105edae:        setb   %r9b
+    0.00 :   105edb2:        and    %r15b,%r9b
+    0.00 :   105edb5:        cmp    $0x1,%r9b
+    0.00 :   105edb9:        jne    105ee12 <tsn_s_unit_slow+0x122>
+         : 78      unsigned char c = d[cb]; size_t un = c >= 0xF0 ? 2 : 1;
+    0.00 :   105edbb:        mov    %r11,%r9
+    0.00 :   105edbe:        xchg   %ax,%ax
+    0.00 :   105edc0:        movzbl (%rdi,%r8,1),%r15d
+    0.00 :   105edc5:        cmp    $0xf0,%r15b
+    0.00 :   105edc9:        sbb    $0xffffffffffffffff,%r9
+         : 84      if (cu + un > u) break;
+    0.00 :   105edcd:        inc    %r9
+    0.00 :   105edd0:        cmp    %rcx,%r9
+    0.00 :   105edd3:        ja     105ee1c <tsn_s_unit_slow+0x12c>
+    0.00 :   105edd5:        mov    $0x1,%r11d
+         : 89      static inline uint32_t tsn_u8_width(unsigned char c) { return c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4; }
+    0.00 :   105eddb:        test   %r15b,%r15b
+    0.00 :   105edde:        jns    105ee00 <tsn_s_unit_slow+0x110>
+    0.00 :   105ede0:        mov    $0x2,%r11d
+    0.00 :   105ede6:        cmp    $0xe0,%r15b
+    0.00 :   105edea:        jb     105ee00 <tsn_s_unit_slow+0x110>
+    0.00 :   105edec:        cmp    $0xf0,%r15b
+    0.00 :   105edf0:        mov    $0x4,%r11d
+    0.00 :   105edf6:        sbb    $0x0,%r11
+    0.00 :   105edfa:        nopw   0x0(%rax,%rax,1)
+         : 99      cu += un; cb += tsn_u8_width(c);
+    0.00 :   105ee00:        add    %r11,%r8
+         : 101     while (cu < u && cb < len) {
+    0.00 :   105ee03:        cmp    %rcx,%r9
+    0.00 :   105ee06:        jae    105ee15 <tsn_s_unit_slow+0x125>
+    0.00 :   105ee08:        mov    %r9,%r11
+    0.00 :   105ee0b:        cmp    %rax,%r8
+    0.00 :   105ee0e:        jb     105edc0 <tsn_s_unit_slow+0xd0>
+    0.00 :   105ee10:        jmp    105ee15 <tsn_s_unit_slow+0x125>
+    0.00 :   105ee12:        mov    %r11,%r9
+         : 109     while (cu > u && cb > 0) {
+    0.00 :   105ee15:        cmp    %rcx,%r9
+    0.00 :   105ee18:        ja     105ee24 <tsn_s_unit_slow+0x134>
+    0.00 :   105ee1a:        jmp    105ee83 <tsn_s_unit_slow+0x193>
+    0.00 :   105ee1c:        mov    %r11,%r9
+    0.00 :   105ee1f:        cmp    %rcx,%r9
+    0.00 :   105ee22:        jbe    105ee83 <tsn_s_unit_slow+0x193>
+    0.00 :   105ee24:        test   %r8,%r8
+    0.00 :   105ee27:        je     105ee83 <tsn_s_unit_slow+0x193>
+    0.00 :   105ee29:        xor    %r11d,%r11d
+    0.00 :   105ee2c:        nopl   0x0(%rax)
+         : 120     do cb--; while (cb > 0 && (d[cb] & 0xC0) == 0x80);
+    0.00 :   105ee30:        dec    %r8
+    0.00 :   105ee33:        mov    %r8,%r15
+    0.00 :   105ee36:        cs nopw 0x0(%rax,%rax,1)
+    0.00 :   105ee40:        mov    %r15,%r8
+    0.00 :   105ee43:        sub    $0x1,%r15
+    0.00 :   105ee47:        jb     105ee60 <tsn_s_unit_slow+0x170>
+    0.00 :   105ee49:        movzbl (%rdi,%r8,1),%r12d
+    0.00 :   105ee4e:        cmp    $0xc0,%r12b
+    0.00 :   105ee52:        jl     105ee40 <tsn_s_unit_slow+0x150>
+    0.00 :   105ee54:        jmp    105ee64 <tsn_s_unit_slow+0x174>
+    0.00 :   105ee56:        cs nopw 0x0(%rax,%rax,1)
+         : 132     size_t un = d[cb] >= 0xF0 ? 2 : 1;
+    0.00 :   105ee60:        movzbl (%rdi),%r12d
+    1.50 :   105ee64:        cmp    $0xf0,%r12b
+    1.50 :   105ee68:        mov    $0x1,%r15d
+    0.00 :   105ee6e:        sbb    $0xffffffffffffffff,%r15
+         : 137     cu = cu >= un ? cu - un : 0;
+    0.00 :   105ee72:        sub    %r15,%r9
+    0.00 :   105ee75:        cmovb  %r11,%r9
+         : 140     while (cu > u && cb > 0) {
+    0.00 :   105ee79:        test   %r8,%r8
+    0.00 :   105ee7c:        je     105ee83 <tsn_s_unit_slow+0x193>
+    0.00 :   105ee7e:        cmp    %rcx,%r9
+    1.51 :   105ee81:        ja     105ee30 <tsn_s_unit_slow+0x140>
+         : 145     tsn_u8_walk(d, s.len, &cu, &cb, k);
+         : 146     if (cb < s.len) {
+    0.00 :   105ee83:        mov    %rax,%r11
+    1.51 :   105ee86:        sub    %r8,%r11
+    0.00 :   105ee89:        jbe    105eea6 <tsn_s_unit_slow+0x1b6>
+         : 150     e[0] = (uint32_t)cu; e[1] = (uint32_t)cb;
+    0.00 :   105ee8b:        mov    %r9d,(%r10)
+    0.00 :   105ee8e:        mov    %r8d,0x4(%r10)
+         : 153     uint32_t c = p[0];
+    0.00 :   105ee92:        movzbl (%rdi,%r8,1),%edx
+         : 155     if (c < 0x80) { *w = 1; return c; }
+    0.00 :   105ee97:        test   %dl,%dl
+    0.00 :   105ee99:        js     105ef32 <tsn_s_unit_slow+0x242>
+    0.00 :   105ee9f:        mov    %edx,%eax
+    0.00 :   105eea1:        jmp    105f2bc <tsn_s_unit_slow+0x5cc>
+    0.00 :   105eea6:        mov    %rsi,%r8
+    0.00 :   105eea9:        shr    $0x28,%r8
+         : 162     if (cp < 0x10000) return (int32_t)cp;
+         : 163     if (cu < k) return (int32_t)(0xDC00 + ((cp - 0x10000) & 0x3FF));
+         : 164     return what ? (int32_t)cp : (int32_t)(0xD800 + ((cp - 0x10000) >> 10));
+         : 165     }
+         : 166     }
+         : 167     const uint8_t *rel = t[0] == TSN_S_TAG(s.len) && s.len >= TSN_WAY_MIN ? tsn_relc_get(t + 5, d, s.len) : NULL;
+    0.00 :   105eead:        je     105f034 <tsn_s_unit_slow+0x344>
+         : 169     uint32_t g = w[n / TSN_WAY_K + 1];
+    0.00 :   105eeb3:        mov    %rsi,%r8
+    0.00 :   105eeb6:        shr    $0x25,%r8
+    0.00 :   105eeba:        mov    0x18(%rdx,%r8,4),%r8d
+    1.50 :   105eebf:        test   %r8,%r8
+         : 174     if (!g) return NULL;
+    0.00 :   105eec2:        je     105f034 <tsn_s_unit_slow+0x344>
+         : 176     const TsnRelC *e = &tsn_relc[g & (TSN_RELC_N - 1)];
+    0.00 :   105eec8:        mov    %r8d,%r9d
+    1.47 :   105eecb:        and    $0x1f,%r9d
+    0.00 :   105eecf:        shl    $0x5,%r9d
+         : 180     return e->gen == g && e->d == d && e->n == n ? e->rel : NULL;
+    0.00 :   105eed3:        cmp    %r8d,%fs:-0x410(%r9)
+    0.00 :   105eedb:        jne    105f034 <tsn_s_unit_slow+0x344>
+    0.00 :   105eee1:        mov    %fs:0x0,%r8
+    0.00 :   105eeea:        lea    -0x410(%r8,%r9,1),%r8
+    0.00 :   105eef2:        cmp    %rdi,0x8(%r8)
+    1.50 :   105eef6:        jne    105f034 <tsn_s_unit_slow+0x344>
+    0.00 :   105eefc:        cmp    %eax,0x4(%r8)
+    0.00 :   105ef00:        jne    105f034 <tsn_s_unit_slow+0x344>
+    0.00 :   105ef06:        mov    0x10(%r8),%r8
+         : 190     if (rel) { // the per-unit table is there: O(1)
+    1.49 :   105ef0a:        test   %r8,%r8
+    0.00 :   105ef0d:        je     105f034 <tsn_s_unit_slow+0x344>
+         : 193     uint8_t r = rel[u]; size_t j = u / TSN_WAY_K;
+    0.00 :   105ef13:        movzbl (%r8,%rcx,1),%r8d
+    7.50 :   105ef18:        shr    $0x5,%rcx
+         : 196     return (j ? (w[j] & 0x7FFFFFFFu) : 0) + (r & 0x7Fu);
+    0.00 :   105ef1c:        je     105efe9 <tsn_s_unit_slow+0x2f9>
+    0.00 :   105ef22:        mov    $0x7fffffff,%r9d
+    0.00 :   105ef28:        and    0x14(%rdx,%rcx,4),%r9d
+    4.51 :   105ef2d:        jmp    105efec <tsn_s_unit_slow+0x2fc>
+    0.00 :   105ef32:        mov    $0xfffd,%eax
+         : 202     if (c < 0xE0) { if (avail >= 2) { *w = 2; return ((c & 0x1F) << 6) | (uint32_t)(p[1] & 0x3F); } }
+    0.00 :   105ef37:        cmp    $0xdf,%dl
+    0.00 :   105ef3a:        ja     105ef5c <tsn_s_unit_slow+0x26c>
+    0.00 :   105ef3c:        cmp    $0x2,%r11d
+    0.00 :   105ef40:        jb     105f2bc <tsn_s_unit_slow+0x5cc>
+    0.00 :   105ef46:        and    $0x1f,%edx
+    0.00 :   105ef49:        shl    $0x6,%edx
+    0.00 :   105ef4c:        movzbl 0x1(%rdi,%r8,1),%eax
+    0.00 :   105ef52:        and    $0x3f,%eax
+    0.00 :   105ef55:        or     %edx,%eax
+    0.00 :   105ef57:        jmp    105f2bc <tsn_s_unit_slow+0x5cc>
+         : 213     else if (c < 0xF0) { if (avail >= 3) { *w = 3; return ((c & 0x0F) << 12) | ((uint32_t)(p[1] & 0x3F) << 6) | (uint32_t)(p[2] & 0x3F); } }
+    0.00 :   105ef5c:        cmp    $0xef,%dl
+    0.00 :   105ef5f:        ja     105ef8f <tsn_s_unit_slow+0x29f>
+    0.00 :   105ef61:        cmp    $0x3,%r11d
+    0.00 :   105ef65:        jb     105f2bc <tsn_s_unit_slow+0x5cc>
+    0.00 :   105ef6b:        shl    $0xc,%edx
+    0.00 :   105ef6e:        movzwl %dx,%eax
+    0.00 :   105ef71:        movzbl 0x1(%rdi,%r8,1),%ecx
+    0.00 :   105ef77:        and    $0x3f,%ecx
+    0.00 :   105ef7a:        shl    $0x6,%ecx
+    0.00 :   105ef7d:        or     %eax,%ecx
+    0.00 :   105ef7f:        movzbl 0x2(%rdi,%r8,1),%eax
+    0.00 :   105ef85:        and    $0x3f,%eax
+    0.00 :   105ef88:        or     %ecx,%eax
+    0.00 :   105ef8a:        jmp    105f2bc <tsn_s_unit_slow+0x5cc>
+         : 228     else if (avail >= 4) { *w = 4; return ((c & 0x07) << 18) | ((uint32_t)(p[1] & 0x3F) << 12) | ((uint32_t)(p[2] & 0x3F) << 6) | (uint32_t)(p[3] & 0x3F); }
+    0.00 :   105ef8f:        cmp    $0x4,%r11d
+    0.00 :   105ef93:        jb     105f2bc <tsn_s_unit_slow+0x5cc>
+    0.00 :   105ef99:        and    $0x7,%edx
+    0.00 :   105ef9c:        shl    $0x12,%edx
+    0.00 :   105ef9f:        movzbl 0x1(%rdi,%r8,1),%esi
+    0.00 :   105efa5:        and    $0x3f,%esi
+    0.00 :   105efa8:        shl    $0xc,%esi
+    0.00 :   105efab:        or     %edx,%esi
+    0.00 :   105efad:        movzbl 0x2(%rdi,%r8,1),%eax
+    0.00 :   105efb3:        and    $0x3f,%eax
+    0.00 :   105efb6:        shl    $0x6,%eax
+    0.00 :   105efb9:        movzbl 0x3(%rdi,%r8,1),%edx
+    0.00 :   105efbf:        and    $0x3f,%edx
+    0.00 :   105efc2:        or     %eax,%edx
+    0.00 :   105efc4:        lea    (%rdx,%rsi,1),%eax
+         : 244     if (cp < 0x10000) return (int32_t)cp;
+    0.00 :   105efc7:        cmp    $0x10000,%esi
+    0.00 :   105efcd:        jb     105f2bc <tsn_s_unit_slow+0x5cc>
+         : 247     if (cu < k) return (int32_t)(0xDC00 + ((cp - 0x10000) & 0x3FF));
+    0.00 :   105efd3:        cmp    %rcx,%r9
+    0.00 :   105efd6:        jae    105f41a <tsn_s_unit_slow+0x72a>
+    0.00 :   105efdc:        or     $0xdc00,%edx
+    0.00 :   105efe2:        mov    %edx,%eax
+    0.00 :   105efe4:        jmp    105f2bc <tsn_s_unit_slow+0x5cc>
+    0.00 :   105efe9:        xor    %r9d,%r9d
+         : 254     return (j ? (w[j] & 0x7FFFFFFFu) : 0) + (r & 0x7Fu);
+    0.00 :   105efec:        mov    %r8d,%edx
+    0.00 :   105efef:        and    $0x7f,%edx
+    0.00 :   105eff2:        mov    %r9d,%ecx
+    3.00 :   105eff5:        add    %rdx,%rcx
+         : 259     TSN_SS(2); int half; size_t cb = tsn_sv_idx(t + 5, rel, k, &half);
+         : 260     if (cb < s.len) {
+    0.00 :   105eff8:        mov    %eax,%r9d
+    1.50 :   105effb:        sub    %ecx,%r9d
+    0.00 :   105effe:        jbe    105f034 <tsn_s_unit_slow+0x344>
+         : 264     uint32_t c = p[0];
+    0.00 :   105f000:        movzbl (%rdi,%rcx,1),%edx
+         : 266     if (c < 0x80) { *w = 1; return c; }
+    9.00 :   105f004:        test   %dl,%dl
+    2.95 :   105f006:        jns    105ee9f <tsn_s_unit_slow+0x1af>
+    0.00 :   105f00c:        mov    $0xfffd,%eax
+         : 270     if (c < 0xE0) { if (avail >= 2) { *w = 2; return ((c & 0x1F) << 6) | (uint32_t)(p[1] & 0x3F); } }
+    0.00 :   105f011:        cmp    $0xdf,%dl
+    0.00 :   105f014:        ja     105f381 <tsn_s_unit_slow+0x691>
+    0.00 :   105f01a:        cmp    $0x2,%r9d
+    0.00 :   105f01e:        jb     105f2bc <tsn_s_unit_slow+0x5cc>
+    0.00 :   105f024:        and    $0x1f,%edx
+    0.00 :   105f027:        shl    $0x6,%edx
+    0.00 :   105f02a:        movzbl 0x1(%rdi,%rcx,1),%eax
+    4.47 :   105f02f:        jmp    105ef52 <tsn_s_unit_slow+0x262>
+         : 279     if (__builtin_expect(s.len > 12 && s.u16 != 0 && s.u16 != s.len && i >= 0 && i < (double)s.u16, 1)) {
+    0.00 :   105f034:        cmp    $0xd,%eax
+    0.00 :   105f037:        setb   %cl
+    0.00 :   105f03a:        mov    %rdi,-0x48(%rbp)
+    0.00 :   105f03e:        mov    %rsi,-0x40(%rbp)
+         : 284     static inline TsnStr tsn_s_norm(TsnStr s) { if (__builtin_expect(s.len > 12 && s.u16 == 0, 0)) tsn_s_fin_long(&s); return s; }
+    0.00 :   105f042:        test   %esi,%esi
+    0.00 :   105f044:        setne  %dl
+    0.00 :   105f047:        or     %cl,%dl
+    0.00 :   105f049:        je     105f3ad <tsn_s_unit_slow+0x6bd>
+         : 289     if (half) return (int32_t)(0xDC00 + ((cp - 0x10000) & 0x3FF));
+         : 290     return what ? (int32_t)cp : (int32_t)(0xD800 + ((cp - 0x10000) >> 10));
+         : 291     }
+         : 292     }
+         : 293     }
+         : 294     s = tsn_s_norm(s); TsnSV v; tsn_sv_init(&v, &s);
+    0.00 :   105f04f:        mov    %rdi,-0x58(%rbp)
+    0.00 :   105f053:        mov    %rsi,-0x50(%rbp)
+         : 297     v->len = s->len;
+    0.00 :   105f057:        mov    %eax,%r15d
+    0.00 :   105f05a:        mov    %r15,-0x40(%rbp)
+         : 300     if (s->len <= 12) { v->d = (const unsigned char *)s->in; v->u16 = tsn_u16_count(v->d, v->len); v->tail = NULL; }
+    0.00 :   105f05e:        cmp    $0xc,%eax
+    0.00 :   105f061:        ja     105f083 <tsn_s_unit_slow+0x393>
+    0.00 :   105f063:        lea    -0x58(%rbp),%rdi
+    0.00 :   105f067:        mov    %rdi,-0x48(%rbp)
+         : 305     for (; i + 8 <= n; i += 8) {
+    0.00 :   105f06b:        cmp    $0x8,%r15d
+    0.00 :   105f06f:        jae    105f0ca <tsn_s_unit_slow+0x3da>
+    0.00 :   105f071:        xor    %edx,%edx
+    0.00 :   105f073:        xor    %ecx,%ecx
+         : 310     for (; i < n; i++) { unsigned char c = d[i]; k += (size_t)((c & 0xC0) != 0x80) + (size_t)(c >= 0xF0); }
+    0.00 :   105f075:        cmp    %edx,%r15d
+    0.00 :   105f078:        ja     105f15a <tsn_s_unit_slow+0x46a>
+    0.00 :   105f07e:        jmp    105f220 <tsn_s_unit_slow+0x530>
+         : 314     v->d = (const unsigned char *)s->ptr; v->u16 = s->u16; v->tail = NULL;
+    0.00 :   105f083:        mov    %rdi,-0x48(%rbp)
+    0.00 :   105f087:        mov    %esi,%ecx
+    0.00 :   105f089:        mov    %rcx,-0x38(%rbp)
+    0.00 :   105f08d:        movq   $0x0,-0x30(%rbp)
+         : 319     if (s->u16 != s->len) { uint32_t *t = (uint32_t *)(s->ptr + tsn_s_tail_off(s->len)); if (t[0] == TSN_S_TAG(s->len)) v->tail = t + 1; }
+    0.00 :   105f095:        cmp    %r15d,%esi
+    0.00 :   105f098:        je     105f22c <tsn_s_unit_slow+0x53c>
+         : 322     static inline size_t tsn_s_tail_off(size_t n) { return (n + 3) & ~(size_t)3; }
+    0.00 :   105f09e:        lea    0x3(%r15),%rax
+    0.00 :   105f0a2:        and    %r14,%rax
+         : 325     if (s->u16 != s->len) { uint32_t *t = (uint32_t *)(s->ptr + tsn_s_tail_off(s->len)); if (t[0] == TSN_S_TAG(s->len)) v->tail = t + 1; }
+    0.00 :   105f0a5:        mov    %r15d,%edx
+    0.00 :   105f0a8:        shl    $0x8,%edx
+    0.00 :   105f0ab:        or     $0xff,%edx
+    0.00 :   105f0b1:        cmp    %edx,(%rdi,%rax,1)
+    0.00 :   105f0b4:        jne    105f22c <tsn_s_unit_slow+0x53c>
+    0.00 :   105f0ba:        add    %rdi,%rax
+    0.00 :   105f0bd:        add    $0x4,%rax
+    0.00 :   105f0c1:        mov    %rax,-0x30(%rbp)
+    0.00 :   105f0c5:        jmp    105f22c <tsn_s_unit_slow+0x53c>
+    0.00 :   105f0ca:        mov    $0x8,%eax
+    0.00 :   105f0cf:        movabs $0x101010101010101,%rdx
+    0.00 :   105f0d9:        xor    %ecx,%ecx
+    0.00 :   105f0db:        movabs $0x8080808080808080,%rsi
+    0.00 :   105f0e5:        jmp    105f13b <tsn_s_unit_slow+0x44b>
+    0.00 :   105f0e7:        nopw   0x0(%rax,%rax,1)
+         : 341     uint64_t cont = (x >> 7) & ~(x >> 6) & 0x0101010101010101ull;                 // 10xxxxxx: continuation byte
+    0.00 :   105f0f0:        mov    %r8,%r9
+    0.00 :   105f0f3:        shr    $0x7,%r9
+    0.00 :   105f0f7:        mov    %r8,%r10
+    0.00 :   105f0fa:        shr    $0x6,%r10
+    0.00 :   105f0fe:        and    %rdx,%r9
+    0.00 :   105f101:        andn   %r9,%r10,%r11
+         : 348     uint64_t four = (x >> 7) & (x >> 6) & (x >> 5) & (x >> 4) & 0x0101010101010101ull; // 1111xxxx: leading byte of a four-byte character
+    0.00 :   105f106:        mov    %r8,%r14
+    0.00 :   105f109:        shr    $0x5,%r14
+    0.00 :   105f10d:        shr    $0x4,%r8
+    0.00 :   105f111:        and    %r14,%r8
+    0.00 :   105f114:        and    %r10,%r8
+    0.00 :   105f117:        and    %r9,%r8
+         : 355     k += 8 - (size_t)((cont * 0x0101010101010101ull) >> 56) + (size_t)((four * 0x0101010101010101ull) >> 56);
+    0.00 :   105f11a:        imul   %rdx,%r11
+    0.00 :   105f11e:        shr    $0x38,%r11
+    0.00 :   105f122:        imul   %rdx,%r8
+    0.00 :   105f126:        shr    $0x38,%r8
+    0.00 :   105f12a:        sub    %r11,%rcx
+    0.00 :   105f12d:        lea    0x8(%rcx,%r8,1),%rcx
+         : 362     for (; i + 8 <= n; i += 8) {
+    0.00 :   105f132:        add    $0x8,%rax
+    0.00 :   105f136:        cmp    %r15,%rax
+    0.00 :   105f139:        ja     105f14b <tsn_s_unit_slow+0x45b>
+         : 366     uint64_t x; memcpy(&x, d + i, 8);
+    0.00 :   105f13b:        mov    -0x60(%rbp,%rax,1),%r8
+         : 368     if ((x & 0x8080808080808080ull) == 0) { k += 8; continue; }
+    0.00 :   105f140:        test   %rsi,%r8
+    0.00 :   105f143:        jne    105f0f0 <tsn_s_unit_slow+0x400>
+    0.00 :   105f145:        add    $0x8,%rcx
+    0.00 :   105f149:        jmp    105f132 <tsn_s_unit_slow+0x442>
+         : 373     for (; i + 8 <= n; i += 8) {
+    0.00 :   105f14b:        mov    %r15d,%edx
+    0.00 :   105f14e:        and    $0x8,%edx
+         : 376     for (; i < n; i++) { unsigned char c = d[i]; k += (size_t)((c & 0xC0) != 0x80) + (size_t)(c >= 0xF0); }
+    0.00 :   105f151:        cmp    %edx,%r15d
+    0.00 :   105f154:        jbe    105f220 <tsn_s_unit_slow+0x530>
+    0.00 :   105f15a:        mov    %r15,%rax
+    0.00 :   105f15d:        sub    %rdx,%rax
+    0.00 :   105f160:        cmp    $0x8,%rax
+    0.00 :   105f164:        jae    105f16e <tsn_s_unit_slow+0x47e>
+    0.00 :   105f166:        mov    %rdx,%rax
+    0.00 :   105f169:        jmp    105f200 <tsn_s_unit_slow+0x510>
+    0.00 :   105f16e:        cmp    $0x20,%eax
+    0.00 :   105f171:        jae    105f2b0 <tsn_s_unit_slow+0x5c0>
+    0.00 :   105f177:        mov    %r15d,%esi
+    0.00 :   105f17a:        and    $0x7,%esi
+    0.00 :   105f17d:        sub    %rsi,%rax
+    0.00 :   105f180:        add    %rdx,%rax
+    0.00 :   105f183:        vmovq  %rcx,%xmm4
+    0.00 :   105f188:        vmovdqa -0x5d220(%rip),%xmm1        # 1001f70 <tsn_lit_8517ce27dab0+0x20>
+    0.00 :   105f190:        vmovdqa -0x5d2c8(%rip),%xmm2        # 1001ed0 <tsn_lit_a34c86018bb1+0x60>
+    0.00 :   105f198:        nopl   0x0(%rax,%rax,1)
+    0.00 :   105f1a0:        vmovq  -0x58(%rbp,%rdx,1),%xmm3
+    0.00 :   105f1a6:        vpcmpgtb %xmm1,%xmm3,%k0
+    0.00 :   105f1ac:        vpcmpnleub %xmm2,%xmm3,%k1
+    0.00 :   105f1b3:        vpmovm2q %k1,%zmm3
+    0.00 :   105f1b9:        vpsubq %zmm3,%zmm4,%zmm4
+    0.00 :   105f1bf:        vpmovm2q %k0,%zmm3
+    0.00 :   105f1c5:        vpsubq %zmm3,%zmm4,%zmm4
+    0.00 :   105f1cb:        add    $0x8,%rdx
+    0.00 :   105f1cf:        cmp    %rdx,%rax
+    0.00 :   105f1d2:        jne    105f1a0 <tsn_s_unit_slow+0x4b0>
+    0.00 :   105f1d4:        vextracti64x4 $0x1,%zmm4,%ymm1
+    0.00 :   105f1db:        vpaddq %zmm1,%zmm4,%zmm2
+    0.00 :   105f1e1:        vextracti128 $0x1,%ymm2,%xmm1
+    0.00 :   105f1e7:        vpaddq %xmm1,%xmm2,%xmm2
+    0.00 :   105f1eb:        vpshufd $0xee,%xmm2,%xmm1
+    0.00 :   105f1f0:        vpaddq %xmm1,%xmm2,%xmm1
+    0.00 :   105f1f4:        vmovq  %xmm1,%rcx
+    0.00 :   105f1f9:        test   %rsi,%rsi
+    0.00 :   105f1fc:        je     105f220 <tsn_s_unit_slow+0x530>
+    0.00 :   105f1fe:        xchg   %ax,%ax
+    0.00 :   105f200:        movzbl -0x58(%rbp,%rax,1),%edx
+    0.00 :   105f205:        xor    %esi,%esi
+    0.00 :   105f207:        cmp    $0xc0,%dl
+    0.00 :   105f20a:        setge  %sil
+    0.00 :   105f20e:        cmp    $0xf0,%dl
+    0.00 :   105f211:        sbb    $0xffffffffffffffff,%rcx
+    0.00 :   105f215:        add    %rsi,%rcx
+    0.00 :   105f218:        inc    %rax
+    0.00 :   105f21b:        cmp    %rax,%r15
+    0.00 :   105f21e:        jne    105f200 <tsn_s_unit_slow+0x510>
+         : 425     if (s->len <= 12) { v->d = (const unsigned char *)s->in; v->u16 = tsn_u16_count(v->d, v->len); v->tail = NULL; }
+    0.00 :   105f220:        mov    %rcx,-0x38(%rbp)
+    0.00 :   105f224:        movq   $0x0,-0x30(%rbp)
+         : 428     static inline double tsn_s_int(double i) { return i != i ? 0 : i < 0 ? ceil(i) : floor(i); }
+    0.00 :   105f22c:        vroundsd $0xa,%xmm0,%xmm0,%xmm1
+    0.00 :   105f232:        vroundsd $0x9,%xmm0,%xmm0,%xmm3
+    0.00 :   105f238:        vpxor  %xmm2,%xmm2,%xmm2
+    0.00 :   105f23c:        vcmpltsd %xmm2,%xmm0,%k1
+    0.00 :   105f243:        vmovsd %xmm1,%xmm3,%xmm3{%k1}
+    0.00 :   105f249:        vcmpunordsd %xmm0,%xmm0,%k1
+    0.00 :   105f250:        vmovsd %xmm2,%xmm3,%xmm3{%k1}
+         : 436     double k = tsn_s_int(i);
+         : 437     if (!(k >= 0 && k < (double)v.u16)) return -1;
+    0.00 :   105f256:        vucomisd %xmm2,%xmm3
+    0.00 :   105f25a:        mov    $0xffffffff,%eax
+    0.00 :   105f25f:        jb     105f2bc <tsn_s_unit_slow+0x5cc>
+    0.00 :   105f261:        vcvtusi2sd %rcx,%xmm15,%xmm1
+    0.00 :   105f267:        vucomisd %xmm3,%xmm1
+    0.00 :   105f26b:        jbe    105f2bc <tsn_s_unit_slow+0x5cc>
+    0.00 :   105f26d:        mov    %rdi,%r14
+         : 445     uint32_t full, u = tsn_sv_unit(&v, (size_t)k, &full);
+    0.00 :   105f270:        vcvttsd2usi %xmm3,%rsi
+    0.00 :   105f276:        lea    -0x48(%rbp),%rdi
+    0.00 :   105f27a:        lea    -0x24(%rbp),%rdx
+         : 449     int half; size_t b = tsn_sv_seek(v, k, &half);
+    0.00 :   105f27e:        vzeroupper
+    0.00 :   105f281:        call   105f450 <tsn_sv_seek>
+    0.00 :   105f286:        mov    %rax,%rcx
+    0.00 :   105f289:        mov    $0xfffd,%eax
+         : 454     if (b >= v->len) { *full = 0xFFFD; return 0xFFFD; }
+    0.00 :   105f28e:        sub    %rcx,%r15
+    0.00 :   105f291:        jbe    105f2b2 <tsn_s_unit_slow+0x5c2>
+         : 457     uint32_t c = p[0];
+    0.00 :   105f293:        movzbl (%r14,%rcx,1),%esi
+         : 459     if (c < 0x80) { *w = 1; return c; }
+    0.00 :   105f298:        test   %sil,%sil
+    0.00 :   105f29b:        js     105f2cc <tsn_s_unit_slow+0x5dc>
+    0.00 :   105f29d:        mov    %esi,%eax
+    0.00 :   105f29f:        mov    %esi,%ecx
+    0.00 :   105f2a1:        jmp    105f2b7 <tsn_s_unit_slow+0x5c7>
+    0.00 :   105f2a3:        data16 data16 data16 cs nopw 0x0(%rax,%rax,1)
+         : 466     for (; i < n; i++) { unsigned char c = d[i]; k += (size_t)((c & 0xC0) != 0x80) + (size_t)(c >= 0xF0); }
+    0.00 :   105f2b0:        jmp    105f2b0 <tsn_s_unit_slow+0x5c0>
+    0.00 :   105f2b2:        mov    $0xfffd,%ecx
+         : 469     return (int32_t)(what ? full : u);
+    0.00 :   105f2b7:        test   %ebx,%ebx
+    0.00 :   105f2b9:        cmove  %ecx,%eax
+         : 472     }
+    0.00 :   105f2bc:        add    $0x40,%rsp
+    0.00 :   105f2c0:        pop    %rbx
+    4.48 :   105f2c1:        pop    %r12
+    0.00 :   105f2c3:        pop    %r14
+    0.00 :   105f2c5:        pop    %r15
+    0.00 :   105f2c7:        pop    %rbp
+    3.01 :   105f2c8:        vzeroupper
+    0.00 :   105f2cb:        ret
+    0.00 :   105f2cc:        mov    %r14,%rdx
+    0.00 :   105f2cf:        add    %rcx,%rdx
+    0.00 :   105f2d2:        mov    $0xfffd,%ecx
+         : 484     if (c < 0xE0) { if (avail >= 2) { *w = 2; return ((c & 0x1F) << 6) | (uint32_t)(p[1] & 0x3F); } }
+    0.00 :   105f2d7:        cmp    $0xdf,%sil
+    0.00 :   105f2db:        ja     105f2f0 <tsn_s_unit_slow+0x600>
+    0.00 :   105f2dd:        cmp    $0x2,%r15d
+    0.00 :   105f2e1:        jb     105f2b7 <tsn_s_unit_slow+0x5c7>
+    0.00 :   105f2e3:        and    $0x1f,%esi
+    0.00 :   105f2e6:        shl    $0x6,%esi
+    0.00 :   105f2e9:        mov    $0x1,%eax
+    0.00 :   105f2ee:        jmp    105f313 <tsn_s_unit_slow+0x623>
+         : 493     else if (c < 0xF0) { if (avail >= 3) { *w = 3; return ((c & 0x0F) << 12) | ((uint32_t)(p[1] & 0x3F) << 6) | (uint32_t)(p[2] & 0x3F); } }
+    0.00 :   105f2f0:        cmp    $0xef,%sil
+    0.00 :   105f2f4:        ja     105f320 <tsn_s_unit_slow+0x630>
+    0.00 :   105f2f6:        cmp    $0x3,%r15d
+    0.00 :   105f2fa:        jb     105f2b7 <tsn_s_unit_slow+0x5c7>
+    0.00 :   105f2fc:        shl    $0xc,%esi
+    0.00 :   105f2ff:        movzwl %si,%eax
+    0.00 :   105f302:        movzbl 0x1(%rdx),%esi
+    0.00 :   105f306:        and    $0x3f,%esi
+    0.00 :   105f309:        shl    $0x6,%esi
+    0.00 :   105f30c:        or     %eax,%esi
+    0.00 :   105f30e:        mov    $0x2,%eax
+    0.00 :   105f313:        movzbl (%rdx,%rax,1),%eax
+    0.00 :   105f317:        and    $0x3f,%eax
+    0.00 :   105f31a:        or     %esi,%eax
+    0.00 :   105f31c:        mov    %eax,%ecx
+         : 509     if (cp < 0x10000) { *full = cp; return cp; }
+    0.00 :   105f31e:        jmp    105f2b7 <tsn_s_unit_slow+0x5c7>
+         : 511     else if (avail >= 4) { *w = 4; return ((c & 0x07) << 18) | ((uint32_t)(p[1] & 0x3F) << 12) | ((uint32_t)(p[2] & 0x3F) << 6) | (uint32_t)(p[3] & 0x3F); }
+    0.00 :   105f320:        cmp    $0x4,%r15d
+    0.00 :   105f324:        jb     105f2b7 <tsn_s_unit_slow+0x5c7>
+    0.00 :   105f326:        and    $0x7,%esi
+    0.00 :   105f329:        shl    $0x12,%esi
+    0.00 :   105f32c:        movzbl 0x1(%rdx),%edi
+    0.00 :   105f330:        and    $0x3f,%edi
+    0.00 :   105f333:        shl    $0xc,%edi
+    0.00 :   105f336:        or     %esi,%edi
+    0.00 :   105f338:        movzbl 0x2(%rdx),%eax
+    0.00 :   105f33c:        and    $0x3f,%eax
+    0.00 :   105f33f:        shl    $0x6,%eax
+    0.00 :   105f342:        movzbl 0x3(%rdx),%ecx
+    0.00 :   105f346:        and    $0x3f,%ecx
+    0.00 :   105f349:        or     %eax,%ecx
+    0.00 :   105f34b:        lea    (%rcx,%rdi,1),%eax
+         : 527     if (cp < 0x10000) { *full = cp; return cp; }
+    0.00 :   105f34e:        cmp    $0x10000,%edi
+    0.00 :   105f354:        jae    105f35d <tsn_s_unit_slow+0x66d>
+    0.00 :   105f356:        mov    %eax,%ecx
+    0.00 :   105f358:        jmp    105f2b7 <tsn_s_unit_slow+0x5c7>
+         : 532     uint32_t hi = 0xD800 + ((cp - 0x10000) >> 10), lo = 0xDC00 + ((cp - 0x10000) & 0x3FF);
+    0.00 :   105f35d:        lea    -0x10000(%rax),%edx
+    0.00 :   105f363:        shr    $0xa,%edx
+    0.00 :   105f366:        add    $0xd800,%edx
+    0.00 :   105f36c:        or     $0xdc00,%ecx
+         : 537     *full = half ? lo : cp; return half ? lo : hi;
+    0.00 :   105f372:        cmpl   $0x0,-0x24(%rbp)
+    0.00 :   105f376:        cmovne %ecx,%eax
+    0.00 :   105f379:        cmove  %edx,%ecx
+    0.00 :   105f37c:        jmp    105f2b7 <tsn_s_unit_slow+0x5c7>
+         : 542     else if (c < 0xF0) { if (avail >= 3) { *w = 3; return ((c & 0x0F) << 12) | ((uint32_t)(p[1] & 0x3F) << 6) | (uint32_t)(p[2] & 0x3F); } }
+    0.00 :   105f381:        cmp    $0xef,%dl
+    1.49 :   105f384:        ja     105f3d4 <tsn_s_unit_slow+0x6e4>
+    0.00 :   105f386:        cmp    $0x3,%r9d
+    0.00 :   105f38a:        jb     105f2bc <tsn_s_unit_slow+0x5cc>
+    0.00 :   105f390:        shl    $0xc,%edx
+    0.00 :   105f393:        movzwl %dx,%eax
+    1.49 :   105f396:        movzbl 0x1(%rdi,%rcx,1),%edx
+    1.50 :   105f39b:        and    $0x3f,%edx
+    1.50 :   105f39e:        shl    $0x6,%edx
+    0.00 :   105f3a1:        or     %eax,%edx
+    0.00 :   105f3a3:        movzbl 0x2(%rdi,%rcx,1),%eax
+    0.00 :   105f3a8:        jmp    105ef52 <tsn_s_unit_slow+0x262>
+    0.00 :   105f3ad:        lea    -0x48(%rbp),%rdi
+    0.00 :   105f3b1:        vmovsd %xmm0,-0x60(%rbp)
+         : 557     static inline TsnStr tsn_s_norm(TsnStr s) { if (__builtin_expect(s.len > 12 && s.u16 == 0, 0)) tsn_s_fin_long(&s); return s; }
+    0.00 :   105f3b6:        call   1050130 <tsn_s_fin_long>
+    0.00 :   105f3bb:        vmovsd -0x60(%rbp),%xmm0
+    0.00 :   105f3c0:        mov    -0x48(%rbp),%rdi
+    0.00 :   105f3c4:        mov    -0x40(%rbp),%rsi
+         : 562     v->len = s->len;
+    0.00 :   105f3c8:        mov    %rsi,%rax
+    0.00 :   105f3cb:        shr    $0x20,%rax
+    0.00 :   105f3cf:        jmp    105f04f <tsn_s_unit_slow+0x35f>
+         : 566     else if (avail >= 4) { *w = 4; return ((c & 0x07) << 18) | ((uint32_t)(p[1] & 0x3F) << 12) | ((uint32_t)(p[2] & 0x3F) << 6) | (uint32_t)(p[3] & 0x3F); }
+    0.00 :   105f3d4:        cmp    $0x4,%r9d
+    0.00 :   105f3d8:        jb     105f2bc <tsn_s_unit_slow+0x5cc>
+    0.00 :   105f3de:        and    $0x7,%edx
+    0.00 :   105f3e1:        shl    $0x12,%edx
+    0.00 :   105f3e4:        movzbl 0x1(%rdi,%rcx,1),%esi
+    0.00 :   105f3e9:        and    $0x3f,%esi
+    0.00 :   105f3ec:        shl    $0xc,%esi
+    0.00 :   105f3ef:        or     %edx,%esi
+    0.00 :   105f3f1:        movzbl 0x2(%rdi,%rcx,1),%eax
+    0.00 :   105f3f6:        and    $0x3f,%eax
+    0.00 :   105f3f9:        shl    $0x6,%eax
+    0.00 :   105f3fc:        movzbl 0x3(%rdi,%rcx,1),%ecx
+    0.00 :   105f401:        and    $0x3f,%ecx
+    0.00 :   105f404:        or     %eax,%ecx
+    0.00 :   105f406:        lea    (%rcx,%rsi,1),%eax
+         : 582     if (cp < 0x10000) return (int32_t)cp;
+    0.00 :   105f409:        cmp    $0x10000,%esi
+    0.00 :   105f40f:        jb     105f2bc <tsn_s_unit_slow+0x5cc>
+         : 585     if (half) return (int32_t)(0xDC00 + ((cp - 0x10000) & 0x3FF));
+    0.00 :   105f415:        test   %r8b,%r8b
+    0.00 :   105f418:        js     105f435 <tsn_s_unit_slow+0x745>
+    0.00 :   105f41a:        lea    -0x10000(%rax),%ecx
+    0.00 :   105f420:        shr    $0xa,%ecx
+    0.00 :   105f423:        add    $0xd800,%ecx
+    0.00 :   105f429:        test   %ebx,%ebx
+    0.00 :   105f42b:        cmovne %eax,%ecx
+    0.00 :   105f42e:        mov    %ecx,%eax
+         : 594     return what ? (int32_t)cp : (int32_t)(0xD800 + ((cp - 0x10000) >> 10));
+    0.00 :   105f430:        jmp    105f2bc <tsn_s_unit_slow+0x5cc>
+         : 596     if (half) return (int32_t)(0xDC00 + ((cp - 0x10000) & 0x3FF));
+    0.00 :   105f435:        or     $0xdc00,%ecx
+    0.00 :   105f43b:        mov    %ecx,%eax
+    0.00 :   105f43d:        jmp    105f2bc <tsn_s_unit_slow+0x5cc>

@@ -1,0 +1,598 @@
+ Percent |	Source code & Disassembly of tsn-gc-fp for cycles:P (23 samples, percent: local period)
+-------------------------------------------------------------------------------------------------------
+         :
+         :
+         :
+         : 3       Disassembly of section .text:
+         :
+         : 5       0000000001060650 <tsn_append_wide_in>:
+         : 6       TsnStr s; s.ptr = d; s.u16 = (uint32_t)total; s.len = (uint32_t)total; return s;
+         : 7       }
+         : 8       // Append for a result that isn't all-ASCII: append p[0..n) (valid WTF-8, nu code units) after a.
+         : 9       // If a's buffer is tracked (slot or table), a is used exactly up to there, and the spare fits the data and cache: write in place; otherwise switch to a block twice as large (both sized per TSN_S_WIDE_SIZE).
+         : 10      // The rare case of a leading high surrogate at the end and a trailing low surrogate at the start (which must combine into one character) is handed to tsn_concat.
+         : 11      static __attribute__((noinline)) TsnStr tsn_append_wide_in(TsnAppBuf *b, TsnStr a, const char *p, size_t n, size_t nu) {
+    0.00 :   1060650:        push   %rbp
+    4.37 :   1060651:        mov    %rsp,%rbp
+    0.00 :   1060654:        push   %r15
+    0.00 :   1060656:        push   %r14
+    0.00 :   1060658:        push   %r13
+    0.00 :   106065a:        push   %r12
+    0.00 :   106065c:        push   %rbx
+    8.51 :   106065d:        sub    $0x58,%rsp
+    4.40 :   1060661:        mov    %r9,-0x48(%rbp)
+    0.00 :   1060665:        mov    %r8,%r12
+    0.00 :   1060668:        mov    %rcx,%r13
+    0.00 :   106066b:        mov    %rdx,%r14
+    0.00 :   106066e:        mov    %rsi,%r8
+    0.00 :   1060671:        mov    %rdi,%r11
+    4.39 :   1060674:        movabs $0xcffffffff,%rdx
+    0.00 :   106067e:        mov    %rsi,-0x40(%rbp)
+    4.40 :   1060682:        mov    %r14,-0x38(%rbp)
+         : 29      static bool tsn_s_ascii(const TsnStr *s) {
+         : 30      if (s->len > 12) return s->u16 ? s->u16 == s->len : tsn_bytes_ascii((const unsigned char *)s->ptr, s->len);
+         : 31      return tsn_s_short_ascii(s) || tsn_bytes_ascii((const unsigned char *)s->in, s->len);
+         : 32      }
+         : 33      // First resolve a "not yet known" long string (every slow path starts with this).
+         : 34      static inline TsnStr tsn_s_norm(TsnStr s) { if (__builtin_expect(s.len > 12 && s.u16 == 0, 0)) tsn_s_fin_long(&s); return s; }
+    4.35 :   1060686:        mov    %r14,%rax
+    4.27 :   1060689:        shr    $0x20,%rax
+    0.00 :   106068d:        cmp    $0xd,%eax
+    0.00 :   1060690:        setb   %al
+    0.00 :   1060693:        test   %r14d,%r14d
+    0.00 :   1060696:        setne  %cl
+    0.00 :   1060699:        or     %al,%cl
+    0.00 :   106069b:        je     1060d71 <tsn_append_wide_in+0x721>
+         : 43      a = tsn_s_norm(a);
+    0.00 :   10606a1:        mov    %r8,-0x78(%rbp)
+    0.00 :   10606a5:        mov    %r14,-0x70(%rbp)
+         : 46      // The inline data (or pointer) goes first and the length last: this keeps the pointer naturally aligned at offset 0 and the whole value exactly 16 bytes, so no packed is needed.
+         : 47      // len is always a byte count. u16 equal to len means all ASCII; see the top of tsn_str.h for details.
+         : 48      typedef struct { union { char in[12]; struct __attribute__((packed)) { const char *ptr; uint32_t u16; }; }; uint32_t len; } __attribute__((aligned(8))) TsnStr;
+         : 49      _Static_assert(sizeof(TsnStr) == 16, "TsnStr must be 16 bytes");
+         : 50      _Static_assert(__builtin_offsetof(TsnStr, ptr) == 0, "TsnStr.ptr must be at offset 0");
+         : 51      static inline const char *tsn_sdata(const TsnStr *s) { return s->len <= 12 ? s->in : s->ptr; }
+    0.00 :   10606a9:        mov    %r14,%r15
+    0.00 :   10606ac:        shr    $0x20,%r15
+    0.00 :   10606b0:        mov    %rdx,%rdi
+    0.00 :   10606b3:        lea    0x1(%rdx),%rax
+    0.00 :   10606b7:        cmp    %rax,%r14
+    0.00 :   10606ba:        lea    -0x78(%rbp),%rax
+    0.00 :   10606be:        mov    %r8,%rsi
+    0.00 :   10606c1:        cmovb  %rax,%rsi
+         : 60      const unsigned char *da = (const unsigned char *)tsn_sdata(&a);
+         : 61      if (n >= 3 && a.len >= 3 && tsn_u8_is_hi(da + a.len - 3) && tsn_u8_is_lo((const unsigned char *)p)) return tsn_concat(a, tsn_s_make(p, n));
+    0.00 :   10606c5:        cmp    $0x3,%r12
+    0.00 :   10606c9:        setae  %cl
+    0.00 :   10606cc:        cmp    $0x3,%r15
+    0.00 :   10606d0:        setae  %dl
+    0.00 :   10606d3:        and    %cl,%dl
+    0.00 :   10606d5:        cmp    $0x1,%dl
+    0.00 :   10606d8:        jne    1060745 <tsn_append_wide_in+0xf5>
+         : 69      static inline bool tsn_u8_is_hi(const unsigned char *p) { return p[0] == 0xED && (p[1] & 0xF0) == 0xA0; }
+    0.00 :   10606da:        cmpb   $0xed,-0x3(%rsi,%r15,1)
+    8.80 :   10606e0:        jne    1060745 <tsn_append_wide_in+0xf5>
+    0.00 :   10606e2:        movzbl -0x2(%rsi,%r15,1),%ecx
+    0.00 :   10606e8:        and    $0xf0,%cl
+    0.00 :   10606eb:        cmp    $0xa0,%cl
+    0.00 :   10606ee:        jne    1060745 <tsn_append_wide_in+0xf5>
+         : 76      static inline bool tsn_u8_is_lo(const unsigned char *p) { return p[0] == 0xED && (p[1] & 0xF0) == 0xB0; }
+    0.00 :   10606f0:        cmpb   $0xed,0x0(%r13)
+    0.00 :   10606f5:        jne    1060745 <tsn_append_wide_in+0xf5>
+    0.00 :   10606f7:        movzbl 0x1(%r13),%ecx
+    0.00 :   10606fc:        and    $0xf0,%cl
+    0.00 :   10606ff:        cmp    $0xb0,%cl
+    0.00 :   1060702:        jne    1060745 <tsn_append_wide_in+0xf5>
+    0.00 :   1060704:        mov    %r8,%rbx
+         : 84      if (n <= 12) { TsnStr s; s.len = (uint32_t)n; memset(s.in, 0, 12); memcpy(s.in, p, n); return s; }
+    0.00 :   1060707:        cmp    $0xc,%r12
+    0.00 :   106070b:        ja     1060d47 <tsn_append_wide_in+0x6f7>
+    0.00 :   1060711:        mov    %r12d,-0x34(%rbp)
+    0.00 :   1060715:        mov    $0xc,%edx
+    0.00 :   106071a:        sub    %r12,%rdx
+    0.00 :   106071d:        lea    -0x40(%rbp,%r12,1),%rdi
+    0.00 :   1060722:        xor    %esi,%esi
+    0.00 :   1060724:        call   107dec0 <memset@plt>
+    0.00 :   1060729:        lea    -0x40(%rbp),%rdi
+    0.00 :   106072d:        mov    %r13,%rsi
+    0.00 :   1060730:        mov    %r12,%rdx
+    0.00 :   1060733:        call   107ded0 <memcpy@plt>
+         : 97      }
+    0.00 :   1060738:        mov    -0x40(%rbp),%rax
+    0.00 :   106073c:        mov    -0x38(%rbp),%rcx
+         : 100     if (n <= 12) { TsnStr s; s.len = (uint32_t)n; memset(s.in, 0, 12); memcpy(s.in, p, n); return s; }
+    0.00 :   1060740:        jmp    1060d55 <tsn_append_wide_in+0x705>
+    0.00 :   1060745:        mov    %rsi,-0x68(%rbp)
+    4.36 :   1060749:        mov    %r13,-0x50(%rbp)
+    0.00 :   106074d:        mov    %r12,-0x58(%rbp)
+         : 105     size_t total = (size_t)a.len + n, units = tsn_s_units(&a) + nu;
+    8.78 :   1060751:        lea    (%r15,%r12,1),%r13
+         : 107     else if (__builtin_expect(tsn_s_short_ascii(&s), 1)) return (double)s.len;
+         : 108     return tsn_s_length_slow(s);
+         : 109     }
+         : 110     // For the slow path: code-unit count.
+         : 111     static inline size_t tsn_s_units(const TsnStr *s) {
+         : 112     if (s->len > 12 ? s->u16 != 0 : tsn_s_short_ascii(s)) return s->len > 12 ? s->u16 : s->len;
+    0.00 :   1060755:        cmp    %rdi,%r14
+    0.00 :   1060758:        jbe    1060776 <tsn_append_wide_in+0x126>
+    0.00 :   106075a:        mov    $0xffffffff,%r12d
+    0.00 :   1060760:        and    %r14,%r12
+    0.00 :   1060763:        jne    1060a5f <tsn_append_wide_in+0x40f>
+    0.00 :   1060769:        mov    %r11,-0x30(%rbp)
+    0.00 :   106076d:        mov    %r8,-0x60(%rbp)
+    0.00 :   1060771:        mov    %r8,%rax
+    0.00 :   1060774:        jmp    10607bc <tsn_append_wide_in+0x16c>
+    0.00 :   1060776:        movabs $0x8080808080808080,%rcx
+         : 123     return ((a & 0x8080808080808080ull) | (b & 0x80808080u)) == 0;
+    0.00 :   1060780:        and    %r8,%rcx
+    0.00 :   1060783:        mov    %r14d,%edx
+    0.00 :   1060786:        and    $0x80808080,%edx
+    0.00 :   106078c:        or     %rcx,%rdx
+    0.00 :   106078f:        mov    %r15,%r12
+         : 129     if (s->len > 12 ? s->u16 != 0 : tsn_s_short_ascii(s)) return s->len > 12 ? s->u16 : s->len;
+    0.00 :   1060792:        je     1060a5f <tsn_append_wide_in+0x40f>
+         : 131     for (; i + 8 <= n; i += 8) {
+    0.00 :   1060798:        mov    %r14,%rcx
+    0.00 :   106079b:        shr    $0x23,%rcx
+    0.00 :   106079f:        jne    10607b4 <tsn_append_wide_in+0x164>
+    0.00 :   10607a1:        xor    %edx,%edx
+    0.00 :   10607a3:        xor    %r12d,%r12d
+         : 137     for (; i < n; i++) { unsigned char c = d[i]; k += (size_t)((c & 0xC0) != 0x80) + (size_t)(c >= 0xF0); }
+    0.00 :   10607a6:        cmp    %edx,%r15d
+    0.00 :   10607a9:        ja     1060852 <tsn_append_wide_in+0x202>
+    0.00 :   10607af:        jmp    1060a5f <tsn_append_wide_in+0x40f>
+    0.00 :   10607b4:        mov    %r11,-0x30(%rbp)
+    0.00 :   10607b8:        mov    %r8,-0x60(%rbp)
+    0.00 :   10607bc:        movabs $0x8080808080808080,%rcx
+    0.00 :   10607c6:        mov    $0x8,%edx
+    0.00 :   10607cb:        movabs $0x101010101010101,%rsi
+    0.00 :   10607d5:        xor    %r12d,%r12d
+    0.00 :   10607d8:        jmp    106082b <tsn_append_wide_in+0x1db>
+    0.00 :   10607da:        nopw   0x0(%rax,%rax,1)
+         : 149     uint64_t cont = (x >> 7) & ~(x >> 6) & 0x0101010101010101ull;                 // 10xxxxxx: continuation byte
+    0.00 :   10607e0:        mov    %r8,%r9
+    0.00 :   10607e3:        shr    $0x7,%r9
+    0.00 :   10607e7:        mov    %r8,%r10
+    0.00 :   10607ea:        shr    $0x6,%r10
+    0.00 :   10607ee:        and    %rsi,%r9
+    0.00 :   10607f1:        andn   %r9,%r10,%r11
+         : 156     uint64_t four = (x >> 7) & (x >> 6) & (x >> 5) & (x >> 4) & 0x0101010101010101ull; // 1111xxxx: leading byte of a four-byte character
+    0.00 :   10607f6:        mov    %r8,%rbx
+    0.00 :   10607f9:        shr    $0x5,%rbx
+    0.00 :   10607fd:        shr    $0x4,%r8
+    0.00 :   1060801:        and    %rbx,%r8
+    0.00 :   1060804:        and    %r10,%r8
+    0.00 :   1060807:        and    %r9,%r8
+         : 163     k += 8 - (size_t)((cont * 0x0101010101010101ull) >> 56) + (size_t)((four * 0x0101010101010101ull) >> 56);
+    0.00 :   106080a:        imul   %rsi,%r11
+    0.00 :   106080e:        shr    $0x38,%r11
+    0.00 :   1060812:        imul   %rsi,%r8
+    0.00 :   1060816:        shr    $0x38,%r8
+    0.00 :   106081a:        sub    %r11,%r12
+    0.00 :   106081d:        lea    0x8(%r12,%r8,1),%r12
+         : 170     for (; i + 8 <= n; i += 8) {
+    0.00 :   1060822:        add    $0x8,%rdx
+    0.00 :   1060826:        cmp    %r15,%rdx
+    0.00 :   1060829:        ja     106083b <tsn_append_wide_in+0x1eb>
+         : 174     uint64_t x; memcpy(&x, d + i, 8);
+    0.00 :   106082b:        mov    -0x8(%rax,%rdx,1),%r8
+         : 176     if ((x & 0x8080808080808080ull) == 0) { k += 8; continue; }
+    0.00 :   1060830:        test   %rcx,%r8
+    0.00 :   1060833:        jne    10607e0 <tsn_append_wide_in+0x190>
+    0.00 :   1060835:        add    $0x8,%r12
+    0.00 :   1060839:        jmp    1060822 <tsn_append_wide_in+0x1d2>
+         : 181     for (; i + 8 <= n; i += 8) {
+    0.00 :   106083b:        mov    %r15d,%edx
+    0.00 :   106083e:        and    $0xfffffff8,%edx
+    0.00 :   1060841:        mov    -0x60(%rbp),%r8
+    0.00 :   1060845:        mov    -0x30(%rbp),%r11
+         : 186     for (; i < n; i++) { unsigned char c = d[i]; k += (size_t)((c & 0xC0) != 0x80) + (size_t)(c >= 0xF0); }
+    0.00 :   1060849:        cmp    %edx,%r15d
+    0.00 :   106084c:        jbe    1060a5f <tsn_append_wide_in+0x40f>
+    0.00 :   1060852:        mov    %r15,%rcx
+    0.00 :   1060855:        sub    %rdx,%rcx
+    0.00 :   1060858:        cmp    $0x8,%rcx
+    0.00 :   106085c:        jae    1060866 <tsn_append_wide_in+0x216>
+    0.00 :   106085e:        mov    %rdx,%rcx
+    0.00 :   1060861:        jmp    1060a40 <tsn_append_wide_in+0x3f0>
+    0.00 :   1060866:        mov    %r8,%r10
+    0.00 :   1060869:        cmp    $0x20,%ecx
+    0.00 :   106086c:        jae    1060875 <tsn_append_wide_in+0x225>
+    0.00 :   106086e:        xor    %esi,%esi
+    0.00 :   1060870:        jmp    10609b8 <tsn_append_wide_in+0x368>
+    0.00 :   1060875:        mov    %ecx,%esi
+    0.00 :   1060877:        and    $0xffffffe0,%esi
+    0.00 :   106087a:        vmovq  %r12,%xmm1
+    0.00 :   106087f:        lea    0x18(%rdx,%rax,1),%r8
+    0.00 :   1060884:        vpxor  %xmm3,%xmm3,%xmm3
+    0.00 :   1060888:        xor    %r9d,%r9d
+    0.00 :   106088b:        vmovdqa -0x5e923(%rip),%xmm0        # 1001f70 <tsn_lit_8517ce27dab0+0x20>
+    0.00 :   1060893:        vmovdqa -0x5e9cb(%rip),%xmm2        # 1001ed0 <tsn_lit_a34c86018bb1+0x60>
+    0.00 :   106089b:        vpxor  %xmm4,%xmm4,%xmm4
+    0.00 :   106089f:        vpxor  %xmm5,%xmm5,%xmm5
+    0.00 :   10608a3:        data16 data16 data16 cs nopw 0x0(%rax,%rax,1)
+    0.00 :   10608b0:        vmovq  -0x18(%r8,%r9,1),%xmm6
+    0.00 :   10608b7:        vmovq  -0x10(%r8,%r9,1),%xmm7
+    0.00 :   10608be:        vmovq  -0x8(%r8,%r9,1),%xmm8
+    0.00 :   10608c5:        vmovq  (%r8,%r9,1),%xmm9
+    0.00 :   10608cb:        vpcmpgtb %xmm0,%xmm6,%k3
+    0.00 :   10608d1:        vpcmpgtb %xmm0,%xmm7,%k2
+    0.00 :   10608d7:        vpcmpgtb %xmm0,%xmm8,%k1
+    0.00 :   10608dd:        vpcmpgtb %xmm0,%xmm9,%k0
+    0.00 :   10608e3:        vpcmpnleub %xmm2,%xmm6,%k4
+    0.00 :   10608ea:        vpcmpnleub %xmm2,%xmm7,%k5
+    0.00 :   10608f1:        vpcmpnleub %xmm2,%xmm8,%k6
+    0.00 :   10608f8:        vpcmpnleub %xmm2,%xmm9,%k7
+    0.00 :   10608ff:        vpmovm2q %k4,%zmm6
+    0.00 :   1060905:        vpsubq %zmm6,%zmm1,%zmm1
+    0.00 :   106090b:        vpmovm2q %k5,%zmm6
+    0.00 :   1060911:        vpsubq %zmm6,%zmm3,%zmm3
+    0.00 :   1060917:        vpmovm2q %k6,%zmm6
+    0.00 :   106091d:        vpsubq %zmm6,%zmm4,%zmm4
+    0.00 :   1060923:        vpmovm2q %k7,%zmm6
+    0.00 :   1060929:        vpsubq %zmm6,%zmm5,%zmm5
+    0.00 :   106092f:        vpmovm2q %k3,%zmm6
+    0.00 :   1060935:        vpsubq %zmm6,%zmm1,%zmm1
+    0.00 :   106093b:        vpmovm2q %k2,%zmm6
+    0.00 :   1060941:        vpsubq %zmm6,%zmm3,%zmm3
+    0.00 :   1060947:        vpmovm2q %k1,%zmm6
+    0.00 :   106094d:        vpsubq %zmm6,%zmm4,%zmm4
+    0.00 :   1060953:        vpmovm2q %k0,%zmm6
+    0.00 :   1060959:        vpsubq %zmm6,%zmm5,%zmm5
+    0.00 :   106095f:        add    $0x20,%r9
+    0.00 :   1060963:        cmp    %r9,%rsi
+    0.00 :   1060966:        jne    10608b0 <tsn_append_wide_in+0x260>
+    0.00 :   106096c:        vpaddq %zmm1,%zmm3,%zmm0
+    0.00 :   1060972:        vpaddq %zmm4,%zmm5,%zmm1
+    0.00 :   1060978:        vpaddq %zmm0,%zmm1,%zmm0
+    0.00 :   106097e:        vextracti64x4 $0x1,%zmm0,%ymm1
+    0.00 :   1060985:        vpaddq %zmm1,%zmm0,%zmm0
+    0.00 :   106098b:        vextracti128 $0x1,%ymm0,%xmm1
+    0.00 :   1060991:        vpaddq %xmm1,%xmm0,%xmm0
+    0.00 :   1060995:        vpshufd $0xee,%xmm0,%xmm1
+    0.00 :   106099a:        vpaddq %xmm1,%xmm0,%xmm0
+    0.00 :   106099e:        vmovq  %xmm0,%r12
+    0.00 :   10609a3:        cmp    %esi,%ecx
+    0.00 :   10609a5:        jne    10609af <tsn_append_wide_in+0x35f>
+    0.00 :   10609a7:        mov    %r10,%r8
+    0.00 :   10609aa:        jmp    1060a5f <tsn_append_wide_in+0x40f>
+    0.00 :   10609af:        test   $0x18,%cl
+    0.00 :   10609b2:        je     1060d63 <tsn_append_wide_in+0x713>
+    0.00 :   10609b8:        mov    %r15d,%r8d
+    0.00 :   10609bb:        and    $0x7,%r8d
+    0.00 :   10609bf:        sub    %r8,%rcx
+    0.00 :   10609c2:        add    %rdx,%rcx
+    0.00 :   10609c5:        vmovq  %r12,%xmm0
+    0.00 :   10609ca:        add    %rdx,%rsi
+    0.00 :   10609cd:        vmovdqa -0x5ea65(%rip),%xmm1        # 1001f70 <tsn_lit_8517ce27dab0+0x20>
+    0.00 :   10609d5:        vmovdqa -0x5eb0d(%rip),%xmm2        # 1001ed0 <tsn_lit_a34c86018bb1+0x60>
+    0.00 :   10609dd:        nopl   (%rax)
+    0.00 :   10609e0:        vmovq  (%rax,%rsi,1),%xmm3
+    0.00 :   10609e5:        vpcmpgtb %xmm1,%xmm3,%k0
+    0.00 :   10609eb:        vpcmpnleub %xmm2,%xmm3,%k1
+    0.00 :   10609f2:        vpmovm2q %k1,%zmm3
+    0.00 :   10609f8:        vpsubq %zmm3,%zmm0,%zmm0
+    0.00 :   10609fe:        vpmovm2q %k0,%zmm3
+    0.00 :   1060a04:        vpsubq %zmm3,%zmm0,%zmm0
+    0.00 :   1060a0a:        add    $0x8,%rsi
+    0.00 :   1060a0e:        cmp    %rsi,%rcx
+    0.00 :   1060a11:        jne    10609e0 <tsn_append_wide_in+0x390>
+    0.00 :   1060a13:        vextracti64x4 $0x1,%zmm0,%ymm1
+    0.00 :   1060a1a:        vpaddq %zmm1,%zmm0,%zmm0
+    0.00 :   1060a20:        vextracti128 $0x1,%ymm0,%xmm1
+    0.00 :   1060a26:        vpaddq %xmm1,%xmm0,%xmm0
+    0.00 :   1060a2a:        vpshufd $0xee,%xmm0,%xmm1
+    0.00 :   1060a2f:        vpaddq %xmm1,%xmm0,%xmm0
+    0.00 :   1060a33:        vmovq  %xmm0,%r12
+    0.00 :   1060a38:        test   %r8,%r8
+    0.00 :   1060a3b:        mov    %r10,%r8
+    0.00 :   1060a3e:        je     1060a5f <tsn_append_wide_in+0x40f>
+    0.00 :   1060a40:        movzbl (%rax,%rcx,1),%edx
+    0.00 :   1060a44:        xor    %esi,%esi
+    0.00 :   1060a46:        cmp    $0xc0,%dl
+    0.00 :   1060a49:        setge  %sil
+    0.00 :   1060a4d:        cmp    $0xf0,%dl
+    0.00 :   1060a50:        sbb    $0xffffffffffffffff,%r12
+    0.00 :   1060a54:        add    %rsi,%r12
+    0.00 :   1060a57:        inc    %rcx
+    0.00 :   1060a5a:        cmp    %rcx,%r15
+    0.00 :   1060a5d:        jne    1060a40 <tsn_append_wide_in+0x3f0>
+         : 297     if (total > TSN_STR_MAX) tsn_s_die("RangeError: Invalid string length");
+    0.00 :   1060a5f:        cmp    $0x1fffffe9,%r13
+    0.00 :   1060a66:        jae    1060dcb <tsn_append_wide_in+0x77b>
+         : 300     if (total <= 12) return tsn_concat(a, tsn_s_make(p, n));
+    0.00 :   1060a6c:        cmp    $0xc,%r13
+    0.00 :   1060a70:        ja     1060abd <tsn_append_wide_in+0x46d>
+    0.00 :   1060a72:        mov    -0x58(%rbp),%rdx
+         : 304     if (n <= 12) { TsnStr s; s.len = (uint32_t)n; memset(s.in, 0, 12); memcpy(s.in, p, n); return s; }
+    0.00 :   1060a76:        mov    %edx,-0x34(%rbp)
+    0.00 :   1060a79:        movq   $0x0,-0x40(%rbp)
+    0.00 :   1060a81:        movl   $0x0,-0x38(%rbp)
+    0.00 :   1060a88:        lea    -0x40(%rbp),%rdi
+    0.00 :   1060a8c:        mov    -0x50(%rbp),%rsi
+    0.00 :   1060a90:        mov    %r8,%rbx
+    0.00 :   1060a93:        vzeroupper
+    0.00 :   1060a96:        call   107ded0 <memcpy@plt>
+         : 313     }
+    0.00 :   1060a9b:        mov    -0x40(%rbp),%rdx
+    0.00 :   1060a9f:        mov    -0x38(%rbp),%rcx
+    0.00 :   1060aa3:        mov    %rbx,%rdi
+    0.00 :   1060aa6:        mov    %r14,%rsi
+    0.00 :   1060aa9:        call   1045e50 <tsn_concat>
+    0.00 :   1060aae:        mov    %rdx,%r12
+    0.00 :   1060ab1:        mov    %rdx,%r13
+    0.00 :   1060ab4:        shr    $0x20,%r13
+         : 322     if (n >= 3 && a.len >= 3 && tsn_u8_is_hi(da + a.len - 3) && tsn_u8_is_lo((const unsigned char *)p)) return tsn_concat(a, tsn_s_make(p, n));
+    0.00 :   1060ab8:        jmp    1060d2e <tsn_append_wide_in+0x6de>
+    0.00 :   1060abd:        add    -0x48(%rbp),%r12
+         : 325     if (s->len > 12 ? s->u16 != 0 : tsn_s_short_ascii(s)) return s->len > 12 ? s->u16 : s->len;
+   21.95 :   1060ac1:        cmp    %rdi,%r14
+         : 327     if (a.len > 12) {
+    0.00 :   1060ac4:        jbe    1060b75 <tsn_append_wide_in+0x525>
+         : 329     if (!b) { TsnAppBuf *e = tsn_app_lookup(a.ptr); return e && e->used == a.len ? e : NULL; }
+    0.00 :   1060aca:        test   %r11,%r11
+    0.00 :   1060acd:        je     1060b04 <tsn_append_wide_in+0x4b4>
+         : 332     if (__builtin_expect(b->ptr == a.ptr && b->used == a.len, 1)) return b;
+    0.00 :   1060acf:        cmp    %r8,(%r11)
+    0.00 :   1060ad2:        jne    1060add <tsn_append_wide_in+0x48d>
+    0.00 :   1060ad4:        mov    %r11,%rax
+    3.81 :   1060ad7:        cmp    %r15d,0xc(%r11)
+    0.00 :   1060adb:        je     1060b40 <tsn_append_wide_in+0x4f0>
+    0.00 :   1060add:        mov    %r11,-0x30(%rbp)
+    0.00 :   1060ae1:        mov    -0x30(%rbp),%rdi
+         : 340     return tsn_app_adopt(b, a);
+    0.00 :   1060ae5:        mov    %r8,%rsi
+    0.00 :   1060ae8:        mov    %r14,%rdx
+    0.00 :   1060aeb:        mov    %r8,%rbx
+    0.00 :   1060aee:        vzeroupper
+    0.00 :   1060af1:        call   1061030 <tsn_app_adopt>
+    0.00 :   1060af6:        mov    %rbx,%r8
+    0.00 :   1060af9:        mov    -0x30(%rbp),%r11
+         : 348     TsnAppBuf *e = tsn_app_find(b, a);
+         : 349     if (e && TSN_S_WIDE_SIZE(total) <= e->cap) {
+    0.00 :   1060afd:        test   %rax,%rax
+    0.00 :   1060b00:        jne    1060b40 <tsn_append_wide_in+0x4f0>
+    0.00 :   1060b02:        jmp    1060b75 <tsn_append_wide_in+0x525>
+         : 353     static inline TsnAppBuf *tsn_app_set(const char *p) { uintptr_t x = (uintptr_t)p >> 3; x ^= x >> 11; x *= 0x9E3779B1u; return &tsn_app[2 * ((unsigned)(x >> 7) % (TSN_APP_N / 2))]; }
+    0.00 :   1060b04:        mov    %r8d,%eax
+    0.00 :   1060b07:        shr    $0x3,%eax
+    0.00 :   1060b0a:        mov    %r8d,%ecx
+    0.00 :   1060b0d:        shr    $0xe,%ecx
+    0.00 :   1060b10:        xor    %eax,%ecx
+    0.00 :   1060b12:        imul   $0x79b1,%ecx,%eax
+    0.00 :   1060b18:        shr    $0x6,%eax
+    0.00 :   1060b1b:        and    $0x3fe,%eax
+    0.00 :   1060b20:        lea    (%rax,%rax,2),%rcx
+    0.00 :   1060b24:        lea    0x108cc80(,%rcx,8),%rax
+         : 364     if (__builtin_expect(e[0].ptr == p, 1)) return e;
+    0.00 :   1060b2c:        cmp    %r8,0x108cc80(,%rcx,8)
+    0.00 :   1060b34:        jne    1060d93 <tsn_append_wide_in+0x743>
+         : 367     if (!b) { TsnAppBuf *e = tsn_app_lookup(a.ptr); return e && e->used == a.len ? e : NULL; }
+    0.00 :   1060b3a:        cmp    %r15d,0xc(%rax)
+    0.00 :   1060b3e:        jne    1060b75 <tsn_append_wide_in+0x525>
+         : 370     if (e && TSN_S_WIDE_SIZE(total) <= e->cap) {
+    0.00 :   1060b40:        lea    0x3(%r13),%ebx
+    0.00 :   1060b44:        and    $0x3ffffffc,%ebx
+    0.00 :   1060b4a:        mov    $0x1805,%ecx
+    0.00 :   1060b4f:        bextr  %ecx,%r13d,%edx
+    0.00 :   1060b54:        xor    %ecx,%ecx
+    0.00 :   1060b56:        cmp    $0x100,%r13
+    0.00 :   1060b5d:        lea    0x8(,%rdx,4),%edx
+    0.00 :   1060b64:        cmovae %rdx,%rcx
+    0.00 :   1060b68:        lea    0x14(%rbx,%rcx,1),%ecx
+    0.00 :   1060b6c:        cmp    0x8(%rax),%ecx
+    0.00 :   1060b6f:        jbe    1060cc4 <tsn_append_wide_in+0x674>
+    0.00 :   1060b75:        mov    %r11,-0x30(%rbp)
+         : 383     tsn_s_tail_init(d, total);
+         : 384     e->used = (uint32_t)total;
+         : 385     TsnStr s; s.ptr = d; s.u16 = (uint32_t)units; s.len = (uint32_t)total; return s;
+         : 386     }
+         : 387     }
+         : 388     size_t capd = total * 2; if (capd > TSN_STR_MAX) capd = TSN_STR_MAX;
+    0.00 :   1060b79:        lea    0x0(%r13,%r13,1),%rax
+    0.00 :   1060b7e:        cmp    $0x1fffffe8,%rax
+    0.00 :   1060b84:        mov    $0x1fffffe8,%ecx
+    0.00 :   1060b89:        cmovb  %rax,%rcx
+         : 393     size_t cap = TSN_S_WIDE_SIZE(capd);
+    0.00 :   1060b8d:        lea    0x3(%rcx),%r14d
+    0.00 :   1060b91:        mov    $0x1805,%eax
+    0.00 :   1060b96:        bextr  %eax,%ecx,%eax
+    0.00 :   1060b9b:        and    $0x3ffffffc,%r14d
+    0.00 :   1060ba2:        xor    %ebx,%ebx
+    0.00 :   1060ba4:        cmp    $0x7f,%r13
+    0.00 :   1060ba8:        lea    0x8(,%rax,4),%rax
+    0.00 :   1060bb0:        cmova  %rax,%rbx
+    0.00 :   1060bb4:        lea    (%r14,%rbx,1),%rsi
+         : 403     #endif
+         : 404     tsn_bump_top = b + n; tsn_bump_end = b + cap; return b;
+         : 405     }
+         : 406     #endif
+         : 407     static inline void *tsn_alloc(int tier, size_t n) {
+         : 408     n = (n + 7) & ~(size_t)7; tsn_count[tier]++; tsn_bytes[tier] += n;
+    0.00 :   1060bb8:        add    $0x1b,%esi
+    0.00 :   1060bbb:        incq   0x2c076(%rip)        # 108cc38 <tsn_count+0x18>
+    0.00 :   1060bc2:        and    $0xfffffff8,%esi
+    0.00 :   1060bc5:        add    %rsi,0x2c08c(%rip)        # 108cc58 <tsn_bytes+0x18>
+         : 413     void *p = gc_allocate(tsn_mut, n, kind);
+    0.00 :   1060bcc:        mov    0x2b935(%rip),%rdi        # 108c508 <tsn_mut>
+         : 415     }
+         :
+         : 417     static inline void* gc_allocate_fast(struct gc_mutator *mut, size_t size,
+         : 418     enum gc_allocation_kind kind) {
+         : 419     GC_ASSERT(size != 0);
+         : 420     if (size > gc_allocator_large_threshold())
+    0.00 :   1060bd3:        cmp    $0x2000,%esi
+    0.00 :   1060bd9:        jbe    1060bea <tsn_append_wide_in+0x59a>
+         : 423     enum gc_allocation_kind kind) {
+         : 424     void *ret = gc_allocate_fast(mut, size, kind);
+         : 425     if (GC_LIKELY(ret != NULL))
+         : 426     return ret;
+         :
+         : 428     return gc_allocate_slow(mut, size, kind);
+    0.00 :   1060bdb:        mov    $0x3,%edx
+    0.00 :   1060be0:        vzeroupper
+    0.00 :   1060be3:        call   1027c40 <gc_allocate_slow>
+    0.00 :   1060be8:        jmp    1060c36 <tsn_append_wide_in+0x5e6>
+         : 433     size = (size + granule_size - 1) & ~(granule_size - 1);
+    0.00 :   1060bea:        lea    0xf(%rsi),%rax
+    0.00 :   1060bee:        mov    %eax,%ecx
+    0.00 :   1060bf0:        and    $0x7ff0,%ecx
+         : 437     uintptr_t hp = *hp_loc;
+    0.00 :   1060bf6:        mov    (%rdi),%r8
+         : 439     uintptr_t new_hp = hp + size;
+    0.00 :   1060bf9:        add    %r8,%rcx
+         : 441     if (GC_UNLIKELY (new_hp > limit))
+    0.00 :   1060bfc:        cmp    0x8(%rdi),%rcx
+    0.00 :   1060c00:        ja     1060bdb <tsn_append_wide_in+0x58b>
+         : 444     *hp_loc = new_hp;
+    0.00 :   1060c02:        mov    %rcx,(%rdi)
+         : 446     uintptr_t base = addr & ~(alignment - 1);
+    0.00 :   1060c05:        mov    %r8,%rcx
+    0.00 :   1060c08:        and    $0xffffffffffc00000,%rcx
+         : 449     uintptr_t granule = (addr & (alignment - 1)) / granule_size;
+    0.00 :   1060c0f:        mov    $0x1204,%edx
+    0.00 :   1060c14:        bextr  %edx,%r8d,%edx
+    0.00 :   1060c19:        mov    %r8,%r9
+         : 453     uint8_t *alloc = (uint8_t*)(base + granule);
+    0.00 :   1060c1c:        lea    (%rdx,%rcx,1),%r8
+         : 455     size_t granules = size / granule_size;
+    0.00 :   1060c20:        shr    $0x4,%rax
+         : 457     alloc[0] = begin_pattern;
+    0.00 :   1060c24:        movb   $0x19,(%rdx,%rcx,1)
+         : 459     alloc[granules - 1] = end_pattern;
+    0.00 :   1060c28:        movb   $0x20,-0x1(%rax,%r8,1)
+    0.00 :   1060c2e:        mov    %r9,%rax
+         : 462     if (GC_LIKELY(ret != NULL))
+    0.00 :   1060c31:        test   %r9,%r9
+    0.00 :   1060c34:        je     1060bdb <tsn_append_wide_in+0x58b>
+    0.00 :   1060c36:        lea    0x14(%r14,%rbx,1),%rbx
+         : 466     char *d = tsn_alloc(3, cap);
+         : 467     memcpy(d, da, a.len); memcpy(d + a.len, p, n);
+    0.00 :   1060c3b:        mov    %rax,%rdi
+    0.00 :   1060c3e:        mov    -0x68(%rbp),%rsi
+    0.00 :   1060c42:        mov    %r15,%rdx
+    0.00 :   1060c45:        mov    %rax,%r14
+    0.00 :   1060c48:        vzeroupper
+    0.00 :   1060c4b:        call   107ded0 <memcpy@plt>
+    0.00 :   1060c50:        add    %r14,%r15
+    0.00 :   1060c53:        mov    %r15,%rdi
+    0.00 :   1060c56:        mov    -0x50(%rbp),%rsi
+    0.00 :   1060c5a:        mov    -0x58(%rbp),%rdx
+    0.00 :   1060c5e:        call   107ded0 <memcpy@plt>
+    0.00 :   1060c63:        mov    %r14,%rsi
+         : 480     static inline size_t tsn_s_tail_off(size_t n) { return (n + 3) & ~(size_t)3; }
+    0.00 :   1060c66:        lea    0x3(%r13),%eax
+    0.00 :   1060c6a:        and    $0x3ffffffc,%eax
+         : 483     uint32_t *t = (uint32_t *)(p + tsn_s_tail_off(n)); t[0] = TSN_S_TAG(n); t[1] = t[2] = t[3] = t[4] = 0;
+    0.00 :   1060c6f:        mov    %r13d,%ecx
+    0.00 :   1060c72:        shl    $0x8,%ecx
+    0.00 :   1060c75:        or     $0xff,%ecx
+    0.00 :   1060c7b:        mov    %ecx,(%r14,%rax,1)
+    0.00 :   1060c7f:        vpxor  %xmm0,%xmm0,%xmm0
+    0.00 :   1060c83:        vmovdqu %xmm0,0x4(%r14,%rax,1)
+         : 490     if (n >= TSN_WAY_MIN) { t[5] = 0; t[5 + n / TSN_WAY_K + 1] = 0; }
+    0.00 :   1060c8a:        cmp    $0x100,%r13
+    0.00 :   1060c91:        jb     1060cac <tsn_append_wide_in+0x65c>
+    0.00 :   1060c93:        add    %rsi,%rax
+    0.00 :   1060c96:        movl   $0x0,0x14(%rax)
+    0.00 :   1060c9d:        mov    %r13,%rcx
+    0.00 :   1060ca0:        shr    $0x5,%rcx
+    0.00 :   1060ca4:        movl   $0x0,0x18(%rax,%rcx,4)
+    0.00 :   1060cac:        mov    -0x30(%rbp),%rdi
+         : 499     tsn_s_tail_init(d, total);
+         : 500     TsnAppBuf *h = tsn_app_home(b, d);
+    0.00 :   1060cb0:        call   1061110 <tsn_app_home>
+         : 502     h->ptr = d; h->cap = (uint32_t)cap; h->used = (uint32_t)total;
+    0.00 :   1060cb5:        mov    %r14,(%rax)
+    0.00 :   1060cb8:        mov    %ebx,0x8(%rax)
+    0.00 :   1060cbb:        mov    %r13d,0xc(%rax)
+    0.00 :   1060cbf:        mov    %r14,%rax
+    0.00 :   1060cc2:        jmp    1060d2e <tsn_append_wide_in+0x6de>
+    0.00 :   1060cc4:        mov    %rax,-0x48(%rbp)
+         : 509     memcpy(d + a.len, p, n);
+    0.00 :   1060cc8:        add    %r8,%r15
+    0.00 :   1060ccb:        mov    %r15,%rdi
+    0.00 :   1060cce:        mov    -0x50(%rbp),%rsi
+    0.00 :   1060cd2:        mov    -0x58(%rbp),%rdx
+    0.00 :   1060cd6:        mov    %r8,%r14
+    0.00 :   1060cd9:        vzeroupper
+    0.00 :   1060cdc:        call   107ded0 <memcpy@plt>
+         : 517     uint32_t *t = (uint32_t *)(p + tsn_s_tail_off(n)); t[0] = TSN_S_TAG(n); t[1] = t[2] = t[3] = t[4] = 0;
+    0.00 :   1060ce1:        mov    %r13d,%eax
+    0.00 :   1060ce4:        shl    $0x8,%eax
+    0.00 :   1060ce7:        or     $0xff,%eax
+    0.00 :   1060cec:        mov    %eax,(%r14,%rbx,1)
+    8.81 :   1060cf0:        mov    %r14,%rax
+    0.00 :   1060cf3:        vpxor  %xmm0,%xmm0,%xmm0
+    0.00 :   1060cf7:        vmovdqu %xmm0,0x4(%r14,%rbx,1)
+         : 525     if (e && TSN_S_WIDE_SIZE(total) <= e->cap) {
+    0.00 :   1060cfe:        cmp    $0x100,%r13
+         : 527     if (n >= TSN_WAY_MIN) { t[5] = 0; t[5 + n / TSN_WAY_K + 1] = 0; }
+    0.00 :   1060d05:        jb     1060d26 <tsn_append_wide_in+0x6d6>
+    0.00 :   1060d07:        add    %rax,%rbx
+    0.00 :   1060d0a:        movl   $0x0,0x14(%rbx)
+    4.41 :   1060d11:        mov    %rax,%rcx
+    0.00 :   1060d14:        mov    %r13,%rax
+    0.00 :   1060d17:        shr    $0x5,%rax
+    0.00 :   1060d1b:        movl   $0x0,0x18(%rbx,%rax,4)
+    0.00 :   1060d23:        mov    %rcx,%rax
+    0.00 :   1060d26:        mov    -0x48(%rbp),%rcx
+         : 537     e->used = (uint32_t)total;
+    0.00 :   1060d2a:        mov    %r13d,0xc(%rcx)
+         : 539     TsnStr s; s.ptr = d; s.u16 = (uint32_t)units; s.len = (uint32_t)total; return s;
+         : 540     }
+    0.00 :   1060d2e:        shl    $0x20,%r13
+    0.00 :   1060d32:        mov    %r12d,%edx
+    0.00 :   1060d35:        or     %r13,%rdx
+    0.00 :   1060d38:        add    $0x58,%rsp
+    0.00 :   1060d3c:        pop    %rbx
+    0.00 :   1060d3d:        pop    %r12
+    0.00 :   1060d3f:        pop    %r13
+    0.00 :   1060d41:        pop    %r14
+    0.00 :   1060d43:        pop    %r15
+    4.39 :   1060d45:        pop    %rbp
+    0.00 :   1060d46:        ret
+         : 552     return tsn_s_make_long(p, n);
+    0.00 :   1060d47:        mov    %r13,%rdi
+    0.00 :   1060d4a:        mov    %r12,%rsi
+    0.00 :   1060d4d:        call   107c0c0 <tsn_s_make_long>
+    0.00 :   1060d52:        mov    %rdx,%rcx
+         : 557     if (n >= 3 && a.len >= 3 && tsn_u8_is_hi(da + a.len - 3) && tsn_u8_is_lo((const unsigned char *)p)) return tsn_concat(a, tsn_s_make(p, n));
+    0.00 :   1060d55:        mov    %rbx,%rdi
+    0.00 :   1060d58:        mov    %r14,%rsi
+    0.00 :   1060d5b:        mov    %rax,%rdx
+    0.00 :   1060d5e:        jmp    1060aa9 <tsn_append_wide_in+0x459>
+    0.00 :   1060d63:        mov    %r10,%r8
+    0.00 :   1060d66:        add    %rsi,%rdx
+    0.00 :   1060d69:        mov    %rdx,%rcx
+    0.00 :   1060d6c:        jmp    1060a40 <tsn_append_wide_in+0x3f0>
+    0.00 :   1060d71:        lea    -0x40(%rbp),%rdi
+    0.00 :   1060d75:        mov    %r11,%rbx
+    0.00 :   1060d78:        mov    %rdx,%r14
+         : 569     static inline TsnStr tsn_s_norm(TsnStr s) { if (__builtin_expect(s.len > 12 && s.u16 == 0, 0)) tsn_s_fin_long(&s); return s; }
+    0.00 :   1060d7b:        call   1050130 <tsn_s_fin_long>
+    0.00 :   1060d80:        mov    %r14,%rdx
+    0.00 :   1060d83:        mov    %rbx,%r11
+    0.00 :   1060d86:        mov    -0x40(%rbp),%r8
+    0.00 :   1060d8a:        mov    -0x38(%rbp),%r14
+    0.00 :   1060d8e:        jmp    10606a1 <tsn_append_wide_in+0x51>
+         : 576     if (e[1].ptr == p) return tsn_app_swap(e);
+    0.00 :   1060d93:        cmp    %r8,0x18(%rax)
+    0.00 :   1060d97:        jne    1060b75 <tsn_append_wide_in+0x525>
+    0.00 :   1060d9d:        mov    %r11,-0x30(%rbp)
+    0.00 :   1060da1:        mov    %rax,%rbx
+    0.00 :   1060da4:        mov    %rax,%rdi
+    0.00 :   1060da7:        mov    %r8,%r14
+    0.00 :   1060daa:        vzeroupper
+    0.00 :   1060dad:        call   10610d0 <tsn_app_swap>
+    0.00 :   1060db2:        mov    %rbx,%rax
+    0.00 :   1060db5:        mov    %r14,%r8
+    0.00 :   1060db8:        mov    -0x30(%rbp),%r11
+         : 588     if (!b) { TsnAppBuf *e = tsn_app_lookup(a.ptr); return e && e->used == a.len ? e : NULL; }
+    0.00 :   1060dbc:        cmp    %r15d,0xc(%rax)
+    0.00 :   1060dc0:        je     1060b40 <tsn_append_wide_in+0x4f0>
+    0.00 :   1060dc6:        jmp    1060b75 <tsn_append_wide_in+0x525>
+         : 592     if (total > TSN_STR_MAX) tsn_s_die("RangeError: Invalid string length");
+    0.00 :   1060dcb:        mov    $0x1004f00,%edi
+    0.00 :   1060dd0:        vzeroupper
+    0.00 :   1060dd3:        call   1051ff0 <tsn_s_die>

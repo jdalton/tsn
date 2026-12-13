@@ -1,0 +1,52 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 508  of event 'cycles:P'
+# Event count (approx.): 556268851
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    99.54%     0.00%  [.] 0x00007f10cfe5cca8
+    98.00%    16.25%  [.] main
+    39.17%    19.08%  [.] f_M927357986_encodeHTMLTrieRe
+    10.91%     4.40%  [.] tsn_re_test
+     9.19%     9.19%  [.] tsn_s_unit_slow
+     8.62%     1.26%  [.] f_M375196954_findSlotHtml
+     7.99%     6.72%  [.] fi_M375196954_findSlotHtml
+     7.93%     2.09%  [.] tsn_s_sub_slow
+     7.46%     5.14%  [.] tsn_append_wide_in
+     5.88%     1.26%  [.] tsn_re_find
+     5.63%     3.77%  [.] tsn_sv_sub
+     5.11%     0.83%  [k] asm_exc_page_fault
+     5.02%     2.51%  [.] fi_M375196954_emitHtmlValue
+     4.62%     0.21%  [.] lre_exec_f
+     4.27%     0.42%  [k] exc_page_fault
+     3.85%     0.00%  [k] do_user_addr_fault
+     3.77%     3.77%  [.] lre_exec_backtrack_3
+     3.20%     0.00%  [k] handle_mm_fault
+     3.08%     0.21%  [k] __handle_mm_fault
+     2.87%     0.00%  [k] handle_pte_fault
+     2.63%     0.21%  [k] do_anonymous_page
+     2.32%     2.32%  [.] tsn_map_get_k
+     2.30%     0.42%  [.] tsn_s_char_at_slow
+     2.11%     0.00%  [.] 0x00007f10cffaf100
+     2.07%     2.07%  [.] tsn_sv_seek
+     1.89%     0.00%  [.] tsn_append_grow_in
+     1.89%     1.89%  [.] fi_M375196954_nextOffset
+     1.79%     0.00%  [k] alloc_anon_folio
+     1.68%     0.21%  [.] gc_allocate_slow
+     1.47%     0.42%  [.] lamc_M927357986_numericReference
+     1.05%     0.21%  [.] collect
+     1.05%     0.00%  [.] trigger_collection
+     1.05%     1.05%  [.] tsn_concat_arr
+     1.05%     1.05%  [.] tsn_dec_6538d7270108
+     1.05%     1.05%  [.] 0x000000000017b835
+     1.05%     0.00%  [.] 0x00007f10cffae835
+
+
+#
+# (Tip: Save output of perf stat using: perf stat record <target workload>)
+#

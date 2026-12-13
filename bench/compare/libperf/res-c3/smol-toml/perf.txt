@@ -1,0 +1,75 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 822  of event 'cycles:P'
+# Event count (approx.): 919349134
+#
+# Overhead  Symbol                                          
+# ........  ................................................
+#
+    12.03%  [.] f_M381998483_parseKey
+     8.31%  [.] f_M502763191_peekTable
+     6.92%  [.] f_M292546424_skipVoid
+     5.19%  [.] f_M121071541_extractValue
+     5.19%  [.] compiler_rt.fastMemset
+     5.04%  [.] f_M491639421_parseString
+     4.68%  [.] m_M891072318_DateParser_tokenize
+     4.56%  [.] tsn_map_find
+     3.29%  [.] tsn_map_set_kh
+     2.41%  [.] fi_M528497153_stringifyTable
+     2.41%  [.] compiler_rt.memcpy.memcpyFast
+     2.28%  [.] f_M502763191_parse
+     2.03%  [.] f_M121071541_readDate
+     1.77%  [.] tsn_dyn_has_own
+     1.74%  [.] tsn_map_hash_of
+     1.64%  [.] m_M891072318_DateParser_push
+     1.39%  [.] gc_allocate_slow
+     1.39%  [.] m_M891072318_DateParser_next
+     1.39%  [.] lre_exec_backtrack_0
+     1.27%  [.] tsn_s_slice
+     1.14%  [.] m_M891072318_DateParser_es5
+     1.13%  [.] f_M121071541_parseNumber
+     1.01%  [.] tsn_map_rebuild
+     0.89%  [.] tsn_concat
+     0.76%  [.] tsn_alloc
+     0.76%  [.] m_M891072318_DateParser_isFixed
+     0.64%  [.] tsn_decimal_len
+     0.63%  [.] nofl_allocator_next_hole_in_block
+     0.63%  [.] tsn_s_trim
+     0.63%  [.] tsn_fmt_num
+     0.63%  [.] fi_M121071541_parseInteger
+     0.51%  [.] fi_M891072318_civil
+     0.51%  [.] tsn_dyn_set
+     0.51%  [.] f_M528497153_extendedTypeOf
+     0.51%  [.] 0x0000000000171fa3
+     0.51%  [.] tsn_map_get_sh
+     0.51%  [.] m_M891072318_DateParser_skipSym
+     0.38%  [.] tsn_dyn_to_str
+     0.38%  [.] lre_exec_f
+     0.38%  [.] compiler_rt.float_from_int.__floatuntidf
+     0.38%  [.] m_M891072318_DateParser_num
+     0.38%  [.] fi_M528497153_stringifyArray
+     0.38%  [.] fi_M891072318_daysFromYearMonth
+     0.38%  [.] tsn_concat_sn
+     0.38%  [k] asm_exc_page_fault
+     0.38%  [.] f_M528497153_formatWellFormedStringUnchecked
+     0.38%  [.] tsn_concat_arr
+     0.38%  [.] f_M121071541_parseDate
+     0.38%  [.] f_M528497153_formatKey
+     0.38%  [k] __list_del_entry_valid_or_report
+     0.34%  [k] exc_page_fault
+     0.25%  [.] m_M891072318_DateParser_finish
+     0.25%  [.] tsn_str_to_num
+     0.25%  [.] 0x0000000000053b17
+     0.25%  [.] collect
+     0.25%  [.] f_M528497153_stringifyValue
+     0.25%  [.] 0x000000000004ba24
+     0.25%  [.] tsn_app_adopt
+     0.25%  [.] tsn_re_find
+
+
+#
+# (Tip: To show assembler sample context control flow use perf record -b / perf report --samples 10 and then browse context)
+#

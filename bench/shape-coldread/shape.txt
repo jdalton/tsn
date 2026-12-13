@@ -1,0 +1,5 @@
+# Shape-only (no main.go: not timed by bench/remote). The fflate inflate / deflate position variables (w-intkinds; regression of the
+# w-fuzzfix2 strict kinds rule: the bit readers lost their int64 position parameter). Format: see bench/vm/shape.txt.
+有	lamci_([A-Za-z0-9_]*_)?bits\(void \*env, struct C_Uint8Array \* v_d, int64_t v_p	bits 的整数版按 int64 收位置（st.p 的乘法有上界，kbound.rs）
+有	lamci_([A-Za-z0-9_]*_)?wbits\(void \*env, struct C_Uint8Array \* v_d, int64_t v_p	wbits 的整数版按 int64 收位置（pos 冷读 wblk 的返回值，coldread.rs）
+有	double kd[0-9]+ = 	pos = wblk(...) 是受检的冷读（失败时转到 F64 版）

@@ -1,0 +1,45 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 371  of event 'cycles:P'
+# Event count (approx.): 395558031
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    96.69%     0.00%  [.] 0x00007f37a889dca8
+    94.92%     5.46%  [.] main
+    60.46%     5.02%  [.] tsn_re_test
+    55.44%    10.02%  [.] tsn_re_find
+    43.35%     5.84%  [.] lre_exec_f
+    37.80%    37.80%  [.] lre_exec_backtrack_0
+    26.90%     0.59%  [.] tsn_json_parse_dyn
+    24.83%     5.58%  [.] tsn_jd_value
+     8.55%     1.78%  [.] tsn_map_set_kh
+     7.90%     7.90%  [.] tsn_jd_string
+     6.20%     0.00%  [.] gc_allocate_slow
+     4.56%     1.02%  [k] asm_exc_page_fault
+     3.39%     0.00%  [k] exc_page_fault
+     3.28%     0.30%  [k] handle_mm_fault
+     3.28%     0.00%  [k] do_user_addr_fault
+     2.98%     0.21%  [k] __handle_mm_fault
+     2.77%     0.02%  [k] handle_pte_fault
+     2.57%     0.00%  [k] do_anonymous_page
+     2.26%     0.00%  [k] alloc_anon_folio
+     1.77%     1.77%  [.] 0x000000000017c10e
+     1.77%     0.00%  [.] 0x00007f37a89f010e
+     1.77%     1.77%  [.] 0x0000000000171fa3
+     1.77%     0.00%  [.] 0x00007f37a89e5fa3
+     1.73%     0.00%  [k] __alloc_frozen_pages_noprof
+     1.73%     0.00%  [k] alloc_pages_mpol
+     1.73%     0.00%  [k] vma_alloc_folio_noprof
+     1.48%     1.48%  [.] 0x000000000017c107
+     1.48%     0.00%  [.] 0x00007f37a89f0107
+     1.14%     0.28%  [k] get_page_from_freelist
+
+
+#
+# (Tip: If you prefer Intel style assembly, try: perf annotate -M intel)
+#

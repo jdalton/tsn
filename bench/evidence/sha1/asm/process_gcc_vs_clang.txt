@@ -1,0 +1,140 @@
+=== gcc 14：m_M5_SHA1_process 里各类指令的条数
+351
+2
+     68 mov
+     26 je
+     24 jmp
+     19 pxor
+     16 add
+     15 test
+     15 cvtsi
+     11 nopl
+     11 and
+     10 xor
+     10 movsd
+     10 movmskpd
+      9 cmp
+      8 jne
+=== clang（cc-gc.sh NOGC=1）：同一函数（LTO 后可能改名/内联进别处，按符号找）
+0000000001041ed0 <tsn_mstub_M5_SHA1_process>:
+000000000104e030 <m_M5_SHA1_process>:
+303
+4
+     75 mov
+     20 xor
+     19 add
+     11 je
+     11 cvtsi
+     11 cmp
+     10 test
+     10 jne
+      8 xorps
+      8 ucomisd
+      8 cvttsd
+      8 call
+      7 movapd
+      7 jmp
+    57.16%  [.] m_M5_SHA1_process               -      -            
+    41.42%  [.] main                            -      -            
+     0.83%  [.] m_M5_SHA1_set                   -      -            
+     0.43%  [.] __memset_avx512_unaligned_erms  -      -            
+     0.11%  [.] m_HashMD_g0_update              -      -            
+     0.02%  [.] _dl_relocate_object_no_relro    -      -            
+    49.76%  [.] main                            -      -            
+    48.40%  [.] m_M5_SHA1_process               -      -            
+     1.16%  [.] m_M5_SHA1_set                   -      -            
+     0.40%  [.] __memset_avx512_unaligned_erms  -      -            
+     0.20%  [.] m_HashMD_g0_update              -      -            
+     0.02%  [.] _dl_new_object                  -      -            
+
+=== gcc：m_M5_SHA1_process 的热指令（按地址排，占比 ≥0.4%）
+    0.49 :   2cad5:  jb     2cb08 <m_M5_SHA1_process+0x98>
+    0.49 :   2cafc:  ucomisd %xmm0,%xmm1
+    0.46 :   2cb02:  je     2cca0 <m_M5_SHA1_process+0x230>
+    0.42 :   2cb28:  test   %eax,%eax
+    0.49 :   2cb35:  add    $0x4,%r13
+    0.59 :   2cb39:  addsd  0x31b57(%rip),%xmm1        # 5e698 <tsn_uc_num+0x118>
+    0.49 :   2cb45:  cmp    %r13,%r15
+    0.42 :   2cb56:  jb     2cb08 <m_M5_SHA1_process+0x98>
+    0.52 :   2cbfc:  cvtsi2sd %esi,%xmm4
+    0.52 :   2ccac:  add    0x20(%r14),%rax
+    0.49 :   2ccb2:  bswap  %eax
+   37.26 :   2cd0f:  movq   (%rdx,%rax,1),%xmm2
+   10.66 :   2cd18:  pxor   %xmm1,%xmm2
+    0.94 :   2cd28:  movdqa %xmm2,%xmm0
+    3.12 :   2cd31:  psrld  $0x1f,%xmm0
+    1.04 :   2cd36:  por    %xmm2,%xmm0
+    3.84 :   2cd3a:  movq   %xmm0,(%rcx,%rax,1)
+    2.41 :   2cd3f:  add    $0x8,%rax
+    0.59 :   2ce78:  mov    %r9d,%eax
+    3.77 :   2ce7b:  rol    $0x5,%eax
+    0.72 :   2ce7e:  add    0x0(%r13,%rdx,4),%eax
+    2.73 :   2ce83:  add    $0x1,%rdx
+    5.53 :   2ce89:  add    %ecx,%eax
+    1.01 :   2ce8b:  mov    %r8d,%ecx
+    0.42 :   2ce8e:  mov    %r9d,%r8d
+    1.43 :   2ce94:  ror    $0x2,%ecx
+    0.59 :   2ce97:  mov    %esi,%r10d
+    1.04 :   2ce9a:  cmp    $0x50,%rdx
+    2.60 :   2cea6:  mov    %eax,%r9d
+    0.42 :   2ceab:  cmp    $0x13,%rdx
+    0.46 :   2ceaf:  jle    2ced8 <m_M5_SHA1_process+0x468>
+    1.98 :   2ceb3:  xor    %edi,%ecx
+    0.42 :   2ceb9:  jle    2ce70 <m_M5_SHA1_process+0x400>
+    0.75 :   2cebf:  jg     2cef0 <m_M5_SHA1_process+0x480>
+    0.52 :   2cecf:  jmp    2ce78 <m_M5_SHA1_process+0x408>
+    1.50 :   2cee7:  and    %esi,%ecx
+    1.53 :   2cef8:  jmp    2ce78 <m_M5_SHA1_process+0x408>
+=== clang：同一函数的热指令
+    0.60 :   104e030:        push   %rbp
+    0.55 :   104e0b9:        mov    0x8(%rax),%rcx
+    0.83 :   104e0e3:        movapd %xmm0,%xmm3
+    1.79 :   104e110:        ucomisd %xmm3,%xmm2
+    1.01 :   104e12e:        cvttsd2si %xmm1,%rax
+    0.64 :   104e133:        and    %rdx,%rax
+    0.46 :   104e136:        or     %rcx,%rax
+    0.51 :   104e146:        subpd  -0x4cd4e(%rip),%xmm2        # 1001400 <tsn_lit174-0xc0>
+    4.74 :   104e14e:        movapd %xmm2,%xmm1
+    1.61 :   104e152:        unpckhpd %xmm2,%xmm1
+    0.92 :   104e15a:        ucomisd %xmm1,%xmm0
+    2.67 :   104e15e:        jne    104e180 <m_M5_SHA1_process+0x150>
+    2.30 :   104e160:        jp     104e180 <m_M5_SHA1_process+0x150>
+    0.51 :   104e166:        mov    0x8(%rcx),%rcx
+    0.87 :   104e17b:        jmp    104e18a <m_M5_SHA1_process+0x15a>
+    0.41 :   104e18a:        cmpb   $0x1,0x14c6f(%rip)        # 1062e00 <tsn_exc_pending>
+    0.46 :   104e1a1:        add    $0x1,%rbx
+    1.06 :   104e1a5:        movapd -0x40(%rbp),%xmm0
+    1.10 :   104e1e4:        xor    -0x10(%rax,%rcx,4),%edx
+    2.35 :   104e1e8:        xor    -0x3c(%rax,%rcx,4),%edx
+    0.87 :   104e1ec:        xor    -0x44(%rax,%rcx,4),%edx
+    1.70 :   104e1f0:        mov    -0x20(%rax,%rcx,4),%esi
+    2.94 :   104e1f6:        mov    %edx,-0x4(%rax,%rcx,4)
+    1.61 :   104e1fa:        xor    -0xc(%rax,%rcx,4),%esi
+    6.95 :   104e1fe:        xor    -0x38(%rax,%rcx,4),%esi
+    1.01 :   104e202:        xor    -0x40(%rax,%rcx,4),%esi
+    1.61 :   104e206:        rol    $1,%esi
+    1.52 :   104e208:        mov    %esi,(%rax,%rcx,4)
+    1.70 :   104e20b:        add    $0x2,%rcx
+    4.74 :   104e20f:        cmp    $0x40,%rcx
+    2.16 :   104e386:        xor    %r10d,%ebx
+    2.94 :   104e38f:        mov    %edi,%ecx
+    4.69 :   104e394:        mov    %ebx,%ebx
+    0.55 :   104e396:        mov    %r8d,%r8d
+    4.05 :   104e399:        add    %rcx,%r8
+    8.19 :   104e39f:        add    %rbx,%r8
+    1.38 :   104e3a6:        add    %r8,%r14
+    1.56 :   104e3ac:        rol    $0x1e,%ebx
+    0.97 :   104e3af:        add    $0x1,%r11
+    0.97 :   104e3b3:        mov    %edi,%ecx
+    3.96 :   104e3b8:        mov    %rdi,%r13
+    1.52 :   104e3bf:        je     104e41e <m_M5_SHA1_process+0x3ee>
+    1.75 :   104e3c7:        mov    %ebx,%eax
+    0.97 :   104e3c9:        cmp    $0x13,%r11
+    1.10 :   104e3cd:        jbe    104e380 <m_M5_SHA1_process+0x350>
+    0.46 :   104e3d8:        xor    %eax,%ecx
+    0.69 :   104e3e0:        mov    %ecx,%ebx
+    1.29 :   104e3f4:        ja     104e40f <m_M5_SHA1_process+0x3df>
+    1.06 :   104e407:        mov    $0x8f1bbcdc,%r14d
+    1.01 :   104e412:        xor    %eax,%ecx
+    0.41 :   104e438:        xorps  %xmm1,%xmm1
+

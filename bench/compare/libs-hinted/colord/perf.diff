@@ -1,0 +1,152 @@
+--- a/src-upstream/src/parse.ts
++++ b/src-upstream/src/parse.ts
+@@ -1,4 +1,4 @@
+-import { Parser, Parsers, ParseResult, Input, InputObject, Format } from "./types";
++import { Parser, Parsers, ParseResult, Input, InputObject, Format, RgbaColor } from "./types";
+ import { parseHex } from "./colorModels/hex";
+ import { parseRgba } from "./colorModels/rgb";
+ import { parseHsla } from "./colorModels/hsl";
+@@ -52,3 +52,28 @@
+  * Returns a color model name for the input passed to the function.
+  */
+ export const getFormat = (input: Input): Format | undefined => parse(input)[1];
++
++// tsn perf TSNP101 / TSNP102: the constructor only needs the RGBA value: no [color, format] tuple per attempt, and one
++// non-generic loop per input kind (the generic findValidColor<I> works on dynamic values)
++const findRgbaInString = (input: string, list: Parser<string>[]): RgbaColor | null => {
++  for (let index = 0; index < list.length; index++) {
++    const result = list[index][0](input);
++    if (result) return result;
++  }
++  return null;
++};
++
++const findRgbaInObject = (input: InputObject, list: Parser<InputObject>[]): RgbaColor | null => {
++  for (let index = 0; index < list.length; index++) {
++    const result = list[index][0](input);
++    if (result) return result;
++  }
++  return null;
++};
++
++/** parse(input)[0] without the tuples */
++export const parseToRgba = (input: Input): RgbaColor | null => {
++  if (typeof input === "string") return findRgbaInString(input.trim(), parsers.string);
++  if (typeof input === "object" && input !== null) return findRgbaInObject(input, parsers.object);
++  return null;
++};
+--- a/src-upstream/src/colord.ts
++++ b/src-upstream/src/colord.ts
+@@ -1,10 +1,10 @@
+ import { Input, AnyColor, RgbaColor, HslaColor, HsvaColor } from "./types";
+ import { round, roundAlpha, roundHue } from "./helpers";
+-import { parse } from "./parse";
++import { parseToRgba } from "./parse";
+ import { rgbaToHex } from "./colorModels/hex";
+-import { roundRgba } from "./colorModels/rgb";
++import { roundRgba, clampRgba } from "./colorModels/rgb";
+ import { rgbaToRgbaString } from "./colorModels/rgbString";
+-import { rgbaToHsla, roundHsla } from "./colorModels/hsl";
++import { rgbaToHsla, roundHsla, clampHsla, hslaToRgba } from "./colorModels/hsl";
+ import { rgbaToHslaString } from "./colorModels/hslString";
+ import { rgbaToHsva, roundHsva } from "./colorModels/hsv";
+ import { changeAlpha } from "./manipulate/changeAlpha";
+@@ -22,10 +22,11 @@
+   private readonly parsed: RgbaColor | null;
+   readonly rgba: RgbaColor;
+ 
+-  constructor(input: AnyColor) {
++  // tsn perf: `parsed` is given by the internal manipulations (fromRgba below), which know what parse() would return
++  constructor(input: AnyColor, parsed?: RgbaColor) {
+     // Internal color format is RGBA object.
+     // We do not round the internal RGBA numbers for better conversion accuracy.
+-    this.parsed = parse(input as Input)[0];
++    this.parsed = parsed !== undefined ? parsed : parseToRgba(input as Input);
+     this.rgba = this.parsed || { r: 0, g: 0, b: 0, a: 1 };
+   }
+ 
+@@ -116,42 +117,42 @@
+    * Creates a new instance containing an inverted (opposite) version of the color.
+    */
+   public invert(): Colord {
+-    return colord(invert(this.rgba));
++    return fromRgba(invert(this.rgba));
+   }
+ 
+   /**
+    * Increases the HSL saturation of a color by the given amount.
+    */
+   public saturate(amount = 0.1, options?: ManipulationOptions): Colord {
+-    return colord(saturate(this.rgba, amount, options?.relative));
++    return fromHsla(saturate(this.rgba, amount, options?.relative));
+   }
+ 
+   /**
+    * Decreases the HSL saturation of a color by the given amount.
+    */
+   public desaturate(amount = 0.1, options?: ManipulationOptions): Colord {
+-    return colord(saturate(this.rgba, -amount, options?.relative));
++    return fromHsla(saturate(this.rgba, -amount, options?.relative));
+   }
+ 
+   /**
+    * Makes a gray color with the same lightness as a source color.
+    */
+   public grayscale(): Colord {
+-    return colord(saturate(this.rgba, -1));
++    return fromHsla(saturate(this.rgba, -1));
+   }
+ 
+   /**
+    * Increases the HSL lightness of a color by the given amount.
+    */
+   public lighten(amount = 0.1, options?: ManipulationOptions): Colord {
+-    return colord(lighten(this.rgba, amount, options?.relative));
++    return fromHsla(lighten(this.rgba, amount, options?.relative));
+   }
+ 
+   /**
+    * Decreases the HSL lightness of a color by the given amount.
+    */
+   public darken(amount = 0.1, options?: ManipulationOptions): Colord {
+-    return colord(lighten(this.rgba, -amount, options?.relative));
++    return fromHsla(lighten(this.rgba, -amount, options?.relative));
+   }
+ 
+   /**
+@@ -168,7 +169,7 @@
+   public alpha(): number;
+   public alpha(value: number): Colord;
+   public alpha(value?: number): Colord | number {
+-    if (typeof value === "number") return colord(changeAlpha(this.rgba, value));
++    if (typeof value === "number") return fromRgba(changeAlpha(this.rgba, value));
+     return roundAlpha(this.rgba.a);
+   }
+ 
+@@ -179,7 +180,12 @@
+   public hue(value: number): Colord;
+   public hue(value?: number): Colord | number {
+     const hsla = rgbaToHsla(this.rgba);
+-    if (typeof value === "number") return colord({ h: value, s: hsla.s, l: hsla.l, a: hsla.a });
++    if (typeof value === "number") {
++      // tsn perf TSNP101 / TSNP103: what parse() does with this HSLA object (parseHsla), without the dictionary object and the
++      // dynamic trip through every object parser
++      const c = clampHsla({ h: value, s: hsla.s, l: hsla.l, a: hsla.a });
++      return new Colord(c, hslaToRgba(c));
++    }
+     return roundHue(hsla.h);
+   }
+ 
+@@ -191,6 +197,12 @@
+   }
+ }
+ 
++// tsn perf TSNP101 / TSNP102: the manipulations return RGBA objects, for which parse() returns clampRgba(rgba) (its first parser,
++// parseRgba); building the instance from that directly skips the dynamic InputObject path
++const fromRgba = (rgba: RgbaColor): Colord => new Colord(rgba, clampRgba(rgba));
++// ... and for HSLA objects (saturate / lighten): parseHsla = hslaToRgba(clampHsla(hsla))
++const fromHsla = (hsla: HslaColor): Colord => new Colord(hsla, hslaToRgba(clampHsla(hsla)));
++
+ /**
+  * Parses the given input color and creates a new `Colord` instance.
+  * See accepted input formats: https://github.com/omgovich/colord#color-parsing

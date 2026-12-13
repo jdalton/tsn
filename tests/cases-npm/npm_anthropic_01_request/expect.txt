@@ -1,0 +1,41 @@
+==api key
+ status 200 req_1
+ event message_start
+ event content_block_start
+ event content_block_delta
+ event message_stop
+{"url":"https://api.anthropic.com/v1/messages?beta=true","method":"POST","headers":[["accept","application/json"],["anthropic-beta","fine-grained-tool-streaming-2025-05-14"],["anthropic-dangerous-direct-browser-access","true"],["anthropic-version","2023-06-01"],["content-type","application/json"],["user-agent","Anthropic/JS 0.129.0"],["x-api-key","sk-ant-api-123"],["x-session-affinity","s1"],["x-stainless-lang","js"],["x-stainless-package-version","0.129.0"],["x-stainless-retry-count","0"],["x-stainless-runtime","node"],["x-stainless-timeout","600"]],"body":"{\"model\":\"claude-x\",\"max_tokens\":64,\"stream\":true,\"system\":[{\"type\":\"text\",\"text\":\"be brief\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tu_1\",\"name\":\"read\",\"input\":{\"path\":\"a.ts\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tu_1\",\"content\":\"ok\"}]}],\"tools\":[{\"name\":\"read\",\"description\":\"read a file\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}],\"temperature\":0.5}"}
+==api key, timeout
+ status 200 req_1
+ event message_start
+ event content_block_start
+ event content_block_delta
+ event message_stop
+{"url":"https://api.anthropic.com/v1/messages?beta=true","method":"POST","headers":[["accept","application/json"],["anthropic-beta","fine-grained-tool-streaming-2025-05-14"],["anthropic-dangerous-direct-browser-access","true"],["anthropic-version","2023-06-01"],["content-type","application/json"],["user-agent","Anthropic/JS 0.129.0"],["x-api-key","sk-ant-api-123"],["x-session-affinity","s1"],["x-stainless-lang","js"],["x-stainless-package-version","0.129.0"],["x-stainless-retry-count","0"],["x-stainless-runtime","node"],["x-stainless-timeout","5"]],"body":"{\"model\":\"claude-x\",\"max_tokens\":64,\"stream\":true,\"system\":[{\"type\":\"text\",\"text\":\"be brief\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tu_1\",\"name\":\"read\",\"input\":{\"path\":\"a.ts\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tu_1\",\"content\":\"ok\"}]}],\"tools\":[{\"name\":\"read\",\"description\":\"read a file\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}],\"temperature\":0.5}"}
+==oauth
+ status 200 req_1
+ event message_start
+ event content_block_start
+ event content_block_delta
+ event message_stop
+{"url":"https://example.test/anthropic/v1/messages?beta=true","method":"POST","headers":[["accept","application/json"],["anthropic-beta","fine-grained-tool-streaming-2025-05-14"],["anthropic-dangerous-direct-browser-access","true"],["anthropic-version","2023-06-01"],["authorization","Bearer sk-ant-oat-456"],["content-type","application/json"],["user-agent","claude-cli/2.1.0"],["x-app","cli"],["x-stainless-lang","js"],["x-stainless-package-version","0.129.0"],["x-stainless-retry-count","0"],["x-stainless-runtime","node"],["x-stainless-timeout","600"]],"body":"{\"model\":\"claude-x\",\"max_tokens\":64,\"stream\":true,\"system\":[{\"type\":\"text\",\"text\":\"be brief\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tu_1\",\"name\":\"read\",\"input\":{\"path\":\"a.ts\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tu_1\",\"content\":\"ok\"}]}],\"tools\":[{\"name\":\"read\",\"description\":\"read a file\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}],\"temperature\":0.5}"}
+==header-owned
+ status 200 req_1
+ event message_start
+ event content_block_start
+ event content_block_delta
+ event message_stop
+{"url":"https://proxy.test/v1/messages?beta=true","method":"POST","headers":[["accept","application/json"],["anthropic-beta","fine-grained-tool-streaming-2025-05-14"],["anthropic-dangerous-direct-browser-access","true"],["anthropic-version","2023-06-01"],["authorization","Bearer from-header"],["content-type","application/json"],["user-agent","Anthropic/JS 0.129.0"],["x-api-key",""],["x-stainless-lang","js"],["x-stainless-package-version","0.129.0"],["x-stainless-retry-count","0"],["x-stainless-runtime","node"],["x-stainless-timeout","600"]],"body":"{\"model\":\"claude-x\",\"max_tokens\":64,\"stream\":true,\"system\":[{\"type\":\"text\",\"text\":\"be brief\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tu_1\",\"name\":\"read\",\"input\":{\"path\":\"a.ts\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tu_1\",\"content\":\"ok\"}]}],\"tools\":[{\"name\":\"read\",\"description\":\"read a file\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}],\"temperature\":0.5}"}
+==withOptions
+ status 200 req_1
+ event message_start
+ event content_block_start
+ event content_block_delta
+ event message_stop
+{"url":"https://api.anthropic.com/v1/messages?beta=true","method":"POST","headers":[["accept","application/json"],["anthropic-beta","fine-grained-tool-streaming-2025-05-14"],["anthropic-dangerous-direct-browser-access","true"],["anthropic-version","2023-06-01"],["content-type","application/json"],["user-agent","Anthropic/JS 0.129.0"],["x-api-key","sk-ant-api-123"],["x-extra","1"],["x-stainless-lang","js"],["x-stainless-package-version","0.129.0"],["x-stainless-retry-count","0"],["x-stainless-runtime","node"],["x-stainless-timeout","600"]],"body":"{\"model\":\"claude-x\",\"max_tokens\":64,\"stream\":true,\"system\":[{\"type\":\"text\",\"text\":\"be brief\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tu_1\",\"name\":\"read\",\"input\":{\"path\":\"a.ts\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tu_1\",\"content\":\"ok\"}]}],\"tools\":[{\"name\":\"read\",\"description\":\"read a file\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}],\"temperature\":0.5}"}
+==error
+ APIError true true
+ status 400 invalid_request_error req_9
+ message 400 {"type":"error","error":{"type":"invalid_request_error","message":"thread: Extra inputs are not permitted","details":{"error_code":"thread_unsupported_request"}},"request_id":"req_9"}
+ code thread_unsupported_request
+{"url":"https://api.anthropic.com/v1/messages?beta=true","method":"POST","headers":[["accept","application/json"],["anthropic-beta","fine-grained-tool-streaming-2025-05-14"],["anthropic-dangerous-direct-browser-access","true"],["anthropic-version","2023-06-01"],["content-type","application/json"],["user-agent","Anthropic/JS 0.129.0"],["x-api-key","sk-ant-api-123"],["x-session-affinity","s1"],["x-stainless-lang","js"],["x-stainless-package-version","0.129.0"],["x-stainless-retry-count","0"],["x-stainless-runtime","node"],["x-stainless-timeout","600"]],"body":"{\"model\":\"claude-x\",\"max_tokens\":64,\"stream\":true,\"system\":[{\"type\":\"text\",\"text\":\"be brief\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tu_1\",\"name\":\"read\",\"input\":{\"path\":\"a.ts\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tu_1\",\"content\":\"ok\"}]}],\"tools\":[{\"name\":\"read\",\"description\":\"read a file\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}],\"temperature\":0.5}"}

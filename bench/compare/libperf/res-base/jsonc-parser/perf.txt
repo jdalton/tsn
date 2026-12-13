@@ -1,0 +1,60 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 703  of event 'cycles:P'
+# Event count (approx.): 781556127
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    26.04%  [.] lam_f_M634822057_createScanner_6
+    13.08%  [.] compiler_rt.fastMemset
+    10.48%  [.] compiler_rt.memcpy.memcpyFast
+     9.82%  [.] lam_f_M634822057_createScanner_5
+     4.79%  [.] lam_f_M726629574_visit_1
+     3.11%  [.] large_object_space_mark_conservative_ref
+     2.97%  [.] gc_tracer_trace
+     1.65%  [.] lam_f_M634822057_createScanner_16
+     1.34%  [.] lam_lam_f_M726629574_visit_14_1
+     1.34%  [.] lam_f_M634822057_createScanner_4
+     1.19%  [.] tsn_arr_reserve
+     1.19%  [.] gc_allocate_slow
+     1.02%  [.] lam_f_M726629574_parseTree_9
+     0.90%  [.] lam_f_M634822057_createScanner_12
+     0.89%  [.] nofl_allocator_next_hole_in_block
+     0.87%  [k] clear_page_erms
+     0.75%  [.] lam_f_M726629574_visit_5
+     0.75%  [.] lam_f_M726629574_parseTree_6
+     0.74%  [.] address_map_remove
+     0.60%  [k] asm_exc_page_fault
+     0.60%  [.] tsn_map_set_kh
+     0.60%  [.] lam_f_M634822057_createScanner_13
+     0.60%  [.] lam_lam_f_M726629574_visit_13_1
+     0.60%  [.] tsn_map_find
+     0.59%  [.] lam_f_M726629574_visit_8
+     0.45%  [.] lam_f_M634822057_createScanner_1
+     0.45%  [.] lam_lam_f_M726629574_visit_11_1
+     0.45%  [.] lam_f_M634822057_createScanner_10
+     0.45%  [.] lam_f_M726629574_visit_3
+     0.45%  [.] f_M381923087_applyEdits
+     0.44%  [.] hash_map_do_insert
+     0.43%  [.] lam_f_M634822057_createScanner_14
+     0.39%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.30%  [.] tsn_s_substring
+     0.30%  [.] lam_f_M726629574_visit_6
+     0.30%  [.] lam_lam_f_M726629574_visit_12_1
+     0.30%  [.] lam_f_M726629574_visit_2
+     0.30%  [.] f_M726629574_setObjectProperty
+     0.30%  [.] large_object_space_add_hole
+     0.30%  [.] trace_conservative_edges_wrapper
+     0.30%  [.] large_object_space_free_run
+     0.30%  [.] 0x00000000000974ac
+     0.30%  [.] lam_f_M466362994_format_16
+     0.30%  [.] lam_f_M726629574_visit_4
+
+
+#
+# (Tip: To adjust path to source files to local file system use perf report --prefix=... --prefix-strip=...)
+#

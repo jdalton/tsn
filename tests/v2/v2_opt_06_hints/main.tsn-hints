@@ -1,0 +1,5 @@
+// v2 AGO hints for main.ts (src/hints.rs)
+function scale(x: number, k): void;
+function wrong(v: string): void;
+function proven(n: number): void;
+function missing(q: number): void;

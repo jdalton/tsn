@@ -1,0 +1,622 @@
+//! The one-command driver: `tsn run`, `tsn build -o`, `--watch`.
+//!
+//! `tsn run [options] <entry.ts | tsconfig.json | dir> [--] [program args...]` compiles, links and runs a program in one step.
+//! `tsn build [options] <entry.ts | tsconfig.json | dir> -o <executable>` writes the executable instead of running it.
+//!
+//! Pipeline: the project is compiled by this same executable in a child process (`tsn build <tsconfig>` with TSN_OUT pointing into
+//! the cache), the C is compiled and linked with the runtime (tools/v2-rtpgo-cc.sh), and the executable is stored in the cache
+//! under a fingerprint of everything that determines it:
+//!   * the content of every source file the compiler loaded for the program (the entry's import closure, tsn's own lib/ sources it
+//!     pulled in, declaration files, JSON modules: the list comes from the compiler itself, TSN_DEPFILE),
+//!   * the tsn version (crate version + this executable's size/mtime + the runtime headers under rt/ and the linked static libraries),
+//!   * the compile options (the tsconfig text, the driver options, every TSN_* environment variable).
+//! A second `tsn run` with nothing changed re-hashes the recorded source files and executes the cached binary directly (no
+//! compiler, no C compiler). Going back to an earlier version of the sources hits its cached binary again.
+//! Known limit: the dependency list is the set of files the compiler loaded; a *new* file that would change how an import resolves
+//! (e.g. adding `./a.ts` next to an `./a/index.ts` that was used) is not seen until one of the recorded files changes. `--no-cache`
+//! forces a rebuild.
+//!
+//! An entry `.ts` file is turned into a generated tsconfig in the cache: it extends the nearest `tsconfig.json` above the entry when
+//! there is one (so the project's compiler options apply), otherwise it uses the defaults the test suites use
+//! (`strict`, `target: esnext`, `module: nodenext`).
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{Duration, SystemTime};
+
+/// 128-bit FNV-1a: stable across versions and platforms (the cache keys must not depend on a randomly seeded hasher).
+pub struct Fnv(u128);
+impl Fnv {
+    pub fn new() -> Fnv {
+        Fnv(0x6c62272e07bb014262b821756295c58d)
+    }
+    pub fn bytes(&mut self, b: &[u8]) -> &mut Fnv {
+        const P: u128 = 0x0000000001000000000000000000013B;
+        for &x in b {
+            self.0 ^= x as u128;
+            self.0 = self.0.wrapping_mul(P);
+        }
+        self
+    }
+    /// A length-prefixed field (so that ("ab","c") and ("a","bc") differ).
+    pub fn field(&mut self, b: &[u8]) -> &mut Fnv {
+        self.bytes(&(b.len() as u64).to_le_bytes());
+        self.bytes(b)
+    }
+    pub fn hex(&self) -> String {
+        format!("{:032x}", self.0)
+    }
+}
+
+pub fn hash_bytes(b: &[u8]) -> String {
+    Fnv::new().bytes(b).hex()
+}
+
+#[derive(Clone)]
+struct Opts {
+    cache: bool,
+    watch: bool,
+    out: Option<String>,
+    /// extra options for the C compiler (`--cc-flag X`, repeatable)
+    cc_flags: Vec<String>,
+    /// print what the driver does (cache hit / build / link) on stderr
+    verbose: bool,
+    /// diagnostic options handed to the compiler (`--format`, `--max-errors`, `--color`)
+    diag_args: Vec<String>,
+    project: String,
+    prog_args: Vec<String>,
+}
+
+const USAGE: &str = "usage: tsn run [--watch] [--no-cache] [--cc-flag F]... [--format json] [--max-errors N] [-v] <entry.ts | tsconfig.json | dir> [--] [args...]\n       tsn build [--no-cache] [--cc-flag F]... [-v] <entry.ts | tsconfig.json | dir> -o <executable>";
+
+fn parse(args: &[String], is_run: bool) -> Result<Opts, String> {
+    let mut o = Opts { cache: true, watch: false, out: None, cc_flags: vec![], verbose: false, diag_args: vec![], project: String::new(), prog_args: vec![] };
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if !o.project.is_empty() && is_run {
+            // everything after the entry belongs to the program (an optional `--` separator is dropped)
+            o.prog_args = args[i..].to_vec();
+            if o.prog_args.first().is_some_and(|x| x == "--") {
+                o.prog_args.remove(0);
+            }
+            break;
+        }
+        match a {
+            "--watch" | "-w" if is_run => o.watch = true,
+            "--no-cache" => o.cache = false,
+            "-v" | "--verbose" => o.verbose = true,
+            "--format" | "--max-errors" | "--color" => {
+                i += 1;
+                o.diag_args.push(a.to_string());
+                o.diag_args.push(args.get(i).ok_or(format!("{a} needs a value"))?.clone());
+            }
+            "--cc-flag" => {
+                i += 1;
+                o.cc_flags.push(args.get(i).ok_or("--cc-flag needs a value")?.clone());
+            }
+            "-o" if !is_run => {
+                i += 1;
+                o.out = Some(args.get(i).ok_or("-o needs a file name")?.clone());
+            }
+            "--" if !is_run => {}
+            _ if a.starts_with('-') && o.project.is_empty() => return Err(format!("unknown option {a}")),
+            _ if o.project.is_empty() => o.project = a.to_string(),
+            _ => return Err(format!("unexpected argument {a}")),
+        }
+        i += 1;
+    }
+    if o.project.is_empty() {
+        return Err("missing entry file or tsconfig".into());
+    }
+    Ok(o)
+}
+
+/// The tsn installation directory (holds rt/ and tools/): TSN_HOME, else the first ancestor of this executable that has rt/tsn2.h.
+pub fn tsn_home() -> Option<PathBuf> {
+    if let Ok(h) = std::env::var("TSN_HOME") {
+        return Some(PathBuf::from(h));
+    }
+    let exe = std::env::current_exe().ok()?;
+    let exe = exe.canonicalize().unwrap_or(exe);
+    let mut d = exe.parent();
+    while let Some(p) = d {
+        if p.join("rt/tsn2.h").is_file() {
+            return Some(p.to_path_buf());
+        }
+        d = p.parent();
+    }
+    None
+}
+
+/// The cache directory: TSN_CACHE_DIR, else $XDG_CACHE_HOME/tsn, else ~/.cache/tsn.
+fn cache_dir() -> PathBuf {
+    if let Ok(d) = std::env::var("TSN_CACHE_DIR") {
+        return PathBuf::from(d);
+    }
+    if let Ok(d) = std::env::var("XDG_CACHE_HOME")
+        && !d.is_empty()
+    {
+        return PathBuf::from(d).join("tsn");
+    }
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".into());
+    PathBuf::from(home).join(".cache/tsn")
+}
+
+fn stamp(h: &mut Fnv, p: &Path) {
+    h.field(p.to_string_lossy().as_bytes());
+    if let Ok(m) = std::fs::metadata(p) {
+        h.bytes(&m.len().to_le_bytes());
+        if let Ok(t) = m.modified()
+            && let Ok(d) = t.duration_since(SystemTime::UNIX_EPOCH)
+        {
+            h.bytes(&d.as_nanos().to_le_bytes());
+        }
+    }
+}
+
+/// What "the tsn version" means for the cache: crate version, this executable, the runtime (rt/), the link scripts and libraries.
+fn version_key(home: &Path) -> String {
+    let mut h = Fnv::new();
+    h.field(env!("CARGO_PKG_VERSION").as_bytes());
+    if let Ok(e) = std::env::current_exe() {
+        stamp(&mut h, &e);
+    }
+    for dir in ["rt", "rt/prof"] {
+        let mut v: Vec<PathBuf> = std::fs::read_dir(home.join(dir)).map(|r| r.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file()).collect()).unwrap_or_default();
+        v.sort();
+        for p in v {
+            stamp(&mut h, &p);
+        }
+    }
+    for f in ["tools/v2-rtpgo-cc.sh", "tools/v2-libs.sh", "net/target/release/libtsn_net.a", "icu/target/release/libtsn_icu.a"] {
+        stamp(&mut h, &home.join(f));
+    }
+    h.hex()
+}
+
+fn abs(p: &str) -> PathBuf {
+    let p = Path::new(p);
+    let a = if p.is_absolute() { p.to_path_buf() } else { std::env::current_dir().unwrap_or_default().join(p) };
+    a.canonicalize().unwrap_or(a)
+}
+
+fn json_str(s: &str) -> String {
+    let mut o = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
+}
+
+/// The tsconfig to compile: a tsconfig file or directory as given; for an entry `.ts` file a generated one in the cache
+/// (extending the nearest tsconfig.json above the entry, else the default options). Returns its absolute path.
+pub fn project_config(arg: &str) -> Result<PathBuf, String> {
+    let p = abs(arg);
+    if p.is_dir() {
+        let c = p.join("tsconfig.json");
+        return if c.is_file() { Ok(c) } else { Err(format!("{}: no tsconfig.json in this directory", arg)) };
+    }
+    if !p.is_file() {
+        return Err(format!("{arg}: no such file"));
+    }
+    let name = p.to_string_lossy().to_string();
+    if !(name.ends_with(".ts") || name.ends_with(".mts") || name.ends_with(".tsx") || name.ends_with(".cts")) {
+        return Ok(p); // a tsconfig file
+    }
+    let mut base = None;
+    let mut d = p.parent();
+    while let Some(dir) = d {
+        let c = dir.join("tsconfig.json");
+        if c.is_file() {
+            base = Some(c);
+            break;
+        }
+        d = dir.parent();
+    }
+    // The generated tsconfig lives in the cache, so the automatic `node_modules/@types` lookup (relative to the tsconfig's directory)
+    // would not see the project's: name them explicitly (unless the project's tsconfig sets typeRoots itself).
+    let from = base.as_ref().and_then(|b| b.parent()).or(p.parent()).map(|d| d.to_path_buf()).unwrap_or_default();
+    let mut roots = vec![];
+    let mut types: Vec<String> = vec![];
+    let mut d = Some(from.as_path());
+    while let Some(dir) = d {
+        let t = dir.join("node_modules/@types");
+        if t.is_dir() {
+            roots.push(json_str(&t.to_string_lossy()));
+            // tsc's automatic inclusion: every package under a type root (named explicitly: the lookup is not relative to us)
+            let mut names: Vec<String> = std::fs::read_dir(&t).map(|r| r.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| !n.starts_with('.')).collect()).unwrap_or_default();
+            names.sort();
+            for n in names {
+                let q = json_str(&n);
+                if !types.contains(&q) {
+                    types.push(q);
+                }
+            }
+        }
+        d = dir.parent();
+    }
+    let own_roots = base.as_ref().is_some_and(|b| std::fs::read_to_string(b).unwrap_or_default().contains("\"typeRoots\""));
+    let own_types = base.as_ref().is_some_and(|b| std::fs::read_to_string(b).unwrap_or_default().contains("\"types\""));
+    let mut type_roots = if own_roots || roots.is_empty() { String::new() } else { format!(", \"typeRoots\": [{}]", roots.join(", ")) };
+    if !own_types && !own_roots && !types.is_empty() {
+        type_roots.push_str(&format!(", \"types\": [{}]", types.join(", ")));
+    }
+    let text = match &base {
+        Some(b) => format!(
+            "{{ \"extends\": {}, \"compilerOptions\": {{ \"noEmit\": true{type_roots} }}, \"files\": [{}], \"include\": [] }}\n",
+            json_str(&b.to_string_lossy()),
+            json_str(&name)
+        ),
+        None => format!(
+            "{{ \"compilerOptions\": {{ \"strict\": true, \"target\": \"esnext\", \"module\": \"nodenext\", \"noEmit\": true{type_roots} }}, \"files\": [{}] }}\n",
+            json_str(&name)
+        ),
+    };
+    let dir = cache_dir().join("entry");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let path = dir.join(format!("{}.tsconfig.json", &hash_bytes(text.as_bytes())[..20]));
+    if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
+        write_atomic(&path, text.as_bytes())?;
+    }
+    Ok(path)
+}
+
+fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
+    let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+    std::fs::write(&tmp, data).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The options part of the fingerprint: tsconfig text (and the base it extends), driver options, TSN_* environment.
+fn options_key(o: &Opts, config: &Path) -> String {
+    let mut h = Fnv::new();
+    let mut c = Some(config.to_path_buf());
+    // the tsconfig and the chain it extends (only the generated one and its base: deeper `extends` chains are hashed by text too when
+    // they name a relative file, best effort)
+    let mut n = 0;
+    while let Some(p) = c.take()
+        && n < 8
+    {
+        let text = std::fs::read_to_string(&p).unwrap_or_default();
+        h.field(p.to_string_lossy().as_bytes()).field(text.as_bytes());
+        if let Some(i) = text.find("\"extends\"") {
+            let rest = &text[i + 9..];
+            if let Some(q1) = rest.find('"') {
+                let rest = &rest[q1 + 1..];
+                if let Some(q2) = rest.find('"') {
+                    let e = &rest[..q2];
+                    let ep = if Path::new(e).is_absolute() { PathBuf::from(e) } else { p.parent().unwrap_or(Path::new("/")).join(e) };
+                    if ep.is_file() {
+                        c = Some(ep);
+                    }
+                }
+            }
+        }
+        n += 1;
+    }
+    for f in &o.cc_flags {
+        h.field(f.as_bytes());
+    }
+    let mut env: Vec<(String, String)> = std::env::vars().filter(|(k, _)| k.starts_with("TSN_") && !matches!(k.as_str(), "TSN_CACHE_DIR" | "TSN_HOME")).collect();
+    env.sort();
+    for (k, v) in env {
+        h.field(k.as_bytes()).field(v.as_bytes());
+    }
+    h.hex()
+}
+
+/// The fingerprint of a program: version + options + the content of every dependency (None if a dependency is gone).
+fn fingerprint(version: &str, options: &str, deps: &[PathBuf]) -> Option<String> {
+    let mut h = Fnv::new();
+    h.field(version.as_bytes()).field(options.as_bytes());
+    for d in deps {
+        let text = std::fs::read(d).ok()?;
+        h.field(d.to_string_lossy().as_bytes()).field(hash_bytes(&text).as_bytes());
+    }
+    Some(h.hex())
+}
+
+fn read_deps(path: &Path) -> Option<Vec<PathBuf>> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let mut v: Vec<PathBuf> = text.lines().filter(|l| !l.is_empty()).map(PathBuf::from).collect();
+    v.sort();
+    v.dedup();
+    Some(v)
+}
+
+struct Ctx {
+    home: PathBuf,
+    config: PathBuf,
+    version: String,
+    options: String,
+    /// cache/run/<key>.deps: the dependency list of the last successful build of this project with these options
+    manifest: PathBuf,
+}
+
+fn ctx(o: &Opts) -> Result<Ctx, String> {
+    let home = tsn_home().ok_or("cannot find the tsn installation (rt/tsn2.h above the tsn executable); set TSN_HOME")?;
+    let config = project_config(&o.project)?;
+    let version = version_key(&home);
+    let options = options_key(o, &config);
+    let key = Fnv::new().field(config.to_string_lossy().as_bytes()).field(version.as_bytes()).field(options.as_bytes()).hex();
+    let manifest = cache_dir().join("run").join(format!("{key}.deps"));
+    Ok(Ctx { home, config, version, options, manifest })
+}
+
+/// The cached executable for the current sources, if any.
+fn cached(c: &Ctx) -> Option<PathBuf> {
+    let deps = read_deps(&c.manifest)?;
+    let fp = fingerprint(&c.version, &c.options, &deps)?;
+    let bin = cache_dir().join("bin").join(&fp);
+    bin.is_file().then_some(bin)
+}
+
+/// Outcome of a build: the executable (in the cache, or a temp path when the sources changed during the build) and the files to watch.
+struct Built {
+    exe: PathBuf,
+    deps: Vec<PathBuf>,
+}
+
+/// Compile + link. On failure the compiler's / C compiler's messages have already gone to stderr; returns the dependency list
+/// (for --watch) when the compiler got as far as loading the program.
+fn build(o: &Opts, c: &Ctx) -> Result<Built, (i32, Vec<PathBuf>)> {
+    let cache = cache_dir();
+    let tmp = cache.join("tmp").join(format!("{}-{}", std::process::id(), SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
+    if let Err(e) = std::fs::create_dir_all(&tmp) {
+        eprintln!("tsn: {}: {e}", tmp.display());
+        return Err((2, vec![]));
+    }
+    let cleanup = |code: i32, deps: Vec<PathBuf>| {
+        let _ = std::fs::remove_dir_all(&tmp);
+        Err((code, deps))
+    };
+    let started = SystemTime::now();
+    let out_c = tmp.join("out.c");
+    let depfile = tmp.join("deps");
+    let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("tsn"));
+    if o.verbose {
+        eprintln!("tsn: compiling {}", c.config.display());
+    }
+    let mut cmd = Command::new(&exe);
+    cmd.arg("build").args(&o.diag_args).arg(&c.config).env("TSN_OUT", &out_c).env("TSN_DEPFILE", &depfile).env("TSN_QUIET", "1");
+    let st = match cmd.status() {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("tsn: cannot run {}: {e}", exe.display());
+            return cleanup(2, vec![]);
+        }
+    };
+    let deps = read_deps(&depfile).unwrap_or_default();
+    if !st.success() {
+        return cleanup(st.code().unwrap_or(2).clamp(1, 2), deps);
+    }
+    let prog = tmp.join("prog");
+    // tools/v2-rtpgo-cc.sh compiles the program with the prebuilt profile-optimized runtime unit of its configuration when a
+    // profile is shipped for it (rt/prof/, the object cached under ~/.cache/tsn/rtpgo), else as one file with the runtime's headers.
+    if o.verbose {
+        eprintln!("tsn: linking (v2 runtime)");
+    }
+    let st = Command::new("bash").arg(c.home.join("tools/v2-rtpgo-cc.sh")).arg(&out_c).arg(&prog).args(&o.cc_flags).status();
+    match st {
+        Ok(s) if s.success() => {}
+        Ok(_) => {
+            eprintln!("tsn: the C compiler failed on the generated code (a tsn bug: please report it with the program); generated C kept at {}", out_c.display());
+            return Err((2, deps));
+        }
+        Err(e) => {
+            eprintln!("tsn: cannot run the C compiler: {e}");
+            return cleanup(2, deps);
+        }
+    }
+    store(o, c, &tmp, prog, deps, started)
+}
+
+/// Store the fresh executable under the fingerprint, unless a dependency changed while compiling (then the binary may not match the
+/// files on disk).
+fn store(o: &Opts, c: &Ctx, tmp: &Path, prog: PathBuf, deps: Vec<PathBuf>, started: SystemTime) -> Result<Built, (i32, Vec<PathBuf>)> {
+    let cache = cache_dir();
+    let changed = deps.iter().any(|d| std::fs::metadata(d).and_then(|m| m.modified()).map(|t| t > started).unwrap_or(true));
+    if o.cache && !changed && let Some(fp) = fingerprint(&c.version, &c.options, &deps) {
+        let bindir = cache.join("bin");
+        let _ = std::fs::create_dir_all(&bindir);
+        let bin = bindir.join(&fp);
+        if std::fs::rename(&prog, &bin).is_ok() {
+            let _ = std::fs::create_dir_all(c.manifest.parent().unwrap());
+            let list: String = deps.iter().map(|d| format!("{}\n", d.display())).collect();
+            let _ = write_atomic(&c.manifest, list.as_bytes());
+            let _ = std::fs::remove_dir_all(tmp);
+            prune(&bindir, 64);
+            return Ok(Built { exe: bin, deps });
+        }
+    }
+    // not cached: keep the temp executable (one per process; removed by the next prune of tmp/)
+    Ok(Built { exe: prog, deps })
+}
+
+/// Keep at most `keep` executables in the cache (least recently used removed; a cache hit touches its file).
+fn prune(dir: &Path, keep: usize) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let mut v: Vec<(SystemTime, PathBuf)> = rd.filter_map(|e| e.ok()).filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path()))).collect();
+    if v.len() <= keep {
+        return;
+    }
+    v.sort();
+    for (_, p) in &v[..v.len() - keep] {
+        let _ = std::fs::remove_file(p);
+    }
+    // temp build dirs older than a day (left by killed builds)
+    if let Ok(rd) = std::fs::read_dir(dir.parent().unwrap().join("tmp")) {
+        for e in rd.filter_map(|e| e.ok()) {
+            if e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok()).is_some_and(|d| d > Duration::from_secs(86400)) {
+                let _ = std::fs::remove_dir_all(e.path());
+            }
+        }
+    }
+}
+
+fn touch(p: &Path) {
+    if let Ok(f) = std::fs::File::options().append(true).open(p) {
+        let _ = f.set_modified(SystemTime::now());
+    }
+}
+
+/// Cached executable or a fresh build.
+fn obtain(o: &Opts, c: &Ctx) -> Result<Built, (i32, Vec<PathBuf>)> {
+    if o.cache
+        && let Some(bin) = cached(c)
+    {
+        if o.verbose {
+            eprintln!("tsn: up to date ({})", bin.display());
+        }
+        touch(&bin);
+        return Ok(Built { exe: bin, deps: read_deps(&c.manifest).unwrap_or_default() });
+    }
+    build(o, c)
+}
+
+/// `tsn run …` / `tsn build … -o …`: returns the process exit code.
+pub fn main(args: &[String]) -> i32 {
+    if let Err(e) = crate::compile::check_env() {
+        eprintln!("{e}");
+        return 2;
+    }
+    let is_run = args[1] == "run";
+    if args.len() < 3 || args[2] == "--help" || args[2] == "-h" {
+        println!("{USAGE}\n\n  --watch     rebuild and rerun when a source file changes\n  --no-cache  always rebuild\n  --cc-flag F pass F to the C compiler\n  -v          say what the driver does\nCache: $TSN_CACHE_DIR or ~/.cache/tsn (executables by content fingerprint; at most 64 kept)");
+        return if args.len() < 3 { 2 } else { 0 };
+    }
+    let o = match parse(&args[2..], is_run) {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!("tsn: {e}\n{USAGE}");
+            return 2;
+        }
+    };
+    let c = match ctx(&o) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("tsn: {e}");
+            return 2;
+        }
+    };
+    if !is_run {
+        let out = o.out.clone().unwrap();
+        return match obtain(&o, &c) {
+            Ok(b) => match std::fs::copy(&b.exe, &out) {
+                Ok(_) => {
+                    if o.verbose {
+                        eprintln!("tsn: wrote {out}");
+                    }
+                    0
+                }
+                Err(e) => {
+                    eprintln!("tsn: {out}: {e}");
+                    2
+                }
+            },
+            Err((code, _)) => code,
+        };
+    }
+    if o.watch {
+        return watch(&o, &c);
+    }
+    match obtain(&o, &c) {
+        Ok(b) => {
+            use std::os::unix::process::CommandExt as _;
+            let e = Command::new(&b.exe).args(&o.prog_args).exec();
+            eprintln!("tsn: cannot run {}: {e}", b.exe.display());
+            2
+        }
+        Err((code, _)) => code,
+    }
+}
+
+unsafe extern "C" {
+    fn kill(pid: i32, sig: i32) -> i32;
+}
+
+/// size + mtime of every watched file (a missing file counts as a state too).
+fn snapshot(files: &[PathBuf]) -> Vec<Option<(u64, SystemTime)>> {
+    files.iter().map(|f| std::fs::metadata(f).ok().and_then(|m| Some((m.len(), m.modified().ok()?)))).collect()
+}
+
+/// `tsn run --watch`: build and run; when a source file changes, stop the program (SIGTERM, then SIGKILL after 2 s), rebuild, rerun.
+fn watch(o: &Opts, c: &Ctx) -> i32 {
+    let tty = std::io::IsTerminal::is_terminal(&std::io::stderr());
+    let note = |s: &str| {
+        if tty {
+            eprintln!("\x1b[2m[tsn] {s}\x1b[0m");
+        } else {
+            eprintln!("[tsn] {s}");
+        }
+    };
+    loop {
+        // the project file itself and the entry are always watched (even when the compiler failed before listing anything)
+        let mut files: Vec<PathBuf> = vec![c.config.clone(), abs(&o.project)];
+        let mut child = None;
+        match obtain(o, c) {
+            Ok(b) => {
+                files.extend(b.deps);
+                match Command::new(&b.exe).args(&o.prog_args).spawn() {
+                    Ok(ch) => child = Some(ch),
+                    Err(e) => note(&format!("cannot run {}: {e}", b.exe.display())),
+                }
+            }
+            Err((_, deps)) => {
+                files.extend(deps);
+                note("build failed; waiting for changes");
+            }
+        }
+        files.sort();
+        files.dedup();
+        let snap = snapshot(&files);
+        loop {
+            std::thread::sleep(Duration::from_millis(200));
+            if let Some(ch) = child.as_mut()
+                && let Ok(Some(st)) = ch.try_wait()
+            {
+                note(&format!("exited with {}; waiting for changes", st.code().map(|c| format!("code {c}")).unwrap_or_else(|| "a signal".into())));
+                child = None;
+            }
+            if snapshot(&files) != snap {
+                break;
+            }
+        }
+        // let an editor finish writing (several files saved at once)
+        std::thread::sleep(Duration::from_millis(100));
+        if let Some(mut ch) = child.take() {
+            unsafe {
+                kill(ch.id() as i32, 15);
+            }
+            let t = std::time::Instant::now();
+            while t.elapsed() < Duration::from_secs(2) {
+                if let Ok(Some(_)) = ch.try_wait() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            let _ = ch.kill();
+            let _ = ch.wait();
+        }
+        note("change detected; rebuilding");
+        let _ = std::io::stderr().flush();
+    }
+}
+
+/// Called by `tsn build` when TSN_DEPFILE is set: the absolute paths of the files the program was loaded from (real files only:
+/// the bundled default libraries are part of the tsn version).
+pub fn write_depfile(names: impl Iterator<Item = String>) {
+    let Ok(path) = std::env::var("TSN_DEPFILE") else { return };
+    let mut v: Vec<String> = names.filter(|n| Path::new(n).is_file()).collect();
+    v.sort();
+    v.dedup();
+    let text: String = v.iter().map(|n| format!("{n}\n")).collect();
+    let _ = std::fs::write(path, text);
+}

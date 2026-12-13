@@ -1,0 +1,128 @@
+// node:sqlite over the linked SQLite: values both ways, parameters, rows, iterators, errors, files
+import { DatabaseSync, StatementSync } from "node:sqlite";
+import * as sqlite from "node:sqlite";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+
+const sh = (n: string, f: () => unknown): void => {
+  try {
+    console.log(n, f());
+  } catch (e: any) {
+    console.log(n, "THROWS", e.name, e.code, e.message, e.errcode, e.errstr, e instanceof TypeError, Object.keys(e));
+  }
+};
+const D: any = DatabaseSync, S: any = StatementSync;
+const db: any = new DatabaseSync(":memory:");
+sh("bad", () => db.exec("select * from nope"));
+console.log(db, Object.getOwnPropertyNames(db), db.isOpen, db.isTransaction, db.location());
+db.exec("create table t(a integer primary key, b text, c real, d blob)");
+const s: any = db.prepare("insert into t values (?, ?, ?, ?)");
+console.log(Object.getOwnPropertyNames(s), s.sourceSQL, s.expandedSQL);
+console.log(s.run(1, "x", 1.5, new Uint8Array([1, 2])), s.run(2n, null, 3, Buffer.from("z")));
+const g: any = db.prepare("select * from t where a > $min");
+console.log(g.get({ min: 0 }), g.all({ $min: 0 }), g.get({ min: 100 }), g.columns());
+const it: any = g.iterate({ min: 0 });
+console.log(it, Object.prototype.toString.call(it), it.next(), it[Symbol.iterator]() === it, [...it], it.next());
+sh("unknown", () => g.get({ nope: 1 }));
+sh("toomany", () => g.get({ min: 1 }, 5));
+sh("bool", () => s.run(true));
+sh("undef", () => s.run(undefined));
+sh("obj", () => s.run(1, {}));
+sh("arr", () => s.run([1]));
+sh("missing", () => g.all());
+sh("constraint", () => s.run(1, "y", 1, null));
+sh("sql type", () => db.exec(5));
+sh("prep type", () => db.prepare());
+sh("empty", () => db.prepare(""));
+sh("new stmt", () => new S());
+sh("path", () => new D());
+sh("path2", () => new D("a\0b"));
+sh("opt", () => new D(":memory:", 5));
+sh("opt2", () => new D(":memory:", { open: 1 }));
+sh("opt3", () => new D(":memory:", { readOnly: "x" }));
+sh("opt4", () => new D(":memory:", { timeout: 1.5 }));
+sh("cantopen", () => new D("/nonexistent/x.db"));
+sh("big", () => db.prepare("select 9007199254740993 as x").get());
+const b: any = db.prepare("select 9007199254740993 as x, 5 as y, 2.0 as z, -9223372036854775808 as m");
+b.setReadBigInts(true);
+console.log(b.get());
+sh("bigbind", () => db.prepare("select ?").get(2n ** 64n));
+sh("bigbind2", () => db.prepare("select ? as a").get(2n ** 63n));
+sh("bigbind3", () => db.prepare("select cast(? as text) as a, cast(? as text) as b").get(-(2n ** 63n), 2n ** 63n - 1n));
+console.log(db.prepare("select ? as x, typeof(?) as t, ? as y").get(5, 5, 1.5), db.prepare("select ?2 as x, ?1 as y").get(1, 2), db.prepare("select :a as x, ? as y, @b as z").get({ a: 1, b: 3 }, 2));
+sh("conflict", () => db.prepare("select :a, $a").get({ a: 1 }));
+const ra: any = db.prepare("select 1, 2 as b, 3 as b");
+console.log(ra.get());
+ra.setReturnArrays(true);
+console.log(ra.get(), ra.all());
+sh("setbig", () => ra.setReadBigInts(1));
+console.log(db.prepare("select 1 as a").run(), s.expandedSQL);
+db.exec("begin");
+console.log(db.isTransaction);
+db.exec("rollback");
+console.log(db.isTransaction, db.prepare("delete from t").run());
+sh("dq", () => db.prepare('select "nope"').get());
+sh("strings", () => db.prepare("select ? as a, length(?) as b, hex(?) as c, ? as d").get("é😀", "é😀", "é😀", ""));
+sh("blob", () => db.prepare("select typeof(?) as a, ? as b, length(?) as c").get(new Uint8Array(0), new DataView(new ArrayBuffer(2)), new Uint16Array([1, 2])));
+sh("floats", () => db.prepare("select ? as a, ? as b, ? as c, ? as d, ? as e").get(NaN, Infinity, -0, 1e300, 0.1));
+const open = db.prepare("select * from t").iterate();
+console.log(db.close());
+sh("closed", () => db.exec("x"));
+sh("close2", () => db.close());
+sh("stmt closed", () => g.get());
+sh("it closed", () => open.next());
+console.log(db.isOpen);
+sh("loc", () => db.location());
+const d2: any = new DatabaseSync(":memory:", { open: false });
+console.log(d2.isOpen);
+sh("x", () => d2.prepare("x"));
+d2.open();
+sh("open2", () => d2.open());
+console.log(d2[Symbol.dispose](), d2.isOpen, d2[Symbol.dispose]());
+console.log(DatabaseSync.length, DatabaseSync.name, db.exec.length, db.exec.name, Object.keys(sqlite).sort());
+const d3: any = new D(":memory:", { readBigInts: true, returnArrays: true });
+console.log(d3.prepare("select 1, 'é', x'00ff', null").get(), d3.exec("create table q(x)"), d3.prepare("insert into q values (1)").run());
+sh("iter return", () => {
+  const i = d3.prepare("select 1 union select 2").iterate();
+  i.next();
+  return [i.return(), i.next()];
+});
+const two = d3.prepare("select 1 union select 2");
+sh("invalidated", () => {
+  const i = two.iterate();
+  i.next();
+  two.get();
+  return i.next();
+});
+
+// a file: WAL, two connections, a lock that times out, read only, close
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tsn-sqlite-"));
+const file = path.join(dir, "a.db");
+const w: any = new DatabaseSync(file);
+w.exec("PRAGMA busy_timeout = 10; PRAGMA journal_mode = WAL; create table t(k text primary key, v integer) strict");
+console.log(w.location() === fs.realpathSync(file), w.prepare("PRAGMA journal_mode").get(), fs.readdirSync(dir).sort());
+const ins: any = w.prepare("insert into t values (:k, :v) on conflict(k) do update set v = v + excluded.v returning k, v");
+for (let i = 0; i < 5; i++) console.log(ins.get({ k: "k" + (i % 2), v: i }));
+const r: any = new DatabaseSync(file, { readOnly: true });
+console.log(r.prepare("select * from t order by k").all());
+sh("readonly", () => r.exec("delete from t"));
+w.exec("begin immediate");
+const w2: any = new DatabaseSync(file, { timeout: 5 });
+sh("locked", () => w2.exec("begin immediate"));
+w.exec("commit");
+sh("strict", () => w.exec("insert into t values ('z', 'not a number')"));
+w2.close();
+r.close();
+w.close();
+console.log(fs.readdirSync(dir));
+const url: any = new D(new URL("file://" + file));
+console.log(url.prepare("select count(*) as n from t").get());
+url.close();
+const bytes: any = new D(Buffer.from(file));
+console.log(bytes.prepare("select sum(v) as n from t").get());
+// (left open: the exit closes it)
+let total = 0;
+for (let i = 0; i < 3000; i++) total += (bytes.prepare("select ? as i").get(i) as any).i;
+console.log(total);
+fs.rmSync(dir, { recursive: true });

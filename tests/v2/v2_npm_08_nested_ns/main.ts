@@ -1,0 +1,11 @@
+export {};
+import * as z from "nsp";
+import { util, core } from "nsp";
+console.log(z.util.tag("a"), util.tag("b"), z.str("c"));
+console.log(z.core.util.tag("d"), core.util.count, z.util.count);
+const u = z.core.util;
+console.log(u === z.util, u === util, z.utilOf() === u);
+console.log(z.core.util);
+console.log(Object.keys(z.core), typeof z.core.make);
+const f = z.core.util.tag;
+console.log(f("e"), z.util.count);

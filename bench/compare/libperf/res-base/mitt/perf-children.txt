@@ -1,0 +1,63 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 295  of event 'cycles:P'
+# Event count (approx.): 301608307
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    98.63%     0.00%  [.] main
+    98.63%     0.00%  [.] 0x00007f46bc35bca8
+    76.82%     9.15%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_6
+    47.07%     7.25%  [.] tsn_arr_slice
+    45.45%    12.26%  [.] tsn_arr_reserve
+    33.95%     1.15%  [.] gc_allocate_slow
+    16.81%     0.00%  [.] trigger_collection
+    15.67%     1.14%  [.] collect
+    14.07%    13.69%  [.] lam_top_27
+    12.24%    11.48%  [.] gc_tracer_trace
+     6.32%     0.75%  [k] exc_page_fault
+     6.32%     0.00%  [k] asm_exc_page_fault
+     5.57%     0.00%  [k] __handle_mm_fault
+     5.57%     0.00%  [k] do_user_addr_fault
+     5.57%     0.00%  [k] handle_mm_fault
+     5.57%     0.00%  [k] handle_pte_fault
+     5.11%     0.02%  [k] do_anonymous_page
+     4.99%     0.38%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_5
+     4.83%     0.00%  [k] alloc_anon_folio
+     4.21%     0.00%  [.] 0x00007f46bc4ae10e
+     4.15%     0.37%  [k] vma_alloc_folio_noprof
+     3.83%     3.83%  [.] 0x000000000017c107
+     3.83%     0.00%  [.] 0x00007f46bc4ae107
+     3.82%     3.82%  [.] 0x000000000017c10e
+     3.78%     0.37%  [k] alloc_pages_mpol
+     3.78%     3.78%  [.] tsn_int_str
+     3.44%     0.76%  [.] nofl_allocator_next_hole_in_block_of_size
+     3.40%     0.00%  [k] __alloc_frozen_pages_noprof
+     2.69%     0.37%  [k] rmqueue.isra.0
+     2.69%     0.00%  [k] get_page_from_freelist
+     2.68%     2.68%  [.] 0x000000000017c115
+     2.68%     0.00%  [.] 0x00007f46bc4ae115
+     2.66%     2.66%  [.] 0x000000000017c11c
+     2.66%     0.00%  [.] 0x00007f46bc4ae11c
+     2.61%     2.61%  [.] tsn_map_find
+     2.29%     2.29%  [.] large_object_space_mark_conservative_ref
+     2.12%     0.00%  [.] 0x00007f46bc4ada39
+     1.92%     1.92%  [.] nofl_allocator_next_hole_in_block
+     1.63%     0.00%  [k] __rmqueue_pcplist
+     1.53%     1.53%  [.] 0x000000000017b824
+     1.53%     0.00%  [.] 0x00007f46bc4ad824
+     1.31%     1.31%  [k] __list_del_entry_valid_or_report
+     1.30%     0.32%  [k] rmqueue_bulk
+     1.19%     0.09%  [k] do_syscall_64
+     1.19%     0.00%  [k] entry_SYSCALL_64_after_hwframe
+     1.15%     0.38%  [k] asm_sysvec_apic_timer_interrupt
+     1.06%     0.00%  [k] x64_sys_call
+
+
+#
+# (Tip: Customize output of perf script with: perf script -F event,ip,sym)
+#

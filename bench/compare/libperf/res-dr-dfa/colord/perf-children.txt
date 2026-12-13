@@ -1,0 +1,62 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1334545410
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    96.26%     0.00%  [.] 0x00007f8101035ca8
+    96.09%     1.30%  [.] main
+    67.40%     0.79%  [.] lamc_M27225759_colord
+    65.57%     2.76%  [.] lamc_M502763191_parse
+    30.93%     0.52%  [.] tsn_dfb_62e48005ef74
+    30.85%     0.17%  [.] tsn_dfu_eb2f66a2cc45
+    25.73%     5.92%  [.] lamc_M55435585_parseHsla
+    20.24%     0.44%  [.] m_M27225759_Colord_rotate
+    17.58%    12.00%  [.] lamc_M264763791_hsvaToRgba
+    16.60%     0.00%  [.] m_M27225759_Colord_hue
+    13.96%     0.09%  [.] gc_allocate_slow
+    13.93%     0.17%  [.] tsn_dfu_f1d15c6c5e97
+    13.67%     0.52%  [.] tsn_dfb_b08e4827cdc2
+    12.44%     4.02%  [.] lamc_M55435585_rgbaToHsla
+    11.87%     0.00%  [.] collect
+    11.87%     0.00%  [.] trigger_collection
+    11.67%     2.61%  [.] tsn_dyn_rec_dyn
+    11.35%     0.17%  [.] gc_tracer_trace
+     8.90%     8.90%  [.] large_object_space_mark_conservative_ref
+     8.78%     6.25%  [.] tsn_map_set_kh
+     7.76%     0.78%  [.] lamc_M932808734_parseHslaString
+     7.40%     1.75%  [.] tsn_arr_data_alloc
+     6.11%     0.09%  [.] m_M27225759_Colord_toHsl
+     5.75%     5.75%  [.] lamc_M55435585_hsvaToHsla
+     5.72%     0.61%  [.] tsn_map_get_sh
+     5.38%     1.91%  [.] tsn_re_exec_t
+     4.93%     3.93%  [.] tsn_map_find
+     4.43%     0.79%  [.] lamc_M545252266_parseRgbaString
+     4.42%     1.03%  [.] lamc_M686746869_parseRgba
+     4.28%     4.28%  [.] lamc_M55435585_roundHsla
+     4.28%     2.18%  [.] trace_conservative_edges_wrapper
+     3.49%     0.52%  [.] lamc_M982714355_rgbaToHex
+     3.39%     1.66%  [.] tsn_keys_S_e10ddcba3ea5
+     3.14%     0.43%  [.] lamc_M832361400_lighten
+     3.03%     3.03%  [.] lamc_M264763791_rgbaToHsva
+     2.69%     0.09%  [.] tsn_re_exec_off
+     2.36%     2.36%  [.] compiler_rt.fastMemset
+     2.18%     0.00%  [.] lamc_M492383018_saturate
+     1.92%     0.00%  [.] nofl_allocator_acquire_empty_block
+     1.64%     1.03%  [.] tsn_map_get_ic_miss
+     1.39%     1.39%  [.] tsn_rm_32b1bf24c031
+     1.31%     0.87%  [.] tsn_concat_arr
+     1.21%     1.21%  [.] tsn_rm_42a718c76584
+     1.18%     1.18%  [.] tsn_map_key_eq
+     1.13%     1.13%  [.] tsn_dyn_to_num
+     1.05%     1.05%  [.] compiler_rt.memcpy.memcpyFast
+
+
+#
+# (Tip: To record callchains for each sample: perf record -g)
+#

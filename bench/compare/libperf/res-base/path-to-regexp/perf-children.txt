@@ -1,0 +1,67 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 933  of event 'cycles:P'
+# Event count (approx.): 1051524902
+#
+# Children      Self  Symbol                                          
+# ........  ........  ................................................
+#
+    97.63%     0.00%  [.] 0x00007f9a44ebbca8
+    96.63%     2.96%  [.] main
+    76.45%     4.61%  [.] lam_f_M748013230_match_g1f8c6a9b4eb6_9
+    51.15%     8.06%  [.] tsn_re_exec_t
+    43.53%     1.77%  [.] tsn_re_exec_off
+    41.76%     3.52%  [.] tsn_re_find
+    37.57%     5.66%  [.] lre_exec_f
+    30.46%    30.46%  [.] lre_exec_backtrack_0
+    12.98%     0.22%  [.] f_M748013230_pathToRegexp
+    10.76%     3.55%  [.] tsn_map_set_kh
+    10.65%     0.44%  [.] gc_allocate_slow
+     6.77%     1.44%  [.] tsn_re_compile
+     5.43%     0.33%  [.] tsn_dfu_2aec3c8a9ff9
+     5.32%     0.11%  [.] lam_f_M748013230_pathToRegexp_4
+     4.99%     0.33%  [.] tsn_dfb_ac14005bb038
+     4.44%     0.00%  [.] nofl_allocator_next_hole_in_block_of_size
+     4.32%     0.44%  [.] tsn_fa_e18c74c46488
+     3.76%     0.44%  [.] lam_lam_f_M748013230_match_g1f8c6a9b4eb6_6_1
+     3.76%     0.00%  [.] tsn_fa_f17b31d716a7
+     3.55%     1.67%  [.] tsn_map_keys_obj
+     3.21%     0.00%  [.] f_M748013230_flatten
+     3.10%     0.67%  [.] lam_lam_f_M748013230_pathToRegexp_4_6
+     2.88%     2.77%  [.] tsn_gfv_decodeURIComponent_f_s_s
+     2.55%     2.55%  [.] 0x000000000017c107
+     2.55%     0.00%  [.] 0x00007f9a4500e107
+     2.44%     2.44%  [.] lre_fs_walk
+     2.33%     0.00%  [.] 0x00007f9a4500e11c
+     2.22%     0.33%  [.] re_parse_term
+     2.22%     0.11%  [.] re_parse_disjunction
+     2.22%     0.44%  [.] tsn_arr_reserve
+     2.22%     2.22%  [.] 0x000000000017c11c
+     2.11%     0.00%  [.] f_M748013230_parse
+     2.11%     2.11%  [.] 0x000000000017c10e
+     2.11%     0.00%  [.] 0x00007f9a4500e10e
+     2.09%     0.11%  [k] do_user_addr_fault
+     2.09%     0.00%  [k] asm_exc_page_fault
+     2.09%     0.00%  [k] exc_page_fault
+     1.99%     0.22%  [.] f_M748013230_escape
+     1.87%     0.11%  [k] __handle_mm_fault
+     1.87%     0.00%  [k] handle_mm_fault
+     1.76%     0.00%  [k] handle_pte_fault
+     1.67%     1.67%  [.] lre_canonicalize
+     1.67%     0.78%  [.] lam_f_M748013230_parse_3
+     1.62%     0.00%  [k] do_anonymous_page
+     1.34%     1.34%  [.] tsn_re_subj_init
+     1.29%     0.11%  [k] alloc_anon_folio
+     1.11%     1.11%  [.] 0x000000000017c115
+     1.11%     0.00%  [.] 0x00007f9a4500e115
+     1.11%     1.11%  [.] 0x0000000000171fa3
+     1.11%     0.00%  [.] 0x00007f9a45003fa3
+     1.11%     0.00%  [.] 0x00007f9a44f33e34
+
+
+#
+# (Tip: Show estimate cycles per function and IPC in annotate use perf record -b ... ; perf report --total-cycles)
+#

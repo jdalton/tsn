@@ -1,0 +1,53 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 814  of event 'cycles:P'
+# Event count (approx.): 909384820
+#
+# Children      Self  Symbol                                          
+# ........  ........  ................................................
+#
+    98.15%     0.00%  [.] 0x00007fb638c5aca8
+    97.25%     2.93%  [.] main
+    84.97%     4.75%  [.] lam_f_M748013230_match_g1f8c6a9b4eb6_9
+    63.45%     8.27%  [.] tsn_re_exec_t
+    54.67%     2.95%  [.] tsn_re_exec_off
+    49.79%     6.66%  [.] tsn_re_find_bc
+    39.57%    10.26%  [.] lre_exec_f
+    27.77%    27.77%  [.] lre_exec_backtrack_0
+     7.04%     0.77%  [.] tsn_dfu_2aec3c8a9ff9
+     6.29%     2.44%  [.] tsn_map_set_kh
+     6.28%     1.28%  [.] tsn_dfb_ac14005bb038
+     6.16%     0.51%  [.] gc_allocate_slow
+     6.02%     0.00%  [.] tsn_fa_e18c74c46488
+     5.71%     0.34%  [.] f_M748013230_pathToRegexp
+     5.25%     0.00%  [.] lam_f_M748013230_pathToRegexp_4
+     3.21%     3.21%  [.] tsn_gfv_decodeURIComponent_f_s_s
+     2.95%     0.13%  [.] f_M748013230_parse
+     2.95%     0.13%  [.] tsn_fa_f17b31d716a7
+     2.82%     0.26%  [.] nofl_allocator_next_hole_in_block_of_size
+     2.82%     0.00%  [.] lam_lam_f_M748013230_match_g1f8c6a9b4eb6_6_1
+     2.55%     0.00%  [.] f_M748013230_flatten
+     2.44%     1.67%  [.] tsn_map_keys_obj
+     2.43%     0.90%  [.] lam_lam_f_M748013230_pathToRegexp_4_6
+     2.05%     1.54%  [.] lam_f_M748013230_parse_3
+     1.92%     1.79%  [.] tsn_re_find
+     1.80%     1.80%  [.] lre_canonicalize
+     1.80%     0.13%  [.] tsn_arr_data_alloc
+     1.80%     1.80%  [.] 0x000000000017c107
+     1.80%     0.00%  [.] 0x00007fb638dad107
+     1.79%     1.79%  [.] memset@plt
+     1.54%     1.54%  [.] cfree
+     1.41%     1.41%  [.] 0x000000000017b863
+     1.41%     0.00%  [.] 0x00007fb638dac863
+     1.15%     0.00%  [.] 0x0000000000000021
+     1.03%     1.03%  [.] 0x000000000017c11c
+     1.03%     0.00%  [.] 0x00007fb638dad11c
+     1.02%     0.77%  [.] tsn_s_split
+
+
+#
+# (Tip: To compare scalability of two workload samples use perf diff -c ratio file1 file2)
+#

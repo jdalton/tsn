@@ -1,0 +1,2 @@
+a.list,a.send,b.get true /b
+dup a.send

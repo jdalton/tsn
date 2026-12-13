@@ -1,0 +1,47 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 364  of event 'cycles:P'
+# Event count (approx.): 387850267
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    95.09%     5.73%  [.] main
+    83.81%     0.00%  [.] 0x00007ffa2ff02ca8
+    59.26%     3.91%  [.] tsn_re_test
+    55.35%     7.16%  [.] tsn_re_find
+    48.18%     4.52%  [.] lre_exec_f
+    43.66%    43.66%  [.] lre_exec_backtrack_0
+    29.75%     0.30%  [.] tsn_json_parse_dyn
+    28.84%     7.14%  [.] tsn_jd_value
+    13.99%     0.00%  [.] 0x00007ffa2ff02ca8
+    11.91%     3.02%  [.] tsn_map_set_kh
+     7.52%     7.52%  [.] tsn_jd_string
+     6.85%     0.30%  [.] gc_allocate_slow
+     5.06%     0.30%  [k] asm_exc_page_fault
+     4.76%     0.57%  [k] exc_page_fault
+     4.19%     0.01%  [k] do_user_addr_fault
+     4.18%     0.30%  [k] __handle_mm_fault
+     4.18%     0.00%  [k] handle_mm_fault
+     3.88%     0.00%  [k] handle_pte_fault
+     3.08%     0.30%  [k] do_anonymous_page
+     2.85%     0.29%  [k] alloc_anon_folio
+     2.71%     2.71%  [.] 0x0000000000171fa3
+     2.71%     0.00%  [.] 0x00007ffa3004afa3
+     1.70%     0.00%  [k] vma_alloc_folio_noprof
+     1.70%     0.00%  [k] alloc_pages_mpol
+     1.42%     0.00%  [k] __alloc_frozen_pages_noprof
+     1.21%     0.30%  [.] collect
+     1.21%     0.00%  [.] trigger_collection
+     1.20%     1.20%  [.] 0x000000000017c115
+     1.20%     0.00%  [.] 0x00007ffa30055115
+     1.20%     1.20%  [.] 0x000000000017c10e
+     1.20%     0.00%  [.] 0x00007ffa3005510e
+
+
+#
+# (Tip: If you have debuginfo enabled, try: perf report -s sym,srcline)
+#

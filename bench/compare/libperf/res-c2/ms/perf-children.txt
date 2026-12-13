@@ -1,0 +1,37 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 260  of event 'cycles:P'
+# Event count (approx.): 266182927
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    91.55%    12.25%  [.] main
+    86.56%     0.00%  [.] 0x00007fdeaddb9ca8
+    56.09%    12.89%  [.] tsn_re_exec_t
+    43.20%     0.88%  [.] lre_exec_f
+    43.20%     0.00%  [.] tsn_re_find
+    40.69%    40.69%  [.] lre_exec_backtrack_0
+     8.50%     0.00%  [.] 0x00007fdeaddb9ca8
+     8.34%     4.83%  [.] tsn_fmt_num
+     6.54%     6.54%  [.] tsn_concat
+     3.95%     3.95%  [.] tsn_d2d
+     3.89%     0.88%  [.] fi_M748013230_plural
+     1.76%     1.76%  [.] 0x0000000000172221
+     1.76%     0.00%  [.] 0x00007fdeadf02221
+     1.75%     1.75%  [.] tsn_re_m_named
+     1.72%     0.00%  [k] handle_mm_fault
+     1.72%     0.00%  [k] asm_exc_page_fault
+     1.72%     0.00%  [k] exc_page_fault
+     1.72%     0.00%  [k] __handle_mm_fault
+     1.72%     0.00%  [k] do_user_addr_fault
+     1.72%     0.00%  [k] handle_pte_fault
+     1.63%     1.63%  [.] lre_canonicalize
+
+
+#
+# (Tip: To not accumulate CPU time of children symbols add --no-children)
+#

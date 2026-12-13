@@ -1,0 +1,27 @@
+adler32 O3: function out.c:4137-4159 __attribute__: 0 loops vectorized
+   out.c:4145: control flow in loop.   | for (; (v_i != ((int64_t)v_l)); ) {
+   out.c:4147: control flow in loop.   | int32_t v_e = ({ int64_t ia594 = (v_i + 2655LL), ib594 = ((int64_t)v_l); ia594 <
+   out.c:4149: control flow in loop.   | for (; (v_i < ((int64_t)v_e)); ((double)(v_i += 1))) {
+adler32_naive O3: function out.c:4127-4164 __attribute__: 0 loops vectorized
+   out.c:4151: control flow in loop.   | for (; (v_i < (v_d)->f_length); (v_i++)) {
+   out.c:4138: control flow in loop.   | ((double)(v_a = ((int64_t)((uint64_t)(v_a + ({ TsnView *kw594 = (TsnView *)(v_d)
+axpy_f64 O3: function out.c:4128-4136 __attribute__: ? loops vectorized
+axpy_f64 O3: function out.c:4137-4145 __attribute__: 0 loops vectorized
+   tsn_str.h:118: more than one data ref in stmt: D.31105 = s;   | (inlined runtime helper)
+   out.c:4140: control flow in loop.   | for (; (v_i < ((int64_t)((v_x)->f_length))); ((double)(v_i += 1))) {
+crc32 O3: function out.c:4163-4175 __attribute__: 0 loops vectorized
+   out.c:4169: control flow in loop.   | for (; (v_i < tsn_f2i((v_d)->f_length)); ((double)(v_i += 1))) {
+dot_i32 O3: function out.c:4127-4138 __attribute__: 0 loops vectorized
+   out.c:4131: control flow in loop.   | for (; (v_i < ((int64_t)((v_a)->f_length))); ((double)(v_i += 1))) {
+dot_i32_imul O3: function out.c:4136-4147 __attribute__: 0 loops vectorized
+   out.c:4141: control flow in loop.   | ((double)(v_s = ((int64_t)(tsn_i32(((((double)v_s) + ({ double gx595 = f_js_Math
+hist_u8 O3: function out.c:4127-4141 __attribute__: 0 loops vectorized
+   tsn_bytes.h:267: control flow in loop.   | (inlined runtime helper)
+   tsn_bytes.h:291: control flow in loop.   | (inlined runtime helper)
+indexof_u8 O3: function out.c:4128-4141 __attribute__: ? loops vectorized
+indexof_u8 O3: function out.c:4142-4154 __attribute__: 0 loops vectorized
+   tsn_bytes.h:269: control flow in loop.   | (inlined runtime helper)
+sum_u8 O3: function out.c:4127-4156 __attribute__: 0 loops vectorized
+   out.c:4135: control flow in loop.   | ((double)({ int64_t kv596 = (v_s = v_s + ({ TsnView *kw594 = (TsnView *)(v_d); i
+xor_u8 O3: function out.c:4128-4136 __attribute__: 0 loops vectorized
+   out.c:4131: control flow in loop.   | for (; (v_i < ((int64_t)((v_out)->f_length))); ((double)(v_i += 1))) {

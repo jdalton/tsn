@@ -1,0 +1,68 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 295  of event 'cycles:P'
+# Event count (approx.): 301608307
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    13.69%  [.] lam_top_27
+    12.26%  [.] tsn_arr_reserve
+    11.48%  [.] gc_tracer_trace
+     9.15%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_6
+     7.25%  [.] tsn_arr_slice
+     3.83%  [.] 0x000000000017c107
+     3.82%  [.] 0x000000000017c10e
+     3.78%  [.] tsn_int_str
+     2.68%  [.] 0x000000000017c115
+     2.66%  [.] 0x000000000017c11c
+     2.61%  [.] tsn_map_find
+     2.29%  [.] large_object_space_mark_conservative_ref
+     1.92%  [.] nofl_allocator_next_hole_in_block
+     1.53%  [.] 0x000000000017b824
+     1.31%  [k] __list_del_entry_valid_or_report
+     1.15%  [.] gc_allocate_slow
+     1.14%  [.] collect
+     0.77%  [.] 0x000000000017b874
+     0.77%  [.] 0x000000000017b8bb
+     0.76%  [.] 0x000000000017bad1
+     0.76%  [.] 0x000000000017b80f
+     0.76%  [.] gc_scan_pending_ephemerons
+     0.76%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.75%  [.] 0x000000000017ba2d
+     0.75%  [k] exc_page_fault
+     0.71%  [k] clear_page_erms
+     0.70%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.46%  [k] smp_call_function_many_cond
+     0.39%  [k] fdget_pos
+     0.39%  [.] 0x000000000017bacb
+     0.39%  [k] tmigr_requires_handle_remote
+     0.39%  [.] 0x000000000017ba34
+     0.38%  [k] profile_tick
+     0.38%  [.] 0x000000000017b9be
+     0.38%  [.] 0x000000000017ba8a
+     0.38%  [.] 0x000000000017ba26
+     0.38%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_4
+     0.38%  [.] 0x000000000017ba18
+     0.38%  [.] 0x000000000017b9c6
+     0.38%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_5
+     0.38%  [.] 0x000000000017bb00
+     0.38%  [.] 0x000000000017ba1f
+     0.38%  [.] ceil@plt
+     0.38%  [k] asm_sysvec_apic_timer_interrupt
+     0.37%  [k] alloc_pages_mpol
+     0.37%  [k] vma_alloc_folio_noprof
+     0.37%  [k] rmqueue.isra.0
+     0.35%  [k] try_charge_memcg
+     0.33%  [k] __rcu_read_unlock
+     0.32%  [k] rmqueue_bulk
+     0.29%  [k] vms_complete_munmap_vmas
+     0.26%  [k] folio_batch_move_lru
+
+
+#
+# (Tip: Customize output of perf script with: perf script -F event,ip,sym)
+#

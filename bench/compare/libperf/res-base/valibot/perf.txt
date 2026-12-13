@@ -1,0 +1,75 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1998056636
+#
+# Overhead  Symbol                                           
+# ........  .................................................
+#
+    23.09%  [.] tsn_map_find
+     7.41%  [.] lam_f_M206257134_object_9
+     5.06%  [.] tsn_concat
+     3.32%  [.] tsn_map_get_sh
+     3.21%  [.] tsn_concat_arr
+     2.96%  [.] tsn_dyn_to_str
+     2.80%  [.] tsn_dyn_get_slow
+     2.57%  [.] lre_exec_backtrack_0
+     2.51%  [.] lam_f_M462310958_pipe_gfc1caf91e229_5
+     2.39%  [.] tsn_dyn_set
+     2.33%  [.] tsn_map_set_kh
+     2.10%  [.] tsn_arr_reserve
+     1.75%  [.] tsn_d2d
+     1.58%  [.] lam_f_M924462043_minLength_9
+     1.46%  [.] tsn_map_keys_obj
+     1.45%  [.] lam_f_M583362322_string_8
+     1.28%  [.] lam_f_M437381707_integer_9
+     1.28%  [.] 0x000000000017c10e
+     1.28%  [.] lam_f_M930724515_minValue_13
+     1.17%  [.] 0x000000000017c107
+     1.11%  [.] lam_f_M210549806_array_9
+     1.05%  [.] 0x000000000017b88b
+     1.05%  [.] tsn_dec_ff70f0b6d647
+     0.99%  [.] tsn_map_hash_of
+     0.99%  [.] tsn_int_str
+     0.93%  [.] 0x000000000017c115
+     0.93%  [.] lam_f_M972456179_email_9
+     0.93%  [.] lam_f_M586706254_union_15
+     0.93%  [.] lam_f_M143572934_number_8
+     0.87%  [.] tsn_dyn_eq
+     0.82%  [.] 0x000000000017c11c
+     0.82%  [.] tsn_get_S_077947c61ea7
+     0.82%  [.] lam_f_M716774790_picklist_14
+     0.76%  [.] tsn_dec_b9273baf969a
+     0.76%  [.] tsn_dec_c9973c5e2436
+     0.76%  [.] tsn_get_S_0f33c982faf0
+     0.64%  [.] tsn_fmt_num
+     0.64%  [.] tsn_fn_adapt
+     0.64%  [.] tsn_get_G_b839eafecb11
+     0.63%  [.] tsn_dfb_03240a41b049
+     0.53%  [.] main
+     0.47%  [.] lam_f_M811001824_optional_10
+     0.47%  [.] f_M672311326_getGlobalMessage
+     0.47%  [.] lam_f_M107842353_trim_6
+     0.47%  [.] 0x000000000017b8a7
+     0.41%  [.] tsn_map_rebuild
+     0.40%  [.] f_M279291944_safeParse_g9787b575e62a
+     0.35%  [.] tsn_re_test
+     0.29%  [.] f_M479243793__addIssue_gd8aa465a7434
+     0.29%  [k] asm_sysvec_apic_timer_interrupt
+     0.29%  [.] tsn_re_find
+     0.29%  [.] tsn_alloc
+     0.29%  [.] f_M988671103__stringify
+     0.29%  [.] 0x000000000017b835
+     0.29%  [.] f_M106727126_getSpecificMessage_ge80db23e395b
+     0.29%  [.] gc_tracer_trace
+     0.23%  [.] 0x0000000000175058
+     0.23%  [.] 0x000000000017b893
+     0.23%  [.] 0x000000000017b874
+
+
+#
+# (Tip: System-wide collection from all CPUs: perf record -a)
+#

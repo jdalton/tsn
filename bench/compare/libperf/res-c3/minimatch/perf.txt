@@ -1,0 +1,58 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 4K of event 'cycles:P'
+# Event count (approx.): 5041445570
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    31.90%  [.] gc_tracer_trace
+     7.40%  [.] nofl_allocator_next_hole_in_block
+     6.75%  [.] gc_allocate_slow
+     5.25%  [.] m_M873229085_AST_toRegExpSource
+     4.65%  [.] lre_exec_backtrack_0
+     4.17%  [.] compiler_rt.fastMemset
+     3.96%  [.] sm_M873229085_AST_priv_parseAST
+     3.09%  [.] f_js_array_join_g137b78fc0905
+     2.69%  [.] tsn_re_replace
+     2.41%  [.] m_M380786517_Minimatch_matchOne
+     2.23%  [.] tsn_re_exec_off
+     2.03%  [.] tsn_re_find
+     2.01%  [.] trace_conservative_edges_wrapper
+     1.73%  [.] large_object_space_mark_conservative_ref
+     1.06%  [.] tsn_concat_arr
+     0.94%  [.] lre_exec_f
+     0.92%  [.] m_M873229085_AST_toString
+     0.88%  [.] compiler_rt.memcpy.memcpyFast
+     0.83%  [.] ctor_M873229085_AST
+     0.78%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.76%  [.] m_M380786517_Minimatch_make
+     0.76%  [.] m_M873229085_AST_toMMPattern
+     0.76%  [.] tsn_map_find
+     0.67%  [.] tsn_re_subj_init
+     0.60%  [.] tsn_re_sub
+     0.58%  [.] tsn_map_hash_of
+     0.58%  [.] tsn_map_set_kh
+     0.53%  [.] m_M873229085_AST_push
+     0.51%  [.] compiler_rt.floor_ceil.ceil
+     0.48%  [.] tsn_re_match
+     0.46%  [.] tsn_re_exec_t
+     0.44%  [.] 0x0000000000171fa3
+     0.41%  [.] tsn_map_rebuild
+     0.37%  [.] lamc_M405682345_unescape
+     0.36%  [.] tsn_re_compile
+     0.35%  [.] m_M380786517_Minimatch_levelOneOptimize
+     0.34%  [.] tsn_re_split
+     0.29%  [.] m_M380786517_Minimatch_parse
+     0.23%  [.] tsn_dyn_to_str
+     0.23%  [.] m_M873229085_AST_isEnd
+     0.21%  [k] asm_sysvec_apic_timer_interrupt
+     0.21%  [.] lamc_M380786517_braceExpand
+
+
+#
+# (Tip: To compare scalability of two workload samples use perf diff -c ratio file1 file2)
+#

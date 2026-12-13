@@ -1,0 +1,41 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 2013426525
+#
+# Children      Self  Symbol                                  
+# ........  ........  ........................................
+#
+    99.75%     0.00%  [.] main
+    99.65%     0.00%  [.] tsn_dfb_b914005bc64f
+    99.65%     0.00%  [.] tsn_dfu_45ec3c8acdda
+    81.52%     0.00%  [.] 0x00007feb7e5d3ca8
+    35.61%    16.64%  [.] lam_top_37
+    30.91%     7.11%  [.] lam_top_43
+    30.21%    30.21%  [.] tsn_sv_seek
+    27.64%     0.76%  [.] tsn_s_sub_slow
+    27.46%    13.13%  [.] tsn_s_unit_slow
+    26.48%     9.89%  [.] tsn_sv_sub
+    18.23%     0.00%  [.] 0x00007feb7e5d3ca8
+    12.99%     8.33%  [.] lam_top_35
+     5.02%     3.29%  [.] lam_top_33
+     4.77%     0.70%  [.] lam_top_41
+     4.76%     1.92%  [.] lam_top_39
+     4.54%     3.32%  [.] lam_top_45
+     1.34%     0.70%  [.] tsn_s_alloc_wide
+     1.22%     0.17%  [.] tsn_s_code_point_slow
+     1.19%     0.06%  [k] exc_page_fault
+     1.19%     0.00%  [k] asm_exc_page_fault
+     1.13%     0.00%  [k] __handle_mm_fault
+     1.13%     0.00%  [k] do_user_addr_fault
+     1.13%     0.00%  [k] handle_mm_fault
+     1.13%     0.00%  [k] handle_pte_fault
+     1.07%     0.06%  [k] do_anonymous_page
+
+
+#
+# (Tip: To set sampling period of individual events use perf record -e cpu/cpu-cycles,period=100001/,cpu/branches,period=10001/ ...)
+#

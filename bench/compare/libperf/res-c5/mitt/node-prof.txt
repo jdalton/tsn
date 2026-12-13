@@ -1,0 +1,16 @@
+ 40.58%  (anon) bundle.mjs:27
+ 18.31%  (anon) bundle.mjs:1
+ 10.52%  emit bundle.mjs:24
+  7.86%  off bundle.mjs:14
+  6.35%  (garbage collector) :0
+  5.85%  (program) :0
+  4.31%  (anon) bundle.mjs:49
+  1.40%  key bundle.mjs:45
+  1.01%  on bundle.mjs:6
+  0.79%  normalizeString node:path:92
+  0.71%  evaluate :0
+  0.71%  compileForInternalLoader realm:383
+  0.70%  Socket node:net:611
+  0.70%  internalBinding realm:182
+  0.15%  afterWriteTick writable:695
+  0.05%  get constructor:221

@@ -1,0 +1,18 @@
+{
+ "name": "strbench",
+ "tsn_rc": 0,
+ "node_rc": 0,
+ "same_output": true,
+ "tsn_ms": 539.6,
+ "node_ms": 218.2,
+ "tsn_all": [
+  540.4,
+  539.6,
+  539.2
+ ],
+ "node_all": [
+  217.1,
+  221.0,
+  218.2
+ ]
+}

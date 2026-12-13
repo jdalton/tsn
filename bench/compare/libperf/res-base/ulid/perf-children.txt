@@ -1,0 +1,41 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 2K of event 'cycles:P'
+# Event count (approx.): 2825391199
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.84%     0.00%  [.] 0x00007f84ac337ca8
+    98.60%     6.17%  [.] main
+    45.98%     8.08%  [.] fi_M803466571_encodeRandom
+    35.05%     7.38%  [.] lamc_lcg
+    28.13%    28.09%  [.] compiler_rt.fmod.fmod
+    12.74%    11.21%  [.] tsn_concat
+     8.45%     0.58%  [.] lam_f_M803466571_monotonicFactory_1
+     7.57%     4.02%  [.] f_M803466571_encodeTime
+     5.80%     0.54%  [.] tsn_re_exec_off
+     5.74%     5.26%  [.] compiler_rt.memcpy.memcpyFast
+     5.63%     2.28%  [.] tsn_arr_reserve
+     5.58%     1.20%  [.] tsn_s_split
+     5.26%     1.04%  [.] tsn_re_find
+     5.11%     3.14%  [.] f_js_array_join_g137b78fc0905
+     4.14%     0.17%  [.] tsn_re_match
+     4.10%     0.54%  [.] lre_exec_f
+     3.56%     3.56%  [.] lre_exec_backtrack_0
+     3.52%     3.52%  [.] compiler_rt.memmove.memmoveFast
+     2.69%     0.12%  [.] tsn_re_test
+     2.36%     2.36%  [.] tsn_s_index_of_i
+     2.28%     0.17%  [.] gc_allocate_slow
+     1.70%     1.70%  [.] compiler_rt.fastMemset
+     1.49%     1.37%  [.] tsn_re_sub
+     1.20%     0.29%  [.] nofl_allocator_next_hole_in_block
+     1.20%     0.00%  [.] nofl_allocator_next_hole_in_block_of_size
+
+
+#
+# (Tip: For a higher level overview, try: perf report --sort comm,dso)
+#

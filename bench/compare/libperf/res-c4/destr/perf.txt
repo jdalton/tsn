@@ -1,0 +1,64 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 371  of event 'cycles:P'
+# Event count (approx.): 395558031
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    37.80%  [.] lre_exec_backtrack_0
+    10.02%  [.] tsn_re_find
+     7.90%  [.] tsn_jd_string
+     5.84%  [.] lre_exec_f
+     5.58%  [.] tsn_jd_value
+     5.46%  [.] main
+     5.02%  [.] tsn_re_test
+     1.78%  [.] tsn_map_set_kh
+     1.77%  [.] 0x000000000017c10e
+     1.77%  [.] 0x0000000000171fa3
+     1.48%  [.] 0x000000000017c107
+     1.02%  [k] asm_exc_page_fault
+     0.89%  [.] 0x000000000017c11c
+     0.88%  [.] 0x000000000017c115
+     0.85%  [k] __list_del_entry_valid_or_report
+     0.59%  [.] collect
+     0.59%  [.] 0x000000000017c089
+     0.59%  [.] tsn_s_case
+     0.59%  [.] tsn_json_parse_dyn
+     0.59%  [.] 0x000000000017c063
+     0.59%  [k] clear_page_erms
+     0.30%  [.] memcpy@plt
+     0.30%  [.] 0x000000000004b882
+     0.30%  [.] 0x000000000017c080
+     0.30%  [.] 0x000000000004ba24
+     0.30%  [.] strtod
+     0.30%  [.] 0x0000000000053b1d
+     0.30%  [.] 0x000000000017b853
+     0.30%  [k] handle_mm_fault
+     0.30%  [.] 0x000000000017b835
+     0.30%  [.] 0x0000000000175862
+     0.30%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.30%  [.] 0x0000000000049c44
+     0.30%  [.] memset@plt
+     0.30%  [k] folio_mapping
+     0.30%  [.] tsn_arr_reserve
+     0.30%  [k] __wake_up_common
+     0.29%  [.] tsn_map_rebuild
+     0.29%  [.] 0x000000000004a910
+     0.29%  [.] 0x000000000004a732
+     0.29%  [.] 0x0000000000055023
+     0.29%  [.] 0x000000000017c136
+     0.29%  [.] 0x000000000004a289
+     0.29%  [.] 0x0000000000049c75
+     0.29%  [k] blk_cgroup_congested
+     0.28%  [k] get_page_from_freelist
+     0.25%  [k] get_mem_cgroup_from_mm
+     0.21%  [k] __handle_mm_fault
+
+
+#
+# (Tip: If you prefer Intel style assembly, try: perf annotate -M intel)
+#

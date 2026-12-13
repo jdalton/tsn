@@ -1,0 +1,8 @@
+{
+  "b": { "name": "B", "n": 2, "nested": { "deep": [ { "k": "v" } ] } },
+  "a": { "name": "A", "list": [1, 2.5, "xé\n", null, true, false, -0, 1e21] },
+  "10": "ten",
+  "2": "two",
+  "empty": {},
+  "arr": []
+}

@@ -1,0 +1,6 @@
+ok 1
+ok 2
+ok 3
+got 1
+got 2
+stopped: TsnUnsupportedError true

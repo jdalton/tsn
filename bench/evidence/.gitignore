@@ -1,0 +1,6 @@
+prog*
+gopro
+perf.data*
+__pycache__/
+bin_*
+node_modules

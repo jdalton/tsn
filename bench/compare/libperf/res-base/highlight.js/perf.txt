@@ -1,0 +1,67 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 2K of event 'cycles:P'
+# Event count (approx.): 2571226595
+#
+# Overhead  Symbol                                         
+# ........  ...............................................
+#
+    14.29%  [.] gc_tracer_trace
+    11.83%  [.] lre_exec_backtrack_0
+     8.68%  [.] tsn_map_get_sh
+     5.63%  [.] tsn_map_set_kh
+     5.11%  [.] compiler_rt.fastMemset
+     4.38%  [.] nofl_allocator_next_hole_in_block
+     3.57%  [.] lam_ctor_M736920252_MultiRegex_3
+     2.84%  [.] tsn_re_find
+     2.35%  [.] tsn_map_key_eq
+     2.26%  [.] gc_allocate_slow
+     2.03%  [.] lam_lam_top_91_1
+     2.03%  [.] tsn_re_repl_begin
+     1.94%  [.] tsn_re_exec_off
+     1.85%  [.] lam_lam_lam_top_91_1_2
+     1.85%  [.] lam_lam_lam_top_91_1_12
+     1.85%  [.] lre_exec_f
+     1.81%  [.] tsn_re_exec_t
+     1.72%  [.] tsn_map_copy_into
+     1.58%  [.] compiler_rt.memcpy.memcpyFast
+     1.54%  [.] tsn_re_sub
+     1.18%  [.] lam_lam_lam_top_91_1_8
+     0.95%  [.] large_object_space_mark_conservative_ref
+     0.90%  [.] lam_lam_lam_top_91_1_9
+     0.86%  [.] sm_M257537573_TokenTree__walk
+     0.77%  [.] tsn_dyn_get_slow
+     0.72%  [.] tsn_arr_reserve
+     0.63%  [.] m_M736920252_ResumableMultiRegex_exec
+     0.59%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.59%  [.] tsn_dyn_at
+     0.59%  [.] m_M736920252_ResumableMultiRegex_getMatcher
+     0.59%  [.] compiler_rt.bcmp
+     0.58%  [.] tsn_map_rebuild
+     0.54%  [.] tsn_re_subj_init
+     0.50%  [.] lam_lam_lam_top_91_1_5
+     0.45%  [.] tsn_re_replace
+     0.45%  [.] tsn_alloc
+     0.41%  [.] tsn_re_repl_end
+     0.41%  [.] tsn_get_R_9fc269973c4d
+     0.36%  [.] lam_lam_top_91_7
+     0.36%  [.] tsn_alloc_np
+     0.32%  [.] m_M257537573_TokenTree_add
+     0.30%  [.] tsn_re_compile
+     0.27%  [.] compiler_rt.floor_ceil.ceil
+     0.27%  [.] tsn_map_hash_of
+     0.27%  [.] tsn_dyn_to_num
+     0.27%  [.] lam_lam_lam_top_91_1_6
+     0.24%  [k] clear_page_erms
+     0.23%  [.] tsn_dyn_get_miss
+     0.23%  [.] tsn_dec_9e184726585c
+     0.23%  [.] tsn_concat
+     0.22%  [.] lre_fs_walk
+
+
+#
+# (Tip: To show time in nanoseconds in record/report add --ns)
+#

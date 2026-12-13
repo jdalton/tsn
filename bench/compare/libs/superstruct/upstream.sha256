@@ -1,0 +1,12 @@
+# superstruct: https://github.com/ianstormtaylor/superstruct commit d31f007fbe39d304b68e25604b12d452869a5264 (v2.0.2)
+# written by tools/libs-pristine.py record; checked by tools/libs-pristine.py check
+0f644bc01d85e4b1958bdfe5a851704bd886404c78188d4d6fba43dc8293bc91  License.md
+00d356118df2182bf9b040f09a4dae7699b1862968e2ea6ef5162c75ec2ca141  package.json
+5a5d1522b7b61b8d03819118f37bd1dd77e370d3129a29f4cb7a4189317db247  src/error.ts
+c290c33653fb10ee6fa4180fdbb986da6fd906d18965206d2a19b93629e41987  src/index.ts
+293e076aa2240654f712299a9130f45b389b58790fb26867f6755cb97f1e8f3c  src/struct.ts
+0606a56a0593b148409e04a985afa1008c7743e1a04a9d4c57d1fc8cbba99567  src/structs/coercions.ts
+788a59933bdc9f60de8c0e9eb05a4d1e866c90a411bdcc0ea3f22482e63d1c78  src/structs/refinements.ts
+a615a6a363ae2d3de9e3bb086a24fe02a9a2412df5862447bbc81a62778637ef  src/structs/types.ts
+a85eaed14450fcf3e2ae1605f79f1c049dbd3375b055e5c879d4716b72352a92  src/structs/utilities.ts
+911572929692d42e413f0779e3653c93b659fa2f3fb4e38cbcbf3bb6d6623545  src/utils.ts

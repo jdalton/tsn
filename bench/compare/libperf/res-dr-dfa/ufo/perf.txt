@@ -1,0 +1,87 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 710  of event 'cycles:P'
+# Event count (approx.): 788643570
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+     6.49%  [.] tsn_gc_trace_fields
+     4.43%  [.] gc_tracer_trace
+     3.98%  [.] tsn_re_exec_off
+     3.70%  [.] gc_allocate_slow
+     3.66%  [.] 0x0000000000171fa3
+     3.40%  [.] trace_edge
+     3.26%  [.] main
+     3.11%  [.] tsn_concat
+     2.95%  [.] tsn_re_exec_t
+     2.66%  [.] nofl_allocator_next_hole_in_block
+     2.36%  [.] tsn_re_replace
+     2.22%  [.] trace_conservative_edges_wrapper
+     2.22%  [.] tsn_re_sub
+     2.21%  [.] gc_trace_ephemeron
+     2.20%  [.] f_js_array_join_g137b78fc0905
+     1.92%  [.] tsn_s_make_long
+     1.92%  [.] gc_visit_ephemeron_key
+     1.77%  [.] tsn_concat_arr
+     1.73%  [.] f_M644787162_decode
+     1.63%  [.] tsn_rm_d1556d792f6c
+     1.63%  [.] tsn_concat_slow
+     1.63%  [.] f_M644787162_encodeHost
+     1.46%  [.] tsn_map_set_kh
+     1.33%  [.] f_M873201360_parseURL
+     1.33%  [.] tsn_map_find
+     1.33%  [.] tsn_s_split
+     1.32%  [.] f_M285866545_stringifyQuery
+     1.18%  [.] tsn_re_subj_init
+     1.17%  [.] f_M873201360_parsePath
+     1.04%  [.] f_M644787162_encode
+     1.04%  [.] tsn_ord_put
+     1.04%  [.] nofl_space_mark_conservative_ref
+     1.03%  [.] tsn_rm_a13d209b0dc1
+     1.03%  [.] tsn_arr_data_alloc
+     0.92%  [k] clear_page_erms
+     0.89%  [.] tsn_sv_seek
+     0.89%  [.] f_M644787162_encodeQueryValue
+     0.89%  [.] tsn_map_keys_obj
+     0.88%  [.] tsn_rm_9429b91a1f0f
+     0.74%  [.] large_object_space_mark_conservative_ref
+     0.74%  [.] cfree
+     0.74%  [.] tsn_alloc_l
+     0.59%  [.] tsn_s_unit_gen
+     0.59%  [.] tsn_re_test
+     0.59%  [.] 0x000000000017b807
+     0.59%  [.] 0x000000000017b86a
+     0.59%  [k] exc_page_fault
+     0.58%  [.] f_M873201360_stringifyParsedURL
+     0.44%  [.] 0x000000000017c080
+     0.44%  [.] 0x000000000017b835
+     0.44%  [.] tracer_visit
+     0.44%  [.] 0x000000000017b8a7
+     0.44%  [.] tsn_re_match
+     0.44%  [.] tsn_map_get_ic_miss
+     0.30%  [.] 0x000000000017c11c
+     0.30%  [.] 0x000000000017b874
+     0.30%  [k] get_page_from_freelist
+     0.30%  [.] tsn_sv_match_at
+     0.30%  [.] 0x0000000000171fa7
+     0.30%  [.] tsn_rm_20ac3cd3f326
+     0.30%  [.] 0x000000000017b838
+     0.30%  [.] tsn_sv_unit_of
+     0.30%  [.] 0x000000000017c086
+     0.30%  [.] 0x0000000000171fab
+     0.30%  [.] tsn_dyn_to_str
+     0.30%  [.] 0x000000000017c144
+     0.30%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.29%  [.] 0x000000000017c09e
+     0.29%  [.] memcpy@plt
+     0.29%  [k] __list_del_entry_valid_or_report
+     0.25%  [k] asm_exc_page_fault
+
+
+#
+# (Tip: Search options using a keyword: perf report -h <keyword>)
+#

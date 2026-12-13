@@ -1,0 +1,2 @@
+as unknown as: TsnUnsupportedError
+rejected TsnUnsupportedError not supported by tsn: viewing the built-in module object fs as another object type (patching its members) (main.ts:11)

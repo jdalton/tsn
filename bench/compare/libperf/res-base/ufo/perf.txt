@@ -1,0 +1,83 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 875  of event 'cycles:P'
+# Event count (approx.): 981434759
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    12.80%  [.] gc_tracer_trace
+    10.44%  [.] lre_exec_backtrack_0
+     4.97%  [.] lre_exec_backtrack_3
+     4.16%  [.] tsn_re_replace
+     4.04%  [.] nofl_allocator_next_hole_in_block
+     3.57%  [.] trace_conservative_edges_wrapper
+     3.30%  [.] f_js_array_join_g137b78fc0905
+     2.69%  [.] tsn_re_find
+     2.61%  [.] tsn_re_sub
+     2.49%  [.] tsn_re_exec_off
+     2.37%  [.] gc_allocate_slow
+     2.14%  [.] tsn_re_subj_init
+     2.02%  [.] large_object_space_mark_conservative_ref
+     1.90%  [.] nofl_allocator_next_hole_in_block_of_size
+     1.90%  [.] tsn_concat_arr
+     1.74%  [.] lre_exec_f
+     1.43%  [.] main
+     1.43%  [.] tsn_re_exec_t
+     1.42%  [.] 0x0000000000171fa3
+     1.42%  [.] tsn_map_find
+     1.30%  [.] tsn_s_split
+     1.19%  [.] f_M644787162_decode
+     1.19%  [.] f_M285866545_stringifyQuery
+     1.17%  [.] tsn_s_make_long
+     1.07%  [.] tsn_arr_reserve
+     1.05%  [.] f_M644787162_encodeHost
+     0.95%  [.] tsn_concat
+     0.83%  [.] tsn_map_set_kh
+     0.83%  [.] cfree
+     0.83%  [.] 0x0000000000171fab
+     0.72%  [.] lre_u8_get
+     0.71%  [.] f_M873201360_parseURL
+     0.71%  [.] f_M285866545_parseQuery_g4c36492aa129
+     0.71%  [.] f_M873201360_parsePath
+     0.59%  [.] f_M644787162_encode
+     0.59%  [.] f_M644787162_encodeQueryValue
+     0.58%  [k] clear_page_erms
+     0.48%  [.] tsn_map_keys_obj
+     0.48%  [.] f_M873201360_stringifyParsedURL
+     0.48%  [.] 0x000000000017b85c
+     0.48%  [.] tsn_concat_slow
+     0.48%  [.] tsn_s_alloc_wide
+     0.47%  [.] 0x000000000017c11c
+     0.47%  [.] tsn_ord_put
+     0.47%  [k] __list_del_entry_valid_or_report
+     0.45%  [.] tsn_alloc
+     0.36%  [k] exc_page_fault
+     0.36%  [.] tsn_re_test
+     0.36%  [k] __alloc_frozen_pages_noprof
+     0.36%  [.] tsn_dyn_to_str
+     0.36%  [.] tsn_re_match
+     0.36%  [.] malloc
+     0.36%  [.] 0x000000000017b853
+     0.35%  [.] memset@plt
+     0.35%  [.] 0x000000000017b8a7
+     0.35%  [k] asm_exc_page_fault
+     0.24%  [.] tsn_sv_seek
+     0.24%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.24%  [.] 0x000000000017b863
+     0.24%  [.] 0x000000000017c0a6
+     0.24%  [.] 0x000000000017b803
+     0.24%  [.] tsn_alloc_np
+     0.24%  [.] tsn_s_case
+     0.24%  [.] tsn_sv_unit_of
+     0.24%  [.] 0x000000000017b835
+     0.24%  [.] collect
+     0.24%  [.] 0x000000000017b83d
+
+
+#
+# (Tip: To analyze cache line scalability issues use perf c2c record ... ; perf c2c report)
+#

@@ -1,0 +1,72 @@
+// Compound assignment and increment/decrement on various element widths
+const i8 = new Int8Array([100]);
+i8[0] += 100;
+console.log(i8[0]);
+i8[0] -= 300;
+console.log(i8[0]);
+i8[0] *= -3;
+console.log(i8[0], i8[0]++, i8[0], --i8[0]);
+const u16 = new Uint16Array([65535]);
+u16[0]++;
+console.log(u16[0]);
+u16[0]--;
+console.log(u16[0]);
+u16[0] <<= 4;
+console.log(u16[0]);
+u16[0] >>= 8;
+u16[0] |= 0x8001;
+console.log(u16[0].toString(16), (u16[0] ^= 0xffff).toString(16), u16[0].toString(16));
+const i32 = new Int32Array([2147483647]);
+i32[0]++;
+console.log(i32[0]);
+i32[0] -= 1;
+console.log(i32[0]);
+i32[0] >>>= 1;
+console.log(i32[0]);
+i32[0] *= 4;
+console.log(i32[0]);
+const u32 = new Uint32Array([1]);
+u32[0] <<= 31;
+console.log(u32[0]);
+u32[0] *= 2;
+console.log(u32[0]);
+u32[0] -= 1;
+console.log(u32[0], u32[0] | 0, u32[0] >>> 0);
+const f32 = new Float32Array([1]);
+f32[0] /= 3;
+console.log(f32[0], f32[0] === 1 / 3, (f32[0] *= 3), f32[0]);
+f32[0] **= 0.5;
+console.log(f32[0]);
+const f64 = new Float64Array([10]);
+f64[0] %= 3;
+f64[0] += 0.5;
+console.log(f64[0], f64[0]++, f64[0], f64[0]--, f64[0]);
+f64[0] /= 0;
+console.log(f64[0], (f64[0] -= Infinity));
+// Both the subscript and the right-hand side have side effects: evaluate the subscript first, then read the old value, then evaluate the right-hand side
+const seq = new Uint8Array(4);
+let k = 0;
+seq[k++] = k;
+seq[k++] += k * 10;
+seq[k] = seq[k - 1] + (k += 1);
+console.log(seq.join(","), k);
+let calls = 0;
+function idx(): number {
+  calls++;
+  return 1;
+}
+seq[idx()] += 5;
+seq[idx()]++;
+console.log(seq.join(","), calls);
+// Chained assignment
+const z = new Uint8Array(3);
+z[0] = z[1] = z[2] = 300;
+console.log(z.join(","));
+const y = new Float64Array(2);
+y[1] = z[0] = 1.5;
+console.log(y[1], z[0]);
+// Using an element as a counter and as a loop variable
+const ctr = new Uint8Array(1);
+let loops = 0;
+for (ctr[0] = 250; ctr[0] !== 4; ctr[0]++) loops++;
+console.log(loops, ctr[0]);

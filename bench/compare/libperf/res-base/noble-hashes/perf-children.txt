@@ -1,0 +1,39 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 6K of event 'cycles:P'
+# Event count (approx.): 7367765820
+#
+# Children      Self  Symbol                                           
+# ........  ........  .................................................
+#
+    91.45%     0.00%  [.] 0x00007f1604686ca8
+    84.20%     6.50%  [.] main
+    69.82%     0.27%  [.] m_HashMD_e_update
+    68.51%     0.00%  [.] f_run
+    49.08%    48.87%  [.] m_M992382277_SHA512_process
+    49.08%     0.00%  [.] lam_f_M462351506_createHasher_g11479b8e504e_1
+    49.08%     0.00%  [.] lam_top_168
+    16.31%     0.08%  [.] lam_f_M462351506_createHasher_gd75fcebcfcca_1
+    13.93%    13.92%  [.] fmod
+    10.92%    10.47%  [.] m_M992382277_SHA256_process
+     8.45%     0.00%  [.] 0x00007f1604686ca8
+     8.03%     0.00%  [.] lam_top_167
+     6.07%     0.16%  [.] m_HashMD_e_digest
+     5.92%     0.00%  [.] lam_f_M462351506_createHasher_gd1a516f87d63_1
+     5.92%     0.00%  [.] lam_top_169
+     5.88%     5.77%  [.] m_M772711056_SHA1_process
+     5.48%     0.00%  [.] lam_f_M462351506_createHasher_gff0a35c76bab_1
+     5.48%     0.00%  [.] lam_top_170
+     5.45%     5.42%  [.] m_M772711056_MD5_process
+     5.10%     0.44%  [.] m_HashMD_e_digestInto
+     1.60%     1.60%  [.] tsn_mod
+     1.07%     0.09%  [k] asm_exc_page_fault
+     1.06%     1.05%  [.] f_M462351506_clean
+
+
+#
+# (Tip: Limit to show entries above 5% only: perf report --percent-limit 5)
+#

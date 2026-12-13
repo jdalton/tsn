@@ -1,0 +1,45 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 592  of event 'cycles:P'
+# Event count (approx.): 656525511
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.67%     0.00%  [.] 0x00007fa4a8ea3ca8
+    98.95%    14.18%  [.] main
+    42.94%    13.19%  [.] f_M927357986_encodeHTMLTrieRe
+    26.05%     2.14%  [.] tsn_s_sub_slow
+    23.55%    13.88%  [.] tsn_sv_sub
+    14.85%    14.85%  [.] tsn_sv_seek
+    14.59%     9.42%  [.] tsn_s_unit_slow
+     9.06%     0.89%  [.] fi_M375196954_emitHtmlValue
+     8.34%     0.35%  [.] tsn_s_char_at_slow
+     6.43%     1.78%  [.] tsn_re_test
+     5.35%     0.36%  [.] f_M375196954_findSlotHtml
+     5.17%     4.27%  [.] fi_M375196954_findSlotHtml
+     5.00%     3.93%  [.] tsn_append_wide_in
+     4.11%     0.36%  [.] tsn_re_find
+     3.75%     0.71%  [.] lre_exec_f
+     2.88%     0.80%  [k] asm_exc_page_fault
+     2.86%     2.86%  [.] lre_exec_backtrack_3
+     2.68%     0.00%  [.] gc_allocate_slow
+     2.50%     0.18%  [.] tsn_append_grow_in
+     2.08%     0.00%  [k] do_user_addr_fault
+     2.08%     0.00%  [k] exc_page_fault
+     2.08%     0.00%  [k] handle_mm_fault
+     1.96%     1.96%  [.] fi_M375196954_nextOffset
+     1.90%     0.00%  [k] __handle_mm_fault
+     1.90%     0.00%  [k] handle_pte_fault
+     1.61%     0.36%  [k] do_anonymous_page
+     1.61%     0.18%  [.] nofl_allocator_next_hole_in_block_of_size
+     1.25%     1.25%  [.] tsn_append_slow_in
+     1.07%     0.36%  [.] lamc_M927357986_numericReference
+
+
+#
+# (Tip: To trace calls using Processor Trace use perf record -e intel_pt// ... ; perf script --call-trace. Then use perf script --time A-B --insn-trace to look at region of interest.)
+#

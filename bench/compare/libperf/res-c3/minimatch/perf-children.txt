@@ -1,0 +1,63 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 4K of event 'cycles:P'
+# Event count (approx.): 5041445570
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.05%     0.00%  [.] main
+    99.05%     0.00%  [.] 0x00007fbdca6c0ca8
+    97.60%     0.09%  [.] lamc_M380786517_minimatch
+    96.06%     0.00%  [.] fi_bench
+    90.51%     0.00%  [.] lam_top_125
+    82.94%     0.02%  [.] ctor_M380786517_Minimatch
+    82.85%     0.76%  [.] m_M380786517_Minimatch_make
+    69.28%     0.29%  [.] m_M380786517_Minimatch_parse
+    55.28%     6.75%  [.] gc_allocate_slow
+    38.24%     0.76%  [.] m_M873229085_AST_toMMPattern
+    36.37%     0.16%  [.] collect
+    36.37%     0.00%  [.] trigger_collection
+    35.43%    31.90%  [.] gc_tracer_trace
+    28.31%     5.25%  [.] m_M873229085_AST_toRegExpSource
+    25.18%     3.96%  [.] sm_M873229085_AST_priv_parseAST
+    15.88%     0.05%  [.] m_M380786517_Minimatch_match
+    15.49%     2.41%  [.] m_M380786517_Minimatch_matchOne
+    12.41%     2.69%  [.] tsn_re_replace
+    11.20%     0.78%  [.] nofl_allocator_next_hole_in_block_of_size
+    10.20%     0.37%  [.] lamc_M405682345_unescape
+     9.41%     7.40%  [.] nofl_allocator_next_hole_in_block
+     9.22%     2.23%  [.] tsn_re_exec_off
+     7.70%     2.03%  [.] tsn_re_find
+     6.96%     0.92%  [.] m_M873229085_AST_toString
+     5.99%     0.58%  [.] tsn_map_set_kh
+     5.53%     0.94%  [.] lre_exec_f
+     4.65%     4.65%  [.] lre_exec_backtrack_0
+     4.29%     0.21%  [.] lamc_M380786517_braceExpand
+     4.27%     4.17%  [.] compiler_rt.fastMemset
+     3.23%     3.09%  [.] f_js_array_join_g137b78fc0905
+     2.65%     0.53%  [.] m_M873229085_AST_push
+     2.56%     0.05%  [.] m_M380786517_Minimatch_slashSplit
+     2.51%     0.34%  [.] tsn_re_split
+     2.40%     0.35%  [.] m_M380786517_Minimatch_levelOneOptimize
+     2.40%     0.00%  [.] m_M380786517_Minimatch_preprocess
+     2.01%     2.01%  [.] trace_conservative_edges_wrapper
+     1.91%     0.83%  [.] ctor_M873229085_AST
+     1.73%     1.73%  [.] large_object_space_mark_conservative_ref
+     1.55%     0.00%  [.] lam_top_124
+     1.54%     0.00%  [.] lam_lamc_M380786517_filter_2
+     1.43%     0.00%  [.] lam_top_123
+     1.40%     0.00%  [.] lam_top_122
+     1.36%     0.00%  [.] lamc_M380786517_match
+     1.18%     0.00%  [.] lam_top_126
+     1.13%     1.06%  [.] tsn_concat_arr
+     1.08%     0.18%  [.] tsn_map_add_arr
+     1.01%     0.11%  [k] asm_exc_page_fault
+
+
+#
+# (Tip: To compare scalability of two workload samples use perf diff -c ratio file1 file2)
+#

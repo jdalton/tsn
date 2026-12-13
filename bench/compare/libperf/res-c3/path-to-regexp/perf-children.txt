@@ -1,0 +1,64 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 887  of event 'cycles:P'
+# Event count (approx.): 995098812
+#
+# Children      Self  Symbol                                          
+# ........  ........  ................................................
+#
+    95.92%     0.00%  [.] 0x00007f57a42e3ca8
+    95.10%     2.46%  [.] main
+    75.23%     3.40%  [.] lam_f_M748013230_match_g1f8c6a9b4eb6_9
+    56.27%     8.18%  [.] tsn_re_exec_t
+    47.98%     3.60%  [.] tsn_re_exec_off
+    44.25%     3.74%  [.] tsn_re_find
+    39.69%     7.45%  [.] lre_exec_f
+    30.61%    30.37%  [.] lre_exec_backtrack_0
+    13.92%     0.00%  [.] f_M748013230_pathToRegexp
+     7.13%     1.29%  [.] tsn_re_compile
+     6.93%     2.34%  [.] tsn_map_set_kh
+     6.44%     0.23%  [.] lam_f_M748013230_pathToRegexp_4
+     5.84%     0.69%  [.] gc_allocate_slow
+     4.91%     0.23%  [.] tsn_dfu_2aec3c8a9ff9
+     4.67%     0.23%  [.] tsn_fa_e18c74c46488
+     4.32%     0.23%  [.] tsn_dfb_ac14005bb038
+     4.18%     0.12%  [k] asm_exc_page_fault
+     4.07%     0.23%  [k] exc_page_fault
+     3.83%     0.00%  [k] do_user_addr_fault
+     3.52%     0.00%  [k] handle_mm_fault
+     3.51%     0.24%  [.] f_M748013230_flatten
+     3.43%     0.12%  [k] handle_pte_fault
+     3.43%     0.00%  [k] __handle_mm_fault
+     3.16%     3.16%  [.] tsn_gfv_decodeURIComponent_f_s_s
+     3.05%     0.24%  [.] nofl_allocator_next_hole_in_block_of_size
+     3.04%     0.70%  [.] lam_lam_f_M748013230_pathToRegexp_4_6
+     3.00%     0.00%  [k] do_anonymous_page
+     2.81%     0.23%  [.] f_M748013230_parse
+     2.81%     1.87%  [.] tsn_map_keys_obj
+     2.69%     2.69%  [.] lre_fs_walk
+     2.34%     0.70%  [.] lam_f_M748013230_parse_3
+     2.33%     0.59%  [.] re_parse_term
+     2.33%     0.11%  [.] re_parse_disjunction
+     2.32%     0.12%  [.] lam_lam_f_M748013230_match_g1f8c6a9b4eb6_6_1
+     2.32%     0.00%  [.] tsn_fa_f17b31d716a7
+     2.30%     0.12%  [k] alloc_anon_folio
+     2.22%     2.22%  [.] tsn_re_subj_init
+     1.88%     0.00%  [.] 0x00007f57a435be34
+     1.83%     0.12%  [k] __alloc_frozen_pages_noprof
+     1.83%     0.00%  [k] alloc_pages_mpol
+     1.76%     0.70%  [.] f_M748013230_escape
+     1.75%     1.75%  [.] lre_canonicalize
+     1.71%     0.00%  [k] vma_alloc_folio_noprof
+     1.41%     0.00%  [k] get_page_from_freelist
+     1.29%     0.12%  [k] rmqueue.isra.0
+     1.05%     0.00%  [k] __rmqueue_pcplist
+     1.05%     1.05%  [.] 0x000000000017c115
+     1.05%     0.00%  [.] 0x00007f57a4436115
+
+
+#
+# (Tip: For tracepoint events, try: perf report -s trace_fields)
+#

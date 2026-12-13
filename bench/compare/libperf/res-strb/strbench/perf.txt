@@ -1,0 +1,36 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1404784188
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    28.18%  [.] lam_top_37
+    15.88%  [.] lam_top_35
+    14.69%  [.] tsn_s_unit_slow
+    10.50%  [.] tsn_sv_sub
+    10.28%  [.] lam_top_43
+     4.34%  [.] lam_top_45
+     2.75%  [.] tsn_sv_ends_rel
+     2.50%  [.] lam_top_39
+     1.99%  [.] tsn_s_unit_gen
+     1.69%  [.] lam_top_33
+     1.08%  [.] tsn_s_sub_slow
+     0.92%  [.] lam_top_41
+     0.75%  [.] tsn_s_find_slow
+     0.67%  [.] tsn_s_alloc_wide
+     0.50%  [.] tsn_s_code_point_slow
+     0.50%  [.] 0x000000000017b863
+     0.42%  [.] 0x000000000017b835
+     0.38%  [k] clear_page_erms
+     0.25%  [.] tsn_s_length_slow
+     0.25%  [.] tsn_sv_seek
+
+
+#
+# (Tip: System-wide collection from all CPUs: perf record -a)
+#

@@ -1,0 +1,30 @@
+tsn build: 48.34 s, 3087708 KB
+make -j16 -O2: 182.22 s, 806096 KB
+pi-mono e9134c2f9 fix(p4): the transcript's end holds only; linux-x86_64-epyc-16vcpu; gcc 14.2.0; node v24.22.2; bun 1.4.4; 2026-12-13T05:55Z
+pi, linux-x86_64-epyc-16vcpu; median of the runs of a pi process (e2e 40: the sum over all its pi processes, RSS the largest)
+workload / metric                tsn      node     nodeb       bun      bunc  tsn/node tsn/nodeb
+version: wall ms                20.4     783.7     387.8     220.0     228.1      0.03      0.05
+version: CPU ms                 19.9    1083.6     464.2     389.6     288.0      0.02      0.04
+version: peak RSS KB           38302    169736    157716    100068     89518      0.23      0.24
+version: output                 same      same      same      same      same
+print: wall ms                  81.1     939.8     483.1     342.0     296.9      0.09      0.17
+print: CPU ms                   76.8    1334.5     563.3     705.4     381.2      0.06      0.14
+print: peak RSS KB             61302    180996    175210    141542     98656      0.34      0.35
+print: output                   same       ref      same      same      same
+tui: wall ms                  7934.4    8880.6    8392.9    8244.8    8171.1      0.89      0.95
+tui: CPU ms                    120.0    1513.2     761.2     903.6     572.1      0.08      0.16
+tui: peak RSS KB               65360    198988    181836    132716    102488      0.33      0.36
+tui: output                     same       ref      same      DIFF      DIFF
+e2e 40: wall ms (sum)          66826    103644     84806     77620     76194      0.64      0.79
+e2e 40: CPU ms (sum)            3883     58913     27320     30910     18291      0.07      0.14
+e2e 40: peak RSS KB (max)      80528    215752    203844    147680    107856      0.37      0.40
+e2e 40: pi processes              44        44        44        44        44         -         -
+e2e 40: cases same                40       ref        39        29        27
+geomean tsn/node: time 0.10 (4), RSS 0.31 (4)
+geomean tsn/nodeb: time 0.18 (4), RSS 0.33 (4)
+geomean tsn/bun: time 0.22 (4), RSS 0.46 (4)
+geomean tsn/bunc: time 0.26 (4), RSS 0.60 (4)
+tsn executable: 88853600 bytes, stripped 67808272, .text 47967502 (+ prog.debug 144647048); bunc 121522352 bytes; node binary 126881248, bun binary 107308936
+sections (-O2 split, non-PIE, 235 relocations): .text 47967502 B (48.0 MB), .rodata 11984473 B (12.0 MB), tsn2_ptab 6749841 B (6.7 MB), tsn2_srcz 3295682 B (3.3 MB), tsn2_pack 2638185 B (2.6 MB), tsn2_pics 1528352 B (1.5 MB), tsn2_fns 1064256 B (1.1 MB), tsn2_ic 1053376 B (1.1 MB)
+bun e2e: 29 SAME / 11 DIFF (DIFF: oc_json or_json an_json go_json err_cut err_cut_json err_refused tui_chat tui_tool tui_multi tui_abort)
+bunc e2e: 27 SAME / 13 DIFF

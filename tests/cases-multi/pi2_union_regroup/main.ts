@@ -1,0 +1,16 @@
+import { makeNode, total, type Piece } from "./pieces.ts";
+import { describe } from "./more.ts";
+const src = { refs: [1, 2, 3] };
+const a: Piece = { kind: "insert", source: src, start: 0, length: 3 };
+const b: Piece = { kind: "base", start: 5, length: 2 };
+const n = makeNode(a);
+n.left = makeNode(b);
+console.log(total(n), describe(n.piece), describe(b), describe({ kind: "hole", length: 4 }));
+const same = (x: Piece, y: Piece) => x.kind === "insert" && y.kind === "insert" && x.source === y.source;
+console.log(same(a, { kind: "insert", source: src, start: 1, length: 1 }), same(a, b));
+import { Tree } from "./pieces.ts";
+import { sameSource } from "./more.ts";
+const t = new Tree();
+t.add(a);
+t.add(b);
+console.log(total(t.root), sameSource(a, a), sameSource(a, b));

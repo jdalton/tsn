@@ -1,0 +1,41 @@
+=== gcc 14（默认 -O2，向量化了）：W[16..79] 扩展循环整圈（地址 0x2cd00-0x2cd4b，循环尾 jne 跳回 0x2cd00）
+   2cd00:	movq   %xmm3,%r9
+   2cd05:	movq   (%rsi,%rax,1),%xmm3
+   2cd0a:	movq   (%rdi,%rax,1),%xmm0
+   2cd0f:	movq   (%rdx,%rax,1),%xmm2
+   2cd14:	pxor   %xmm3,%xmm0
+   2cd18:	pxor   %xmm1,%xmm2
+   2cd1c:	movq   %r8,%xmm1
+   2cd21:	mov    %r9,%r8
+   2cd24:	pxor   %xmm0,%xmm2
+   2cd28:	movdqa %xmm2,%xmm0
+   2cd2c:	pslld  $0x1,%xmm2
+   2cd31:	psrld  $0x1f,%xmm0
+   2cd36:	por    %xmm2,%xmm0
+   2cd3a:	movq   %xmm0,(%rcx,%rax,1)
+   2cd3f:	add    $0x8,%rax
+   2cd43:	cmp    $0x100,%rax
+   2cd49:	jne    2cd00 <m_M5_SHA1_process+0x290>
+=== gcc 14 -fno-tree-vectorize：同一循环整圈（0x2cd00-0x2cd1a）
+   2cd00:	mov    0x20(%rdx),%eax
+   2cd03:	xor    0x34(%rdx),%eax
+   2cd06:	add    $0x4,%rdx
+   2cd0a:	xor    0x4(%rdx),%eax
+   2cd0d:	xor    -0x4(%rdx),%eax
+   2cd10:	rol    $1,%eax
+   2cd12:	mov    %eax,0x3c(%rdx)
+   2cd15:	cmp    %rdx,%rcx
+   2cd18:	jne    2cd00 <m_M5_SHA1_process+0x270>
+
+=== go：main.go 第 34-36 行（同一循环）
+main.go:35)	LEAQ	main.sha1W(SB), DX
+main.go:35)	MOVL	-12(DX)(CX*4), BX
+main.go:35)	XORL	-32(DX)(CX*4), BX
+main.go:35)	XORL	-56(DX)(CX*4), BX
+main.go:35)	XORL	-64(DX)(CX*4), BX
+main.go:35)	ROLL	$1, BX
+main.go:35)	MOVL	BX, (DX)(CX*4)
+main.go:34)	INCQ	CX
+main.go:34)	CMPQ	CX, $80
+main.go:34)	JLT	98
+

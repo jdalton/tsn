@@ -1,0 +1,9 @@
+watch: 1, again: -1 (errno EEXIST: 1)
+child watch: 1
+main done
+read: hello
+eof (hup)
+close: pipe
+child exited: 3
+close: child
+exit 0

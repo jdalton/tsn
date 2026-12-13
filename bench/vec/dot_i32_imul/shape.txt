@@ -1,0 +1,3 @@
+# Shape assertions (tests/run-shape.sh); format: see bench/sieve/shape.txt. Vectorization study: docs/REPORT-vec.md.
+无	f_js_Math_imul	Math.imul is an intrinsic, not the polyfill call
+有	tsn_ta_geti_h\(tp[0-9]+, v_i, 5\)	unchecked Int32Array read

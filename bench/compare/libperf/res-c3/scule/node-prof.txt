@@ -1,0 +1,22 @@
+ 14.05%  splitByCase bundle.mjs:10
+ 10.84%  pascalCase bundle.mjs:56
+ 10.62%  RegExp: \d :0
+ 10.31%  (anon) bundle.mjs:1
+  9.07%  kebabCase bundle.mjs:62
+  8.71%  isUppercase bundle.mjs:4
+  7.48%  trainCase bundle.mjs:68
+  4.66%  titleCase bundle.mjs:72
+  4.64%  (garbage collector) :0
+  3.98%  (program) :0
+  3.83%  upperFirst bundle.mjs:50
+  2.50%  RegExp: ^(a|an|and|as|at|but|by|for|if|in|is|nor|of|on|or|the|to|with)$ :0
+  2.39%  evaluate :0
+  2.28%  (anon) bundle.mjs:57
+  0.99%  (anon) bundle.mjs:73
+  0.76%  compileForInternalLoader realm:383
+  0.58%  pathToFileURL :0
+  0.48%  snakeCase bundle.mjs:65
+  0.48%  createWritableStdioStream is_main_thread:50
+  0.48%  Writable.write writable:506
+  0.47%  (anon) bundle.mjs:69
+  0.42%  (idle) :0

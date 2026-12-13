@@ -1,0 +1,75 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 523  of event 'cycles:P'
+# Event count (approx.): 572256419
+#
+# Overhead  Symbol                              
+# ........  ....................................
+#
+    21.81%  [.] f_M927357986_encodeHTMLTrieRe
+    16.08%  [.] f_M375196954_decodeHtmlText
+    13.04%  [.] tsn_s_unit_slow
+     8.34%  [.] tsn_append_wide_in
+     6.06%  [.] tsn_sv_seek
+     4.44%  [.] fi_M375196954_findSlotHtml
+     2.85%  [.] tsn_re_test
+     2.40%  [.] main
+     2.25%  [.] tsn_sv_sub
+     1.60%  [.] f_M375196954_nextOffset
+     1.19%  [.] tsn_map_find
+     1.02%  [.] tsn_append_slow_in
+     1.00%  [.] tsn_s_sub_slow
+     0.96%  [k] clear_page_erms
+     0.82%  [.] tsn_map_hash_of
+     0.82%  [.] tsn_s_units
+     0.82%  [.] tsn_dec_6538d7270108
+     0.82%  [.] fi_M375196954_isMidMatchHtml
+     0.81%  [k] asm_exc_page_fault
+     0.81%  [.] 0x000000000017b835
+     0.61%  [.] tsn_concat_arr
+     0.61%  [.] tsn_sv_unit_of
+     0.61%  [.] 0x000000000017b853
+     0.61%  [.] f_M375196954_findSlotHtml
+     0.41%  [.] fi_M375196954_emitHtmlValue
+     0.41%  [.] 0x000000000017babd
+     0.41%  [.] tsn_s_char_at_slow
+     0.41%  [.] 0x000000000017b843
+     0.41%  [.] nofl_space_shrink
+     0.41%  [.] 0x000000000017b800
+     0.41%  [.] 0x000000000017b863
+     0.40%  [k] exc_page_fault
+     0.21%  [.] 0x000000000017b85c
+     0.21%  [.] fi_M375196954_findLongClassMatch
+     0.21%  [.] tsn_units_put
+     0.20%  [.] 0x000000000017ba2d
+     0.20%  [k] __list_del_entry_valid_or_report
+     0.20%  [.] 0x000000000017b803
+     0.20%  [.] tsn_s_alloc_wide
+     0.20%  [.] 0x0000000000171fa3
+     0.20%  [.] trace_conservative_edges_wrapper
+     0.20%  [.] 0x000000000017b8a7
+     0.20%  [k] __lock_text_start
+     0.20%  [.] 0x000000000017c115
+     0.20%  [.] 0x000000000017c107
+     0.20%  [k] __kvm_handle_async_pf
+     0.20%  [.] tsn_map_key_eq
+     0.20%  [k] entry_SYSCALL_64
+     0.20%  [k] memcg1_commit_charge
+     0.20%  [.] tsn_int_str
+     0.20%  [.] gc_allocate_slow
+     0.20%  [k] folio_batch_move_lru
+     0.20%  [k] try_charge_memcg
+     0.20%  [k] perf_iterate_ctx
+     0.20%  [.] 0x000000000017c10e
+     0.20%  [k] do_mprotect_pkey
+     0.20%  [k] __folio_batch_add_and_move
+     0.20%  [k] vma_modify_flags
+     0.20%  [.] 0x000000000017ba26
+
+
+#
+# (Tip: For a higher level overview, try: perf report --sort comm,dso)
+#

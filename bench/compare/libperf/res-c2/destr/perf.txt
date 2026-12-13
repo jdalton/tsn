@@ -1,0 +1,59 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 364  of event 'cycles:P'
+# Event count (approx.): 387850267
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    43.66%  [.] lre_exec_backtrack_0
+     7.52%  [.] tsn_jd_string
+     7.16%  [.] tsn_re_find
+     7.14%  [.] tsn_jd_value
+     5.73%  [.] main
+     4.52%  [.] lre_exec_f
+     3.91%  [.] tsn_re_test
+     3.02%  [.] tsn_map_set_kh
+     2.71%  [.] 0x0000000000171fa3
+     1.20%  [.] 0x000000000017c115
+     1.20%  [.] 0x000000000017c10e
+     0.91%  [.] 0x000000000017c11c
+     0.90%  [.] 0x000000000017c107
+     0.60%  [k] __list_del_entry_valid_or_report
+     0.59%  [k] clear_page_erms
+     0.57%  [k] exc_page_fault
+     0.56%  [k] __rcu_read_lock
+     0.36%  [k] smp_call_function_many_cond
+     0.30%  [.] tsn_json_parse_dyn
+     0.30%  [.] gc_scan_pending_ephemerons
+     0.30%  [.] 0x000000000004a368
+     0.30%  [.] tsn_arr_reserve
+     0.30%  [.] gc_allocate_slow
+     0.30%  [.] 0x0000000000053b1d
+     0.30%  [k] __css_rstat_updated
+     0.30%  [.] 0x0000000000049e37
+     0.30%  [.] large_object_space_mark_conservative_ref
+     0.30%  [.] 0x000000000004b884
+     0.30%  [.] 0x000000000004b9d2
+     0.30%  [k] task_sched_runtime
+     0.30%  [.] 0x000000000004a0d4
+     0.30%  [.] 0x000000000017585e
+     0.30%  [k] __handle_mm_fault
+     0.30%  [.] collect
+     0.30%  [k] do_anonymous_page
+     0.30%  [.] 0x000000000017c098
+     0.30%  [.] 0x000000000017c09e
+     0.30%  [.] 0x0000000000055053
+     0.30%  [k] asm_exc_page_fault
+     0.29%  [k] alloc_anon_folio
+     0.28%  [k] __next_zones_zonelist
+     0.23%  [k] get_page_from_freelist
+     0.22%  [k] __vmf_anon_prepare
+
+
+#
+# (Tip: If you have debuginfo enabled, try: perf report -s sym,srcline)
+#

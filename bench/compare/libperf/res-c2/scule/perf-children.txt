@@ -1,0 +1,43 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 429  of event 'cycles:P'
+# Event count (approx.): 464537096
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.56%     0.00%  [.] 0x00007f791da15ca8
+    99.30%     1.44%  [.] main
+    72.97%    53.91%  [.] f_M369947537_splitByCase_gf62b7242dc66
+    28.87%     0.25%  [.] f_M369947537_pascalCase_g044eeff0989d
+    25.51%     1.26%  [.] f_M369947537_kebabCase_g6627a19423c8
+    17.86%     4.79%  [.] tsn_re_test
+    13.07%     3.52%  [.] tsn_re_find
+     9.30%     0.50%  [.] lre_exec_f
+     8.79%     8.79%  [.] lre_exec_backtrack_0
+     8.73%     7.73%  [.] f_js_array_join_g137b78fc0905
+     5.05%     1.51%  [.] tsn_arr_reserve
+     4.79%     0.25%  [.] f_M369947537_upperFirst_ga7d0f3ca4d47
+     4.78%     4.52%  [.] tsn_concat
+     4.04%     0.25%  [.] gc_allocate_slow
+     3.24%     0.00%  [k] __handle_mm_fault
+     3.24%     0.00%  [k] asm_exc_page_fault
+     3.24%     0.00%  [k] do_user_addr_fault
+     3.24%     0.00%  [k] exc_page_fault
+     3.24%     0.00%  [k] handle_mm_fault
+     3.24%     0.00%  [k] handle_pte_fault
+     2.75%     0.00%  [k] do_anonymous_page
+     1.99%     0.00%  [k] alloc_anon_folio
+     1.48%     0.00%  [k] __mem_cgroup_charge
+     1.26%     1.26%  [.] 0x000000000017c107
+     1.26%     0.00%  [.] 0x00007f791db68107
+     1.01%     0.00%  [.] nofl_allocator_next_hole_in_block_of_size
+     1.00%     1.00%  [.] tsn_s_slice_i
+
+
+#
+# (Tip: To compare hot regions in two workloads use perf record -b -o file ... ; perf diff --stream file1 file2)
+#

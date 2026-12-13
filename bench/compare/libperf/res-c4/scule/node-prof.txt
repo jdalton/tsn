@@ -1,0 +1,19 @@
+ 18.98%  splitByCase bundle.mjs:10
+ 15.73%  RegExp: \d :0
+ 11.76%  (anon) bundle.mjs:1
+ 10.19%  pascalCase bundle.mjs:56
+  8.43%  kebabCase bundle.mjs:62
+  7.22%  (garbage collector) :0
+  6.67%  isUppercase bundle.mjs:4
+  4.72%  trainCase bundle.mjs:68
+  4.39%  (program) :0
+  4.26%  titleCase bundle.mjs:72
+  2.84%  upperFirst bundle.mjs:50
+  1.42%  evaluate :0
+  0.95%  (anon) bundle.mjs:57
+  0.53%  normalizeString node:path:92
+  0.47%  compileForInternalLoader realm:383
+  0.47%  (anon) :0
+  0.47%  resetBuffer writable:363
+  0.47%  popAsyncContext async_hooks:562
+  0.04%  get constructor:221

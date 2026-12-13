@@ -1,0 +1,72 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1437616008
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    97.12%     0.00%  [.] 0x00007f48e405bca8
+    97.03%     1.43%  [.] main
+    69.16%     0.49%  [.] lamc_M27225759_colord
+    68.27%     2.84%  [.] lamc_M502763191_parse
+    27.47%     0.16%  [.] tsn_dfu_eb2f66a2cc45
+    27.31%     0.57%  [.] tsn_dfb_62e48005ef74
+    24.78%     0.16%  [.] m_M27225759_Colord_rotate
+    24.23%     4.70%  [.] lamc_M55435585_parseHsla
+    22.60%     0.08%  [.] m_M27225759_Colord_hue
+    18.89%     0.16%  [.] tsn_dfu_f1d15c6c5e97
+    18.73%     0.16%  [.] tsn_dfb_b08e4827cdc2
+    17.42%    11.27%  [.] lamc_M264763791_hsvaToRgba
+    16.47%     0.08%  [.] gc_allocate_slow
+    11.90%     4.76%  [.] tsn_arr_reserve
+    11.77%     0.32%  [.] collect
+    11.77%     0.00%  [.] trigger_collection
+    11.51%     2.92%  [.] lamc_M55435585_rgbaToHsla
+    11.49%     4.46%  [.] tsn_map_set_kh
+    11.20%     0.41%  [.] gc_tracer_trace
+    10.68%     1.06%  [.] tsn_dyn_rec_dyn
+     9.57%     1.70%  [.] tsn_re_exec_t
+     9.57%     0.65%  [.] lamc_M932808734_parseHslaString
+     9.00%     0.41%  [.] tsn_re_exec_off
+     8.60%     0.73%  [.] tsn_re_find
+     7.70%     0.16%  [.] lre_exec_f
+     7.38%     7.38%  [.] lre_exec_backtrack_0
+     7.05%     0.81%  [.] lamc_M545252266_parseRgbaString
+     6.98%     5.03%  [.] trace_conservative_edges_wrapper
+     5.91%     5.91%  [.] lamc_M55435585_hsvaToHsla
+     5.84%     5.84%  [.] large_object_space_mark_conservative_ref
+     4.70%     3.49%  [.] tsn_map_get_sh
+     4.58%     4.54%  [.] compiler_rt.fastMemset
+     4.38%     0.00%  [.] nofl_allocator_acquire_empty_block
+     4.14%     0.16%  [.] m_M27225759_Colord_toHsl
+     3.57%     0.57%  [.] lamc_M832361400_lighten
+     3.00%     0.65%  [.] lamc_M982714355_rgbaToHex
+     2.73%     0.89%  [.] tsn_keys_S_e10ddcba3ea5
+     2.67%     2.67%  [.] lamc_M264763791_rgbaToHsva
+     2.35%     2.35%  [.] lamc_M55435585_roundHsla
+     2.31%     0.37%  [k] asm_exc_page_fault
+     2.19%     0.41%  [.] lamc_M492383018_saturate
+     2.03%     0.00%  [.] lamc_M982714355_parseHex
+     1.95%     0.49%  [.] lamc_M686746869_parseRgba
+     1.94%     0.07%  [k] exc_page_fault
+     1.87%     0.00%  [k] do_user_addr_fault
+     1.70%     0.00%  [.] tsn_re_test
+     1.64%     0.04%  [k] handle_mm_fault
+     1.62%     1.62%  [.] tsn_fn_adapt
+     1.60%     0.00%  [k] __handle_mm_fault
+     1.54%     0.16%  [.] lamc_M932808734_rgbaToHslaString
+     1.51%     0.00%  [k] handle_pte_fault
+     1.30%     1.30%  [.] lamc_M686746869_roundRgba
+     1.30%     1.30%  [.] tsn_map_key_eq
+     1.21%     0.97%  [.] tsn_concat_arr
+     1.21%     0.08%  [k] do_anonymous_page
+     1.14%     1.14%  [.] tsn_dyn_to_num
+
+
+#
+# (Tip: If you prefer Intel style assembly, try: perf annotate -M intel)
+#

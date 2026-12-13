@@ -1,0 +1,36 @@
+async function main() {
+  const b = new Blob(["héllo", " ", new Uint8Array([119, 111])], { type: "Text/Plain" });
+  console.log(b.size, JSON.stringify(b.type), b instanceof Blob);
+  console.log(await b.text());
+  const s = b.slice(1, 4);
+  console.log(s.size, JSON.stringify(s.type), JSON.stringify(await s.text()));
+  console.log(Array.from(await b.slice(-2).bytes()).join(","));
+  const ab = await b.arrayBuffer();
+  console.log(ab.byteLength);
+  const b2 = new Blob([b, "!"]);
+  console.log(await b2.text(), new Blob().size);
+  const f = new File(["abc"], "a.txt", { type: "text/plain", lastModified: 42 });
+  console.log(f.name, f.size, f.type, f.lastModified, f instanceof Blob, f instanceof File);
+  const u: unknown = f;
+  console.log(u instanceof File, (b as unknown) instanceof File);
+  const fd = new FormData();
+  fd.append("a", "1");
+  fd.append("a", "2");
+  fd.set("b", "x");
+  fd.append("f", f);
+  fd.append("g", new Blob(["zz"]), "z.bin");
+  console.log(fd.get("a"), fd.getAll("a").length, fd.has("b"), fd.has("c"), fd.get("c"));
+  const g = fd.get("g");
+  if (g instanceof File) console.log("g file", g.name, g.size, g.type === "");
+  for (const [k, v] of fd) console.log(k, typeof v === "string" ? v : "file:" + v.name);
+  fd.delete("a");
+  console.log([...fd.keys()].join(","));
+  const r = new Response(new Blob(["body!"], { type: "x/y" }));
+  console.log(r.headers.get("content-type"), await r.text());
+  const r2 = new Response("a=1&b=%20x&a=3", { headers: { "content-type": "application/x-www-form-urlencoded" } });
+  const fd2 = await r2.formData();
+  console.log(fd2.getAll("a").join("|"), JSON.stringify(fd2.get("b")));
+  const bl = await new Response("blobby", { headers: { "content-type": "text/x" } }).blob();
+  console.log(bl.size, bl.type, await bl.text());
+}
+main();

@@ -1,0 +1,60 @@
+ 27.67%  unescape bundle.mjs:331
+ 17.88%  regExpEscape bundle.mjs:349
+  8.88%  toRegExpSource bundle.mjs:614
+  4.06%  parse bundle.mjs:1289
+  3.37%  (anon) bundle.mjs:954
+  3.02%  make bundle.mjs:934
+  2.99%  #parseGlob bundle.mjs:691
+  2.89%  toString bundle.mjs:390
+  2.86%  (garbage collector) :0
+  2.80%  unescapeBraces bundle.mjs:73
+  2.62%  toMMPattern bundle.mjs:596
+  2.60%  #parseAST bundle.mjs:487
+  1.84%  slashSplit bundle.mjs:1377
+  1.40%  RegExp: [-[\]{}()*+?.,\\^$|#\s] :0
+  1.35%  (anon) bundle.mjs:620
+  1.25%  isExtglobType bundle.mjs:343
+  1.06%  RegExp: \\([^\/]) :0
+  0.99%  (program) :0
+  0.96%  (anon) bundle.mjs:1016
+  0.77%  fromGlob bundle.mjs:591
+  0.68%  RegExp: ((?!\\).|^)\[([^\/\\])\] :0
+  0.68%  RegExp: ^\*+([^+@!?\*\[\(]*)$ :0
+  0.68%  RegExp: ^\.\*+$ :0
+  0.67%  (anon) bundle.mjs:394
+  0.58%  (anon) bundle.mjs:1015
+  0.48%  RegExp: ^\?+([^+@!?\*\[\(]*)?$ :0
+  0.48%  #fillNegs bundle.mjs:399
+  0.36%  expand bundle.mjs:96
+  0.34%  RegExp: \/+ :0
+  0.33%  matchOne bundle.mjs:1193
+  0.29%  RegExp: ^\*+$ :0
+  0.29%  RegExp: ^\*+\.\*+$ :0
+  0.29%  push bundle.mjs:427
+  0.24%  expand_ bundle.mjs:118
+  0.19%  compileForInternalLoader realm:383
+  0.19%  levelOneOptimize bundle.mjs:1014
+  0.19%  Minimatch bundle.mjs:896
+  0.11%  realpathSync node:fs:2781
+  0.10%  createHandle node:net:195
+  0.10%  (anon) bundle.mjs:1
+  0.10%  range bundle.mjs:14
+  0.10%  (anon) readable:1
+  0.10%  (idle) :0
+  0.10%  bench bundle.mjs:1450
+  0.10%  (anon) bundle.mjs:756
+  0.10%  balanced bundle.mjs:2
+  0.10%  RegExp: \{(?:(?!\{).)*\} :0
+  0.10%  braceExpand bundle.mjs:856
+  0.10%  match bundle.mjs:1386
+  0.10%  debug bundle.mjs:933
+  0.10%  compileSourceTextModule utils:317
+  0.09%  braceExpand bundle.mjs:1286
+  0.08%  match bundle.mjs:866
+  0.05%  (anon) bundle.mjs:1459
+  0.05%  (anon) bundle.mjs:1487
+  0.04%  (anon) bundle.mjs:1480
+  0.03%  (anon) bundle.mjs:1466
+  0.03%  (anon) bundle.mjs:967
+  0.01%  (anon) bundle.mjs:1473
+  0.00%  parseNegate bundle.mjs:1179

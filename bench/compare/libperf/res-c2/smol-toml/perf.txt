@@ -1,0 +1,85 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 843  of event 'cycles:P'
+# Event count (approx.): 944166272
+#
+# Overhead  Symbol                                          
+# ........  ................................................
+#
+    11.73%  [.] f_M381998483_parseKey
+     6.63%  [.] f_M292546424_skipVoid
+     5.68%  [.] f_M502763191_peekTable
+     5.32%  [.] compiler_rt.fastMemset
+     4.81%  [.] tsn_map_find
+     4.69%  [.] f_M121071541_extractValue
+     4.29%  [.] tsn_map_set_kh
+     4.07%  [.] f_M491639421_parseString
+     3.81%  [.] m_M891072318_DateParser_tokenize
+     3.70%  [.] fi_M528497153_stringifyTable
+     2.84%  [.] tsn_arr_reserve
+     2.35%  [.] m_M891072318_DateParser_push
+     2.10%  [.] f_M502763191_parse
+     2.10%  [.] f_M121071541_readDate
+     1.85%  [.] compiler_rt.memcpy.memcpyFast
+     1.61%  [.] m_M891072318_DateParser_es5
+     1.36%  [.] tsn_map_rebuild
+     1.23%  [.] m_M891072318_DateParser_finish
+     1.23%  [.] f_M528497153_formatWellFormedStringUnchecked
+     1.11%  [.] gc_allocate_slow
+     1.11%  [.] fi_M891072318_civil
+     1.11%  [.] f_M121071541_parseNumber
+     1.11%  [.] tsn_map_hash_of
+     1.10%  [.] tsn_dyn_has_own
+     0.99%  [.] tsn_concat_sn
+     0.99%  [.] tsn_concat
+     0.74%  [.] tsn_map_get_sh
+     0.74%  [.] lre_exec_backtrack_0
+     0.67%  [k] clear_page_erms
+     0.62%  [.] tsn_fmt_num
+     0.62%  [.] tsn_alloc
+     0.50%  [.] lre_exec_f
+     0.50%  [.] 0x0000000000171fa3
+     0.49%  [.] tsn_map_keys_obj
+     0.49%  [.] fi_M121071541_parseInteger
+     0.37%  [.] m_M891072318_DateParser_num
+     0.37%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.37%  [.] tsn_s_slice
+     0.37%  [.] fi_M891072318_daysFromYearMonth
+     0.37%  [.] tsn_re_exec_off
+     0.37%  [.] m_M891072318_DateParser_next
+     0.37%  [.] tsn_app_home
+     0.37%  [.] tsn_dyn_to_str
+     0.37%  [.] m_M891072318_DateParser_isFixed
+     0.37%  [.] gc_tracer_trace
+     0.37%  [.] f_M121071541_parseDate
+     0.37%  [.] tsn_re_find
+     0.34%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.25%  [.] collect
+     0.25%  [k] get_vma_policy
+     0.25%  [.] tsn_concat_arr
+     0.25%  [.] tsn_append_grow_in
+     0.25%  [.] trace_conservative_edges_wrapper
+     0.25%  [.] f_M528497153_stringifyValue
+     0.25%  [.] tsn_dyn_set
+     0.25%  [.] m_M891072318_DateParser_skipSym
+     0.25%  [.] tsn_decimal_len
+     0.25%  [.] tsn_parse_float
+     0.25%  [.] tsn_re_test
+     0.25%  [.] sm_M891072318_Date_new__v
+     0.25%  [.] nofl_allocator_next_hole_in_block
+     0.25%  [.] tsn_s_trim
+     0.25%  [.] large_object_space_mark_conservative_ref
+     0.25%  [.] 0x0000000000171fab
+     0.24%  [.] lre_canonicalize
+     0.24%  [k] __rcu_read_unlock
+     0.24%  [.] tsn_map_set_sh
+     0.20%  [k] asm_exc_page_fault
+     0.20%  [k] access_error
+
+
+#
+# (Tip: To show information about system the samples were collected on use perf report --header)
+#

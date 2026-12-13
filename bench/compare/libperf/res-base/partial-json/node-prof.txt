@@ -1,0 +1,15 @@
+ 31.89%  parseStr bundle.mjs:78
+ 23.84%  parseObj bundle.mjs:101
+ 18.53%  parseAny bundle.mjs:42
+ 11.59%  parseNum bundle.mjs:155
+  5.42%  skipBlank bundle.mjs:188
+  4.17%  parseArr bundle.mjs:135
+  3.10%  (garbage collector) :0
+  0.57%  (program) :0
+  0.42%  PartialJSON bundle.mjs:19
+  0.13%  compileSourceTextModule utils:317
+  0.12%  compileForInternalLoader realm:383
+  0.06%  internalBinding realm:182
+  0.06%  markTransferMode js_transferable:91
+  0.06%  afterWriteDispatched stream_base_commons:132
+  0.03%  (idle) :0

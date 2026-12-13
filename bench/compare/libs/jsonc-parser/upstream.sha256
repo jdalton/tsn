@@ -1,0 +1,15 @@
+# jsonc-parser: https://github.com/microsoft/node-jsonc-parser commit de0d2fd798a2341924c7abcc7d8a4afd745a8c9b (main on 2026-10-19, 4.0.0-next.2)
+# written by tools/libs-pristine.py record; checked by tools/libs-pristine.py check
+c3a24c02d678e5f0711623dcf3ab3f243b273c2633f638a1fa8e35fb7c7f8e4d  LICENSE.md
+7422c4ba6fd0e9857baf73513a9877fe30fde6aca6397efe2ea386949d271754  package.json
+8ceb45c7f449725e065244895a7dd8f638be6e9eb8f8d14030999896955f2dbe  src/impl/edit.ts
+b4cbcbe0f4f69ac42aab98abf23310c2de004ebd2b227c2ca8c55384ba4111e1  src/impl/format.ts
+ead44f2080ac266d12db509f4bf375fd25c3d148aa771b532d7a29a88eff8dee  src/impl/parser.ts
+ecd8540089b47547ccfd21487aed51bfebe96905e81b01419c035ac01475d8bc  src/impl/scanner.ts
+05c577d2ac346a9bac57d6ff61e14e8356efa9b42a0ec89abc5da5ccb79fb68b  src/impl/string-intern.ts
+52916f70651899e6ad82dc8e74543e226059314bb40b81d1725b1b753f348fb4  src/main.ts
+33f687a791165c498de60be77b87602ab6f5d20a5b24a46ca628b265045edb13  src/test/edit.test.ts
+636417709b507b9e22f1fbfe1234ab73079c0884ff0fbebf836b5f623038b91f  src/test/format.test.ts
+3651802d56aa969f17f0b62cef6a79073b51887c6e5e6a122495a169640b3643  src/test/json.test.ts
+98df0a5378bfaa8960f8a5b39df8f6fabec6f20f677acaa11dadac48e3422bb9  src/test/string-intern.test.ts
+9a57bca25877d9ff95409d4cfbc2e599fe6e39e931b1ad1910c840a35483363f  src/tsconfig.json

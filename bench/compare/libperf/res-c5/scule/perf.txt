@@ -1,0 +1,52 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 443  of event 'cycles:P'
+# Event count (approx.): 476779340
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    57.59%  [.] f_M369947537_splitByCase_gf62b7242dc66
+     7.55%  [.] tsn_concat
+     6.80%  [.] f_js_array_join_g137b78fc0905
+     6.34%  [.] lre_exec_backtrack_0
+     4.40%  [.] tsn_re_test
+     1.71%  [.] tsn_s_case
+     1.70%  [.] tsn_re_find
+     1.46%  [.] 0x000000000017c115
+     0.98%  [.] main
+     0.98%  [k] clear_page_erms
+     0.96%  [.] f_M369947537_upperFirst_ga7d0f3ca4d47
+     0.74%  [.] tsn_arr_reserve
+     0.73%  [.] f_M369947537_kebabCase_g6627a19423c8
+     0.72%  [.] 0x000000000017c11c
+     0.49%  [.] tsn_sv_unit
+     0.49%  [k] __list_del_entry_valid_or_report
+     0.49%  [.] tsn_s_slice_i
+     0.48%  [.] tsn_append_slow_in
+     0.47%  [k] exc_page_fault
+     0.25%  [k] irqentry_enter
+     0.25%  [.] _IO_file_doallocate
+     0.25%  [.] 0x000000000017b86a
+     0.25%  [.] 0x000000000017c107
+     0.25%  [.] 0x000000000017b853
+     0.25%  [.] gc_allocate_slow
+     0.25%  [.] 0x0000000000000aec
+     0.24%  [.] 0x000000000017b84d
+     0.24%  [.] collect
+     0.24%  [.] 0x000000000017b83d
+     0.24%  [.] f_M369947537_pascalCase_g044eeff0989d
+     0.24%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.24%  [k] folio_batch_move_lru
+     0.24%  [k] sync_regs
+     0.24%  [.] memcpy@plt
+     0.24%  [.] 0x000000000017b843
+     0.24%  [k] asm_exc_page_fault
+
+
+#
+# (Tip: Use parent filter to see specific call path: perf report -p <regex>)
+#

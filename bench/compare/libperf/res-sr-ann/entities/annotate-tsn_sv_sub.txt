@@ -1,0 +1,439 @@
+ Percent |	Source code & Disassembly of tsn-gc-fp for cycles:P (68 samples, percent: local period)
+-------------------------------------------------------------------------------------------------------
+         :
+         :
+         :
+         : 3       Disassembly of section .text:
+         :
+         : 5       000000000107d440 <tsn_sv_sub>:
+         : 6       if (w > 2) v |= (uint64_t)p[2] << 16;
+         : 7       if (w > 3) v |= (uint64_t)p[3] << 24;
+         : 8       TsnStr r; memcpy(r.in, &v, 8); memset(r.in + 8, 0, 4); r.len = (uint32_t)w; return r;
+         : 9       }
+         : 10      // Slice the code-unit range [x, y) (x <= y <= u16). When the cut splits a surrogate pair, that half is stored as a lone surrogate code unit.
+         : 11      static TsnStr tsn_sv_sub(const TsnSV *v, size_t x, size_t y) {
+    1.49 :   107d440:        push   %rbp
+    0.00 :   107d441:        mov    %rsp,%rbp
+    1.44 :   107d444:        push   %r15
+    0.00 :   107d446:        push   %r14
+    1.44 :   107d448:        push   %r13
+    0.00 :   107d44a:        push   %r12
+    1.48 :   107d44c:        push   %rbx
+    0.00 :   107d44d:        sub    $0x28,%rsp
+         : 20      TsnStr r;
+         : 21      if (x >= y) { memset(&r, 0, sizeof r); return r; }
+    0.00 :   107d451:        mov    %rdx,%rbx
+    0.00 :   107d454:        sub    %rsi,%rbx
+    0.00 :   107d457:        jbe    107d48a <tsn_sv_sub+0x4a>
+    0.00 :   107d459:        mov    %rdi,%r14
+         : 26      if (v->u16 == v->len) return tsn_s_make_ascii((const char *)v->d + x, y - x);
+    0.00 :   107d45c:        mov    0x10(%rdi),%rax
+    1.49 :   107d460:        cmp    0x8(%rdi),%rax
+    0.00 :   107d464:        jne    107d493 <tsn_sv_sub+0x53>
+    0.00 :   107d466:        add    (%r14),%rsi
+         : 31      s->len = (uint32_t)n;
+    0.00 :   107d469:        mov    %ebx,-0x2c(%rbp)
+         : 33      if (n <= 12) { memset(s->in, 0, 12); return s->in; }
+    0.00 :   107d46c:        cmp    $0xc,%rbx
+    0.00 :   107d470:        ja     107d4da <tsn_sv_sub+0x9a>
+    0.00 :   107d472:        movl   $0x0,-0x30(%rbp)
+    0.00 :   107d479:        movq   $0x0,-0x38(%rbp)
+    0.00 :   107d481:        lea    -0x38(%rbp),%rdi
+    0.00 :   107d485:        jmp    107d5b8 <tsn_sv_sub+0x178>
+    0.00 :   107d48a:        xor    %eax,%eax
+    0.00 :   107d48c:        xor    %edx,%edx
+         : 42      if (x >= y) { memset(&r, 0, sizeof r); return r; }
+    0.00 :   107d48e:        jmp    107d8a1 <tsn_sv_sub+0x461>
+    0.00 :   107d493:        lea    -0x40(%rbp),%rax
+         : 45      int hx, hy; size_t bx = tsn_sv_seek(v, x, &hx), by = tsn_sv_seek(v, y, &hy);
+    0.00 :   107d497:        mov    %r14,%rdi
+    0.00 :   107d49a:        mov    %rdx,%r12
+    0.00 :   107d49d:        mov    %rax,%rdx
+    0.00 :   107d4a0:        call   107cbc0 <tsn_sv_seek>
+    1.49 :   107d4a5:        mov    %rax,%r13
+    0.00 :   107d4a8:        lea    -0x3c(%rbp),%rdx
+    1.48 :   107d4ac:        mov    %r14,%rdi
+    0.00 :   107d4af:        mov    %r12,%rsi
+    0.00 :   107d4b2:        call   107cbc0 <tsn_sv_seek>
+         : 55      uint32_t w, lo = 0, hi = 0;
+         : 56      if (hx) { lo = 0xDC00 + ((tsn_u8_get(v->d + bx, v->len - bx, &w) - 0x10000) & 0x3FF); bx += 4; }
+    1.49 :   107d4b7:        mov    -0x40(%rbp),%r8d
+    0.00 :   107d4bb:        xor    %edi,%edi
+    0.00 :   107d4bd:        test   %r8d,%r8d
+    0.00 :   107d4c0:        je     107d51d <tsn_sv_sub+0xdd>
+    0.00 :   107d4c2:        mov    (%r14),%rcx
+         : 62      uint32_t c = p[0];
+    0.00 :   107d4c5:        movzbl (%rcx,%r13,1),%edx
+         : 64      if (c < 0x80) { *w = 1; return c; }
+    0.00 :   107d4ca:        test   %dl,%dl
+    0.00 :   107d4cc:        js     107d576 <tsn_sv_sub+0x136>
+    0.00 :   107d4d2:        mov    %edx,%r15d
+    0.00 :   107d4d5:        jmp    107d5fc <tsn_sv_sub+0x1bc>
+         : 69      #endif
+         : 70      tsn_bump_top = b + n; tsn_bump_end = b + cap; return b;
+         : 71      }
+         : 72      #endif
+         : 73      static inline void *tsn_alloc(int tier, size_t n) {
+         : 74      n = (n + 7) & ~(size_t)7; tsn_count[tier]++; tsn_bytes[tier] += n;
+    0.00 :   107d4da:        lea    0x7(%rbx),%rax
+    0.00 :   107d4de:        incq   0x2e263(%rip)        # 10ab748 <tsn_count+0x18>
+    0.00 :   107d4e5:        and    $0xfffffffffffffff8,%rax
+    0.00 :   107d4e9:        add    %rax,0x2e278(%rip)        # 10ab768 <tsn_bytes+0x18>
+         : 79      void *p = tsn_region_top; tsn_region_top += n;
+         : 80      if ((size_t)(tsn_region_top - tsn_region_base) > tsn_region_peak) tsn_region_peak = (size_t)(tsn_region_top - tsn_region_base);
+         : 81      return p;
+         : 82      }
+         : 83      #ifdef TSN_GC
+         : 84      return gc_allocate(tsn_mut, n, tier == 3 ? GC_ALLOCATION_UNTAGGED_POINTERLESS : GC_ALLOCATION_UNTAGGED_CONSERVATIVE);
+    0.00 :   107d4f0:        mov    0x2db71(%rip),%rcx        # 10ab068 <tsn_mut>
+         : 86      }
+         :
+         : 88      static inline void* gc_allocate_fast(struct gc_mutator *mut, size_t size,
+         : 89      enum gc_allocation_kind kind) {
+         : 90      GC_ASSERT(size != 0);
+         : 91      if (size > gc_allocator_large_threshold())
+    0.00 :   107d4f7:        cmp    $0x2000,%rax
+    0.00 :   107d4fd:        jbe    107d531 <tsn_sv_sub+0xf1>
+         : 94      enum gc_allocation_kind kind) {
+         : 95      void *ret = gc_allocate_fast(mut, size, kind);
+         : 96      if (GC_LIKELY(ret != NULL))
+         : 97      return ret;
+         :
+         : 99      return gc_allocate_slow(mut, size, kind);
+    0.00 :   107d4ff:        mov    %rcx,%rdi
+    0.00 :   107d502:        mov    %rsi,%r14
+    0.00 :   107d505:        mov    %rax,%rsi
+    0.00 :   107d508:        mov    $0x3,%edx
+    0.00 :   107d50d:        call   1034610 <gc_allocate_slow>
+    0.00 :   107d512:        mov    %r14,%rsi
+    0.00 :   107d515:        mov    %rax,%rdi
+    0.00 :   107d518:        jmp    107d5b1 <tsn_sv_sub+0x171>
+    0.00 :   107d51d:        xor    %r15d,%r15d
+         : 109     if (hy) hi = 0xD800 + ((tsn_u8_get(v->d + by, v->len - by, &w) - 0x10000) >> 10);
+    0.00 :   107d520:        cmpl   $0x0,-0x3c(%rbp)
+   10.38 :   107d524:        jne    107d618 <tsn_sv_sub+0x1d8>
+    5.93 :   107d52a:        xor    %esi,%esi
+    0.00 :   107d52c:        jmp    107d63d <tsn_sv_sub+0x1fd>
+         : 114     size = (size + granule_size - 1) & ~(granule_size - 1);
+    0.00 :   107d531:        lea    0xf(%rax),%rdx
+    0.00 :   107d535:        mov    %edx,%r8d
+    0.00 :   107d538:        and    $0x7ff0,%r8d
+         : 118     uintptr_t hp = *hp_loc;
+    0.00 :   107d53f:        mov    (%rcx),%rdi
+         : 120     uintptr_t new_hp = hp + size;
+    0.00 :   107d542:        add    %rdi,%r8
+         : 122     if (GC_UNLIKELY (new_hp > limit))
+    0.00 :   107d545:        cmp    0x8(%rcx),%r8
+    0.00 :   107d549:        ja     107d4ff <tsn_sv_sub+0xbf>
+         : 125     *hp_loc = new_hp;
+    0.00 :   107d54b:        mov    %r8,(%rcx)
+         : 127     uintptr_t base = addr & ~(alignment - 1);
+    0.00 :   107d54e:        mov    %rdi,%r9
+         : 129     uintptr_t granule = (addr & (alignment - 1)) / granule_size;
+    0.00 :   107d551:        mov    $0x1204,%r8d
+    0.00 :   107d557:        bextr  %r8d,%edi,%r8d
+         : 132     uintptr_t base = addr & ~(alignment - 1);
+    0.00 :   107d55c:        and    $0xffffffffffc00000,%r9
+         : 134     uint8_t *alloc = (uint8_t*)(base + granule);
+    0.00 :   107d563:        or     %r9,%r8
+         : 136     size_t granules = size / granule_size;
+    0.00 :   107d566:        shr    $0x4,%rdx
+         : 138     if (granules == 1) {
+    0.00 :   107d56a:        cmp    $0x1,%rdx
+    0.00 :   107d56e:        jne    107d59e <tsn_sv_sub+0x15e>
+         : 141     alloc[0] = begin_pattern | end_pattern;
+    0.00 :   107d570:        movb   $0x39,(%r8)
+         : 143     } else {
+    0.00 :   107d574:        jmp    107d5a8 <tsn_sv_sub+0x168>
+    0.00 :   107d576:        mov    0x8(%r14),%rsi
+    0.00 :   107d57a:        add    %r13,%rcx
+    0.00 :   107d57d:        sub    %r13,%rsi
+    0.00 :   107d580:        mov    $0xfffd,%r15d
+         : 149     if (c < 0xE0) { if (avail >= 2) { *w = 2; return ((c & 0x1F) << 6) | (uint32_t)(p[1] & 0x3F); } }
+    0.00 :   107d586:        cmp    $0xdf,%dl
+    0.00 :   107d589:        ja     107d5c5 <tsn_sv_sub+0x185>
+    0.00 :   107d58b:        cmp    $0x2,%rsi
+    0.00 :   107d58f:        jb     107d5fc <tsn_sv_sub+0x1bc>
+    0.00 :   107d591:        and    $0x1f,%edx
+    0.00 :   107d594:        shl    $0x6,%edx
+    0.00 :   107d597:        mov    $0x1,%esi
+    0.00 :   107d59c:        jmp    107d5f0 <tsn_sv_sub+0x1b0>
+         : 158     alloc[0] = begin_pattern;
+    0.00 :   107d59e:        movb   $0x19,(%r8)
+         : 160     alloc[granules - 1] = end_pattern;
+    0.00 :   107d5a2:        movb   $0x20,-0x1(%r8,%rdx,1)
+         : 162     if (GC_LIKELY(ret != NULL))
+    0.00 :   107d5a8:        test   %rdi,%rdi
+    0.00 :   107d5ab:        je     107d4ff <tsn_sv_sub+0xbf>
+         : 165     s->ptr = p; s->u16 = (uint32_t)u; return p;
+    0.00 :   107d5b1:        mov    %rdi,-0x38(%rbp)
+    0.00 :   107d5b5:        mov    %ebx,-0x30(%rbp)
+         : 168     static inline TsnStr tsn_s_from(const char *p, size_t n, size_t u) { TsnStr s; memcpy(tsn_s_new(&s, n, u), p, n); return s; }
+    0.00 :   107d5b8:        mov    %rbx,%rdx
+    0.00 :   107d5bb:        call   1092680 <memcpy@plt>
+    0.00 :   107d5c0:        jmp    107d899 <tsn_sv_sub+0x459>
+         : 172     else if (c < 0xF0) { if (avail >= 3) { *w = 3; return ((c & 0x0F) << 12) | ((uint32_t)(p[1] & 0x3F) << 6) | (uint32_t)(p[2] & 0x3F); } }
+    0.00 :   107d5c5:        cmp    $0xef,%dl
+    0.00 :   107d5c8:        ja     107d5de <tsn_sv_sub+0x19e>
+    0.00 :   107d5ca:        cmp    $0x3,%rsi
+    0.00 :   107d5ce:        jb     107d5fc <tsn_sv_sub+0x1bc>
+    0.00 :   107d5d0:        movzbl 0x1(%rcx),%edx
+    0.00 :   107d5d4:        shl    $0x6,%edx
+    0.00 :   107d5d7:        mov    $0x2,%esi
+    0.00 :   107d5dc:        jmp    107d5f0 <tsn_sv_sub+0x1b0>
+         : 181     else if (avail >= 4) { *w = 4; return ((c & 0x07) << 18) | ((uint32_t)(p[1] & 0x3F) << 12) | ((uint32_t)(p[2] & 0x3F) << 6) | (uint32_t)(p[3] & 0x3F); }
+    0.00 :   107d5de:        cmp    $0x4,%rsi
+    0.00 :   107d5e2:        jb     107d5fc <tsn_sv_sub+0x1bc>
+    0.00 :   107d5e4:        movzbl 0x2(%rcx),%edx
+    0.00 :   107d5e8:        shl    $0x6,%edx
+    0.00 :   107d5eb:        mov    $0x3,%esi
+    0.00 :   107d5f0:        movzbl (%rcx,%rsi,1),%r15d
+    0.00 :   107d5f5:        and    $0x3f,%r15d
+    0.00 :   107d5f9:        or     %edx,%r15d
+         : 190     if (hx) { lo = 0xDC00 + ((tsn_u8_get(v->d + bx, v->len - bx, &w) - 0x10000) & 0x3FF); bx += 4; }
+    0.00 :   107d5fc:        and    $0x3ff,%r15d
+    0.00 :   107d603:        or     $0xdc00,%r15d
+    0.00 :   107d60a:        add    $0x4,%r13
+         : 194     if (hy) hi = 0xD800 + ((tsn_u8_get(v->d + by, v->len - by, &w) - 0x10000) >> 10);
+    0.00 :   107d60e:        cmpl   $0x0,-0x3c(%rbp)
+    0.00 :   107d612:        je     107d52a <tsn_sv_sub+0xea>
+    0.00 :   107d618:        mov    (%r14),%rdx
+         : 198     uint32_t c = p[0];
+    0.00 :   107d61b:        movzbl (%rdx,%rax,1),%ecx
+         : 200     if (c < 0x80) { *w = 1; return c; }
+    0.00 :   107d61f:        test   %cl,%cl
+    0.00 :   107d621:        js     107d6db <tsn_sv_sub+0x29b>
+    0.00 :   107d627:        mov    %ecx,%edi
+         : 204     if (hy) hi = 0xD800 + ((tsn_u8_get(v->d + by, v->len - by, &w) - 0x10000) >> 10);
+    0.00 :   107d629:        add    $0xffff0000,%edi
+    0.00 :   107d62f:        shr    $0xa,%edi
+    0.00 :   107d632:        add    $0xd800,%edi
+    0.00 :   107d638:        mov    $0x3,%esi
+    0.00 :   107d63d:        mov    %rdi,-0x48(%rbp)
+         : 210     if (hx) { lo = 0xDC00 + ((tsn_u8_get(v->d + bx, v->len - bx, &w) - 0x10000) & 0x3FF); bx += 4; }
+    0.00 :   107d641:        xor    %ecx,%ecx
+    0.00 :   107d643:        test   %r8d,%r8d
+    0.00 :   107d646:        setne  %cl
+    0.00 :   107d649:        xor    %r12d,%r12d
+         : 215     size_t body = by > bx ? by - bx : 0, n = body + (hx ? 3 : 0) + (hy ? 3 : 0);
+    0.00 :   107d64c:        sub    %r13,%rax
+    0.00 :   107d64f:        cmovae %rax,%r12
+    1.36 :   107d653:        lea    (%rcx,%rcx,2),%rax
+    0.00 :   107d657:        add    %r12,%rsi
+    0.00 :   107d65a:        add    %rax,%rsi
+         : 221     s->len = (uint32_t)n;
+    0.00 :   107d65d:        mov    %esi,-0x2c(%rbp)
+         : 223     if (n <= 12) { memset(s->in, 0, 12); return s->in; }
+    0.00 :   107d660:        cmp    $0xc,%rsi
+    0.00 :   107d664:        mov    %r13,-0x50(%rbp)
+    0.00 :   107d668:        ja     107d68b <tsn_sv_sub+0x24b>
+    1.47 :   107d66a:        movl   $0x0,-0x30(%rbp)
+    0.00 :   107d671:        movq   $0x0,-0x38(%rbp)
+    2.97 :   107d679:        lea    -0x38(%rbp),%r13
+         : 230     if (hx) { lo = 0xDC00 + ((tsn_u8_get(v->d + bx, v->len - bx, &w) - 0x10000) & 0x3FF); bx += 4; }
+    0.00 :   107d67d:        test   %r8d,%r8d
+         : 232     char *o = tsn_s_new(&r, n, y - x);
+         : 233     if (hx) o += tsn_u8_put(o, lo);
+    0.00 :   107d680:        jne    107d78a <tsn_sv_sub+0x34a>
+    0.00 :   107d686:        jmp    107d7ee <tsn_sv_sub+0x3ae>
+         : 236     char *p = u == n ? tsn_alloc(3, n) : tsn_s_alloc_wide(n);
+    0.00 :   107d68b:        cmp    %rsi,%rbx
+    0.00 :   107d68e:        jne    107d6c5 <tsn_sv_sub+0x285>
+         : 239     n = (n + 7) & ~(size_t)7; tsn_count[tier]++; tsn_bytes[tier] += n;
+    0.00 :   107d690:        add    $0x7,%rsi
+    0.00 :   107d694:        incq   0x2e0ad(%rip)        # 10ab748 <tsn_count+0x18>
+    0.00 :   107d69b:        and    $0xfffffffffffffff8,%rsi
+    0.00 :   107d69f:        add    %rsi,0x2e0c2(%rip)        # 10ab768 <tsn_bytes+0x18>
+         : 244     return gc_allocate(tsn_mut, n, tier == 3 ? GC_ALLOCATION_UNTAGGED_POINTERLESS : GC_ALLOCATION_UNTAGGED_CONSERVATIVE);
+    0.00 :   107d6a6:        mov    0x2d9bb(%rip),%rdi        # 10ab068 <tsn_mut>
+         : 246     if (size > gc_allocator_large_threshold())
+    0.00 :   107d6ad:        cmp    $0x2000,%rsi
+    0.00 :   107d6b4:        jbe    107d701 <tsn_sv_sub+0x2c1>
+         : 249     return gc_allocate_slow(mut, size, kind);
+    0.00 :   107d6b6:        mov    $0x3,%edx
+    0.00 :   107d6bb:        mov    %r8d,%r13d
+    0.00 :   107d6be:        call   1034610 <gc_allocate_slow>
+    0.00 :   107d6c3:        jmp    107d6d0 <tsn_sv_sub+0x290>
+    0.00 :   107d6c5:        mov    %rsi,%rdi
+    0.00 :   107d6c8:        mov    %r8d,%r13d
+    0.00 :   107d6cb:        call   106fb30 <tsn_s_alloc_wide>
+    0.00 :   107d6d0:        mov    %r13d,%r8d
+    0.00 :   107d6d3:        mov    %rax,%r13
+    0.00 :   107d6d6:        jmp    107d77e <tsn_sv_sub+0x33e>
+    0.00 :   107d6db:        mov    0x8(%r14),%rsi
+    0.00 :   107d6df:        sub    %rax,%rsi
+    0.00 :   107d6e2:        mov    $0xfffd,%edi
+         : 263     if (c < 0xE0) { if (avail >= 2) { *w = 2; return ((c & 0x1F) << 6) | (uint32_t)(p[1] & 0x3F); } }
+    0.00 :   107d6e7:        cmp    $0xdf,%cl
+    0.00 :   107d6ea:        ja     107d742 <tsn_sv_sub+0x302>
+    0.00 :   107d6ec:        cmp    $0x2,%rsi
+    0.00 :   107d6f0:        jb     107d629 <tsn_sv_sub+0x1e9>
+    0.00 :   107d6f6:        and    $0x1f,%ecx
+    0.00 :   107d6f9:        shl    $0x6,%ecx
+    0.00 :   107d6fc:        jmp    107d627 <tsn_sv_sub+0x1e7>
+         : 271     size = (size + granule_size - 1) & ~(granule_size - 1);
+    0.00 :   107d701:        lea    0xf(%rsi),%rax
+    0.00 :   107d705:        mov    %eax,%ecx
+    0.00 :   107d707:        and    $0x7ff0,%ecx
+         : 275     uintptr_t hp = *hp_loc;
+    0.00 :   107d70d:        mov    (%rdi),%r13
+         : 277     uintptr_t new_hp = hp + size;
+    0.00 :   107d710:        add    %r13,%rcx
+         : 279     if (GC_UNLIKELY (new_hp > limit))
+    0.00 :   107d713:        cmp    0x8(%rdi),%rcx
+    0.00 :   107d717:        ja     107d6b6 <tsn_sv_sub+0x276>
+         : 282     *hp_loc = new_hp;
+    0.00 :   107d719:        mov    %rcx,(%rdi)
+         : 284     uintptr_t base = addr & ~(alignment - 1);
+    0.00 :   107d71c:        mov    %r13,%rdx
+         : 286     uintptr_t granule = (addr & (alignment - 1)) / granule_size;
+    0.00 :   107d71f:        mov    $0x1204,%ecx
+    0.00 :   107d724:        bextr  %ecx,%r13d,%ecx
+         : 289     uintptr_t base = addr & ~(alignment - 1);
+    0.00 :   107d729:        and    $0xffffffffffc00000,%rdx
+         : 291     uint8_t *alloc = (uint8_t*)(base + granule);
+    0.00 :   107d730:        or     %rdx,%rcx
+         : 293     size_t granules = size / granule_size;
+    0.00 :   107d733:        shr    $0x4,%rax
+         : 295     if (granules == 1) {
+    0.00 :   107d737:        cmp    $0x1,%rax
+    0.00 :   107d73b:        jne    107d76d <tsn_sv_sub+0x32d>
+         : 298     alloc[0] = begin_pattern | end_pattern;
+    0.00 :   107d73d:        movb   $0x39,(%rcx)
+         : 300     } else {
+    0.00 :   107d740:        jmp    107d775 <tsn_sv_sub+0x335>
+         : 302     else if (c < 0xF0) { if (avail >= 3) { *w = 3; return ((c & 0x0F) << 12) | ((uint32_t)(p[1] & 0x3F) << 6) | (uint32_t)(p[2] & 0x3F); } }
+    0.00 :   107d742:        cmp    $0xef,%cl
+    0.00 :   107d745:        ja     107d8b0 <tsn_sv_sub+0x470>
+    0.00 :   107d74b:        cmp    $0x3,%rsi
+    0.00 :   107d74f:        jb     107d629 <tsn_sv_sub+0x1e9>
+    0.00 :   107d755:        shl    $0xc,%ecx
+    0.00 :   107d758:        movzwl %cx,%ecx
+    0.00 :   107d75b:        movzbl 0x1(%rdx,%rax,1),%edi
+    0.00 :   107d760:        and    $0x3f,%edi
+    0.00 :   107d763:        shl    $0x6,%edi
+    0.00 :   107d766:        or     %ecx,%edi
+    0.00 :   107d768:        jmp    107d629 <tsn_sv_sub+0x1e9>
+         : 314     alloc[0] = begin_pattern;
+    0.00 :   107d76d:        movb   $0x19,(%rcx)
+         : 316     alloc[granules - 1] = end_pattern;
+    0.00 :   107d770:        movb   $0x20,-0x1(%rcx,%rax,1)
+         : 318     if (GC_LIKELY(ret != NULL))
+    0.00 :   107d775:        test   %r13,%r13
+    0.00 :   107d778:        je     107d6b6 <tsn_sv_sub+0x276>
+         : 321     s->ptr = p; s->u16 = (uint32_t)u; return p;
+    0.00 :   107d77e:        mov    %r13,-0x38(%rbp)
+    0.00 :   107d782:        mov    %ebx,-0x30(%rbp)
+         : 324     if (hx) { lo = 0xDC00 + ((tsn_u8_get(v->d + bx, v->len - bx, &w) - 0x10000) & 0x3FF); bx += 4; }
+    0.00 :   107d785:        test   %r8d,%r8d
+         : 326     if (hx) o += tsn_u8_put(o, lo);
+    0.00 :   107d788:        je     107d7ee <tsn_sv_sub+0x3ae>
+         : 328     if (cp < 0x80) { o[0] = (char)cp; return 1; }
+    0.00 :   107d78a:        cmp    $0x7f,%r15d
+    0.00 :   107d78e:        ja     107d79b <tsn_sv_sub+0x35b>
+    0.00 :   107d790:        mov    %r15b,0x0(%r13)
+    0.00 :   107d794:        mov    $0x1,%eax
+    0.00 :   107d799:        jmp    107d7eb <tsn_sv_sub+0x3ab>
+    0.00 :   107d79b:        mov    %r15d,%eax
+         : 335     if (cp < 0x800) { o[0] = (char)(0xC0 | (cp >> 6)); o[1] = (char)(0x80 | (cp & 0x3F)); return 2; }
+    0.00 :   107d79e:        cmp    $0x7ff,%r15d
+    0.00 :   107d7a5:        ja     107d7c3 <tsn_sv_sub+0x383>
+    0.00 :   107d7a7:        shr    $0x6,%eax
+    0.00 :   107d7aa:        or     $0xc0,%al
+    0.00 :   107d7ac:        mov    %al,0x0(%r13)
+    0.00 :   107d7b0:        and    $0x3f,%r15b
+    0.00 :   107d7b4:        or     $0x80,%r15b
+    0.00 :   107d7b8:        mov    %r15b,0x1(%r13)
+    0.00 :   107d7bc:        mov    $0x2,%eax
+    0.00 :   107d7c1:        jmp    107d7eb <tsn_sv_sub+0x3ab>
+         : 346     if (cp < 0x10000) { o[0] = (char)(0xE0 | (cp >> 12)); o[1] = (char)(0x80 | ((cp >> 6) & 0x3F)); o[2] = (char)(0x80 | (cp & 0x3F)); return 3; }
+    0.00 :   107d7c3:        shr    $0xc,%eax
+    0.00 :   107d7c6:        or     $0xe0,%al
+    0.00 :   107d7c8:        mov    %al,0x0(%r13)
+    0.00 :   107d7cc:        mov    %r15d,%eax
+    0.00 :   107d7cf:        shr    $0x6,%eax
+    0.00 :   107d7d2:        and    $0x3f,%al
+    0.00 :   107d7d4:        or     $0x80,%al
+    0.00 :   107d7d6:        mov    %al,0x1(%r13)
+    0.00 :   107d7da:        and    $0x3f,%r15b
+    0.00 :   107d7de:        or     $0x80,%r15b
+    0.00 :   107d7e2:        mov    %r15b,0x2(%r13)
+    0.00 :   107d7e6:        mov    $0x3,%eax
+         : 359     if (hx) o += tsn_u8_put(o, lo);
+    0.00 :   107d7eb:        add    %rax,%r13
+    0.00 :   107d7ee:        mov    -0x50(%rbp),%rsi
+         : 362     memcpy(o, v->d + bx, body); o += body;
+    0.00 :   107d7f2:        add    (%r14),%rsi
+    0.00 :   107d7f5:        mov    %r13,%rdi
+    1.48 :   107d7f8:        mov    %r12,%rdx
+    0.00 :   107d7fb:        call   1092680 <memcpy@plt>
+         : 367     if (hy) tsn_u8_put(o, hi);
+    0.00 :   107d800:        cmpl   $0x0,-0x3c(%rbp)
+    0.00 :   107d804:        je     107d899 <tsn_sv_sub+0x459>
+    0.00 :   107d80a:        mov    -0x48(%rbp),%rcx
+         : 371     if (cp < 0x80) { o[0] = (char)cp; return 1; }
+    0.00 :   107d80e:        cmp    $0x7f,%ecx
+    0.00 :   107d811:        ja     107d81a <tsn_sv_sub+0x3da>
+    0.00 :   107d813:        mov    %cl,0x0(%r13,%r12,1)
+    0.00 :   107d818:        jmp    107d899 <tsn_sv_sub+0x459>
+         : 376     if (cp < 0x800) { o[0] = (char)(0xC0 | (cp >> 6)); o[1] = (char)(0x80 | (cp & 0x3F)); return 2; }
+    0.00 :   107d81a:        cmp    $0x7ff,%ecx
+    0.00 :   107d820:        ja     107d83b <tsn_sv_sub+0x3fb>
+    0.00 :   107d822:        mov    %ecx,%eax
+    0.00 :   107d824:        shr    $0x6,%eax
+    0.00 :   107d827:        or     $0xc0,%al
+    0.00 :   107d829:        mov    %al,0x0(%r13,%r12,1)
+    0.00 :   107d82e:        and    $0x3f,%cl
+    0.00 :   107d831:        or     $0x80,%cl
+    0.00 :   107d834:        mov    %cl,0x1(%r13,%r12,1)
+    0.00 :   107d839:        jmp    107d899 <tsn_sv_sub+0x459>
+         : 387     if (cp < 0x10000) { o[0] = (char)(0xE0 | (cp >> 12)); o[1] = (char)(0x80 | ((cp >> 6) & 0x3F)); o[2] = (char)(0x80 | (cp & 0x3F)); return 3; }
+    0.00 :   107d83b:        cmp    $0xffff,%ecx
+    0.00 :   107d841:        ja     107d86a <tsn_sv_sub+0x42a>
+    0.00 :   107d843:        mov    %ecx,%eax
+    0.00 :   107d845:        shr    $0xc,%eax
+    0.00 :   107d848:        or     $0xe0,%al
+    0.00 :   107d84a:        mov    %al,0x0(%r13,%r12,1)
+    0.00 :   107d84f:        mov    %ecx,%eax
+    0.00 :   107d851:        shr    $0x6,%eax
+    0.00 :   107d854:        and    $0x3f,%al
+    0.00 :   107d856:        or     $0x80,%al
+    0.00 :   107d858:        mov    %al,0x1(%r13,%r12,1)
+    0.00 :   107d85d:        and    $0x3f,%cl
+    0.00 :   107d860:        or     $0x80,%cl
+    0.00 :   107d863:        mov    %cl,0x2(%r13,%r12,1)
+    0.00 :   107d868:        jmp    107d899 <tsn_sv_sub+0x459>
+         : 403     o[0] = (char)(0xF0 | (cp >> 18)); o[1] = (char)(0x80 | ((cp >> 12) & 0x3F)); o[2] = (char)(0x80 | ((cp >> 6) & 0x3F)); o[3] = (char)(0x80 | (cp & 0x3F)); return 4;
+    0.00 :   107d86a:        vpbroadcastd %ecx,%xmm0
+    0.00 :   107d870:        vpsrlvd -0x7bfa9(%rip),%xmm0,%xmm0        # 10018d0 <_IO_stdin_used+0x84>
+    0.00 :   107d879:        vpmovdb %xmm0,%xmm0
+    0.00 :   107d87f:        vmovd  -0x7bff7(%rip),%xmm1        # 1001890 <_IO_stdin_used+0x44>
+    0.00 :   107d887:        vpternlogd $0xf8,-0x7c042(%rip){1to4},%xmm0,%xmm1        # 1001850 <_IO_stdin_used+0x4>
+    0.00 :   107d892:        vmovd  %xmm1,0x0(%r13,%r12,1)
+    0.00 :   107d899:        mov    -0x38(%rbp),%rax
+   58.98 :   107d89d:        mov    -0x30(%rbp),%rdx
+         : 412     return r;
+         : 413     }
+    5.65 :   107d8a1:        add    $0x28,%rsp
+    0.00 :   107d8a5:        pop    %rbx
+    0.00 :   107d8a6:        pop    %r12
+    0.00 :   107d8a8:        pop    %r13
+    0.00 :   107d8aa:        pop    %r14
+    0.00 :   107d8ac:        pop    %r15
+    0.00 :   107d8ae:        pop    %rbp
+    0.00 :   107d8af:        ret
+         : 422     else if (avail >= 4) { *w = 4; return ((c & 0x07) << 18) | ((uint32_t)(p[1] & 0x3F) << 12) | ((uint32_t)(p[2] & 0x3F) << 6) | (uint32_t)(p[3] & 0x3F); }
+    0.00 :   107d8b0:        cmp    $0x4,%rsi
+    0.00 :   107d8b4:        jb     107d629 <tsn_sv_sub+0x1e9>
+    0.00 :   107d8ba:        and    $0x7,%ecx
+    0.00 :   107d8bd:        shl    $0x12,%ecx
+    0.00 :   107d8c0:        movzwl 0x1(%rdx,%rax,1),%edx
+    0.00 :   107d8c5:        vmovd  %edx,%xmm0
+    0.00 :   107d8c9:        vpandd -0x7c093(%rip){1to4},%xmm0,%xmm0        # 1001840 <__abi_tag+0x157c>
+    0.00 :   107d8d3:        vpmovzxbd %xmm0,%xmm0
+    0.00 :   107d8d8:        vpsllvd -0x7bca1(%rip),%xmm0,%xmm0        # 1001c40 <tsn_lit_c3bf0345b73e+0x10>
+    0.00 :   107d8e1:        vmovd  %xmm0,%edx
+    0.00 :   107d8e5:        or     %ecx,%edx
+    0.00 :   107d8e7:        vpextrd $0x1,%xmm0,%edi
+    0.00 :   107d8ed:        or     %edx,%edi
+    0.00 :   107d8ef:        jmp    107d629 <tsn_sv_sub+0x1e9>

@@ -1,0 +1,24 @@
+{
+ "name": "colord",
+ "tsn_rc": 0,
+ "node_rc": 0,
+ "same_output": true,
+ "tsn_stderr": "ms 370\n",
+ "node_stderr": "ms 176\n",
+ "tsn_ms": 374.1,
+ "node_ms": 203.3,
+ "tsn_all": [
+  358.3,
+  366.3,
+  386.6,
+  374.1,
+  381.8
+ ],
+ "node_all": [
+  200.8,
+  202.6,
+  207.7,
+  208.8,
+  203.3
+ ]
+}

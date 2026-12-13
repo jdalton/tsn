@@ -1,0 +1,28 @@
+export {};
+const a = [1, , 3, , , 6];
+console.log(a, a.length, a[1], 1 in a, 2 in a);
+const b: number[] = [];
+b[3] = 4;
+console.log(b, b.length, b.indexOf(undefined as any));
+const c = [1, 2, 3, 4];
+delete c[1];
+console.log(c, c.join("-"), c.map((x) => x * 2));
+let visits = 0;
+c.forEach(() => visits++);
+console.log(visits, c.filter(() => true), c.reduce((s, x) => s + x, 0));
+const d = [, "x"];
+const [d0, d1] = d;
+console.log(d0, d1, [...d], Object2(d));
+function Object2(x: any) { const ks: string[] = []; for (const k in x) ks.push(k); return ks; }
+const big: number[] = [];
+big[150] = 1;
+console.log(big);
+const nums: number[] = [];
+for (let i = 0; i < 30; i++) nums[i * 2] = i;
+console.log(nums);
+const e = [1, 2, 3];
+e.length = 6;
+console.log(e, e.pop(), e);
+const f = [, , ,];
+console.log(f, f.length, [...f]);
+for (const v of [7, , 9]) console.log("of", v);

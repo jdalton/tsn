@@ -1,0 +1,15 @@
+// Object.fromEntries(a Map) (minisearch's toJSON), with the result put into a dictionary whose values are any
+const m = new Map<number, number>()
+m.set(10, 1); m.set(2, 5); m.set(7, 3)
+const o = Object.fromEntries(m)
+console.log(JSON.stringify(o), Object.keys(o).length)
+const s = new Map<string, string>([["b", "x"], ["a", "y"]])
+console.log(JSON.stringify(Object.fromEntries(s)))
+const data: { [key: string]: Record<string, number> } = {}
+data["t"] = Object.fromEntries(m)
+console.log(JSON.stringify(data))
+const st = new Map<number, Record<string, unknown>>()
+st.set(3, { title: "x", n: 2 })
+st.set(1, { title: "y" })
+const plain: { [k: string]: any } = Object.fromEntries(st)
+console.log(JSON.stringify(plain), plain["3"].title)

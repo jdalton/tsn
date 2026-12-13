@@ -1,0 +1,7 @@
+type {"type":"object"}
+lazy keys computed
+object a+b 2
+true true false ZodObject
+function true
+z type,keys
+_zod,type,keys 2

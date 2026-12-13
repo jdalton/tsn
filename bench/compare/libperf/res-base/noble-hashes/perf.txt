@@ -1,0 +1,32 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 6K of event 'cycles:P'
+# Event count (approx.): 7367765820
+#
+# Overhead  Symbol                                           
+# ........  .................................................
+#
+    48.87%  [.] m_M992382277_SHA512_process
+    13.92%  [.] fmod
+    10.47%  [.] m_M992382277_SHA256_process
+     6.50%  [.] main
+     5.77%  [.] m_M772711056_SHA1_process
+     5.42%  [.] m_M772711056_MD5_process
+     1.60%  [.] tsn_mod
+     1.05%  [.] f_M462351506_clean
+     0.44%  [.] m_HashMD_e_digestInto
+     0.44%  [.] tsn_arr_reserve
+     0.37%  [.] fmod@plt
+     0.36%  [.] tsn_bin_obj_get
+     0.32%  [.] m_M992382277_SHA256_get
+     0.28%  [k] clear_page_erms
+     0.27%  [.] m_HashMD_e_update
+     0.25%  [.] m_M992382277_SHA256_set
+
+
+#
+# (Tip: Limit to show entries above 5% only: perf report --percent-limit 5)
+#

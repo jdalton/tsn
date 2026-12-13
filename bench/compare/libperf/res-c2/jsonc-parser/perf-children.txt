@@ -1,0 +1,69 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 683  of event 'cycles:P'
+# Event count (approx.): 760021348
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    97.13%     0.15%  [.] main
+    96.84%     0.00%  [.] 0x00007fa7abd2bca8
+    56.71%     0.15%  [.] f_M726629574_visit
+    56.56%     0.60%  [.] lam_f_M726629574_visit_6
+    56.56%     0.46%  [.] lam_f_M726629574_visit_8
+    50.56%     0.46%  [.] lam_f_M726629574_visit_5
+    40.45%    29.26%  [.] lam_f_M634822057_createScanner_6
+    36.40%     4.25%  [.] lam_f_M726629574_visit_1
+    29.04%     0.15%  [.] f_M381923087_applyEdits
+    23.41%     0.00%  [.] t_M726629574_parseTree
+    19.88%     0.61%  [.] gc_allocate_slow
+    19.03%     0.00%  [.] t_M726629574_parse
+    13.45%     0.00%  [.] tsn_concat_arr
+    12.85%    10.85%  [.] compiler_rt.memcpy.memcpyFast
+    12.52%     0.00%  [.] lam_f_M726629574_visit_7
+    10.39%     0.46%  [.] lam_f_M726629574_visit_3
+     9.96%     9.50%  [.] lam_f_M634822057_createScanner_5
+     9.82%     1.22%  [.] t_M726629574_stripComments
+     9.18%     9.02%  [.] compiler_rt.fastMemset
+     7.65%     0.46%  [.] collect
+     7.65%     0.00%  [.] trigger_collection
+     5.07%     0.31%  [.] lam_f_M726629574_visit_4
+     4.62%     1.54%  [.] lam_lam_f_M726629574_visit_14_1
+     4.54%     0.77%  [k] asm_exc_page_fault
+     3.77%     0.00%  [k] exc_page_fault
+     3.62%     0.00%  [k] do_user_addr_fault
+     3.52%     2.60%  [.] gc_tracer_trace
+     3.33%     0.15%  [.] lam_lam_f_M726629574_visit_13_1
+     3.05%     0.00%  [k] handle_mm_fault
+     2.91%     0.77%  [.] lam_f_M726629574_parseTree_9
+     2.89%     0.00%  [k] __handle_mm_fault
+     2.89%     0.00%  [k] handle_pte_fault
+     2.61%     0.00%  [k] do_anonymous_page
+     2.60%     2.60%  [.] large_object_space_mark_conservative_ref
+     2.15%     0.00%  [k] alloc_anon_folio
+     1.85%     0.31%  [.] lam_f_M726629574_parse_4
+     1.54%     0.77%  [.] lam_lam_f_M726629574_visit_15_1
+     1.53%     0.00%  [k] vma_alloc_folio_noprof
+     1.53%     0.00%  [k] alloc_pages_mpol
+     1.49%     0.61%  [.] lam_f_M726629574_visit_2
+     1.39%     0.92%  [.] lam_lam_f_M726629574_visit_11_1
+     1.38%     0.15%  [.] f_M726629574_setObjectProperty
+     1.38%     0.15%  [k] __alloc_frozen_pages_noprof
+     1.23%     0.31%  [.] tsn_map_set_kh
+     1.23%     0.00%  [.] nofl_allocator_acquire_empty_block
+     1.23%     0.15%  [.] nofl_allocator_next_hole_in_block_of_size
+     1.09%     0.00%  [k] do_syscall_64
+     1.09%     0.00%  [k] entry_SYSCALL_64_after_hwframe
+     1.09%     0.00%  [k] x64_sys_call
+     1.08%     0.00%  [.] lam_f_M726629574_parseTree_13
+     1.07%     0.00%  [.] f_js_array_join_g137b78fc0905
+     1.07%     0.00%  [.] tsn_append_grow_in
+     1.07%     0.92%  [.] nofl_allocator_next_hole_in_block
+
+
+#
+# (Tip: To record every process run by a user: perf record -u <user>)
+#

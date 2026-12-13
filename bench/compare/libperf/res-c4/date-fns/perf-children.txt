@@ -1,0 +1,58 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1571246030
+#
+# Children      Self  Symbol                                          
+# ........  ........  ................................................
+#
+    99.64%     0.00%  [.] 0x00007fe0e01d5ca8
+    99.42%     4.75%  [.] main
+    39.89%     0.22%  [.] f_M27965039_differenceInCalendarDays
+    28.02%    27.95%  [.] fi_M891072318_civil
+    25.50%     7.83%  [.] f_M382462574_getTimezoneOffsetInMilliseconds
+    18.48%     3.65%  [.] f_M613987933_compareLocalAsc
+    10.20%     3.94%  [.] m_M891072318_Date___setClock
+     9.91%     2.91%  [.] m_M891072318_Date___setDay
+     9.54%     0.07%  [.] f_M850959623_startOfDay_g61b58863e10c
+     8.65%     8.65%  [.] f_M891072318_offsetAt
+     7.45%     3.95%  [.] f_M891072318_makeDay
+     6.28%     0.42%  [.] tsn_re_match
+     6.04%     2.91%  [.] f_M17182019_normalizeDates
+     5.37%     4.10%  [.] f_M891072318_localToTime
+     4.83%     1.27%  [.] tsn_re_exec_off
+     4.70%     4.10%  [.] sm_M891072318_Date_new__v
+     3.58%     3.58%  [.] fi_M891072318_daysFromYearMonth
+     3.57%     0.82%  [.] tsn_re_find
+     3.50%     0.15%  [.] f_M656873747_startOfWeek_g5703ec4c6a1c
+     3.49%     0.00%  [.] lam_top_158
+     3.35%     0.22%  [.] gc_allocate_slow
+     2.68%     0.15%  [.] lre_exec_f
+     2.60%     2.53%  [.] lre_exec_backtrack_0
+     2.44%     0.00%  [.] lam_top_156
+     2.19%     2.16%  [.] compiler_rt.fastMemset
+     2.01%     0.45%  [.] tsn_arr_reserve
+     1.86%     1.41%  [.] f_js_array_join_g137b78fc0905
+     1.71%     0.00%  [.] f_M287660340_getISOWeekYear
+     1.62%     0.52%  [.] fi_M561735287_addLeadingZeros
+     1.57%     1.57%  [.] f_M891072318_civil
+     1.49%     0.52%  [.] f_M625180039_constructFrom_gfc49e9eb9117
+     1.48%     1.33%  [.] tsn_re_sub
+     1.47%     0.07%  [.] f_M56218911_getWeekYear
+     1.34%     0.00%  [.] nofl_allocator_acquire_empty_block
+     1.34%     0.22%  [.] lam_top_152
+     1.27%     0.07%  [.] nofl_allocator_next_hole_in_block_of_size
+     1.19%     0.37%  [.] nofl_allocator_next_hole_in_block
+     1.10%     0.03%  [k] asm_exc_page_fault
+     1.10%     0.00%  [.] f_M561735287_addLeadingZeros
+     1.07%     0.02%  [k] exc_page_fault
+     1.05%     0.00%  [k] do_user_addr_fault
+     1.04%     0.97%  [.] compiler_rt.memcpy.memcpyFast
+
+
+#
+# (Tip: If you have debuginfo enabled, try: perf report -s sym,srcline)
+#

@@ -1,0 +1,219 @@
+diff --git a/src/codegen.rs b/src/codegen.rs
+index 75645886f..da9c12192 100644
+--- a/src/codegen.rs
++++ b/src/codegen.rs
+@@ -234,6 +234,7 @@ mod lib_args;
+ mod npm;
+ mod objenum;
+ mod quoted_keys;
++mod qfields;
+ mod conlog;
+ mod builtin;
+ mod versions;
+@@ -867,7 +868,9 @@ impl<'a, 'b> Gen<'a, 'b> {
+         }
+         let props = self.esc.c.get_properties_of_type(t).to_vec();
+         // Property names that cannot be C field names (valibot's '~run', '~standard'): stored as a dict (see codegen/quoted_keys.rs), not grouped.
+-        let c_ident = |n: &str| n.contains('@') || (!n.is_empty() && !n.starts_with(|c: char| c.is_ascii_digit()) && n.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '$'));
++        // Now structs too: their field names are made C identifiers after generation (codegen/qfields.rs); TSN_QUOTED_DICT=1 keeps the old rule.
++        let quoted_dict = std::env::var_os("TSN_QUOTED_DICT").is_some();
++        let c_ident = |n: &str| !quoted_dict || n.contains('@') || (!n.is_empty() && !n.starts_with(|c: char| c.is_ascii_digit()) && n.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '$'));
+         !props.is_empty() && props.iter().all(|p| !p.flags().intersects(SymbolFlags::Method) && c_ident(p.name()))
+     }
+ 
+diff --git a/src/codegen/qfields.rs b/src/codegen/qfields.rs
+new file mode 100644
+index 000000000..53ca9d23c
+--- /dev/null
++++ b/src/codegen/qfields.rs
+@@ -0,0 +1,111 @@
++//! Struct fields whose property name is not a C identifier (`'~run'`, `'~standard'` of the Standard Schema interface that valibot,
++//! zod and arktype share; `"Content-Type"`). Code generation names a field `f_<property name>` everywhere (field tables, shape
++//! tables and key lists keep the JavaScript name), so such a name is written into the C as `f_~run`. This pass rewrites those
++//! tokens into C identifiers once the program's C is complete: `f_~run` -> `f_Q7e72756e` (`Q` + the name's UTF-8 bytes in hex).
++//! Only the names of fields actually registered in a struct are rewritten, only outside string / character literals and
++//! comments, and only as a whole token (`f_` not preceded by an identifier character). Before this, quoted_keys.rs stored every
++//! such type as a dictionary: valibot's schemas were hash tables read by name (docs/REPORT-libperf.md).
++use super::*;
++
++pub(super) fn is_c_ident(n: &str) -> bool {
++    !n.is_empty() && !n.starts_with(|c: char| c.is_ascii_digit()) && n.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '$')
++}
++
++fn mangled(n: &str) -> String {
++    let mut s = String::from("Q");
++    for b in n.bytes() {
++        s.push_str(&format!("{b:02x}"));
++    }
++    s
++}
++
++fn ident_byte(b: u8) -> bool {
++    b.is_ascii_alphanumeric() || b == b'_' || b == b'$'
++}
++
++/// Rewrite `f_<name>` tokens for the given non-identifier names (see the module description).
++pub(crate) fn rewrite(c: String, names: &[String]) -> String {
++    if names.is_empty() {
++        return c;
++    }
++    let mut names: Vec<&String> = names.iter().collect();
++    names.sort_by_key(|n| std::cmp::Reverse(n.len())); // longest first: `~run` must not take the prefix of `~runAsync`
++    let b = c.as_bytes();
++    let mut out = String::with_capacity(c.len());
++    let (mut i, mut last) = (0usize, 0usize);
++    while i < b.len() {
++        match b[i] {
++            b'"' | b'\'' => {
++                let q = b[i];
++                i += 1;
++                while i < b.len() && b[i] != q {
++                    i += if b[i] == b'\\' { 2 } else { 1 };
++                }
++                i += 1;
++            }
++            b'/' if b.get(i + 1) == Some(&b'/') => {
++                while i < b.len() && b[i] != b'\n' {
++                    i += 1;
++                }
++            }
++            b'/' if b.get(i + 1) == Some(&b'*') => {
++                i += 2;
++                while i + 1 < b.len() && !(b[i] == b'*' && b[i + 1] == b'/') {
++                    i += 1;
++                }
++                i += 2;
++            }
++            b'f' if b.get(i + 1) == Some(&b'_') && (i == 0 || !ident_byte(b[i - 1])) => {
++                let rest = &c[i + 2..];
++                let hit = names.iter().find(|n| rest.starts_with(n.as_str()) && !rest.as_bytes().get(n.len()).is_some_and(|&x| ident_byte(x) && n.as_bytes().last().is_some_and(|&l| ident_byte(l))));
++                if let Some(n) = hit {
++                    out.push_str(&c[last..i]);
++                    out.push_str("f_");
++                    out.push_str(&mangled(n));
++                    i += 2 + n.len();
++                    last = i;
++                } else {
++                    i += 2;
++                }
++            }
++            _ => i += 1,
++        }
++    }
++    out.push_str(&c[last.min(c.len())..]);
++    out
++}
++
++impl Gen<'_, '_> {
++    /// The property names of registered struct and class fields that are not C identifiers.
++    pub fn quoted_field_names(&self) -> Vec<String> {
++        let mut v: Vec<String> = Vec::new();
++        for (_, fields) in self.structs.values() {
++            for (f, _) in fields {
++                if !is_c_ident(f) && !v.contains(f) {
++                    v.push(f.clone());
++                }
++            }
++        }
++        v
++    }
++
++    /// The finished program's C with non-identifier field names made C identifiers.
++    pub fn fix_quoted_fields(&self, c: String) -> String {
++        let names = self.quoted_field_names();
++        rewrite(c, &names)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    #[test]
++    fn rewrites_only_field_tokens() {
++        let n = vec!["~run".to_string(), "~runA".to_string(), "Content-Type".to_string()];
++        let c = "x->f_~run(1); y.f_~runA = 2; s = \"f_~run\"; /* f_~run */ z->f_Content-Type; g_f_~run; f_~running;".to_string();
++        let r = super::rewrite(c, &n);
++        assert_eq!(
++            r,
++            "x->f_Q7e72756e(1); y.f_Q7e72756e41 = 2; s = \"f_~run\"; /* f_~run */ z->f_Q436f6e74656e742d54797065; g_f_~run; f_~running;"
++        );
++    }
++}
+diff --git a/src/codegen/quoted_keys.rs b/src/codegen/quoted_keys.rs
+index eae7c9d1a..3f1d1fa9d 100644
+--- a/src/codegen/quoted_keys.rs
++++ b/src/codegen/quoted_keys.rs
+@@ -12,6 +12,11 @@ impl<'a, 'b> Gen<'a, 'b> {
+         if props.iter().all(|p| is_ident(p.name())) {
+             return Ok(None);
+         }
++        // Fixed-field types with such names are structs like any other: the field names are made C identifiers after generation
++        // (codegen/qfields.rs). TSN_QUOTED_DICT=1 keeps the old dictionary representation (for comparison).
++        if std::env::var_os("TSN_QUOTED_DICT").is_none() {
++            return Ok(None);
++        }
+         if props.iter().any(|p| p.flags().intersects(SymbolFlags::Method)) {
+             return Err(format!("还不支持带方法、属性名又不是标识符的对象：{}", self.esc.type_str(t)).into());
+         }
+diff --git a/src/codegen/recfndyn.rs b/src/codegen/recfndyn.rs
+index 57071ebb9..078307e9f 100644
+--- a/src/codegen/recfndyn.rs
++++ b/src/codegen/recfndyn.rs
+@@ -37,6 +37,21 @@ impl Gen<'_, '_> {
+         true
+     }
+ 
++    /// Last resort before "recursive types are not supported yet": t is a function type back on ct's stack and nothing on the cycle could
++    /// break it (the objects on the way are union-group variants, or a different instantiation each time round, like valibot's
++    /// `reference: typeof array` whose overloads return `ArraySchema<TItem, ...>` holding `reference: typeof array` again). Break it at the
++    /// function types, exactly as rec_fn_only_cycle does: every function-like type on the cycle is a dynamic value at every occurrence.
++    pub(super) fn rec_fn_cycle_last_resort(&mut self, t: P<Type>) -> bool {
++        if !self.rec_fn_like(t) {
++            return false;
++        }
++        let Some(at) = self.ct_stack.iter().position(|&x| x == t) else { return false };
++        let seg: Vec<P<Type>> = self.ct_stack[at + 1..].to_vec();
++        let marked: Vec<P<Type>> = std::iter::once(t).chain(seg.into_iter().filter(|&x| self.rec_fn_like(x))).collect();
++        REC_FN.with(|r| r.borrow_mut().extend(marked));
++        true
++    }
++
+     fn rec_fn_like(&mut self, t: P<Type>) -> bool {
+         let callable = |g: &mut Self, x: P<Type>| !g.esc.c.get_signatures_of_type_exported(x, tsrs_checker::SignatureKind::Call).is_empty();
+         let fn_like = if t.flags().intersects(TypeFlags::Intersection) {
+diff --git a/src/codegen/rep.rs b/src/codegen/rep.rs
+index d22d4df1e..a74072f1e 100644
+--- a/src/codegen/rep.rs
++++ b/src/codegen/rep.rs
+@@ -337,6 +337,10 @@ impl<'a, 'b> Gen<'a, 'b> {
+                     return Ok(CT::Arr(Box::new(CT::Obj(name))));
+                 }
+             }
++            if self.ct_stack.len() <= 100 && self.rec_fn_cycle_last_resort(t) {
++                self.note_dyn(t);
++                return Ok(CT::Dyn);
++            }
+             if std::env::var_os("TSN_CT_TRACE").is_some() {
+                 let e = self.same_elem_tuple(t);
+                 let pe = e.map(|e| (self.groups.contains_key(&e), self.plain_object(e), e.flags()));
+diff --git a/src/main.rs b/src/main.rs
+index 7dd17d4b8..cb4e28d0a 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -264,7 +264,7 @@ fn main() {
+             g.preset_erased(&erased);
+             g.preset_erase(&g_erased);
+             g.preset_dictw(dictw_on, &dictw_shapes);
+-            let r = g.file(entry);
++            let r = g.file(entry).map(|c| g.fix_quoted_fields(c));
+             prof::mark("driver: codegen pass done");
+             let (need, shapes) = g.found_dictw();
+             let more: Vec<String> = shapes.into_iter().filter(|s| !dictw_shapes.contains(s)).collect();
+@@ -472,7 +472,7 @@ fn main() {
+                     g.preset_identity(&by_identity);
+                     g.preset_merges(&merges);
+                     g.preset_dictw(true, &[]);
+-                    let r = g.file(f);
++                    let r = g.file(f).map(|c| g.fix_quoted_fields(c));
+                     let r = match (r, g.verify_copies()) {
+                         (Ok(_), Err(e)) => Err(vec![e.to_string()]),
+                         (r, _) => r,

@@ -1,0 +1,78 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 515  of event 'cycles:P'
+# Event count (approx.): 563354663
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    14.48%  [.] f_M927357986_encodeHTMLTrieRe
+    14.40%  [.] main
+    14.04%  [.] tsn_sv_sub
+     8.32%  [.] tsn_sv_seek
+     8.25%  [.] fi_M375196954_findSlotHtml
+     7.69%  [.] tsn_s_unit_slow
+     4.99%  [.] tsn_append_wide_in
+     2.65%  [.] lre_exec_backtrack_3
+     1.87%  [.] tsn_re_test
+     1.87%  [.] tsn_s_sub_slow
+     1.87%  [.] tsn_sv_unit_of
+     1.45%  [.] fi_M375196954_nextOffset
+     1.45%  [.] fi_M375196954_emitHtmlValue
+     1.04%  [.] fi_M375196954_isMidMatchHtml
+     0.99%  [k] clear_page_erms
+     0.83%  [.] f_M375196954_findSlotHtml
+     0.62%  [.] memcpy@plt
+     0.62%  [.] 0x000000000017b863
+     0.62%  [.] tsn_re_find
+     0.62%  [.] tsn_append_slow_in
+     0.42%  [.] 0x000000000017b8a7
+     0.42%  [.] gc_tracer_trace
+     0.42%  [.] 0x000000000017c10e
+     0.42%  [.] tsn_concat_arr
+     0.42%  [.] 0x000000000017b853
+     0.41%  [.] gc_allocate_slow
+     0.41%  [.] tsn_map_hash_of
+     0.40%  [.] 0x000000000017b835
+     0.40%  [.] lre_u8_get
+     0.23%  [k] smp_call_function_many_cond
+     0.22%  [k] mas_walk
+     0.21%  [k] lru_gen_add_folio
+     0.21%  [.] 0x0000000000171fa3
+     0.21%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.21%  [k] __vm_enough_memory
+     0.21%  [.] trace_conservative_edges_wrapper
+     0.21%  [.] tsn_s_norm
+     0.21%  [.] tsn_map_get_k
+     0.21%  [.] 0x000000000017b899
+     0.21%  [.] 0x000000000017c11c
+     0.21%  [k] __alloc_frozen_pages_noprof
+     0.21%  [.] 0x000000000017c107
+     0.21%  [k] get_page_from_freelist
+     0.21%  [k] asm_exc_page_fault
+     0.21%  [.] 0x000000000017b838
+     0.21%  [k] _raw_spin_lock
+     0.21%  [.] nofl_allocator_next_hole_in_block
+     0.21%  [.] 0x000000000017b803
+     0.21%  [.] large_object_space_mark_conservative_ref
+     0.21%  [k] do_anonymous_page
+     0.21%  [.] 0x000000000017b84d
+     0.21%  [.] tsn_dec_6538d7270108
+     0.21%  [k] try_charge_memcg
+     0.21%  [k] __lruvec_stat_mod_folio
+     0.21%  [.] 0x000000000017ba1f
+     0.21%  [.] 0x000000000017b85c
+     0.21%  [.] tsn_map_key_eq
+     0.21%  [k] __list_del_entry_valid_or_report
+     0.21%  [.] 0x0000000000171fab
+     0.21%  [.] tsn_s_units
+     0.21%  [.] tsn_s_char_at_slow
+     0.20%  [k] anon_vma_interval_tree_insert
+
+
+#
+# (Tip: If call chains don't work try perf record --call-graph dwarf or --call-graph lbr)
+#

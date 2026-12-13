@@ -1,0 +1,502 @@
+//! tsn compiler pipeline (docs/architecture-v2.md, docs/design-v2-ir.md). HIR → MIR → LIR → C.
+use super::{
+    acccount, collect, emit_c, fncount, gaps, gaps_stub, hints, hir, lir_opt, modeval, nodelib, npm, predict, resolve,
+    units, wasm,
+};
+
+use tsrs_ast::{Kind, Node, SourceFile};
+use tsrs_checker::Checker;
+use tsrs_core::P;
+
+/// Reject explicit `TSN_V2=0` (V1 has been removed); accept unset or `TSN_V2=1` harmlessly.
+pub fn check_env() -> Result<(), &'static str> {
+    if std::env::var_os("TSN_V2").is_some_and(|v| v == "0") {
+        return Err("tsn: V1 has been removed; TSN_V2=0 is no longer supported");
+    }
+    Ok(())
+}
+
+/// The modules the program runs, in ESM evaluation order: depth-first post-order over the static imports and
+/// re-exports from the entry (`import type` / `export type` run nothing).
+/// `npm`: the modules Node's resolution loads (npm.rs; specifiers it does not cover keep the checker's resolution).
+pub fn module_order(c: &mut Checker, entry: P<SourceFile>, lib: &nodelib::Lib, npm: &npm::Modules) -> Result<Vec<P<SourceFile>>, String> {
+    module_order_cyc(c, entry, lib, npm, &mut Default::default())
+}
+
+/// module_order, also adding to `cyclic` the modules that are in an import cycle (a module the depth-first walk meets
+/// again while it is still on the path: every module of the path from it on is in its cycle; hir_tdz.rs).
+pub fn module_order_cyc(c: &mut Checker, entry: P<SourceFile>, lib: &nodelib::Lib, npm: &npm::Modules, cyclic: &mut rustc_hash::FxHashSet<String>) -> Result<Vec<P<SourceFile>>, String> {
+    module_order_roots(c, &[entry], lib, npm, cyclic)
+}
+
+/// One module order from several roots evaluated in turn (each after its dependencies; a module once).
+pub fn module_order_roots(c: &mut Checker, roots: &[P<SourceFile>], lib: &nodelib::Lib, npm: &npm::Modules, cyclic: &mut rustc_hash::FxHashSet<String>) -> Result<Vec<P<SourceFile>>, String> {
+    struct W<'a> {
+        seen: rustc_hash::FxHashSet<P<SourceFile>>,
+        out: Vec<P<SourceFile>>,
+        path: Vec<P<SourceFile>>,
+        cyclic: &'a mut rustc_hash::FxHashSet<String>,
+        /// the lowest path position a back edge reached since it was last reset (global-provider cycles, below)
+        low: usize,
+    }
+    fn step(c: &mut Checker, t: P<SourceFile>, w: &mut W, lib: &nodelib::Lib, npm: &npm::Modules) -> Result<(), String> {
+        if !w.seen.contains(&t) {
+            return visit(c, t, w, lib, npm);
+        }
+        if let Some(i) = w.path.iter().position(|x| *x == t) {
+            for m in &w.path[i..] {
+                w.cyclic.insert(m.file_name().to_string());
+            }
+            w.low = w.low.min(i);
+        }
+        Ok(())
+    }
+    fn visit(c: &mut Checker, f: P<SourceFile>, w: &mut W, lib: &nodelib::Lib, npm: &npm::Modules) -> Result<(), String> {
+        w.seen.insert(f);
+        w.path.push(f);
+        // the globals it reads that a built-in module provides (Uint8Array, Buffer, URL…): each provider is a dependency,
+        // as if imported first. A provider on the current path is a cycle: allowed when every read waits for a call,
+        // an error when one runs at module init (the global would not exist yet)
+        for (g, p, init) in nodelib::global_reads(c, lib, f) {
+            let n = w.path.len();
+            let on_path = w.path.iter().position(|x| *x == p);
+            // the provider (or a module it imports, e.g. the one that really defines the global) is still being
+            // evaluated on the current path: it cannot have run when `f` runs
+            let low = match on_path {
+                Some(i) => Some(i),
+                None if !w.seen.contains(&p) => {
+                    let save = std::mem::replace(&mut w.low, usize::MAX);
+                    visit(c, p, w, lib, npm)?;
+                    let low = w.low;
+                    w.low = save.min(low);
+                    (low < n).then_some(low)
+                }
+                None => None,
+            };
+            if let (Some(i), true) = (low, init) {
+                let cycle: Vec<&str> = w.path[i..].iter().map(|m| m.file_name()).collect();
+                return Err(format!(
+                    "v2: module init cycle: {} reads the global {g} when it is evaluated, but {g}'s module {} imports (directly or not) a module still being evaluated: {} -> {}",
+                    f.file_name(),
+                    p.file_name(),
+                    cycle.join(" -> "),
+                    p.file_name()
+                ));
+            }
+        }
+        for &s in f.as_node().statements() {
+            let spec = match s.kind() {
+                Kind::ImportDeclaration if !s.as_import_declaration().import_clause().is_some_and(|c| c.is_type_only()) => s.as_import_declaration().module_specifier(),
+                Kind::ExportDeclaration if !s.as_export_declaration().is_type_only() => match s.as_export_declaration().module_specifier() {
+                    Some(m) => m,
+                    None => continue,
+                },
+                _ => continue,
+            };
+            let text = spec.text().to_string();
+            let at = || format!("{}: ", f.file_name());
+            // a built-in module: its implementation module under lib/node (nodelib.rs)
+            if let Some(m) = lib.module(&text) {
+                let t = match m {
+                    Ok(t) => t,
+                    Err(e) => {
+                        collect::recover(Err(format!("{}{e}", at())))?;
+                        continue;
+                    }
+                };
+                step(c, t, w, lib, npm)?;
+                continue;
+            }
+            // npm packages and imports inside JavaScript: Node's resolution, never the checker's `.d.ts`
+            if let Some(m) = npm.module(f.file_name(), &text) {
+                // a JSON module: no code (its object is made by the importer, hir_cjs.rs json_imports)
+                if matches!(m, Ok(npm::Target::Json(_))) {
+                    continue;
+                }
+                // (a CommonJS file is a node of the ESM graph too: it has no imports of its own, see hir_cjs.rs)
+                let t = match m.and_then(|t| t.source().ok_or_else(|| format!("v2: an import of the JSON module \"{text}\" not supported yet"))) {
+                    Ok(t) => t,
+                    Err(e) => {
+                        collect::recover(Err(format!("{}{e}", at())))?;
+                        continue;
+                    }
+                };
+                step(c, t, w, lib, npm)?;
+                continue;
+            }
+            let Some(sym) = c.resolve_external_module_name_exported(spec, None) else {
+                collect::recover(Err(format!("{}v2: cannot find module \"{text}\"", at())))?;
+                continue;
+            };
+            let Some(d) = sym.declarations().iter().copied().find(|d| d.kind() == Kind::SourceFile) else {
+                collect::recover(Err(format!("{}v2: module \"{text}\" is not a source file", at())))?;
+                continue;
+            };
+            let t = d.as_source_file_p();
+            step(c, t, w, lib, npm)?;
+        }
+        w.path.pop();
+        w.out.push(f);
+        Ok(())
+    }
+    let mut w = W { seen: Default::default(), out: Vec::new(), path: Vec::new(), cyclic, low: usize::MAX };
+    for &r in roots {
+        if !w.seen.contains(&r) {
+            visit(c, r, &mut w, lib, npm)?;
+        }
+    }
+    Ok(w.out)
+}
+
+/// What dynamic `import(lit)` in file `f` loads: a built-in module, a module Node's resolution loads, or (TypeScript
+/// files' relative specifiers) the checker's module. Ok(None): `node:x` naming no built-in module (a rejection at run
+/// time, as in Node). Err: refused at the site.
+fn dynamic_target(c: &mut Checker, lib: &nodelib::Lib, npm: &npm::Modules, f: P<SourceFile>, a: P<Node>) -> Result<Option<P<SourceFile>>, String> {
+    let text = a.text();
+    if let Some(m) = lib.module(text) {
+        return m.map(Some);
+    }
+    if text.starts_with("node:") && nodelib::builtin_name(text).is_none() {
+        return Ok(None);
+    }
+    if let Some(m) = npm.module(f.file_name(), text) {
+        return match m? {
+            npm::Target::Json(_) => Err("a dynamic import of a JSON module".into()),
+            t => Ok(t.source()),
+        };
+    }
+    let Some(sym) = c.resolve_external_module_name_exported(a, None) else { return Err(format!("v2: cannot find module \"{text}\"")) };
+    match sym.declarations().iter().copied().find(|d| d.kind() == Kind::SourceFile) {
+        Some(d) if !d.as_source_file_p().is_declaration_file() => Ok(Some(d.as_source_file_p())),
+        _ => Err(format!("v2: module \"{text}\" is not a source file")),
+    }
+}
+
+/// Compile the program whose entry module is `entry` to C text.
+/// `files`: the program's source files (the built-in modules' implementations are found among them, see nodelib.rs).
+pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -> Result<String, String> {
+    collect::install_panic_capture();
+    let mut lib = nodelib::Lib::new(files);
+    let mut npm = npm::Modules::new(c, files);
+    npm.entry = entry.file_name().to_string();
+    let mut cyclic = rustc_hash::FxHashSet::default();
+    let program = module_order_cyc(c, entry, &lib, &npm, &mut cyclic)?;
+    // first, like Node's bootstrap: the modules implementing a global the program uses (`process`), then the built-in
+    // modules CommonJS files require(); one module order from these roots and the entry, so each module still runs after
+    // its dependencies, the global providers it reads included (module_order_roots)
+    let extra: Vec<P<SourceFile>> = files.iter().copied().filter(|f| !f.is_declaration_file() && !nodelib::is_lib_file(*f)).collect();
+    lib.replaced = std::sync::Arc::new(hir::gwrite::replaced(&extra));
+    let mut roots = nodelib::global_roots(c, &lib, &program, &extra)?;
+    let js: Vec<P<SourceFile>> = files.iter().copied().filter(|f| npm.is_cjs(*f)).collect();
+    let mut req = npm::required_builtins(&js);
+    req.extend(npm::created_require_builtins(&extra));
+    if extra.iter().any(|&f| npm::uses_runtime_meta_resolve(f)) {
+        req.push("module");
+    }
+    for b in req {
+        // (the `node:` form: `sea`, `sqlite`, `test` are built-in names only with it)
+        if let Some(Ok(f)) = lib.module(&format!("node:{b}"))
+            && !roots.contains(&f)
+        {
+            roots.push(f);
+        }
+    }
+    roots.push(entry);
+    let order = module_order_roots(c, &roots, &lib, &npm, &mut cyclic)?;
+    crate::prof::mark("v2: module order");
+    // CommonJS files loaded only by require(), and modules loaded only by dynamic import(): compiled, but run by their
+    // callers, not in module order
+    let mut all = order.clone();
+    let mut dynamic = rustc_hash::FxHashMap::default();
+    let mut computed: Option<Vec<(&'static str, npm::Dyn)>> = None;
+    let mut guarded = rustc_hash::FxHashSet::default();
+    let mut computed_files = rustc_hash::FxHashMap::default();
+    let mut i = 0;
+    while i < all.len() {
+        let f = all[i];
+        i += 1;
+        for a in npm::dynamic_specs(f) {
+            let key = (f.file_name().to_string(), a.text().to_string());
+            if dynamic.contains_key(&key) {
+                continue;
+            }
+            let d = match dynamic_target(c, &lib, &npm, f, a) {
+                Ok(Some(t)) => 'd: {
+                    let eval: Vec<P<SourceFile>> = module_order_cyc(c, t, &lib, &npm, &mut cyclic)?.into_iter().filter(|m| !order.contains(m)).collect();
+                    // (a module with top-level await in the graph to run: refused where the import() runs, hir_meta.rs)
+                    if let Some(m) = eval.iter().find(|m| !npm.is_cjs(**m) && hir::has_top_level_await(m.as_node())) {
+                        break 'd Ok(npm::Dyn::Refused(m.file_name().to_string()));
+                    }
+                    for &m in &eval {
+                        if !all.contains(&m) {
+                            all.push(m);
+                        }
+                    }
+                    Ok(npm::Dyn::Module { target: t, eval })
+                }
+                Ok(None) => Ok(npm::Dyn::UnknownBuiltin),
+                Err(e) => npm::dyn_not_found(f, a.text()).ok_or(e),
+            };
+            dynamic.insert(key, d);
+        }
+        // import(expr) with a computed specifier: the built-in modules the program has can be loaded (hir_meta.rs)
+        if computed.is_none() && npm::has_computed_import(f) {
+            let mut names: Vec<(&'static str, P<SourceFile>)> = lib.files.iter().filter_map(|(k, v)| nodelib::builtin_name(&format!("node:{k}")).map(|b| (b, *v))).collect();
+            names.sort_by(|a, b| a.0.cmp(b.0));
+            names.dedup_by(|a, b| a.0 == b.0);
+            let mut table = Vec::new();
+            for (b, t) in names {
+                let eval: Vec<P<SourceFile>> = module_order_cyc(c, t, &lib, &npm, &mut cyclic)?.into_iter().filter(|m| !order.contains(m)).collect();
+                for &m in &eval {
+                    if !all.contains(&m) {
+                        all.push(m);
+                    }
+                }
+                table.push((b, npm::Dyn::Module { target: t, eval }));
+            }
+            computed = Some(table);
+        }
+        // ... and the program's modules its string literals name
+        if npm::has_computed_import(f) && !computed_files.contains_key(f.file_name()) {
+            let dir = std::path::Path::new(f.file_name()).parent().unwrap_or(std::path::Path::new("/")).to_path_buf();
+            let mut table = Vec::new();
+            for spec in npm::string_specs(f) {
+                if nodelib::builtin_name(&spec).is_some() || spec.starts_with("node:") {
+                    continue;
+                }
+                let path = if resolve::is_path_spec(&spec) {
+                    resolve::normalize(&dir.join(&spec))
+                } else if spec.starts_with('#') || spec.contains(':') {
+                    continue;
+                } else {
+                    match resolve::resolve(&resolve::OsFs, &dir, &spec, resolve::Kind::Import) {
+                        Ok(p) => p,
+                        Err(_) => continue,
+                    }
+                };
+                let real = std::fs::canonicalize(&path).unwrap_or(path.clone());
+                let (p, r) = (path.to_string_lossy().to_string(), real.to_string_lossy().to_string());
+                let Some(t) = files.iter().copied().find(|x| (x.file_name() == p || x.file_name() == r) && !x.is_declaration_file() && !nodelib::is_lib_file(*x)) else { continue };
+                if table.iter().any(|(_, d): &(Vec<String>, npm::Dyn)| matches!(d, npm::Dyn::Module { target, .. } if *target == t)) {
+                    continue;
+                }
+                let eval: Vec<P<SourceFile>> = module_order_cyc(c, t, &lib, &npm, &mut cyclic)?.into_iter().filter(|m| !order.contains(m)).collect();
+                for &m in &eval {
+                    if !all.contains(&m) {
+                        all.push(m);
+                    }
+                }
+                let mut keys = vec![spec.clone(), t.file_name().to_string(), hir::meta_file_url(t.file_name())];
+                keys.dedup();
+                table.push((keys, npm::Dyn::Module { target: t, eval }));
+            }
+            computed_files.insert(f.file_name().to_string(), table);
+        }
+        if !npm.is_cjs(f) {
+            continue;
+        }
+        for (spec, kind) in npm::specifiers(f) {
+            if kind == resolve::Kind::Require
+                && let Some(Ok(npm::Target::Cjs(t))) = npm.required(f.file_name(), spec.text())
+                && !all.contains(&t)
+            {
+                all.push(t);
+            }
+            // require() of an ES module: its graph runs at the call (hir_meta.rs require_esm), so it must not be part of
+            // the static graph, whose modules run in module order
+            if kind == resolve::Kind::Require
+                && let Some(Ok(npm::Target::Esm(t))) = npm.required(f.file_name(), spec.text())
+            {
+                let key = (f.file_name().to_string(), npm::require_key(spec.text()));
+                if dynamic.contains_key(&key) {
+                    continue;
+                }
+                // (each module of the graph guards its own evaluation: it may also be in module order, after this call)
+                let graph = module_order_cyc(c, t, &lib, &npm, &mut cyclic)?;
+                for &m in &graph {
+                    guarded.insert(m.file_name().to_string());
+                    if !all.contains(&m) {
+                        all.push(m);
+                    }
+                }
+                dynamic.insert(key, Ok(npm::Dyn::Module { target: t, eval: graph }));
+            }
+        }
+    }
+    npm.dynamic = dynamic;
+    npm.computed = computed.unwrap_or_default();
+    npm.guarded = guarded;
+    npm.computed_files = computed_files;
+    // the program's modules only a dynamic load runs (split units compiled for size, emit_c_split.rs set_lazy_modules)
+    let mut lazy: Vec<String> = npm
+        .dynamic
+        .values()
+        .filter_map(|d| d.as_ref().ok())
+        .chain(npm.computed_files.values().flat_map(|t| t.iter().map(|x| &x.1)))
+        .flat_map(|d| match d {
+            npm::Dyn::Module { eval, .. } => eval.iter().filter(|m| !nodelib::is_lib_file(**m) && !order.contains(m)).map(|m| m.file_name().to_string()).collect(),
+            _ => Vec::new(),
+        })
+        .collect();
+    lazy.sort();
+    lazy.dedup();
+    emit_c::split::set_lazy_modules(lazy);
+    crate::prof::mark("v2: dynamic/require closure");
+    let npm = std::sync::Arc::new(npm);
+    // (the built-in modules' implementations are not checked: their cycles never involve user code)
+    // (static modules, modeval.rs: no module of any import cycle, the built-in ones included)
+    let cyclic_all = cyclic.clone();
+    cyclic.retain(|f| !all.iter().any(|m| m.file_name() == f && nodelib::is_lib_file(*m)));
+    // collect mode: the statically visible built-in API gaps, a table of their own (gaps.rs; not refusals)
+    if collect::collecting()
+        && let Some(t) = gaps::census(c, &lib, &all)
+    {
+        eprintln!("{t}");
+    }
+    if collect::collecting() {
+        match collect::guard(|| "unsupported-stub census".to_string(), || Ok(gaps_stub::census(c, &lib, &all))) {
+            Ok(Some(t)) => eprintln!("{t}"),
+            Ok(None) => {}
+            Err(e) => eprintln!("{e}"),
+        }
+    }
+    let mut g = hir::Globals { node: lib, npm: npm.clone(), cyclic: std::sync::Arc::new(cyclic), ..Default::default() };
+    for &f in &all {
+        hir::collect_globals(f, &mut g);
+    }
+    let mut mods = Vec::new();
+    for &f in &all {
+        let (t0, r0) = (std::time::Instant::now(), if crate::prof::on() { rss_mb() } else { 0 });
+        mods.push(hir::lower_module(c, f, &g)?);
+        if crate::prof::on() {
+            let (dt, r1) = (t0.elapsed().as_secs_f64(), rss_mb());
+            if dt > 0.1 || r1 > r0 + 30 {
+                eprintln!("[prof-v2] {dt:7.2}s {:+7}MB {}", r1 as i64 - r0 as i64, f.file_name());
+            }
+        }
+    }
+    crate::prof::mark("v2: HIR lowered");
+    // TSN_V2_COLLECT=through (measurement): after the report, the later stages still run on what was lowered (the
+    // refused statements dropped), to time them and find their first blocker; the build still fails and writes no
+    // program — only $TSN_V2_PARTIAL_C, when set, receives that partial C (for timing the C compiler, never to be run)
+    let refused = collect::report();
+    let through = std::env::var("TSN_V2_COLLECT").is_ok_and(|v| v == "through");
+    if let Some(r) = &refused {
+        if !through {
+            return Err(r.clone());
+        }
+        eprintln!("error TSN2V2: {r}");
+    }
+    // module order: a CommonJS node runs its load + export snapshot (hir_cjs.rs)
+    let mut inits: Vec<hir::DeclId> = order.iter().map(|f| if npm.is_cjs(*f) { hir::cjs::esm_id(f.file_name()) } else { hir::init_id(f.file_name()) }).collect();
+    // (the runtime's own modules: no closed-world check while they run, emit_c.rs `run_inits`)
+    emit_c::set_lib_inits(order.iter().filter(|f| nodelib::is_lib_file(**f) || hir::lib_rel(f.file_name()).is_some()).map(|f| hir::init_id(f.file_name())).collect());
+    hir::fnvar::hoist(&mut mods, &mut inits);
+    hir::shared::share(&mut mods)?;
+    hir::gwrite::watch(&mut mods, &g.node);
+    let mut opts = predict::Opts::parse(&std::env::var("TSN_V2_OPT").unwrap_or_default())?;
+    opts.check |= std::env::var("TSN_V2_CHECK_PROOFS").is_ok_and(|v| v == "1");
+    let hint_files = if opts.hints { hints::load(&order.iter().map(|f| f.file_name().to_string()).collect::<Vec<_>>())? } else { hints::Hints::default() };
+    // the parallel stages recurse on expression depth like the lowering does on the main thread (whose stack is
+    // COMPILER_STACK): their workers get large stacks too (virtual memory; pi's MIR overflowed the 2 MB default)
+    let pool = rayon::ThreadPoolBuilder::new().stack_size(V2_WORKER_STACK).build().map_err(|e| format!("cannot start the v2 worker threads: {e}"))?;
+    // static modules (modeval.rs); TSN_V2_STATIC=0 turns them off. TSN_V2_MODULE_INIT=strict (design §10.4): Node's order
+    // exactly; by default a module of an import cycle may be static too (deviation D1, docs/deviations.md)
+    let id_of = |f: &P<SourceFile>| if npm.is_cjs(*f) { hir::cjs::esm_id(f.file_name()) } else { hir::init_id(f.file_name()) };
+    let strict = std::env::var("TSN_V2_MODULE_INIT").is_ok_and(|v| v == "strict");
+    let off = std::env::var("TSN_V2_STATIC").is_ok_and(|v| v == "0");
+    let in_cycle: rustc_hash::FxHashSet<hir::DeclId> = order.iter().filter(|f| cyclic_all.contains(f.file_name())).map(id_of).collect();
+    let cycles = if off { modeval::Cycles { pinned: inits.iter().copied().collect(), ..Default::default() } } else if strict { modeval::Cycles { pinned: in_cycle, ..Default::default() } } else { modeval::Cycles { cyclic: in_cycle, ..Default::default() } };
+    let (mut units, module_vars, owner, img, calls) = pool.install(|| units::units(&mods, &inits, opts, &hint_files, cycles))?;
+    fncount::apply(&mut units, &owner, &mods)?;   // TSN_V2_FN_COUNT: the counting build
+    let inits: Vec<hir::DeclId> = inits.into_iter().filter(|i| !img.is_static(*i)).collect();
+    crate::prof::mark("v2: MIR/LIR/C units");
+    // (the entry module: `all` may end with modules only require() or import() loads)
+    let esm = mods.iter().find(|m| m.path == entry.file_name()).is_some_and(|m| m.esm);
+    // TSN_V2_SPLIT=<dir>: the program as one C file per module in <dir> + its Makefile (emit_c_split.rs); the
+    // returned text (TSN_OUT) is its main.c
+    let c = match std::env::var_os("TSN_V2_SPLIT").filter(|d| !d.is_empty()) {
+        Some(dir) => write_split(std::path::Path::new(&dir), &units, &module_vars, &inits, esm, &owner, &mods, opts, &img, &calls, &all)?,
+        None => wasm::append(lir_opt::prelude(opts, emit_c::link(&units, &module_vars, &inits, esm, &emit_c::fnsrc::Table::new(&mods), &img)), &all)?,
+    };
+    crate::prof::mark("v2: linked");
+    if let Some(r) = refused {
+        eprintln!("v2 through: {} units, {} bytes of C", units.len(), c.len());
+        if let Some(p) = std::env::var_os("TSN_V2_PARTIAL_C") {
+            std::fs::write(&p, &c).map_err(|e| format!("cannot write {}: {e}", p.to_string_lossy()))?;
+        }
+        return Err(r.lines().next().unwrap_or("").to_string());
+    }
+    Ok(c)
+}
+
+/// Split emission into `dir`: each file written only when its text changed (make rebuilds what changed), stale
+/// generated .c files removed. Returns main.c's text.
+#[allow(clippy::too_many_arguments)]
+fn write_split(dir: &std::path::Path, units: &[emit_c::Unit], module_vars: &[hir::DeclId], inits: &[hir::DeclId], esm: bool, owner: &rustc_hash::FxHashMap<hir::DeclId, usize>, mods: &[hir::Module], opts: predict::Opts, img: &modeval::Image, calls: &emit_c::layout::Calls, all: &[P<SourceFile>]) -> Result<String, String> {
+    let paths: Vec<String> = mods.iter().map(|m| m.path.clone()).collect();
+    let mut files = emit_c::split::link_split(units, module_vars, inits, esm, owner, &paths, &emit_c::fnsrc::Table::new(mods), img);
+    // the program's link set (lir_opt.rs) is whole-program: every file, and the runtime, is compiled with its defines
+    // (main.c carries the `// tsn2-link` lines tools/v2-libs.sh reads)
+    let mut libs: Vec<&str> = files.iter().flat_map(|f| lir_opt::link_set(&f.text)).collect();
+    libs.sort();
+    libs.dedup();
+    if libs.contains(&"wasm") {
+        let at = files.len() - 1;   // (main.c stays the last)
+        files.splice(at..at, wasm::modules(all)?.into_iter().map(|(name, text)| emit_c::split::File { name, text }));
+    }
+    let pre: String = libs.iter().map(|l| format!("// tsn2-link: {l}\n#define TSN2_{} 1\n", l.to_ascii_uppercase())).collect();
+    for f in &mut files {
+        let t = std::mem::take(&mut f.text).replacen("#include \"tsn2.h\"", &format!("{pre}#include \"tsn2.h\""), 1);
+        f.text = lir_opt::prelude(opts, t);
+    }
+    let mut defs = if opts.eager { "-DTSN2_EK=1 -DTSN2_EK_EAGER=1" } else if opts.ek { "-DTSN2_EK=1" } else { "" }.to_string();
+    for l in &libs {
+        defs.push_str(&format!(" -DTSN2_{}=1", l.to_ascii_uppercase()));
+    }
+    defs.push_str(if predict::contract::mode() != 0 { " -DTSN2_CTR=1" } else { "" });
+    // the access census (acccount.rs): the runtime unit defines its counters' functions too
+    defs.push_str(if acccount::on() { " -DTSN2_ACC=1" } else { "" });
+    defs.push_str(if acccount::origin_on() { " -DTSN2_ORG=1" } else { "" });
+    // checkproofs: the runtime's checks too (rt.o defines what the units' TSN2_VERIFY code calls: tsn2_opt.h, tsn2_stk.h)
+    defs.push_str(if opts.check { " -DTSN2_VERIFY=1" } else { "" });
+    let defs = defs.as_str();
+    let mk = emit_c::split::makefile(&files, defs);
+    let err = |p: &std::path::Path, e: std::io::Error| format!("cannot write {}: {e}", p.display());
+    std::fs::create_dir_all(dir).map_err(|e| err(dir, e))?;
+    let (mut written, mut bytes) = (0, 0);
+    let order = emit_c::layout::order_file(units, inits, calls)?;
+    let (pack1, pack2) = (emit_c::split::pack_ld(false), emit_c::split::pack_ld(true));
+    for (name, text) in files.iter().map(|f| (f.name.as_str(), &f.text)).chain([("Makefile", &mk), ("order.ld", &order), ("pack1.ld", &pack1), ("pack2.ld", &pack2), ("rt.defs", &format!("{defs}\n"))]) {
+        let p = dir.join(name);
+        bytes += text.len();
+        if std::fs::read(&p).ok().as_deref() != Some(text.as_bytes()) {
+            std::fs::write(&p, text).map_err(|e| err(&p, e))?;
+            written += 1;
+        }
+    }
+    let names: rustc_hash::FxHashSet<&str> = files.iter().map(|f| f.name.as_str()).collect();
+    for e in std::fs::read_dir(dir).map_err(|e| err(dir, e))?.flatten() {
+        let n = e.file_name().to_string_lossy().to_string();
+        if n.ends_with(".c") && !names.contains(n.as_str()) && std::fs::read_to_string(e.path()).is_ok_and(|t| t.starts_with("// generated by tsn v2 (split")) {
+            let _ = std::fs::remove_file(e.path());
+            let _ = std::fs::remove_file(e.path().with_extension("o"));
+        }
+    }
+    if std::env::var_os("TSN_V2_STATS").is_some() || crate::prof::on() {
+        eprintln!("v2 split: {} files, {} changed, {} bytes", files.len() + 1, written, bytes);
+    }
+    Ok(files.pop().map(|f| f.text).unwrap_or_default())
+}
+
+/// stack of each worker thread of the parallel stages (MIR, predictions, LIR, C)
+const V2_WORKER_STACK: usize = 512 << 20;
+
+/// Resident set size in MB (TSN_PROF's per-module lines).
+fn rss_mb() -> u64 {
+    std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|s| s.lines().find(|l| l.starts_with("VmRSS:")).and_then(|l| l.split_whitespace().nth(1)).and_then(|v| v.parse::<u64>().ok()))
+        .unwrap_or(0)
+        >> 10
+}

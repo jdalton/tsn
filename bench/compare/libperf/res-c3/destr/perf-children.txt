@@ -1,0 +1,44 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 364  of event 'cycles:P'
+# Event count (approx.): 387836968
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    95.78%     0.00%  [.] 0x00007f1beef6cca8
+    93.50%     5.13%  [.] main
+    62.49%     8.41%  [.] tsn_re_test
+    54.39%     8.84%  [.] tsn_re_find
+    41.44%    15.05%  [.] lre_exec_f
+    27.85%    27.25%  [.] lre_exec_backtrack_0
+    24.99%     0.60%  [.] tsn_json_parse_dyn
+    23.49%     8.13%  [.] tsn_jd_value
+     8.35%     8.35%  [.] tsn_jd_string
+     3.87%     1.16%  [.] tsn_map_set_kh
+     3.60%     0.30%  [k] asm_exc_page_fault
+     3.30%     0.00%  [k] exc_page_fault
+     3.00%     0.56%  [k] handle_mm_fault
+     3.00%     0.00%  [k] do_user_addr_fault
+     2.44%     0.00%  [k] __handle_mm_fault
+     2.44%     0.00%  [k] handle_pte_fault
+     2.41%     0.00%  [.] gc_allocate_slow
+     2.26%     0.00%  [k] do_anonymous_page
+     1.81%     1.81%  [.] 0x0000000000171fa3
+     1.81%     0.00%  [.] 0x00007f1bef0b4fa3
+     1.72%     0.00%  [k] alloc_anon_folio
+     1.51%     1.21%  [.] memset@plt
+     1.42%     0.30%  [k] alloc_pages_mpol
+     1.21%     0.60%  [k] asm_sysvec_apic_timer_interrupt
+     1.13%     1.13%  [.] 0x000000000017c196
+     1.13%     0.00%  [.] 0x00007f1bef0bf196
+     1.12%     0.00%  [k] __alloc_frozen_pages_noprof
+     1.12%     0.00%  [k] vma_alloc_folio_noprof
+
+
+#
+# (Tip: To add Node.js USDT(User-Level Statically Defined Tracing): perf buildid-cache --add `which node`)
+#

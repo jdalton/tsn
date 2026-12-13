@@ -1,0 +1,1 @@
+{ "compilerOptions": { "strict": true, "target": "esnext", "module": "nodenext", "moduleResolution": "nodenext", "resolveJsonModule": true, "allowImportingTsExtensions": true, "noEmit": true }, "files": ["main.ts"] }

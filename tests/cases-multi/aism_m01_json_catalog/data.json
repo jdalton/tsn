@@ -1,0 +1,9 @@
+{
+  "openai-completions": {
+    "chat:alpha": { "id": "alpha", "type": "chat", "name": "Alpha", "contextWindow": 1000 },
+    "image:pix": { "id": "pix", "type": "image", "name": "Pix", "contextWindow": 0 }
+  },
+  "anthropic-messages": {
+    "chat:beta": { "id": "beta", "type": "chat", "name": "Beta", "contextWindow": 2000 }
+  }
+}

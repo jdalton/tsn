@@ -1,0 +1,22 @@
+ 17.66%  splitByCase bundle.mjs:10
+ 11.10%  titleCase bundle.mjs:72
+  9.42%  pascalCase bundle.mjs:56
+  9.15%  (garbage collector) :0
+  8.78%  isUppercase bundle.mjs:4
+  8.39%  RegExp: \d :0
+  8.17%  kebabCase bundle.mjs:62
+  7.64%  (anon) bundle.mjs:1
+  5.59%  trainCase bundle.mjs:68
+  4.08%  (program) :0
+  3.26%  upperFirst bundle.mjs:50
+  1.40%  (anon) bundle.mjs:57
+  1.00%  ModuleJob module_job:346
+  0.93%  RegExp: ^(a|an|and|as|at|but|by|for|if|in|is|nor|of|on|or|the|to|with)$ :0
+  0.47%  evaluate :0
+  0.47%  (anon) bundle.mjs:73
+  0.47%  (anon) node:net:1
+  0.46%  (anon) readable:1
+  0.46%  inspect inspect:352
+  0.45%  lowerFirst bundle.mjs:53
+  0.37%  (idle) :0
+  0.26%  compileFunction :0

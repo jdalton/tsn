@@ -1,0 +1,49 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 622  of event 'cycles:P'
+# Event count (approx.): 690739098
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    19.38%  [.] tsn_sv_seek
+    15.08%  [.] f_M927357986_encodeHTMLTrieRe
+    13.34%  [.] main
+     9.92%  [.] tsn_sv_sub
+     8.10%  [.] fi_M375196954_findSlotHtml
+     6.23%  [.] tsn_s_unit_slow
+     3.39%  [.] lre_exec_backtrack_3
+     3.22%  [.] tsn_append_wide_in
+     2.37%  [.] tsn_s_sub_slow
+     2.36%  [.] f_M375196954_nextOffset
+     2.20%  [.] tsn_re_test
+     0.85%  [.] lre_exec_f
+     0.85%  [.] tsn_s_char_at_slow
+     0.85%  [.] fi_M375196954_emitHtmlValue
+     0.68%  [k] sync_regs
+     0.59%  [k] asm_exc_page_fault
+     0.51%  [.] gc_tracer_trace
+     0.51%  [.] 0x000000000017b8a7
+     0.51%  [.] tsn_s_units
+     0.51%  [.] tsn_sv_unit_of
+     0.34%  [.] 0x000000000017b853
+     0.34%  [.] 0x000000000017c11c
+     0.34%  [.] 0x000000000017b848
+     0.34%  [k] clear_page_erms
+     0.34%  [.] 0x000000000017b85c
+     0.34%  [.] fi_M375196954_isMidMatchHtml
+     0.34%  [.] 0x000000000017b84d
+     0.34%  [.] 0x000000000017c10e
+     0.34%  [.] tsn_int_str
+     0.34%  [.] 0x000000000017c107
+     0.34%  [.] tsn_append_slow_in
+     0.29%  [k] __rcu_read_unlock
+     0.20%  [k] smp_call_function_many_cond
+
+
+#
+# (Tip: Add -I to perf record to sample register values, which will be visible in perf report sample context.)
+#

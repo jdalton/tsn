@@ -1,0 +1,4 @@
+true false true false false
+true __proto__,a undefined true
+true 5 {"__proto__":5,"b":2}
+true true

@@ -1,0 +1,1 @@
+error[TSN2060]: third-party package "fake-sdk" has no stub yet (lib/npm/fake-sdk.ts), its runtime member default (Client) is used

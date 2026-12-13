@@ -1,0 +1,1817 @@
+//! Fast loops (docs/REPORT-v2opt.md "Fast loops"): a second copy of a loop in which every operation is its fast path
+//! and every slow path (an index out of range, a hole, another hidden class, a full array) is a jump into the ordinary copy,
+//! to the point just before the operation. LIR values are C locals shared by both copies, so a jump needs no state transfer.
+//!
+//! What the copy is for: with no call and no exception check in the loop, gcc keeps the loop's doubles in registers, and what
+//! does not change in the copy is computed once, before it ("the entry", label `p<h>`: every jump to the loop's header goes
+//! there, also the ordinary copy's back edge, so one slow iteration does not lose the rest of the loop):
+//! - the length and element buffer of an array that is the same on every iteration (nothing in the copy can shrink or move
+//!   an array: growing one is a slow path);
+//! - "every element is a number" for arrays read as numbers (tsn2_arr_allnum; the copy stores only numbers then);
+//! - the index range: for an induction variable i (every back edge passes i + c, c >= 0) and accesses a[i + k] on every
+//!   iteration, one comparison with the least `length - k` at the header replaces the bounds checks. When the header's
+//!   own test is `i < n` with n unchanged, n joins the limit and the test goes too. Past the limit the ordinary copy goes on.
+//!
+//! The copy is made of the blocks of the loop that have only such operations (`Cls`); an edge to any other block leaves it.
+//! A pure function of the LIR function (the unit cache key needs nothing new). Switch: `TSN_V2_FAST=0` (A/B runs only).
+use super::super::lir_opt::OOp;
+use super::*;
+use rustc_hash::{FxHashMap, FxHashSet};
+
+#[path = "emit_c_fast_bits.rs"]
+mod bits;
+
+/// gcc allocates registers per loop: a double that lives across the calls of a loop's ordinary copy otherwise stays in memory in
+/// the fast copy too (no xmm register survives a call), a store and a load per turn (bench/alloc: 329 ms against 256). In the C
+/// itself, so that every way of building has it; after the runtime's headers.
+pub const PRAGMA: &str = "#pragma GCC optimize(\"ira-region=all\", \"tree-loop-vectorize\")\n\n";
+
+#[derive(Default)]
+pub struct Plan {
+    /// headers of the loops with a fast copy
+    headers: FxHashSet<u32>,
+    /// the points of the ordinary copy that the fast one jumps to: (block, instruction)
+    side: FxHashSet<(u32, usize)>,
+    /// C declarations (function scope) and the copies' text
+    pub decls: String,
+    pub text: String,
+}
+
+impl Plan {
+    /// the C label of block `t` as a jump target
+    pub fn lab(&self, t: u32) -> String {
+        if self.headers.contains(&t) { format!("p{t}") } else { format!("b{t}") }
+    }
+    pub fn side(&self, o: &mut String, b: usize, i: usize) {
+        if self.side.contains(&(b as u32, i)) {
+            let _ = writeln!(o, "s{b}_{i}:;");
+        }
+    }
+}
+
+/// What an operation is to a fast copy.
+#[derive(Clone, Copy, PartialEq)]
+enum Cls {
+    /// emitted as in the ordinary copy: runs no JS code, cannot throw, changes no array's length or buffer
+    Plain,
+    /// has a fast form (`fast`)
+    Fast,
+    /// neither: its block is not copied
+    Slow,
+}
+
+// (An exception edge does not matter here: it belongs to a MIR operation whose LIR operations are all Plain or Fast, and a
+// Fast one that does not jump out has not thrown.)
+fn cls(i: &LInst, strs: &Strings) -> Cls {
+    use super::super::lir_opt::cannot_throw;
+    use BinOp::*;
+    match &i.op {
+        LOp::Opt(o) => match o {
+            OOp::ArrGet(..) | OOp::ArrGetD(..) | OOp::ArrGetShr(..) | OOp::ArrGetV(..) | OOp::ArrGetIN(..) | OOp::ArrGetDN(..) | OOp::ArrSet(..) | OOp::ArrSetD(..) | OOp::ArrSetV(..) | OOp::ArrPush(..) => Cls::Fast,
+            OOp::TaGet(..) | OOp::TaSet(..) => Cls::Fast,
+            OOp::GetM(_, _, k) if strs.list[*k as usize] == "length" => Cls::Fast,
+            OOp::ToNumPrim(_) | OOp::TyChk(..) | OOp::GetGuard(..) | OOp::SetGuard(..) | OOp::StrCharCode(..) => Cls::Fast,
+            OOp::InstGet { proven: false, .. } | OOp::InstSet { proven: false, .. } => Cls::Fast,
+            OOp::CallM(_, _, k, args) if math_call(&strs.list[*k as usize], args.len()).is_some() => Cls::Fast,
+            OOp::MethodChk(..) | OOp::Trap(..) => Cls::Slow,
+            OOp::NewLit(..) | OOp::NewArrF(_) => Cls::Plain,
+            _ if cannot_throw(&i.op) => Cls::Plain,
+            _ => Cls::Slow,
+        },
+        LOp::ToNumV(_) | LOp::ToNumMixV(_) | LOp::VAdd(..) | LOp::VCmp(Lt | Le | Gt | Ge | LooseEq | LooseNe, ..) | LOp::GetElemV(..) | LOp::SetElemV(..) | LOp::GetIC(..) | LOp::SetIC(..) => Cls::Fast,
+        LOp::Rt(n, _) if rt_num(n).is_some() => Cls::Fast,
+        LOp::GlobalIC(..) => Cls::Fast,
+        LOp::NewArr(_) | LOp::LoadMod(_) | LOp::StoreMod(..) | LOp::LoadCell(_) | LOp::StoreCell(..) | LOp::EnvCell(_) | LOp::EnvVal(_) | LOp::This | LOp::VIsNullish(_) | LOp::F64BitNot(_) | LOp::VCmp(StrictEq | StrictNe, ..) => Cls::Plain,
+        op if cannot_throw(op) => Cls::Plain,
+        _ => Cls::Slow,
+    }
+}
+
+/// a generic operator on tagged values when its operands are numbers: the C expression of the double result
+fn rt_num(n: &str) -> Option<&'static str> {
+    Some(match n {
+        "tsn2_sub_v" => "x_ - y_",
+        "tsn2_mul_v" => "x_ * y_",
+        "tsn2_div_v" => "x_ / y_",
+        "tsn2_mod_v" => "tsn2p_fmod(x_, y_)",
+        "tsn2_band_v" => "(double)(tsn2_toi32(x_) & tsn2_toi32(y_))",
+        "tsn2_bor_v" => "(double)(tsn2_toi32(x_) | tsn2_toi32(y_))",
+        "tsn2_bxor_v" => "(double)(tsn2_toi32(x_) ^ tsn2_toi32(y_))",
+        "tsn2_shl_v" => "(double)(int32_t)((uint32_t)tsn2_toi32(x_) << (tsn2_toi32(y_) & 31))",
+        "tsn2_shr_v" => "(double)(tsn2_toi32(x_) >> (tsn2_toi32(y_) & 31))",
+        "tsn2_bitnot_v" => "(double)~tsn2_toi32(x_)",
+        "tsn2_inc_v" => "x_ + 1",
+        "tsn2_dec_v" => "x_ - 1",
+        "tsn2_neg_v" => "-x_",
+        "tsn2_tonumeric" => "x_",
+        _ => return None,
+    })
+}
+
+/// `Math.k(x)` / `Math.k(x, y)` through a method cache (OOp::CallM, whatever the solver knows): the built-in's native and
+/// the C expression of the result of numbers x_, y_ (rt/tsn2_strfn.h TSN2_CALLM_MATH1 / 2)
+fn math_call(k: &str, argc: usize) -> Option<(&'static str, &'static str)> {
+    Some(match (k, argc) {
+        ("min", 2) => ("tsn2_math_min", "tsn2p_fmin(x_, y_)"),
+        ("max", 2) => ("tsn2_math_max", "tsn2p_fmax(x_, y_)"),
+        ("floor", 1) => ("tsn2_math_floor", "tsn2p_floor(x_)"),
+        ("ceil", 1) => ("tsn2_math_ceil", "tsn2p_ceil(x_)"),
+        ("round", 1) => ("tsn2_math_round", "tsn2p_round(x_)"),
+        ("abs", 1) => ("tsn2_math_abs", "fabs(x_)"),
+        _ => return None,
+    })
+}
+
+/// the array an access reads or writes, and its index
+fn access(op: &LOp) -> Option<(LVal, LVal)> {
+    match op {
+        LOp::GetElemV(a, k) | LOp::SetElemV(a, k, _) => return Some((*a, *k)),
+        LOp::Opt(OOp::ArrGet(a, k, _) | OOp::ArrGetD(a, k, _) | OOp::ArrGetShr(a, k) | OOp::ArrGetV(a, k, _) | OOp::ArrGetIN(a, k, _) | OOp::ArrGetDN(a, k, _)) => Some((*a, *k)),
+        LOp::Opt(OOp::ArrSet(a, k, _, _) | OOp::ArrSetD(a, k, _, _) | OOp::ArrSetV(a, k, _, _) | OOp::TaGet(a, k, ..) | OOp::TaSet(a, k, ..)) => Some((*a, *k)),
+        _ => None,
+    }
+}
+/// a `charCodeAt` read (StrCharCode) as (string, index), when its index may take an integer shadow (TSN_V2_STRCC_SHADOW=0: not)
+fn strcc(op: &LOp) -> Option<(LVal, LVal)> {
+    match op {
+        LOp::Opt(OOp::StrCharCode(s, k)) if strcc_on() => Some((*s, *k)),
+        _ => None,
+    }
+}
+/// the string of an inline char-code read: a flattened rope (`s += x` in a loop, read after) is its flat string, through
+/// tsn2p_s1v (rt/tsn2_opt.h); one-file programs only (pi, split: +448 B of .text for nothing measured there);
+/// TSN_V2_FLATROPE=0: the value's own string (a flattened rope takes the generic read)
+fn s1v() -> &'static str {
+    static C: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let on = *C.get_or_init(|| {
+        std::env::var_os("TSN_V2_SPLIT").is_none_or(|d| d.is_empty()) && std::env::var("TSN_V2_FLATROPE").map_or(true, |v| v != "0")
+    });
+    if on { "tsn2p_s1v" } else { "tsn2_s" }
+}
+/// the kind test and the unit read of an inline char-code read: one-byte flat strings only, or (one-file programs,
+/// TSN_V2_STRCC_WIDE=0 off) two-byte ones too — a text with one unit past 0xFF (entities' `Café … ©`) took the generic
+/// read at every character
+fn strcc_wide() -> bool {
+    static C: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *C.get_or_init(|| std::env::var_os("TSN_V2_SPLIT").is_none_or(|d| d.is_empty()) && std::env::var("TSN_V2_STRCC_WIDE").map_or(true, |v| v != "0"))
+}
+/// `c_` = the unit at j_ of s_ (both declared by the caller), else `goto lab`; `ix` gives j_: `j_ = <int>;` already done
+/// (None) or the double to convert (Some). The one-byte read is the first test, as before; a two-byte one comes after it.
+fn cc_read(ix: Option<&str>, lab: &str) -> String {
+    let pre = ix.map_or(String::new(), |k| format!("j_ = tsn2p_trunc_idx({k}); "));
+    if strcc_wide() {
+        format!("{pre}if (__builtin_expect((uint64_t)j_ >= s_->len, 0)) goto {lab}; if (__builtin_expect(s_->kind == TSN2_S1, 1)) c_ = (unsigned char)s_->b[j_]; else if (s_->kind == TSN2_S2) c_ = tsn2_s2p(s_)[j_]; else goto {lab};")
+    } else {
+        format!("{pre}if (__builtin_expect(s_->kind != TSN2_S1 || (uint64_t)j_ >= s_->len, 0)) goto {lab}; c_ = (unsigned char)s_->b[j_];")
+    }
+}
+fn strcc_on() -> bool {
+    static C: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *C.get_or_init(|| std::env::var("TSN_V2_STRCC_SHADOW").map_or(true, |v| v != "0"))
+}
+/// the access tests that it has an array (a typed array)
+fn checked(op: &LOp) -> bool {
+    matches!(op, LOp::GetElemV(..) | LOp::SetElemV(..) | LOp::Opt(OOp::TaGet(..) | OOp::TaSet(..) | OOp::ArrGet(_, _, true) | OOp::ArrGetD(_, _, true) | OOp::ArrGetV(_, _, true) | OOp::ArrGetIN(_, _, true) | OOp::ArrGetDN(_, _, true) | OOp::ArrSet(_, _, _, true) | OOp::ArrSetD(_, _, _, true) | OOp::ArrSetV(_, _, _, true)))
+}
+/// the value an access stores
+fn stored(op: &LOp) -> Option<LVal> {
+    match op {
+        LOp::SetElemV(_, _, v) | LOp::Opt(OOp::ArrSet(_, _, v, _) | OOp::ArrSetD(_, _, v, _) | OOp::ArrSetV(_, _, v, _) | OOp::TaSet(_, _, v, _)) => Some(*v),
+        _ => None,
+    }
+}
+
+fn succ(t: &LTerm) -> Vec<(u32, &Vec<LVal>)> {
+    match t {
+        LTerm::Jump(t, a) => vec![(*t, a)],
+        LTerm::Branch(_, t, a, e, b) => vec![(*t, a), (*e, b)],
+        _ => vec![],
+    }
+}
+
+/// A value inside the copy that does not change from one iteration to the next, by where it can be read at the entry.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Root {
+    Val(LVal),
+    Mod(DeclId),
+    Local(u32),
+    This,
+    /// what a cell holds: one captured (its place in the environment), one made before the loop
+    Env(u32),
+    Cell(LVal),
+}
+
+struct Loop<'a> {
+    f: &'a LFunc,
+    h: u32,
+    /// the suffix of the copy's names
+    tag: String,
+    /// the headers of the loops inside the copy
+    inner: FxHashSet<u32>,
+    /// the copied blocks, the header first
+    set: Vec<u32>,
+    /// copied blocks on every way from the header to a back edge
+    always: FxHashSet<u32>,
+    /// values defined by instructions / parameters of the copied blocks
+    defs: FxHashMap<LVal, &'a LOp>,
+    params: FxHashSet<LVal>,
+    /// parameter of a copied block → the value it always equals (a header parameter: itself)
+    alias: FxHashMap<LVal, LVal>,
+    /// header parameters every back edge passes unchanged
+    inv: FxHashSet<LVal>,
+    mods_stored: FxHashSet<DeclId>,
+    locals_stored: FxHashSet<u32>,
+    pushes: bool,
+    stores_cells: bool,
+    /// what the copy stores into arrays: (array, value)
+    stores: Vec<(LVal, LVal)>,
+    /// reads of `length` (GetM) → the array they read, in the order of `arrays()`: its length local
+    lens: FxHashMap<LVal, usize>,
+}
+
+const MAX_INSTS: usize = 1200;
+
+/// The loops worth a fast copy: innermost natural loops with an array / slot fast path on a way round the loop.
+fn find<'a>(f: &'a LFunc, strs: &Strings) -> Vec<Loop<'a>> {
+    let n = f.blocks.len();
+    let mut preds: Vec<Vec<u32>> = vec![Vec::new(); n];
+    let mut exc_target = vec![false; n];
+    for (bi, b) in f.blocks.iter().enumerate() {
+        let mut add = |t: u32| {
+            if !preds[t as usize].contains(&(bi as u32)) {
+                preds[t as usize].push(bi as u32)
+            }
+        };
+        succ(&b.term).iter().for_each(|(t, _)| add(*t));
+        let mut exc = |e: &LExc| {
+            if let LExc::To(h, _) = e {
+                add(*h);
+                exc_target[*h as usize] = true;
+            }
+        };
+        b.insts.iter().for_each(|i| exc(&i.exc));
+        if let LTerm::Throw(_, e, _) = &b.term {
+            exc(e);
+        }
+    }
+    // reverse postorder, immediate dominators (Cooper, Harvey, Kennedy)
+    let mut order = Vec::new();
+    let mut seen = vec![false; n];
+    let all_succ = |b: usize| -> Vec<u32> {
+        let mut v: Vec<u32> = succ(&f.blocks[b].term).iter().map(|x| x.0).collect();
+        v.extend(f.blocks[b].insts.iter().filter_map(|i| if let LExc::To(h, _) = &i.exc { Some(*h) } else { None }));
+        if let LTerm::Throw(_, LExc::To(h, _), _) = &f.blocks[b].term {
+            v.push(*h);
+        }
+        v
+    };
+    let mut stack = vec![(0usize, all_succ(0), 0usize)];
+    seen[0] = true;
+    while let Some((b, ss, k)) = stack.last_mut() {
+        if *k < ss.len() {
+            let t = ss[*k] as usize;
+            *k += 1;
+            if !seen[t] {
+                seen[t] = true;
+                stack.push((t, all_succ(t), 0));
+            }
+        } else {
+            order.push(*b);
+            stack.pop();
+        }
+    }
+    order.reverse();
+    let mut num = vec![usize::MAX; n];
+    order.iter().enumerate().for_each(|(i, &b)| num[b] = i);
+    let mut idom = vec![usize::MAX; n];
+    idom[0] = 0;
+    let meet = |idom: &[usize], mut a: usize, mut b: usize| {
+        while a != b {
+            while num[a] > num[b] {
+                a = idom[a];
+            }
+            while num[b] > num[a] {
+                b = idom[b];
+            }
+        }
+        a
+    };
+    loop {
+        let mut changed = false;
+        for &b in order.iter().skip(1) {
+            let mut d = usize::MAX;
+            for &p in &preds[b] {
+                let p = p as usize;
+                if idom[p] != usize::MAX {
+                    d = if d == usize::MAX { p } else { meet(&idom, p, d) };
+                }
+            }
+            if idom[b] != d {
+                idom[b] = d;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    let dom = |a: usize, mut b: usize| loop {
+        if a == b {
+            return true;
+        }
+        if b == 0 || idom[b] == usize::MAX {
+            return false;
+        }
+        b = idom[b];
+    };
+    // natural loops by header
+    let mut bodies: std::collections::BTreeMap<u32, FxHashSet<u32>> = Default::default();
+    for &b in &order {
+        for t in all_succ(b) {
+            if dom(t as usize, b) {
+                let body = bodies.entry(t).or_default();
+                body.insert(t);
+                let mut work = vec![b as u32];
+                while let Some(x) = work.pop() {
+                    if body.insert(x) {
+                        work.extend(preds[x as usize].iter().copied().filter(|p| seen[*p as usize]));
+                    }
+                }
+            }
+        }
+    }
+    let headers: FxHashSet<u32> = bodies.keys().copied().collect();
+    let inner = |h: &u32, body: &FxHashSet<u32>| !headers.iter().any(|x| x != h && body.contains(x));
+    let can = |h: &u32| !exc_target[*h as usize] && *h != 0;
+    let mut loops: Vec<Loop> = bodies.iter().filter(|(h, body)| inner(h, body) && can(h)).filter_map(|(h, body)| Loop::new(f, *h, body, &headers, strs)).collect();
+    // Nests: the outer loops, the largest first, each with the inner loops that lose nothing in its copy (no limit of their own
+    // on an index, no array that only they can keep in locals); one inside another's copy has none of its own. The innermost
+    // loops keep theirs, for the ordinary copy.
+    let n_inner = loops.len();
+    let mut outer: Vec<(&u32, &FxHashSet<u32>)> = bodies.iter().filter(|(h, body)| !inner(h, body) && can(h)).collect();
+    outer.sort_by_key(|(h, body)| (std::cmp::Reverse(body.len()), **h));
+    for (h, body) in outer {
+        if loops[n_inner..].iter().any(|l| l.set.contains(h)) {
+            continue;
+        }
+        let mut b = body.clone();
+        let Some(all) = Loop::new(f, *h, body, &headers, strs) else { continue };
+        for l in loops[..n_inner].iter().filter(|l| body.contains(&l.h)) {
+            let arrs = l.arrays(&[]);
+            let blocks = || l.set.iter().flat_map(|&b| &f.blocks[b as usize].insts);
+            if l.range(&arrs).is_some() || blocks().filter_map(|i| access(&i.op)).any(|(a, _)| l.root(a).is_some() && all.root(a).is_none()) {
+                bodies[&l.h].iter().for_each(|x| {
+                    b.remove(x);
+                });
+            }
+        }
+        if b.contains(h)
+            && let Some(l) = Loop::new(f, *h, &b, &headers, strs)
+        {
+            loops.push(l);
+        }
+    }
+    loops
+}
+
+impl<'a> Loop<'a> {
+    fn new(f: &'a LFunc, h: u32, body: &FxHashSet<u32>, headers: &FxHashSet<u32>, strs: &Strings) -> Option<Loop<'a>> {
+        let ok = |b: u32| f.blocks[b as usize].insts.iter().all(|i| cls(i, strs) != Cls::Slow) && matches!(f.blocks[b as usize].term, LTerm::Jump(..) | LTerm::Branch(..));
+        if std::env::var_os("TSN_V2_FAST_DEBUG").is_some() {
+            for &b in body.iter() {
+                for i in f.blocks[b as usize].insts.iter().filter(|i| cls(i, strs) == Cls::Slow) {
+                    eprintln!("fast loops: {} ({:016x}) loop {h} of {} blocks, block {b}: {:?}", f.name, f.id.0, body.len(), i.op);
+                }
+            }
+        }
+        if !ok(h) {
+            return None;
+        }
+        let mut set = vec![h];
+        let mut k = 0;
+        while k < set.len() {
+            for (t, _) in succ(&f.blocks[set[k] as usize].term) {
+                if body.contains(&t) && !set.contains(&t) && ok(t) {
+                    set.push(t);
+                }
+            }
+            k += 1;
+        }
+        // only the blocks from which a back edge is reached inside the copy
+        loop {
+            let keep: Vec<u32> = set.iter().copied().filter(|&b| succ(&f.blocks[b as usize].term).iter().any(|(t, _)| *t == h || (*t != b && set.contains(t)))).collect();
+            if keep.len() == set.len() {
+                break;
+            }
+            set = keep;
+        }
+        if set.first() != Some(&h) || !set.iter().any(|&b| succ(&f.blocks[b as usize].term).iter().any(|(t, _)| *t == h)) {
+            return None;
+        }
+        let insts: Vec<&LInst> = set.iter().flat_map(|&b| f.blocks[b as usize].insts.iter()).collect();
+        if insts.len() > MAX_INSTS || !insts.iter().any(|i| cls(i, strs) == Cls::Fast && !matches!(i.op, LOp::Opt(OOp::ArrPush(..)))) {
+            return None;
+        }
+        let inner = set.iter().copied().filter(|b| *b != h && headers.contains(b)).collect();
+        let mut l = Loop { f, h, tag: h.to_string(), inner, always: FxHashSet::default(), defs: insts.iter().map(|i| (i.dst, &i.op)).collect(), params: set.iter().flat_map(|&b| f.blocks[b as usize].params.iter().copied()).collect(), set, alias: Default::default(), inv: Default::default(), mods_stored: Default::default(), locals_stored: Default::default(), pushes: false, stores_cells: false, stores: Vec::new(), lens: Default::default() };
+        for i in insts {
+            match &i.op {
+                LOp::StoreMod(d, _) => {
+                    l.mods_stored.insert(*d);
+                }
+                LOp::StoreCell(..) => l.stores_cells = true,
+                LOp::Opt(OOp::LocalSet(n, _)) => {
+                    l.locals_stored.insert(*n);
+                }
+                LOp::Opt(OOp::ArrPush(a, v)) => {
+                    l.pushes = true;
+                    l.stores.push((*a, *v));
+                }
+                op => l.stores.extend(stored(op).map(|v| (access(op).unwrap().0, v))),
+            }
+        }
+        // blocks on every way round: those whose removal leaves no way from the header to a back edge
+        for &b in &l.set {
+            let mut seen: FxHashSet<u32> = FxHashSet::default();
+            let mut work = if b == h { vec![] } else { vec![h] };
+            let mut back = false;
+            while let Some(x) = work.pop() {
+                if !seen.insert(x) {
+                    continue;
+                }
+                for (t, _) in succ(&f.blocks[x as usize].term) {
+                    back |= t == h;
+                    if t != h && t != b && l.set.contains(&t) {
+                        work.push(t);
+                    }
+                }
+            }
+            if !back {
+                l.always.insert(b);
+            }
+        }
+        l.aliases();
+        Some(l)
+    }
+
+    /// a tagged value that is a number (boxed from a double)
+    fn is_num(&self, v: LVal) -> bool {
+        self.f.tys[v as usize] == LTy::F64 || matches!(self.defs.get(&v), Some(LOp::BoxF64(_)))
+    }
+
+    /// a tagged value that points nowhere (no barrier): a boolean, undefined, null
+    fn is_imm(&self, v: LVal) -> bool {
+        matches!(self.defs.get(&v), Some(LOp::BoxBool(_) | LOp::ConstUndef | LOp::ConstNull))
+    }
+
+    /// Optimistic copy propagation over the copy's block parameters, then the header parameters that never change.
+    fn aliases(&mut self) {
+        let f = self.f;
+        let hp = &f.blocks[self.h as usize].params;
+        let mut al: FxHashMap<LVal, Option<LVal>> = self.params.iter().map(|&p| (p, None)).collect(); // None: not seen yet
+        hp.iter().for_each(|p| {
+            al.insert(*p, Some(*p));
+        });
+        fn root(al: &FxHashMap<LVal, Option<LVal>>, v: LVal) -> Option<LVal> {
+            al.get(&v).copied().unwrap_or(Some(v))
+        }
+        loop {
+            let mut changed = false;
+            for &b in &self.set {
+                for (t, args) in succ(&f.blocks[b as usize].term) {
+                    if t == self.h || !self.set.contains(&t) {
+                        continue;
+                    }
+                    for (p, a) in f.blocks[t as usize].params.iter().zip(args) {
+                        let Some(x) = root(&al, *a) else { continue };
+                        let new = match al[p] {
+                            None => x,
+                            Some(y) if y == x => continue,
+                            Some(y) if y == *p => continue,
+                            Some(_) => *p, // two different values: itself
+                        };
+                        al.insert(*p, Some(new));
+                        changed = true;
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        self.alias = al.into_iter().map(|(p, v)| (p, v.unwrap_or(p))).collect();
+        let back: Vec<&Vec<LVal>> = self.set.iter().flat_map(|&b| succ(&f.blocks[b as usize].term)).filter(|(t, _)| *t == self.h).map(|(_, a)| a).collect();
+        for (k, p) in hp.iter().enumerate() {
+            if back.iter().all(|a| self.canon(a[k]) == *p) {
+                self.inv.insert(*p);
+            }
+        }
+    }
+
+    fn canon(&self, v: LVal) -> LVal {
+        self.alias.get(&v).copied().unwrap_or(v)
+    }
+
+    /// the value's unchanging source, readable at the entry
+    /// `v` is (the same in every turn and) an array this function makes empty (`[]`, LOp::NewArr of nothing)
+    fn made_arr(&self, v: LVal) -> bool {
+        let Some(Root::Val(r)) = self.root(v) else { return false };
+        self.f.blocks.iter().flat_map(|b| &b.insts).any(|i| i.dst == r && matches!(&i.op, LOp::NewArr(xs) if xs.is_empty()))
+    }
+    fn root(&self, v: LVal) -> Option<Root> {
+        let v = self.canon(v);
+        if self.inv.contains(&v) {
+            return Some(Root::Val(v));
+        }
+        if self.params.contains(&v) {
+            return None;
+        }
+        match self.defs.get(&v) {
+            None => Some(Root::Val(v)), // defined outside the copy
+            Some(LOp::LoadMod(d)) if !self.mods_stored.contains(d) => Some(Root::Mod(*d)),
+            Some(LOp::This) => Some(Root::This),
+            Some(LOp::LoadCell(c)) if !self.stores_cells => match self.defs.get(c) {
+                Some(LOp::EnvCell(n)) => Some(Root::Env(*n)),
+                None if !self.params.contains(c) => Some(Root::Cell(*c)),
+                _ => None,
+            },
+            Some(LOp::Opt(OOp::LocalGet(n))) if !self.locals_stored.contains(n) => Some(Root::Local(*n)),
+            _ => None,
+        }
+    }
+
+    fn konst(&self, v: LVal) -> Option<i64> {
+        match self.defs.get(&self.canon(v))? {
+            LOp::ConstF64(x) if *x == x.trunc() && x.abs() < 1e9 => Some(*x as i64),
+            LOp::Opt(OOp::Conv(_, LTy::I32 | LTy::I64, a)) => self.konst(*a),
+            _ => None,
+        }
+    }
+
+    /// an integer value as (value, constant offset), looking through conversions and constant additions inside the copy
+    fn lin(&self, v: LVal) -> (LVal, i64) {
+        let v = self.canon(v);
+        match self.defs.get(&v) {
+            Some(LOp::Opt(OOp::Conv(LTy::I32 | LTy::I64, LTy::I32 | LTy::I64, a))) => self.lin(*a),
+            Some(LOp::Opt(OOp::IntBin(BinOp::Add, a, b))) => match (self.konst(*a), self.konst(*b)) {
+                (_, Some(k)) => {
+                    let (r, o) = self.lin(*a);
+                    (r, o + k)
+                }
+                (Some(k), None) => {
+                    let (r, o) = self.lin(*b);
+                    (r, o + k)
+                }
+                _ => (v, 0),
+            },
+            Some(LOp::Opt(OOp::IntBin(BinOp::Sub, a, b))) => match self.konst(*b) {
+                Some(k) => {
+                    let (r, o) = self.lin(*a);
+                    (r, o - k)
+                }
+                None => (v, 0),
+            },
+            _ => (v, 0),
+        }
+    }
+
+    /// Tagged values used as numbers (through ToNumber, as an index; `more`), and the parameters they come through.
+    fn num_uses(&self, more: &[LVal]) -> FxHashSet<LVal> {
+        let f = self.f;
+        let mut u: FxHashSet<LVal> = more.iter().map(|v| self.canon(*v)).collect();
+        for i in self.set.iter().flat_map(|&b| &f.blocks[b as usize].insts) {
+            if let LOp::Opt(OOp::ToNumPrim(a)) = &i.op {
+                u.insert(self.canon(*a));
+            }
+            if let Some((_, k)) = access(&i.op)
+                && f.tys[k as usize] == LTy::V
+            {
+                u.insert(self.canon(k));
+            }
+        }
+        loop {
+            let n = u.len();
+            for (t, args) in self.set.iter().flat_map(|&b| succ(&f.blocks[b as usize].term)) {
+                if self.set.contains(&t) {
+                    for (p, a) in f.blocks[t as usize].params.iter().zip(args) {
+                        if u.contains(p) {
+                            u.insert(self.canon(*a));
+                        }
+                    }
+                }
+            }
+            if u.len() == n {
+                break;
+            }
+        }
+        u.retain(|v| f.tys[*v as usize] == LTy::V);
+        u
+    }
+
+    /// The tagged values of the copy that are numbers: boxed doubles, elements of arrays of numbers (`Arr::num`), and the
+    /// parameters that get only such values (a header's: those used as numbers; the entry tests them).
+    fn numbers(&self, arrs: &[Arr], num_use: &FxHashSet<LVal>) -> FxHashSet<LVal> {
+        let f = self.f;
+        let hp = &f.blocks[self.h as usize].params;
+        let mut s: FxHashSet<LVal> = self.params.iter().copied().filter(|p| f.tys[*p as usize] == LTy::V && self.canon(*p) == *p && (!hp.contains(p) || num_use.contains(p))).collect();
+        for (d, op) in &self.defs {
+            let el = stored(op).is_none() && f.tys[*d as usize] == LTy::V && access(op).is_some_and(|(a, _)| self.root(a).is_some_and(|r| arrs.iter().any(|x| x.num && x.root == r)));
+            // (the copy goes on past an addition, a `length`, an element of a typed array only when it is a number)
+            let num = match op {
+                LOp::BoxF64(_) | LOp::VAdd(..) => true,
+                LOp::Rt(n, _) => rt_num(n).is_some(),
+                LOp::Opt(OOp::GetM(..) | OOp::TaGet(..)) => f.tys[*d as usize] == LTy::V,
+                _ => false,
+            };
+            if el || num {
+                s.insert(*d);
+            }
+        }
+        loop {
+            let mut gone: Vec<LVal> = Vec::new();
+            for (t, args) in self.set.iter().flat_map(|&b| succ(&f.blocks[b as usize].term)) {
+                if self.set.contains(&t) {
+                    gone.extend(f.blocks[t as usize].params.iter().zip(args).filter(|(p, a)| s.contains(p) && !s.contains(&self.canon(**a))).map(|(p, _)| *p));
+                }
+            }
+            if gone.is_empty() {
+                break;
+            }
+            gone.iter().for_each(|p| {
+                s.remove(p);
+            });
+        }
+        s
+    }
+
+    /// Integer shadows: the doubles (and tagged numbers) that are array indices, with what they are computed from — counters
+    /// moved by constants, elements of arrays of numbers — as an `int64_t J<h>_<v>` next to the double, so that an access
+    /// needs no conversion. The entry checks that those it starts from are integers (|j| < 2^51, again at the header:
+    /// within one turn constants cannot take one to 2^53, so the sums are exact); a shadow is only compared and indexed with.
+    fn shadows(&self, arrs: &[Arr], tagged: &FxHashSet<LVal>) -> FxHashSet<LVal> {
+        let f = self.f;
+        let insts = || self.set.iter().flat_map(|&b| &f.blocks[b as usize].insts);
+        let ok_ty = |v: LVal| f.tys[v as usize] == LTy::F64 || (f.tys[v as usize] == LTy::V && (tagged.contains(&v) || self.inv.contains(&v)));
+        // the values a shadow is computed from; None: not from integers
+        let from = |v: LVal| -> Option<Vec<LVal>> {
+            if !ok_ty(v) {
+                return None;
+            }
+            if self.params.contains(&v) {
+                if self.inv.contains(&v) {
+                    return Some(vec![]);
+                }
+                let mut out = Vec::new();
+                for (t, args) in self.set.iter().flat_map(|&b| succ(&f.blocks[b as usize].term)) {
+                    if self.set.contains(&t) {
+                        out.extend(f.blocks[t as usize].params.iter().zip(args).filter(|(p, _)| **p == v).map(|(_, a)| self.canon(*a)));
+                    }
+                }
+                return Some(out);
+            }
+            match self.defs.get(&v) {
+                None => (f.tys[v as usize] == LTy::F64).then(Vec::new),
+                Some(op) => match op {
+                    LOp::F64Bin(BinOp::Add, a, b) | LOp::F64Bin(BinOp::Sub, a, b) => match (self.int_const(*a), self.int_const(*b)) {
+                        (None, Some(_)) => Some(vec![self.canon(*a)]),
+                        (Some(_), None) if matches!(op, LOp::F64Bin(BinOp::Add, ..)) => Some(vec![self.canon(*b)]),
+                        _ => None,
+                    },
+                    LOp::BoxF64(a) => Some(vec![self.canon(*a)]),
+                    // a char code (a unit of a flat string, 0..65535): its integer is made where it is read
+                    LOp::Opt(OOp::StrCharCode(..)) if strcc_on() => Some(vec![]),
+                    LOp::ToNumV(a) | LOp::ToNumMixV(a) | LOp::Opt(OOp::ToNumPrim(a)) if tagged.contains(&self.canon(*a)) => Some(vec![self.canon(*a)]),
+                    op if stored(op).is_none() && access(op).is_some_and(|(a, _)| self.root(a).is_some_and(|r| arrs.iter().any(|x| x.num && x.root == r))) => Some(vec![]),
+                    _ => None,
+                },
+            }
+        };
+        let leaf = |v: LVal| self.jleaf(v).is_some();
+        // candidates: everything the indices come from; then without those that do not work out
+        // (and the index of a `charCodeAt` read: StrCharCode, `strcc`)
+        let index: Vec<LVal> = insts().filter_map(|i| access(&i.op).or_else(|| strcc(&i.op))).map(|x| self.canon(x.1)).filter(|k| !matches!(f.tys[*k as usize], LTy::I32 | LTy::I64)).collect();
+        let mut s: FxHashMap<LVal, Vec<LVal>> = FxHashMap::default();
+        let mut work: Vec<LVal> = index.iter().copied().filter(|v| !leaf(*v)).collect();
+        while let Some(v) = work.pop() {
+            if s.contains_key(&v) {
+                continue;
+            }
+            if let Some(x) = from(v) {
+                work.extend(x.iter().copied().filter(|v| !leaf(*v)));
+                s.insert(v, x);
+            }
+        }
+        loop {
+            let gone: Vec<LVal> = s.iter().filter(|(_, x)| x.iter().any(|a| !leaf(*a) && !s.contains_key(a))).map(|(v, _)| *v).collect();
+            if gone.is_empty() {
+                break;
+            }
+            gone.iter().for_each(|v| {
+                s.remove(v);
+            });
+        }
+        // what the remaining indices need
+        let mut out: FxHashSet<LVal> = FxHashSet::default();
+        let mut work: Vec<LVal> = index.into_iter().filter(|v| s.contains_key(v)).collect();
+        // (an element read as an index once is converted there)
+        work.retain(|v| !(self.defs.get(v).is_some_and(|op| access(op).is_some())));
+        while let Some(v) = work.pop() {
+            if out.insert(v) {
+                work.extend(s[&v].iter().copied().filter(|x| s.contains_key(x)));
+            }
+        }
+        out
+    }
+
+    /// the value whose shadow is `v`'s integer
+    fn jof(&self, sh: &FxHashSet<LVal>, v: LVal) -> Option<LVal> {
+        let v = self.canon(v);
+        match self.defs.get(&v) {
+            _ if sh.contains(&v) => Some(v),
+            Some(LOp::BoxF64(a) | LOp::ToNumV(a) | LOp::ToNumMixV(a) | LOp::Opt(OOp::ToNumPrim(a) | OOp::Unbox(LTy::F64, a))) => Some(self.canon(*a)).filter(|a| sh.contains(a)),
+            _ => None,
+        }
+    }
+
+    /// The shadowed values nothing in the copy reads as a double or a tagged value: they are not computed there (the places
+    /// that leave the copy make them from the shadows).
+    fn sunk(&self, arrs: &[Arr], sh: &FxHashSet<LVal>, sw: &switch::Switches) -> FxHashSet<LVal> {
+        let f = self.f;
+        if sh.is_empty() {
+            return Default::default();
+        }
+        let cand = |v: LVal| !matches!(self.defs.get(&v), Some(LOp::Opt(OOp::StrCharCode(..)))) && (self.jof(sh, v).is_some() || (self.defs.contains_key(&v) && self.div(v).is_some_and(|(a, _)| self.jof(sh, a).is_some()))) && !self.inv.contains(&v) && (self.params.contains(&v) || self.defs.get(&v).is_some_and(|op| access(op).is_none() || self.int_elem(arrs, op)));
+        let mut edges: Vec<(LVal, LVal)> = Vec::new(); // (parameter, argument) on the copy's edges
+        for &b in &self.set {
+            let mut e: Vec<(u32, &Vec<LVal>)> = succ(&f.blocks[b as usize].term);
+            e.extend(sw.edges(b));
+            edges.extend(e.into_iter().filter(|(t, _)| self.set.contains(t)).flat_map(|(t, a)| f.blocks[t as usize].params.iter().copied().zip(a.iter().copied())));
+        }
+        let mut work: Vec<LVal> = edges.iter().filter(|(q, _)| !cand(*q)).map(|(_, a)| *a).collect();
+        let mut u = Vec::new();
+        for &b in &self.set {
+            work.extend(sw.value(b));
+            for i in &f.blocks[b as usize].insts {
+                if (cand(i.dst) && access(&i.op).is_none()) || self.int_cmp(sh, &i.op).is_some() {
+                    continue;
+                }
+                u.clear();
+                emit_gc::uses(f, &i.op, &mut u);
+                let ix = access(&i.op).map(|x| x.1).filter(|k| sh.contains(&self.canon(*k)) && u.iter().filter(|x| **x as LVal == *k).count() == 1);
+                let mut bits = bits::reads(self, sh, &i.op);
+                bits.extend(stored(&i.op).filter(|x| self.int_elem(arrs, &i.op) && self.jof(sh, *x).is_some()));
+                work.extend(u.iter().map(|x| *x as LVal).filter(|x| Some(*x) != ix && !bits.contains(x)));
+            }
+        }
+        let mut need: FxHashSet<LVal> = FxHashSet::default();
+        while let Some(v) = work.pop() {
+            if !need.insert(v) || !cand(v) {
+                continue;
+            }
+            if self.params.contains(&v) {
+                work.extend(edges.iter().filter(|(q, _)| *q == v).map(|(_, a)| *a));
+            } else if let Some(op) = self.defs.get(&v) {
+                u.clear();
+                emit_gc::uses(f, op, &mut u);
+                work.extend(u.iter().map(|x| *x as LVal));
+            }
+        }
+        self.params.iter().chain(self.defs.keys()).copied().filter(|v| cand(*v) && !need.contains(v)).collect()
+    }
+
+    fn int_const(&self, v: LVal) -> Option<i64> {
+        match self.defs.get(&self.canon(v))? {
+            LOp::ConstF64(x) if *x == x.trunc() && x.abs() < 1e10 && (*x != 0.0 || x.is_sign_positive()) => Some(*x as i64), // (-0 has no shadow)
+            _ => None,
+        }
+    }
+
+    /// a double that is an integer by itself: a constant, a converted integer
+    fn jleaf(&self, v: LVal) -> Option<Result<i64, LVal>> {
+        if let Some(k) = self.int_const(v) {
+            return Some(Ok(k));
+        }
+        match self.defs.get(&self.canon(v))? {
+            LOp::Opt(OOp::Conv(LTy::I32 | LTy::I64, LTy::F64, a)) => Some(Err(*a)),
+            LOp::BoxF64(a) => self.jleaf(*a),
+            _ => None,
+        }
+    }
+
+    /// the array (of `arrays()`) whose length the value is
+    fn lenof(&self, v: LVal) -> Option<usize> {
+        let v = self.canon(v);
+        match self.defs.get(&v)? {
+            LOp::Opt(OOp::GetM(..)) => self.lens.get(&v).copied(),
+            LOp::BoxF64(a) | LOp::ToNumV(a) | LOp::ToNumMixV(a) | LOp::Opt(OOp::ToNumPrim(a)) => self.lenof(*a),
+            _ => None,
+        }
+    }
+
+    /// a comparison of two integers: shadows, constants, lengths (at least one shadow)
+    fn int_cmp(&self, sh: &FxHashSet<LVal>, op: &LOp) -> Option<(BinOp, LVal, LVal)> {
+        let (LOp::F64Cmp(op, a, b) | LOp::VCmp(op, a, b)) = op else { return None };
+        let leaf = |v: LVal| self.jleaf(v).is_some() || self.lenof(v).is_some();
+        let shadow = |v: LVal| self.jof(sh, v).is_some();
+        ((shadow(*a) || leaf(*a)) && (shadow(*b) || leaf(*b)) && (shadow(*a) || shadow(*b))).then_some((*op, *a, *b))
+    }
+
+    /// the C expression of a value's integer
+    fn jx(&self, sh: &FxHashSet<LVal>, fr: &emit_gc::Frame, v: LVal) -> Option<String> {
+        let v = self.canon(v);
+        if let Some(a) = self.jof(sh, v) {
+            return Some(format!("J{}_{a}", self.tag));
+        }
+        if let Some(n) = self.lenof(v) {
+            return Some(format!("(int64_t)N{}_{n}", self.tag));
+        }
+        self.jleaf(v).map(|x| match x {
+            Ok(k) => k.to_string(),
+            Err(a) => format!("(int64_t){}", fr.v(a)),
+        })
+    }
+
+    /// after instruction `i`: its value's shadow
+    fn shadow_c(&self, o: &mut String, sh: &FxHashSet<LVal>, fr: &emit_gc::Frame, i: &LInst) {
+        if !sh.contains(&i.dst) {
+            return;
+        }
+        let x = match &i.op {
+            LOp::F64Bin(op @ (BinOp::Add | BinOp::Sub | BinOp::Mul), a, b) => format!("{} {} {}", self.jx(sh, fr, *a).unwrap(), binop_c(*op), self.jx(sh, fr, *b).unwrap()),
+            LOp::BoxF64(a) | LOp::ToNumV(a) | LOp::ToNumMixV(a) | LOp::Opt(OOp::ToNumPrim(a) | OOp::Unbox(LTy::F64, a)) => self.jx(sh, fr, *a).unwrap(),
+            _ => unreachable!(),
+        };
+        let _ = writeln!(o, "  J{}_{} = {x};", self.tag, i.dst);
+    }
+
+    /// the value an index is computed from by adding constants
+    fn jbase(&self, v: LVal) -> LVal {
+        let v = self.canon(v);
+        match self.defs.get(&v) {
+            Some(LOp::F64Bin(BinOp::Add | BinOp::Sub, a, b)) if self.int_const(*b).is_some() => self.jbase(*a),
+            Some(LOp::F64Bin(BinOp::Add, a, b)) if self.int_const(*a).is_some() => self.jbase(*b),
+            Some(LOp::BoxF64(a) | LOp::ToNumV(a) | LOp::ToNumMixV(a) | LOp::Opt(OOp::ToNumPrim(a))) => self.jbase(*a),
+            _ => v,
+        }
+    }
+
+    /// the copied blocks on every way from the header `d` (of the copy or of a loop in it) back to it
+    fn always_in(&self, d: u32) -> Vec<u32> {
+        if d == self.h {
+            return self.always.iter().copied().collect();
+        }
+        // is there a way back without `b`? (not through the outermost header: that starts the inner loop again)
+        let back = |b: u32| -> bool {
+            let mut seen: FxHashSet<u32> = FxHashSet::default();
+            let mut work = vec![d];
+            while let Some(x) = work.pop() {
+                for (t, _) in succ(&self.f.blocks[x as usize].term) {
+                    if t == d {
+                        return true;
+                    }
+                    if t != b && t != self.h && self.set.contains(&t) && seen.insert(t) {
+                        work.push(t);
+                    }
+                }
+            }
+            false
+        };
+        self.set.iter().copied().filter(|&b| b == d || !back(b)).collect()
+    }
+
+    /// A loop that is a switch (an interpreter, a state machine): the way from the header to the switch is repeated at every
+    /// back edge, so that each has an indirect jump of its own, which the processor predicts by itself.
+    fn dispatch(&self, texts: &mut [(u32, String)], sw: &switch::Switches) {
+        let (f, h, g) = (self.f, self.h, &self.tag);
+        let goto = |t: u32| format!("goto f{g}_{t};");
+        let preds = |t: u32| self.set.iter().flat_map(|&b| succ(&f.blocks[b as usize].term)).filter(|(x, _)| *x == t).count();
+        for d in std::iter::once(h).chain(self.set.iter().copied().filter(|b| self.inner.contains(b))) {
+            // header → switch
+            let mut way = vec![d];
+            while let Some(&x) = way.last()
+                && !sw.has(x)
+                && way.len() < 4
+            {
+                let mut next = succ(&f.blocks[x as usize].term).into_iter().map(|x| x.0).filter(|t| self.set.contains(t) && *t != d && preds(*t) == 1 && (sw.has(*t) || matches!(f.blocks[*t as usize].term, LTerm::Jump(..))));
+                let Some(t) = next.next() else { break };
+                way.push(t);
+            }
+            let s = *way.last().unwrap();
+            if !sw.has(s) || way.iter().map(|b| f.blocks[*b as usize].insts.len()).sum::<usize>() > 20 {
+                continue;
+            }
+            let text = |texts: &[(u32, String)], b: u32| texts.iter().find(|t| t.0 == b).unwrap().1.clone();
+            let mut t = text(texts, d);
+            for &b in &way[1..] {
+                t = t.replace(&goto(b), &format!("\n{}", text(texts, b)));
+            }
+            // the empty blocks before the header, and what goes there
+            let mut to: Vec<(u32, String)> = vec![(d, t)];
+            let mut k = 0;
+            while k < to.len() {
+                let (x, xt) = to[k].clone();
+                for &b in &self.set {
+                    if matches!(&f.blocks[b as usize].term, LTerm::Jump(t, _) if *t == x) && f.blocks[b as usize].insts.is_empty() && !way.contains(&b) && !to.iter().any(|t| t.0 == b) {
+                        to.push((b, text(texts, b).replace(&goto(x), &xt)));
+                    }
+                }
+                k += 1;
+            }
+            let from: Vec<u32> = self.set.iter().copied().filter(|b| !way.contains(b) && !to.iter().any(|t| t.0 == *b)).collect();
+            let n: usize = from.iter().map(|b| text(texts, *b)).map(|x| to.iter().map(|t| x.matches(&goto(t.0)).count()).sum::<usize>()).sum();
+            if !(2..=32).contains(&n) {
+                continue;
+            }
+            for (_, x) in texts.iter_mut().filter(|x| from.contains(&x.0)) {
+                // (in two steps: the gotos of what is put in stay)
+                for (n, (t, _)) in to.iter().enumerate() {
+                    *x = x.replace(&goto(*t), &format!("\0{n};"));
+                }
+                for (n, (_, c)) in to.iter().enumerate() {
+                    *x = x.replace(&format!("\0{n};"), &format!("\n{c}"));
+                }
+            }
+        }
+    }
+
+    /// the arrays kept in locals: the same on every iteration, and accessed on every iteration or proven arrays
+    /// `also`: roots of arrays that are kept in locals though not every turn reads or writes them.
+    fn arrays(&self, also: &[Root]) -> Vec<Arr> {
+        let mut arrs: Vec<Arr> = Vec::new();
+        for &b in &self.set {
+            for i in &self.f.blocks[b as usize].insts {
+                if let Some((a, _)) = access(&i.op)
+                    && let Some(root) = self.root(a)
+                    && (self.always.contains(&b) || !checked(&i.op) || also.contains(&root))
+                    && !arrs.iter().any(|x| x.root == root)
+                {
+                    arrs.push(Arr { root, num: false, mark: false, frozen: false, ta: Ta::No });
+                }
+            }
+        }
+        for a in &mut arrs {
+            for i in self.set.iter().flat_map(|&b| &self.f.blocks[b as usize].insts).filter(|i| access(&i.op).is_some_and(|x| self.root(x.0) == Some(a.root))) {
+                let t = match &i.op {
+                    LOp::GetElemV(..) | LOp::SetElemV(..) => Some(Ta::Any),
+                    LOp::Opt(OOp::TaGet(_, _, ek, _) | OOp::TaSet(_, _, _, ek)) => Some(Ta::Kind(*ek)),
+                    _ => None,
+                };
+                a.ta = match (a.ta, t) {
+                    (_, None) => {
+                        a.ta = Ta::No;
+                        break; // proven an array
+                    }
+                    (Ta::Kind(k), _) => Ta::Kind(k),
+                    (_, Some(t)) => t,
+                };
+            }
+            a.num |= matches!(a.ta, Ta::Kind(_));
+        }
+        arrs
+    }
+
+    /// one induction variable and the accesses (array, offset) it makes on every iteration
+    fn range(&self, arrs: &[Arr]) -> Option<(LVal, Vec<(usize, i64)>)> {
+        let f = self.f;
+        let mut best: Option<(LVal, Vec<(usize, i64)>)> = None;
+        for iv in self.rising() {
+            let mut acc: Vec<(usize, i64)> = Vec::new();
+            for &b in self.set.iter().filter(|b| self.always.contains(b)) {
+                for i in &f.blocks[b as usize].insts {
+                    if let Some((a, k)) = access(&i.op)
+                        && matches!(f.tys[k as usize], LTy::I32 | LTy::I64)
+                        && let Some(n) = self.root(a).and_then(|r| arrs.iter().position(|a| a.root == r))
+                        && let (r, off) = self.lin(k)
+                        && r == iv
+                        && !acc.contains(&(n, off))
+                    {
+                        acc.push((n, off));
+                    }
+                }
+            }
+            if !acc.is_empty() && best.as_ref().is_none_or(|x| x.1.len() < acc.len()) {
+                best = Some((iv, acc));
+            }
+        }
+        best
+    }
+
+    /// header parameters that only grow: every back edge passes the parameter plus a constant >= 0
+    fn rising(&self) -> Vec<LVal> {
+        let f = self.f;
+        let hp = &f.blocks[self.h as usize].params;
+        let back: Vec<&Vec<LVal>> = self.set.iter().flat_map(|&b| succ(&f.blocks[b as usize].term)).filter(|(t, _)| *t == self.h).map(|(_, a)| a).collect();
+        (0..hp.len()).filter(|&k| matches!(f.tys[hp[k] as usize], LTy::I32 | LTy::I64) && !self.inv.contains(&hp[k]) && back.iter().all(|a| { let (r, o) = self.lin(a[k]); r == hp[k] && o >= 0 })).map(|k| hp[k]).collect()
+    }
+}
+
+/// An array kept in locals over the copy: `E<h>_<k>` (elements), `N<h>_<k>` (length).
+struct Arr {
+    root: Root,
+    /// read as numbers: the entry checks that every element is one
+    num: bool,
+    /// booleans / undefined / null are stored: the entry marks it (tsn2_arr_mark_nn), the copy just stores
+    mark: bool,
+    /// not proven an array of the program's own: stores need a check that it is not frozen / sealed
+    frozen: bool,
+    ta: Ta,
+}
+
+/// Whether an Arr may be a typed array of numbers: then its elements are at `P<h>_<k>`.
+#[derive(Clone, Copy, PartialEq)]
+enum Ta {
+    No,
+    /// the entry finds out: element kind `K<h>_<k>`, TSN2P_ARR for an array
+    Any,
+    /// of this element kind
+    Kind(u32),
+    /// an integer typed array, of kind `K<h>_<k>`
+    Int,
+}
+
+impl Arr {
+    /// certainly a typed array
+    fn typed(&self) -> bool {
+        matches!(self.ta, Ta::Kind(_) | Ta::Int)
+    }
+}
+
+/// `app=off` (TSN_V2_OPT): no in-loop append (`elem`)
+fn app_on() -> bool {
+    static M: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *M.get_or_init(|| std::env::var("TSN_V2_OPT").unwrap_or_default().split(',').all(|t| t.trim() != "app=off"))
+}
+
+pub fn plan(f: &LFunc, fr: &emit_gc::Frame, strs: &Strings, sw: &switch::Switches) -> Plan {
+    let mut p = Plan::default();
+    if std::env::var("TSN_V2_FAST").is_ok_and(|v| v == "0") {
+        return p;
+    }
+    let mut loops = find(f, strs);
+    p.headers = loops.iter().map(|l| l.h).collect();
+    for l in &mut loops {
+        let ints = l.ints();
+        if let Some(r) = &ints {
+            emit(&mut p, l, fr, strs, sw, Some(r), false);
+        }
+        emit(&mut p, l, fr, strs, sw, None, ints.is_some());
+    }
+    p
+}
+
+/// `ints`: the copy for integer typed arrays (`Ta::Int`; these), before the general one.
+fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &switch::Switches, ints: Option<&Vec<Root>>, after_ints: bool) {
+    let (f, h) = (l.f, l.h);
+    l.tag = if ints.is_some() { format!("{h}i") } else { h.to_string() };
+    let g = l.tag.clone();
+    let (entry, miss) = (if after_ints { format!("p{h}g") } else { format!("p{h}") }, if ints.is_some() { format!("p{h}g") } else { format!("b{h}") });
+    let rx = |r: &Root| match r {
+        Root::Val(v) => fr.v(*v).to_string(),
+        Root::Mod(d) => gname(*d),
+        Root::Local(n) => fr.local(*n).to_string(),
+        Root::This => "this_".into(),
+        Root::Env(n) => format!("(*{})", fr.env(*n)),
+        Root::Cell(c) => format!("(*{})", fr.v(*c)),
+    };
+    let mut arrs = l.arrays(ints.map_or(&[][..], |r| &r[..]));
+    let ints = ints.is_some();
+    l.lens.clear();
+    if ints {
+        for a in arrs.iter_mut().filter(|a| a.ta == Ta::Any) {
+            a.ta = Ta::Int;
+            a.num = true;
+        }
+    }
+    // `length` of an array kept in locals, with the caches that must say a typed array's is the built-in one
+    let mut len_sites: Vec<(usize, u32)> = Vec::new();
+    for i in l.set.clone().into_iter().flat_map(|b| &f.blocks[b as usize].insts) {
+        if let LOp::Opt(OOp::GetM(n, o, _)) = &i.op
+            && !l.pushes
+            && let Some(k) = l.root(*o).and_then(|r| arrs.iter().position(|a| a.root == r))
+        {
+            l.lens.insert(i.dst, k);
+            len_sites.push((k, *n));
+        }
+    }
+    let l: &Loop = l;
+    let arr_of = |arrs: &[Arr], v: LVal| l.root(v).and_then(|r| arrs.iter().position(|a| a.root == r));
+    for &b in &l.set {
+        for i in &f.blocks[b as usize].insts {
+            if stored(&i.op).is_none()
+                && let Some((a, _)) = access(&i.op)
+                && matches!(i.op, LOp::Opt(OOp::ArrGetIN(..) | OOp::ArrGetDN(..)))
+                && let Some(k) = arr_of(&arrs, a)
+            {
+                arrs[k].num = true;
+            }
+            if let Some(x) = stored(&i.op)
+                && let Some((a, _)) = access(&i.op)
+                && let Some(k) = arr_of(&arrs, a)
+            {
+                arrs[k].mark |= l.always.contains(&b) && l.is_imm(x);
+                arrs[k].frozen |= matches!(i.op, LOp::SetElemV(..));
+            }
+        }
+    }
+    // an array is one of numbers also when its elements are used as numbers or stored into an array of numbers
+    let mut more: Vec<LVal> = Vec::new();
+    let num_use = loop {
+        let u = l.num_uses(&more);
+        let n = (arrs.iter().filter(|a| a.num).count(), more.len());
+        for i in l.set.iter().flat_map(|&b| &f.blocks[b as usize].insts) {
+            if let Some((a, _)) = access(&i.op)
+                && let Some(k) = arr_of(&arrs, a)
+            {
+                match stored(&i.op) {
+                    None => arrs[k].num |= u.contains(&i.dst),
+                    Some(x) if arrs[k].num && f.tys[x as usize] == LTy::V && !more.contains(&x) => more.push(x),
+                    _ => {}
+                }
+            }
+        }
+        if n == (arrs.iter().filter(|a| a.num).count(), more.len()) {
+            break u;
+        }
+    };
+    // the tagged values that are numbers: first as if the arrays read as numbers stay arrays of numbers. An array that other
+    // values are stored into is not one; the entry checks that it is none of the others (`apart`). Not possible when it is not
+    // the same array on every iteration: then no array is one of numbers.
+    let mut apart: Vec<Root> = Vec::new();
+    // header parameters: also those every turn computes with (integer arrays: any turn)
+    let turns: Vec<u32> = if ints { l.set.clone() } else { l.always.iter().copied().collect() };
+    for i in turns.iter().flat_map(|&b| &f.blocks[b as usize].insts) {
+        match &i.op {
+            LOp::VAdd(a, b) | LOp::VCmp(BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge, a, b) => more.extend([*a, *b]),
+            LOp::VCmp(_, a, b) if ints => more.extend([*a, *b]),
+            LOp::ToNumV(a) | LOp::ToNumMixV(a) => more.push(*a),
+            LOp::Rt(n, xs) if rt_num(n).is_some() => more.extend(xs),
+            _ => {}
+        }
+    }
+    let num_use: FxHashSet<LVal> = num_use.union(&l.num_uses(&more)).copied().collect();
+    let tagged = loop {
+        let tagged = l.numbers(&arrs, &num_use);
+        let mut again = false;
+        for (a, _) in l.stores.iter().filter(|(_, v)| !l.is_num(*v) && !tagged.contains(&l.canon(*v))) {
+            match l.root(*a) {
+                // (a store into a typed array: of a number, or the ordinary copy's)
+                Some(r) if arrs.iter().any(|x| x.root == r && x.typed()) => {}
+                Some(r) => {
+                    for x in arrs.iter_mut().filter(|x| x.num && x.root == r && !x.typed()) {
+                        x.num = false;
+                        again = true;
+                    }
+                    if !apart.contains(&r) {
+                        apart.push(r);
+                    }
+                }
+                None => {
+                    for x in arrs.iter_mut().filter(|x| x.num && !x.typed()) {
+                        x.num = false;
+                        again = true;
+                    }
+                }
+            }
+        }
+        if !again {
+            break tagged;
+        }
+    };
+    let mut sh = l.shadows(&arrs, &tagged);
+    let (sh_bits, sh_small) = l.bit_shadows(&arrs, &tagged, &sh, ints);
+    sh.extend(sh_bits.iter().copied());
+    let sunk = l.sunk(&arrs, &sh, sw);
+    let live = Live::new(f, &sunk);
+    // the values that exist only as shadows in the copy (`sunk`), made where control leaves it: `x<h>_<n>` stubs
+    let mk = |vs: &[LVal]| -> String { vs.iter().map(|v| { let j = l.jof(&sh, *v).map(|a| format!("(double)J{g}_{a}")).or_else(|| l.div(*v).map(|(a, k)| format!("(double)J{g}_{} / {k}", l.jof(&sh, a).unwrap()))).unwrap(); format!("{} = {}; ", fr.v(*v), if f.tys[*v as usize] == LTy::V { format!("tsn2_numr({j})") } else { j }) }).collect() };
+    let mut stubs: Vec<(String, String)> = Vec::new();
+    let mut out = |target: String, b: u32, j: usize| -> String {
+        let vs = live.at(f, b, j);
+        if vs.is_empty() {
+            return target;
+        }
+        let code = format!("{}goto {target};", mk(&vs));
+        let n = stubs.iter().position(|s| s.1 == code).unwrap_or_else(|| {
+            stubs.push((format!("x{g}_{}", stubs.len()), code));
+            stubs.len() - 1
+        });
+        stubs[n].0.clone()
+    };
+    // values read as numbers that never change: tested once
+    let mut nums: Vec<Root> = Vec::new();
+    for &b in l.set.iter().filter(|b| ints || l.always.contains(b)) {
+        for i in &f.blocks[b as usize].insts {
+            let xs: Vec<LVal> = match &i.op {
+                LOp::Opt(OOp::ToNumPrim(a)) | LOp::ToNumV(a) | LOp::ToNumMixV(a) => vec![*a],
+                LOp::VAdd(a, b) | LOp::VCmp(BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge, a, b) => vec![*a, *b],
+                LOp::Rt(n, xs) if rt_num(n).is_some() => xs.clone(),
+                _ => vec![],
+            };
+            for r in xs.into_iter().filter(|x| f.tys[*x as usize] == LTy::V && !l.is_num(*x)).filter_map(|x| l.root(x)) {
+                if !nums.contains(&r) {
+                    nums.push(r);
+                }
+            }
+        }
+    }
+    // ---- one induction variable's range
+    let range = l.range(&arrs);
+    // a 32-bit induction variable is counted in 64 bits (`I<h>`): gcc sees that the index does not wrap, and can vectorize
+    let wide = range.as_ref().map(|r| r.0).filter(|v| f.tys[*v as usize] == LTy::I32);
+    let ivar = |v: LVal| if wide == Some(v) { format!("I{g}") } else { format!("(int64_t){}", fr.v(v)) };
+    // the header's own test `i < n` (n unchanged): part of the limit
+    let hb = &f.blocks[h as usize];
+    let mut test: Option<(String, u32, &Vec<LVal>)> = None;
+    if let (Some((iv, _)), LTerm::Branch(c, t, ta, e, _)) = (&range, &hb.term)
+        && l.set.contains(t)
+        && !l.set.contains(e)
+        && let Some(LOp::Opt(OOp::IntCmp(op @ (BinOp::Lt | BinOp::Le), x, y))) = l.defs.get(c)
+        && l.lin(*x) == (*iv, 0)
+    {
+        // n at the entry: through conversions of something unchanged
+        let mut y = l.canon(*y);
+        while let Some(LOp::Opt(OOp::Conv(LTy::I32 | LTy::I64, LTy::I32 | LTy::I64, a))) = l.defs.get(&y) {
+            y = l.canon(*a);
+        }
+        let n = match l.defs.get(&y) {
+            Some(LOp::Opt(OOp::ArrLen(a))) if !l.pushes => l.root(*a).map(|r| format!("(int64_t)TSN2_PARR({})->len", rx(&r))),
+            _ => l.konst(y).map(|k| k.to_string()).or_else(|| l.root(y).map(|r| format!("(int64_t){}", rx(&r)))),
+        };
+        if let Some(n) = n {
+            test = Some((format!("{n}{}", if *op == BinOp::Le { " + 1" } else { "" }), *t, ta));
+        }
+    }
+    // ---- the entry
+    let o = &mut String::new();
+    let _ = writeln!(o, "{entry}:;");
+    for (k, a) in arrs.iter().enumerate() {
+        let _ = writeln!(p.decls, "  TsnV *E{g}_{k}; uint32_t N{g}_{k};");
+        let x = rx(&a.root);
+        let mark = if a.mark { " tsn2_arr_mark_nn(A_);" } else { "" };
+        let num = format!("{}{}", if a.frozen { " || (A_->hc->oflags & TSN2_HC_INTEG)" } else { "" }, if a.num { " || !tsn2_arr_allnum(A_)" } else { "" });
+        let arr = format!("{{ TsnArr2 *A_ = (TsnArr2 *)tsn2_o({x}); if (__builtin_expect(!tsn2_arr_tagged(A_){num}, 0)) goto {miss};{mark} E{g}_{k} = tsn2_arr_buf(A_); N{g}_{k} = A_->len; }}");
+        let len: String = len_sites.iter().filter(|s| s.0 == k).map(|(_, n)| format!(" || !tsn2p_talen_hit({x}, pic{})", site(f, *n))).collect();
+        let ta = format!("TsnTA2 *T_ = tsn2_ta({x}); if (__builtin_expect(T_->len > UINT32_MAX{len}, 0)) goto {miss}; P{g}_{k} = tsn2_ta_ptr(T_); N{g}_{k} = (uint32_t)T_->len;");
+        match a.ta {
+            Ta::No => {
+                let _ = writeln!(o, "  if (__builtin_expect(!tsn2_isarr({x}), 0)) goto {miss};\n  {arr}");
+            }
+            Ta::Any => {
+                let _ = writeln!(p.decls, "  uint8_t *P{g}_{k}; uint32_t K{g}_{k};");
+                let _ = writeln!(o, "  if (tsn2_isarr({x})) {{ {arr} K{g}_{k} = TSN2P_ARR; P{g}_{k} = NULL; }}\n  else if (tsn2p_is_num_ta({x})) {{ {ta} K{g}_{k} = T_->ek; E{g}_{k} = NULL; }}\n  else goto {miss};");
+            }
+            Ta::Int => {
+                let _ = writeln!(p.decls, "  uint8_t *P{g}_{k}; uint32_t K{g}_{k};");
+                let _ = writeln!(o, "  if (__builtin_expect(!tsn2p_is_int_ta({x}), 0)) goto {miss};\n  {{ {ta} K{g}_{k} = T_->ek; }}");
+            }
+            Ta::Kind(ek) => {
+                let _ = writeln!(p.decls, "  uint8_t *P{g}_{k};");
+                let _ = writeln!(o, "  if (__builtin_expect(!tsn2p_is_ta({x}, {ek}), 0)) goto {miss};\n  {{ {ta} }}");
+            }
+        }
+    }
+    for (r, a) in apart.iter().flat_map(|r| arrs.iter().filter(|a| a.num).map(move |a| (r, a))) {
+        let _ = writeln!(o, "  if (__builtin_expect({} == {}, 0)) goto {miss};", rx(r), rx(&a.root));
+    }
+    for r in &nums {
+        let _ = writeln!(o, "  if (__builtin_expect(!tsn2_isnum({}), 0)) goto {miss};", rx(r));
+    }
+    for v in hb.params.iter().filter(|v| tagged.contains(v) && !nums.contains(&Root::Val(**v))) {
+        let _ = writeln!(o, "  if (__builtin_expect(!tsn2_isnum({}), 0)) goto {miss};", fr.v(*v));
+    }
+    // integer shadows (`shadows`)
+    let mut js: Vec<LVal> = sh.iter().copied().collect();
+    js.sort();
+    for &v in &js {
+        let _ = writeln!(p.decls, "  int64_t J{g}_{v};");
+        if hb.params.contains(&v) || !(l.defs.contains_key(&v) || l.params.contains(&v)) {
+            let d = if f.tys[v as usize] == LTy::V { format!("tsn2_d({})", fr.v(v)) } else { fr.v(v).to_string() };
+            let num = if f.tys[v as usize] == LTy::V && !hb.params.contains(&v) { format!("!tsn2_isnum({}) || ", fr.v(v)) } else { String::new() };
+            let _ = writeln!(o, "  if (__builtin_expect({num}!tsn2p_shadow_of({d}, &J{g}_{v}) || tsn2p_jbig(J{g}_{v}), 0)) goto {miss};");
+        }
+    }
+    if let Some((iv, acc)) = &range {
+        let _ = writeln!(p.decls, "  int64_t M{g};");
+        let i = fr.v(*iv);
+        let lo = acc.iter().map(|x| x.1).min().unwrap();
+        let _ = writeln!(o, "  if (__builtin_expect({i} < {}, 0)) goto {miss};", -lo);
+        for (j, (n, off)) in acc.iter().enumerate() {
+            let e = if *off == 0 { format!("(int64_t)N{g}_{n}") } else { format!("(int64_t)N{g}_{n} - ({off})") };
+            if j == 0 {
+                let _ = writeln!(o, "  M{g} = {e};");
+            } else {
+                let _ = writeln!(o, "  if ({e} < M{g}) M{g} = {e};");
+            }
+        }
+        if let Some((n, ..)) = &test {
+            let _ = writeln!(o, "  if ({n} < M{g}) M{g} = {n};");
+        }
+        if wide.is_some() {
+            let _ = writeln!(p.decls, "  int64_t I{g};");
+            let _ = writeln!(o, "  I{g} = {i};");
+        }
+    }
+    // ---- the copy
+    // header parameters that index an array on every turn: the check of the index bounds them (others: `tsn2p_jbig`)
+    let bounded = |d: u32| -> FxHashSet<LVal> {
+        l.always_in(d).iter().flat_map(|&b| &f.blocks[b as usize].insts).filter_map(|i| access(&i.op)).filter(|(a, k)| arr_of(&arrs, *a).is_some() && sh.contains(&l.canon(*k))).map(|(_, k)| l.jbase(k)).collect()
+    };
+    let mut texts: Vec<(u32, String)> = Vec::new();
+    for &b in &l.set {
+        let bl = &f.blocks[b as usize];
+        let o = &mut String::new();
+        if b == h
+            && let Some((iv, _)) = &range
+        {
+            if wide.is_some() {
+                let _ = writeln!(o, "  {} = (int32_t)I{g};", fr.v(*iv));
+            }
+            let _ = writeln!(o, "  if (__builtin_expect({} >= M{g}, 0)) goto {};", ivar(*iv), out(format!("b{h}"), h, 0));
+        }
+        if b == h {
+            let ok = bounded(b);
+            for v in bl.params.iter().filter(|v| sh.contains(v) && !sh_small.contains(v) && !l.inv.contains(v) && !ok.contains(v)) {
+                let _ = writeln!(o, "  if (__builtin_expect(tsn2p_jbig(J{g}_{v}), 0)) goto {};", out(format!("b{h}"), h, 0));
+            }
+        }
+        if l.inner.contains(&b) {
+            let ok = bounded(b);
+            for v in bl.params.iter().filter(|v| sh.contains(v) && !sh_small.contains(v) && !ok.contains(v)) {
+                let _ = writeln!(o, "  if (__builtin_expect(tsn2p_jbig(J{g}_{v}), 0)) goto {};", out(p.lab(b), b, 0));
+            }
+        }
+        for (j, i) in bl.insts.iter().enumerate() {
+            let jx = |v: LVal| l.jx(&sh, fr, v);
+            let known = |v: LVal| l.is_num(v) || tagged.contains(&l.canon(v)) || l.jof(&sh, v).is_some() || l.root(v).is_some_and(|r| nums.contains(&r));
+            if l.bit_c(o, &sh, &sunk, fr, i, &known, &mut || {
+                p.side.insert((b, j));
+                out(format!("s{b}_{j}"), b, j)
+            }) {
+                continue;
+            }
+            if sunk.contains(&i.dst) && access(&i.op).is_none() {
+                l.shadow_c(o, &sh, fr, i);
+                continue;
+            }
+            if let Some((op, a, b)) = l.int_cmp(&sh, &i.op)
+                && let (Some(x), Some(y)) = (jx(a), jx(b))
+            {
+                let _ = writeln!(o, "  {} = {x} {} {y};", fr.v(i.dst), binop_c(op));
+                continue;
+            }
+            if let LOp::VCmp(op @ (BinOp::StrictEq | BinOp::StrictNe), a, b) = &i.op
+                && (known(*a) || known(*b))
+            {
+                let t: String = [a, b].iter().filter(|v| !known(***v)).map(|v| format!("tsn2_isnum({}) && ", fr.v(**v))).collect();
+                let _ = writeln!(o, "  {} = {}({t}tsn2_d({}) == tsn2_d({}));", fr.v(i.dst), if *op == BinOp::StrictNe { "!" } else { "" }, fr.v(*a), fr.v(*b));
+                continue;
+            }
+            if cls(i, strs) == Cls::Plain {
+                inst_c(o, f, fr, strs, i, false, false);
+                l.shadow_c(o, &sh, fr, i);
+                continue;
+            }
+            if let LOp::Opt(OOp::ToNumPrim(a)) | LOp::ToNumV(a) | LOp::ToNumMixV(a) = &i.op
+                && (l.root(*a).is_some_and(|r| nums.contains(&r)) || tagged.contains(&l.canon(*a)))
+            {
+                let _ = writeln!(o, "  {} = tsn2_d({});", fr.v(i.dst), fr.v(*a));
+                l.shadow_c(o, &sh, fr, i);
+                continue;
+            }
+            if let Some(n) = l.lens.get(&i.dst) {
+                let _ = writeln!(o, "  {} = tsn2_num(N{g}_{n});", fr.v(i.dst));
+                continue;
+            }
+            // a char code read by the index's integer and giving its own (`shadows`): no double conversion either way
+            if let Some((s, k)) = strcc(&i.op)
+                && let kx = jx(k).filter(|_| sh.contains(&l.canon(k)) || matches!(l.jleaf(k), Some(Err(_))))
+                && (kx.is_some() || sh.contains(&i.dst))
+            {
+                p.side.insert((b, j));
+                let lab = out(format!("s{b}_{j}"), b, j);
+                let at = match &kx {
+                    Some(x) => format!("j_ = {x}; {}", cc_read(None, &lab)),
+                    None => cc_read(Some(&fr.v(k)), &lab),
+                };
+                let js = if sh.contains(&i.dst) { format!(" J{g}_{} = c_;", i.dst) } else { String::new() };
+                let _ = writeln!(o, "  {{ TsnStr2 *s_ = {}({}); int64_t j_; unsigned c_; {at} {} = (double)c_;{js} }}", s1v(), fr.v(s), fr.v(i.dst));
+                continue;
+            }
+            p.side.insert((b, j));
+            let lab = out(format!("s{b}_{j}"), b, j);
+            let mut any_skip: Option<String> = None;
+            let x = match access(&i.op) {
+                Some((a, k)) => {
+                    let n = arr_of(&arrs, a);
+                    let free = n.is_some_and(|n| range.as_ref().is_some_and(|(iv, acc)| matches!(f.tys[k as usize], LTy::I32 | LTy::I64) && l.lin(k).0 == *iv && l.always.contains(&b) && acc.contains(&(n, l.lin(k).1))));
+                    let hoist = n.map(|n| Hoist { id: format!("{g}_{n}"), num: arrs[n].num, mark: arrs[n].mark, ta: arrs[n].ta });
+                    let idx = match l.lin(k) {
+                        (r, off) if free && wide == Some(r) => Some(if off == 0 { format!("I{g}") } else { format!("(I{g} + ({off}))") }),
+                        _ => jx(k).filter(|_| sh.contains(&l.canon(k)) || matches!(l.jleaf(k), Some(Err(_)))),
+                    };
+                    let at = j;
+                    let j = match (stored(&i.op), l.int_elem(&arrs, &i.op)) {
+                        (None, true) if sh.contains(&i.dst) => Some(format!("J{g}_{}", i.dst)),
+                        (Some(x), true) => jx(x),
+                        _ => None,
+                    };
+                    // (the shadow's test below is the case that is not `int_elem` and has no bound)
+                    let any = n.is_some_and(|n| arrs[n].ta == Ta::Any) && stored(&i.op).is_none() && sh.contains(&i.dst) && !l.int_elem(&arrs, &i.op) && !l.elem_bound(&arrs, &i.op).is_some_and(|b| b <= 1 << 32);
+                    any_skip = any.then(|| format!("h{g}_{b}_{at}"));
+                    elem(l, fr, i, &lab, hoist, free, idx, &tagged, j, sunk.contains(&i.dst), any_skip.clone().map(|s| (format!("J{g}_{}", i.dst), s)))
+                }
+                None => other(f, fr, strs, i, &lab, &known),
+            };
+            let _ = writeln!(o, "  {x}");
+            if sh.contains(&i.dst) && l.int_elem(&arrs, &i.op) {
+                // (`elem`)
+            } else if sh.contains(&i.dst) && access(&i.op).is_some() {
+                // an element that is used as an integer: that now (or the ordinary copy from the next instruction on)
+                let d = if f.tys[i.dst as usize] == LTy::V { format!("tsn2_d({})", fr.v(i.dst)) } else { fr.v(i.dst).to_string() };
+                if l.elem_bound(&arrs, &i.op).is_some_and(|b| b <= 1 << 32) {
+                    let _ = writeln!(o, "  J{g}_{} = (int64_t){d};", i.dst);
+                } else {
+                    p.side.insert((b, j + 1));
+                    let num = if f.tys[i.dst as usize] == LTy::V && !tagged.contains(&i.dst) { format!("!tsn2_isnum({}) || ", fr.v(i.dst)) } else { String::new() };
+                    let _ = writeln!(o, "  if (__builtin_expect({num}!tsn2p_shadow_of({d}, &J{g}_{0}) || tsn2p_jbig(J{g}_{0}), 0)) goto {1};", i.dst, out(format!("s{b}_{}", j + 1), b, j + 1));
+                    if let Some(skip) = &any_skip {
+                        let _ = writeln!(o, "  {skip}:;");
+                    }
+                }
+            } else {
+                l.shadow_c(o, &sh, fr, i);
+            }
+        }
+        // an edge: the copies of the values and of their shadows
+        let edge = |p: &Plan, t: u32, a: &[LVal]| {
+            if !l.set.contains(&t) {
+                let mut vs: Vec<LVal> = a.iter().copied().filter(|x| sunk.contains(x)).chain(live.into[t as usize].iter().copied()).collect();
+                vs.sort();
+                vs.dedup();
+                return format!("{}{}goto {};", mk(&vs), copies(f, fr, t, a), p.lab(t));
+            }
+            let mut s = copies_if(f, fr, t, a, &|q| !sunk.contains(&q) && wide != Some(q));
+            if let Some(w) = wide.filter(|_| t == h) {
+                let off = l.lin(a[hb.params.iter().position(|q| *q == w).unwrap()]).1;
+                s = format!("I{g} += {off}; {s}");
+            }
+            {
+                let xs: Vec<(LVal, String)> = f.blocks[t as usize].params.iter().zip(a).filter(|(q, _)| sh.contains(q) && !l.inv.contains(q)).map(|(q, x)| (*q, l.jx(&sh, fr, *x).unwrap())).collect();
+                let j: String = xs.iter().enumerate().map(|(n, (_, x))| format!("int64_t j{n}_ = {x}; ")).chain(xs.iter().enumerate().map(|(n, (q, _))| format!("J{g}_{q} = j{n}_; "))).collect();
+                if !j.is_empty() {
+                    s = format!("{{ {j}}} {s}");
+                }
+            }
+            format!("{s}goto f{g}_{t};")
+        };
+        match &bl.term {
+            _ if b == h && test.is_some() => {
+                let (_, t, ta) = test.as_ref().unwrap();
+                let _ = writeln!(o, "  {}", edge(p, *t, ta));
+            }
+            LTerm::Jump(t, a) => {
+                let _ = writeln!(o, "  {}", edge(p, *t, a));
+            }
+            LTerm::Branch(..) if sw.has(b) => {
+                let _ = writeln!(o, "  {}", sw.term(f, fr, b, &|t, a| edge(p, t, a)));
+            }
+            LTerm::Branch(c, t, a, e, ea) => {
+                let _ = writeln!(o, "  if ({}) {{ {} }} else {{ {} }}", fr.v(*c), edge(p, *t, a), edge(p, *e, ea));
+            }
+            _ => unreachable!(),
+        }
+        texts.push((b, std::mem::take(o)));
+    }
+    l.dispatch(&mut texts, sw);
+    for (b, t) in &texts {
+        let _ = write!(o, "f{g}_{b}:;\n{t}");
+    }
+    for (lab, code) in &stubs {
+        let _ = writeln!(o, "{lab}:; {code}");
+    }
+    p.text.push_str(o);
+}
+
+/// `copies` of the parameters `keep` says
+fn copies_if(f: &LFunc, fr: &emit_gc::Frame, target: u32, args: &[LVal], keep: &dyn Fn(LVal) -> bool) -> String {
+    let ps: Vec<(LVal, LVal)> = f.blocks[target as usize].params.iter().copied().zip(args.iter().copied()).filter(|x| keep(x.0)).collect();
+    if ps.is_empty() {
+        return String::new();
+    }
+    let t: String = ps.iter().enumerate().map(|(n, (q, a))| format!("{} t{n} = {}; ", cty(f.tys[*q as usize]), fr.v(*a))).collect();
+    let s: String = ps.iter().enumerate().map(|(n, (q, _))| format!("{} = t{n}; ", fr.v(*q))).collect();
+    format!("{{ {t}{s}}} ")
+}
+
+/// Which of some values are live where (in the ordinary copy).
+struct Live {
+    of: FxHashSet<LVal>,
+    /// per block, at its start, without its parameters
+    into: Vec<std::collections::BTreeSet<LVal>>,
+}
+
+impl Live {
+    fn new(f: &LFunc, of: &FxHashSet<LVal>) -> Live {
+        let mut l = Live { of: of.clone(), into: vec![Default::default(); f.blocks.len()] };
+        if of.is_empty() {
+            return l;
+        }
+        loop {
+            let mut changed = false;
+            for b in (0..f.blocks.len()).rev() {
+                let mut s: std::collections::BTreeSet<LVal> = l.at(f, b as u32, 0).into_iter().collect();
+                f.blocks[b].params.iter().for_each(|p| {
+                    s.remove(p);
+                });
+                if s != l.into[b] {
+                    l.into[b] = s;
+                    changed = true;
+                }
+            }
+            if !changed {
+                return l;
+            }
+        }
+    }
+    /// before instruction `j` of block `b` (its parameters set)
+    fn at(&self, f: &LFunc, b: u32, j: usize) -> Vec<LVal> {
+        if self.of.is_empty() {
+            return vec![];
+        }
+        let bl = &f.blocks[b as usize];
+        let mut s: std::collections::BTreeSet<LVal> = Default::default();
+        let go = |s: &mut std::collections::BTreeSet<LVal>, t: u32, a: &[LVal]| {
+            s.extend(self.into[t as usize].iter().copied());
+            s.extend(a.iter().copied().filter(|x| self.of.contains(x)));
+        };
+        let exc = |s: &mut std::collections::BTreeSet<LVal>, e: &LExc| {
+            if let LExc::To(t, a) = e {
+                go(s, *t, a);
+            }
+        };
+        match &bl.term {
+            LTerm::Return(v) | LTerm::Throw(v, ..) | LTerm::Branch(v, ..) if self.of.contains(v) => {
+                s.insert(*v);
+            }
+            LTerm::Yield(v, t) | LTerm::Await(v, t) => {
+                go(&mut s, *t, &[*v]);
+            }
+            _ => {}
+        }
+        if let LTerm::Throw(_, e, _) = &bl.term {
+            exc(&mut s, e);
+        }
+        succ(&bl.term).into_iter().for_each(|(t, a)| go(&mut s, t, a));
+        let mut u = Vec::new();
+        for i in bl.insts[j.min(bl.insts.len())..].iter().rev() {
+            s.remove(&i.dst);
+            u.clear();
+            emit_gc::uses(f, &i.op, &mut u);
+            s.extend(u.iter().map(|x| *x as LVal).filter(|x| self.of.contains(x)));
+            exc(&mut s, &i.exc);
+        }
+        s.into_iter().collect()
+    }
+}
+
+struct Hoist {
+    /// suffix of the locals' names
+    id: String,
+    num: bool,
+    mark: bool,
+    ta: Ta,
+}
+
+/// The fast form of an element access; `lab`: where its slow path is. `hoist`: the array's locals; `free`: the index is in range (the loop's limit).
+/// `int`: in a typed array of integers, the local for the integer read, or the integer to store; `sunk`: only that is wanted.
+#[allow(clippy::too_many_arguments)]
+/// `any_int`: a read from an array whose kind the entry found out (`Ta::Any`) that starts an integer shadow: the shadow's
+/// local and the label behind the shadow's test — an integer typed array's element is read as the integer and skips it.
+#[allow(clippy::too_many_arguments)]
+fn elem(l: &Loop, fr: &emit_gc::Frame, i: &LInst, lab: &str, hoist: Option<Hoist>, free: bool, shadow: Option<String>, tagged: &FxHashSet<LVal>, int: Option<String>, sunk: bool, any_int: Option<(String, String)>) -> String {
+    let op = &i.op;
+    let (a, k) = access(op).unwrap();
+    let v = |x: LVal| fr.v(x).to_string();
+    let no = |c: &str| format!("if (__builtin_expect({c}, 0)) goto {lab}; ");
+    let chk = checked(op);
+    let mut s = String::from("{ ");
+    // the index
+    let idx = match l.f.tys[k as usize] {
+        _ if shadow.is_some() => shadow.unwrap(),
+        LTy::I32 | LTy::I64 => v(k),
+        t => {
+            s.push_str("int64_t j_; ");
+            let d = if t == LTy::V && tagged.contains(&l.canon(k)) {
+                format!("tsn2_d({})", v(k))
+            } else if t == LTy::V {
+                s.push_str(&no(&format!("!tsn2_isnum({})", v(k))));
+                format!("tsn2_d({})", v(k))
+            } else {
+                v(k)
+            };
+            s.push_str(&no(&format!("!tsn2p_index_of({d}, &j_)")));
+            "j_".into()
+        }
+    };
+    let d = v(i.dst);
+    let range = |n: &str| if free { String::new() } else { no(&format!("(uint64_t){idx} >= {n}")) };
+    // element `idx` of the typed array at `p` of kind `ek`
+    let ta = |p: &str, ek: &str| match stored(op) {
+        None if l.f.tys[i.dst as usize] == LTy::F64 => format!("{d} = tsn2p_tald({p}, {idx}, {ek}); "),
+        // (TaGet's int32 form, lir_opt.rs IPred::TaI32)
+        None if l.f.tys[i.dst as usize] == LTy::I32 => format!("{d} = tsn2p_tali32({p}, {idx}, {ek}); "),
+        // (TaGet's integer form, IPred::TaW: an integer kind, in range here)
+        None if l.f.tys[i.dst as usize] == LTy::I64 => format!("{d} = tsn2p_tali({p}, {idx}, {ek}); "),
+        None => format!("{d} = tsn2_numr(tsn2p_tald({p}, {idx}, {ek})); "),
+        Some(x) if l.f.tys[x as usize] == LTy::F64 => format!("tsn2p_tast({p}, {idx}, {ek}, {}); ", v(x)),
+        Some(x) => format!("{}tsn2p_tast({p}, {idx}, {ek}, tsn2_d({})); ", if l.is_num(x) || tagged.contains(&l.canon(x)) { String::new() } else { no(&format!("!tsn2_isnum({})", v(x))) }, v(x)),
+    };
+    // of the array of tagged values `e`
+    let arr = |e: &str, num: bool, mark: bool| match op {
+        LOp::Opt(OOp::ArrGetIN(..) | OOp::ArrGetDN(..)) if num => format!("{d} = tsn2p_bitsd({e}[{idx}]); "),
+        op if num && stored(op).is_none() => format!("{d} = {e}[{idx}]; "),
+        LOp::Opt(OOp::ArrGetIN(..) | OOp::ArrGetDN(..)) => format!("TsnV t_ = {e}[{idx}]; {}{d} = tsn2_d(t_); ", no("!tsn2_isnum(t_)")),
+        op => match stored(op) {
+            Some(x) if l.is_num(x) || tagged.contains(&l.canon(x)) || (mark && l.is_imm(x)) => format!("{e}[{idx}] = {}; ", v(x)),
+            Some(x) => format!("tsn2_arr_put((TsnArr2 *)tsn2_o({}), (uint32_t){idx}, {}); ", v(a), v(x)),
+            None => format!("TsnV t_ = {e}[{idx}]; {}{d} = t_; ", no("t_ == TSN2_HOLE")),
+        },
+    };
+    match &hoist {
+        Some(x) => {
+            let (e, p) = (format!("E{}", x.id), format!("P{}", x.id));
+            // a store at the length of an ordinary array the function made empty (`[]`: one filled by index) is appended
+            // in place when the array has room (tsn2p_arr_app), the length local follows; anything else leaves by `lab` as
+            // before (other arrays: not worth the code — pi's .text)
+            let app = match stored(op) {
+                Some(y) if !free && matches!(x.ta, Ta::No | Ta::Any) && l.f.tys[y as usize] == LTy::V && (!x.num || l.is_num(y) || tagged.contains(&l.canon(y))) && app_on() && l.made_arr(a) => Some(y),
+                _ => None,
+            };
+            if let Some(y) = app {
+                let n = format!("N{}", x.id);
+                let kind = if x.ta == Ta::Any { format!(" || K{} != TSN2P_ARR", x.id) } else { String::new() };
+                s.push_str(&format!("if ((uint64_t){idx} >= {n}) {{ if (__builtin_expect((uint64_t){idx} != {n}{kind} || !tsn2p_arr_app({}, {}), 0)) goto {lab}; {n}++; }} else {{ ", v(a), v(y)));
+            } else {
+                s.push_str(&range(&format!("N{}", x.id)));
+            }
+            s.push_str(&match x.ta {
+                Ta::No => arr(&e, x.num, x.mark),
+                Ta::Kind(_) | Ta::Int if int.is_some() => {
+                    let ek = if let Ta::Kind(ek) = x.ta { ek.to_string() } else { format!("K{}", x.id) };
+                    let j = int.unwrap();
+                    let box_ = if l.f.tys[i.dst as usize] == LTy::V { "tsn2_numr" } else { "" };
+                    match stored(op) {
+                        Some(_) => format!("tsn2p_tasti({p}, {idx}, {ek}, {j}); "),
+                        None if sunk => format!("{j} = tsn2p_tali({p}, {idx}, {ek}); "),
+                        None if l.f.tys[i.dst as usize] == LTy::I32 => format!("{j} = tsn2p_tali({p}, {idx}, {ek}); {d} = (int32_t){j}; "),
+                        None if l.f.tys[i.dst as usize] == LTy::I64 => format!("{j} = tsn2p_tali({p}, {idx}, {ek}); {d} = {j}; "),
+                        None => format!("{j} = tsn2p_tali({p}, {idx}, {ek}); {d} = {box_}((double){j}); "),
+                    }
+                }
+                Ta::Kind(ek) => ta(&p, &ek.to_string()),
+                Ta::Int => ta(&p, &format!("K{}", x.id)),
+                Ta::Any if any_int.is_some() && stored(op).is_none() => {
+                    let (j, skip) = any_int.unwrap();
+                    let box_ = if l.f.tys[i.dst as usize] == LTy::V { "tsn2_numr" } else { "" };
+                    format!(
+                        "if (K{0} == TSN2P_ARR) {{ {1}}} else if (K{0} <= TSN2_EK_U32) {{ {j} = tsn2p_tali({p}, {idx}, K{0}); {d} = {box_}((double){j}); goto {skip}; }} else {{ {2}}} ",
+                        x.id,
+                        arr(&e, x.num, x.mark),
+                        ta(&p, &format!("K{}", x.id))
+                    )
+                }
+                Ta::Any => format!("if (K{0} == TSN2P_ARR) {{ {1}}} else {{ {2}}} ", x.id, arr(&e, x.num, x.mark), ta(&p, &format!("K{}", x.id))),
+            });
+            if app.is_some() {
+                s.push_str("} ");
+            }
+        }
+        None => {
+            let tagged_arr = no(if matches!(op, LOp::SetElemV(..)) { "!tsn2_arr_tagged(a_) || (a_->hc->oflags & TSN2_HC_INTEG)" } else { "!tsn2_arr_tagged(a_)" });
+            let in_arr = format!("TsnArr2 *a_ = TSN2_PARR({}); {tagged_arr}{}{}", v(a), range("a_->len"), arr("tsn2_arr_buf(a_)", false, false));
+            let in_ta = |ek: &str| format!("TsnTA2 *a_ = tsn2_ta({}); {}{}", v(a), range("a_->len"), ta("tsn2_ta_ptr(a_)", ek));
+            match op {
+                LOp::Opt(OOp::TaGet(_, _, ek, _) | OOp::TaSet(_, _, _, ek)) => s.push_str(&format!("{}{}", no(&format!("!tsn2p_is_ta({}, {ek})", v(a))), in_ta(&ek.to_string()))),
+                LOp::GetElemV(..) | LOp::SetElemV(..) => s.push_str(&format!("if (tsn2_isarr({0})) {{ {in_arr}}} else {{ {1}{2}}} ", v(a), no(&format!("!tsn2p_is_num_ta({})", v(a))), in_ta("a_->ek"))),
+                _ if chk => s.push_str(&format!("{}{in_arr}", no(&format!("!tsn2_isarr({})", v(a))))),
+                _ => s.push_str(&in_arr),
+            }
+        }
+    }
+    s.push('}');
+    s
+}
+
+/// The fast form of the other operations.
+fn other(f: &LFunc, fr: &emit_gc::Frame, strs: &Strings, i: &LInst, lab: &str, known: &dyn Fn(LVal) -> bool) -> String {
+    let v = |x: &LVal| fr.v(*x).to_string();
+    let no = |c: &str| format!("if (__builtin_expect({c}, 0)) goto {lab}; ");
+    let d = v(&i.dst);
+    // all of them numbers, or the ordinary copy
+    let nums = |xs: &[LVal]| {
+        let t: Vec<String> = xs.iter().filter(|x| !known(**x)).map(|x| format!("!tsn2_isnum({})", v(x))).collect();
+        if t.is_empty() { String::new() } else { no(&t.join(" || ")) }
+    };
+    let op = match &i.op {
+        LOp::ToNumV(a) | LOp::ToNumMixV(a) => return format!("{}{d} = tsn2_d({});", nums(&[*a]), v(a)),
+        LOp::VAdd(a, b) => return format!("{}{d} = tsn2_numr(tsn2_d({}) + tsn2_d({}));", nums(&[*a, *b]), v(a), v(b)),
+        LOp::VCmp(c @ (BinOp::LooseEq | BinOp::LooseNe), a, b) => {
+            // (other values than numbers: here too, when no object is converted)
+            let eq = if known(*a) && known(*b) { String::new() } else { format!("if (__builtin_expect(!tsn2_isnum({0}) || !tsn2_isnum({1}), 0)) {{ {2}{d} = {3}tsn2_looseeq_slow({0}, {1}); }} else ", v(a), v(b), no(&format!("tsn2p_eq_converts({}, {})", v(a), v(b))), if *c == BinOp::LooseNe { "!" } else { "" }) };
+            return format!("{eq}{d} = tsn2_d({}) {} tsn2_d({});", v(a), binop_c(*c), v(b));
+        }
+        LOp::VCmp(c, a, b) => return format!("{}{d} = tsn2_d({}) {} tsn2_d({});", nums(&[*a, *b]), v(a), binop_c(*c), v(b)),
+        LOp::Rt(n, xs) => {
+            let y = xs.get(1).map_or(String::new(), |y| format!("double y_ = tsn2_d({}); ", v(y)));
+            return format!("{{ {}double x_ = tsn2_d({}); {y}{d} = tsn2_numr({}); }}", nums(xs), v(&xs[0]), rt_num(n).unwrap());
+        }
+        LOp::Opt(OOp::GetM(n, o, _)) => {
+            // (`length`: anything but a string, an array, a typed array with the built-in getter is the ordinary copy's)
+            return format!(
+                "if (tsn2_isstr({0})) {d} = tsn2_num(tsn2_s({0})->len); else if (tsn2_isarr({0})) {d} = tsn2_num(((TsnArr2 *)tsn2_o({0}))->len); else {{ {1}{d} = tsn2_num((double)tsn2_ta({0})->len); }}",
+                v(o),
+                no(&format!("!tsn2_is_bytes({0}) || !tsn2p_talen_hit({0}, pic{1})", v(o), site(f, *n)))
+            );
+        }
+        LOp::GetIC(n, o, k) if strs.list[*k as usize] == "length" => {
+            // (tsn2_getlen: strings and arrays never fill the inline cache)
+            let ic = format!("ic{}", site(f, *n));
+            let slot = format!("{}{d} = *tsn2_slot(tsn2_o({}), {ic}.i);", no(&format!("!tsn2_isobj({0}) || tsn2_o({0})->hc != {ic}.hc", v(o))), v(o));
+            return format!(
+                "if (tsn2_isstr({0})) {d} = tsn2_num(tsn2_s({0})->len); else if (tsn2_isobj({0}) && tsn2_o({0})->hc->kind == TSN2_K_ARRAY) {d} = tsn2_num(((TsnArr2 *)tsn2_o({0}))->len); else {{ {slot} }}",
+                v(o)
+            );
+        }
+        LOp::GetIC(n, o, _) => {
+            let ic = format!("ic{}", site(f, *n));
+            return format!("{}{d} = *tsn2_slot(tsn2_o({}), {ic}.i);", no(&format!("!tsn2_isobj({0}) || tsn2_o({0})->hc != {ic}.hc", v(o))), v(o));
+        }
+        LOp::GlobalIC(n, _) => {
+            // (the global object's shape the cache saw: else the ordinary copy, which fills it or throws)
+            let ic = format!("ic{}", site(f, *n));
+            return format!("{}{d} = *tsn2_ic_slot(tsn2_global, &{ic});", no(&format!("{ic}.hc != tsn2_global->hc")));
+        }
+        LOp::Opt(OOp::CallM(n, o, k, args)) if math_call(&strs.list[*k as usize], args.len()).is_some() => {
+            // the receiver's own property, the built-in function, number arguments (the method cache, filled by the ordinary copy)
+            let (native, e) = math_call(&strs.list[*k as usize], args.len()).unwrap();
+            let y = args.get(1).map_or(String::new(), |y| format!("double y_ = tsn2_d({}); ", v(y)));
+            return format!(
+                "{{ {}{}double x_ = tsn2_d({}); {y}{d} = tsn2_numr({e}); }}",
+                nums(args),
+                no(&format!("!(TSN2_OWN_CODE({}, pic{}, {native}))", v(o), site(f, *n))),
+                v(&args[0])
+            );
+        }
+        LOp::SetIC(n, o, _, x) => {
+            let ic = format!("ic{}", site(f, *n));
+            return format!("{{ {}TsnV *s_ = tsn2_slot(tsn2_o({}), {ic}.i); *s_ = {}; {}}}", no(&format!("!tsn2_isobj({0}) || tsn2_o({0})->hc != {ic}.hc", v(o))), v(o), v(x), if fr.needs_wb(*x) { "tsn2_wb(s_); " } else { "" });
+        }
+        LOp::Opt(op) => op,
+        _ => unreachable!(),
+    };
+    match op {
+        OOp::TyChk(t, a, tf) => super::super::lir_typechk::fast(*t, &v(a), *tf, &d, &no),
+        OOp::ToNumPrim(a) => format!("{}{d} = tsn2_d({});", no(&format!("!tsn2_isnum({})", v(a))), v(a)),
+        OOp::ArrPush(a, x) => format!("{{ TsnArr2 *a_ = TSN2_PARR({}); {}tsn2_arr_append(a_, {}); {d} = a_->len; }}", v(a), no("a_->len >= a_->cap"), v(x)),
+        OOp::GetGuard(_, o, _, list) => {
+            let mut c = format!("{{ {}TsnObj2 *o_ = tsn2_o({}); ", no(&format!("!tsn2_isobj({})", v(o))), v(o));
+            for (n, (sh, slot)) in list.iter().enumerate() {
+                if n + 1 == list.len() {
+                    c.push_str(&format!("{{ {}{d} = o_->s[{slot}]; }}", no(&format!("o_->hc != v{}", sh.cname()))));
+                } else {
+                    c.push_str(&format!("if (o_->hc == v{}) {d} = o_->s[{slot}]; else ", sh.cname()));
+                }
+            }
+            c + " }"
+        }
+        OOp::SetGuard(_, o, _, list, x) => {
+            let st_fn = if !fr.needs_wb(*x) || known(*x) { "TSN2_STORE_SLOT_NOWB" } else { "TSN2_STORE_SLOT" };
+            let mut c = format!("{{ {}TsnObj2 *o_ = tsn2_o({}); ", no(&format!("!tsn2_isobj({})", v(o))), v(o));
+            for (n, (sh, slot)) in list.iter().enumerate() {
+                let st = format!("{st_fn}({}, {slot}, o_->hc, {});", v(o), v(x));
+                if n + 1 == list.len() {
+                    c.push_str(&format!("{{ {}{st} }}", no(&format!("o_->hc != v{}", sh.cname()))));
+                } else {
+                    c.push_str(&format!("if (o_->hc == v{}) {st} else ", sh.cname()));
+                }
+            }
+            c + " }"
+        }
+        OOp::InstGet { o, d: c, slot, kind, .. } => {
+            let hci = super::super::lir_opt::hci(*c);
+            let x = if *kind != 0 { format!("tsn2p_knum(tsn2_o({})->s[{slot}])", v(o)) } else { format!("tsn2_o({})->s[{slot}]", v(o)) };
+            format!("{{ {}{d} = {x}; }}", no(&format!("!tsn2_isobj({0}) || tsn2_o({0})->hc != {hci}", v(o))))
+        }
+        OOp::InstSet { o, d: c, slot, v: x, kind, .. } => {
+            let hci = super::super::lir_opt::hci(*c);
+            let st_fn = if !fr.needs_wb(*x) || known(*x) { "TSN2_STORE_SLOT_NOWB" } else { "TSN2_STORE_SLOT" };
+            let kw = if *kind != 0 && !fr.boxed[*x as usize] && !known(*x) { format!(" if (!tsn2_isnum({})) tsn2_kind_break(tsn2_o({}));", v(x), v(o)) } else { String::new() };
+            format!("{{ {}{st_fn}({}, {slot}, {hci}, {});{kw} }}", no(&format!("!tsn2_isobj({0}) || tsn2_o({0})->hc != {hci}", v(o))), v(o), v(x))
+        }
+        // a flat one-byte string, an index in range
+        OOp::StrCharCode(s, k) => {
+            format!("{{ TsnStr2 *s_ = {}({}); int64_t j_; unsigned c_; {} {d} = (double)c_; }}", s1v(), v(s), cc_read(Some(&v(k)), &lab))
+        }
+        _ => unreachable!(),
+    }
+}

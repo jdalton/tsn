@@ -1,0 +1,63 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 764  of event 'cycles:P'
+# Event count (approx.): 848169150
+#
+# Overhead  Symbol                                          
+# ........  ................................................
+#
+    15.73%  [.] lre_exec_backtrack_0
+    14.35%  [.] tsn_re_exec_t
+    12.58%  [.] tsn_re_find_bc
+    10.79%  [.] lam_f_M748013230_match_g1f8c6a9b4eb6_9
+     5.21%  [.] main
+     3.94%  [.] tsn_re_exec_off
+     2.86%  [.] tsn_gfv_decodeURIComponent_f_s_s
+     2.33%  [.] tsn_re_subj_init
+     2.19%  [.] lam_f_M748013230_parse_3
+     1.79%  [.] tsn_map_keys_obj
+     1.62%  [.] lre_exec_f
+     1.51%  [.] 0x000000000017c107
+     1.38%  [.] 0x000000000017c10e
+     1.37%  [.] lre_canonicalize
+     1.37%  [.] cfree
+     1.37%  [.] 0x000000000017c115
+     1.23%  [.] 0x000000000017b863
+     1.10%  [.] tsn_re_find
+     1.10%  [.] tsn_dfb_ac14005bb038
+     0.82%  [.] tsn_dec_ce37243c285b
+     0.82%  [.] lam_lam_f_M748013230_match_g1f8c6a9b4eb6_6_1
+     0.80%  [.] tsn_map_set_kh
+     0.69%  [.] tsn_s_split
+     0.68%  [.] tsn_dfu_2aec3c8a9ff9
+     0.58%  [k] clear_page_erms
+     0.55%  [.] lam_lam_f_M748013230_pathToRegexp_4_6
+     0.55%  [.] gc_allocate_slow
+     0.55%  [.] 0x000000000017b835
+     0.55%  [.] 0x000000000017b8a7
+     0.54%  [.] tsn_arr_data_alloc
+     0.41%  [.] 0x000000000017c11c
+     0.41%  [.] f_M748013230_flatten
+     0.41%  [.] nofl_allocator_next_hole_in_block
+     0.41%  [.] tsn_concat_arr
+     0.38%  [.] malloc
+     0.28%  [.] lam_f_M748013230_toRegExpSource_2
+     0.28%  [.] f_M748013230_parse
+     0.28%  [.] memset@plt
+     0.27%  [.] tsn_s_index_of
+     0.27%  [.] 0x000000000017c0a6
+     0.27%  [.] f_M748013230_pathToRegexp
+     0.27%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.27%  [.] 0x0000000000171fab
+     0.27%  [.] trace_conservative_edges_wrapper
+     0.27%  [.] gc_tracer_trace
+     0.27%  [.] 0x000000000017c09e
+     0.27%  [.] collect
+
+
+#
+# (Tip: To set sample time separation other than 100ms with --sort time use --time-quantum)
+#

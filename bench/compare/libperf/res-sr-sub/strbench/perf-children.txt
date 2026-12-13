@@ -1,0 +1,40 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1457221817
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.82%     0.00%  [.] main
+    99.82%     0.00%  [.] 0x00007f1eb4c30ca8
+    99.73%     0.00%  [.] tsn_dfb_b914005bc64f
+    99.73%     0.00%  [.] tsn_dfu_45ec3c8acdda
+    31.09%    24.97%  [.] lam_top_37
+    24.20%    12.88%  [.] lam_top_43
+    19.15%    15.94%  [.] lam_top_35
+    15.18%    14.86%  [.] tsn_s_unit_slow
+    14.21%     0.80%  [.] tsn_s_sub_slow
+    13.25%     9.00%  [.] tsn_sv_sub
+     6.44%     4.91%  [.] lam_top_45
+     6.41%     3.30%  [.] lam_top_33
+     5.29%     3.13%  [.] lam_top_39
+     4.82%     0.88%  [.] lam_top_41
+     2.65%     2.57%  [.] tsn_sv_seek
+     2.08%     0.88%  [.] tsn_s_alloc_wide
+     1.53%     0.08%  [k] asm_exc_page_fault
+     1.45%     0.16%  [k] exc_page_fault
+     1.37%     0.16%  [.] tsn_s_code_point_slow
+     1.29%     0.08%  [k] do_user_addr_fault
+     1.13%     0.08%  [k] __handle_mm_fault
+     1.13%     0.00%  [k] handle_mm_fault
+     1.05%     0.00%  [k] handle_pte_fault
+     1.05%     0.80%  [.] tsn_s_find_slow
+
+
+#
+# (Tip: To count events every 1000 msec: perf stat -I 1000)
+#

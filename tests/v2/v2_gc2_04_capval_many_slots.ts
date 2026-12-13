@@ -1,0 +1,104 @@
+// capval (src/mir_capval.rs) with more than 32 captured variables: the by-value mask is a u32, and a shift by a slot
+// number >= 32 wrapped in a release build (slot 33 read slot 1's bit). pi's build stopped with "a slot by value with a site
+// that has no final value"; the callee side could also have read a cell pointer as a value. Slots 0..31 here are
+// constants (by value); the slots after them are variables assigned after the capture, or a const declared later.
+function many(base: number): () => string {
+  const c0 = base * 0 + 1;
+  const c1 = base * 1 + 4;
+  const c2 = base * 2 + 7;
+  const c3 = base * 3 + 10;
+  const c4 = base * 4 + 13;
+  const c5 = base * 5 + 16;
+  const c6 = base * 6 + 19;
+  const c7 = base * 7 + 22;
+  const c8 = base * 8 + 25;
+  const c9 = base * 9 + 28;
+  const c10 = base * 10 + 31;
+  const c11 = base * 11 + 34;
+  const c12 = base * 12 + 37;
+  const c13 = base * 13 + 40;
+  const c14 = base * 14 + 43;
+  const c15 = base * 15 + 46;
+  const c16 = base * 16 + 49;
+  const c17 = base * 17 + 52;
+  const c18 = base * 18 + 55;
+  const c19 = base * 19 + 58;
+  const c20 = base * 20 + 61;
+  const c21 = base * 21 + 64;
+  const c22 = base * 22 + 67;
+  const c23 = base * 23 + 70;
+  const c24 = base * 24 + 73;
+  const c25 = base * 25 + 76;
+  const c26 = base * 26 + 79;
+  const c27 = base * 27 + 82;
+  const c28 = base * 28 + 85;
+  const c29 = base * 29 + 88;
+  const c30 = base * 30 + 91;
+  const c31 = base * 31 + 94;
+  let m0 = base - 0;
+  let m1 = base - 1;
+  let m2 = base - 2;
+  let m3 = base - 3;
+  let m4 = base - 4;
+  let m5 = base - 5;
+  let m6 = base - 6;
+  let m7 = base - 7;
+  const f = () => (c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8 + c9 + c10 + c11 + c12 + c13 + c14 + c15 + c16 + c17 + c18 + c19 + c20 + c21 + c22 + c23 + c24 + c25 + c26 + c27 + c28 + c29 + c30 + c31) + " " + [m0, m1, m2, m3, m4, m5, m6, m7].join(",");
+  m0 = 0 * 10;
+  m1 = 1 * 10;
+  m2 = 2 * 10;
+  m3 = 3 * 10;
+  m4 = 4 * 10;
+  m5 = 5 * 10;
+  m6 = 6 * 10;
+  m7 = 7 * 10;
+  m0 += 1;
+  m1 += 1;
+  m2 += 1;
+  m3 += 1;
+  m4 += 1;
+  m5 += 1;
+  m6 += 1;
+  m7 += 1;
+  return f;
+}
+function later(base: number): string {
+  const d0 = base + 0 + 0.5;
+  const d1 = base + 1 + 0.5;
+  const d2 = base + 2 + 0.5;
+  const d3 = base + 3 + 0.5;
+  const d4 = base + 4 + 0.5;
+  const d5 = base + 5 + 0.5;
+  const d6 = base + 6 + 0.5;
+  const d7 = base + 7 + 0.5;
+  const d8 = base + 8 + 0.5;
+  const d9 = base + 9 + 0.5;
+  const d10 = base + 10 + 0.5;
+  const d11 = base + 11 + 0.5;
+  const d12 = base + 12 + 0.5;
+  const d13 = base + 13 + 0.5;
+  const d14 = base + 14 + 0.5;
+  const d15 = base + 15 + 0.5;
+  const d16 = base + 16 + 0.5;
+  const d17 = base + 17 + 0.5;
+  const d18 = base + 18 + 0.5;
+  const d19 = base + 19 + 0.5;
+  const d20 = base + 20 + 0.5;
+  const d21 = base + 21 + 0.5;
+  const d22 = base + 22 + 0.5;
+  const d23 = base + 23 + 0.5;
+  const d24 = base + 24 + 0.5;
+  const d25 = base + 25 + 0.5;
+  const d26 = base + 26 + 0.5;
+  const d27 = base + 27 + 0.5;
+  const d28 = base + 28 + 0.5;
+  const d29 = base + 29 + 0.5;
+  const d30 = base + 30 + 0.5;
+  const d31 = base + 31 + 0.5;
+  const g = () => (d0 + d1 + d2 + d3 + d4 + d5 + d6 + d7 + d8 + d9 + d10 + d11 + d12 + d13 + d14 + d15 + d16 + d17 + d18 + d19 + d20 + d21 + d22 + d23 + d24 + d25 + d26 + d27 + d28 + d29 + d30 + d31) + late;
+  const late = base * 1000;
+  return String(g());
+}
+console.log(many(2)());
+console.log(later(3));
+for (let r = 0; r < 3000; r++) { const h = many(r); if (r % 1000 === 0) console.log(r, h().length); }

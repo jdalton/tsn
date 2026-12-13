@@ -1,0 +1,36 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 16K of event 'cycles:P'
+# Event count (approx.): 19436128339
+#
+# Overhead  Symbol                                                 
+# ........  .......................................................
+#
+    77.07%  [.] gc_tracer_trace
+     6.28%  [.] nofl_allocator_next_hole_in_block
+     3.82%  [.] large_object_space_mark_conservative_ref
+     1.20%  [.] compiler_rt.fastMemset
+     1.09%  [.] compiler_rt.memmove.memmoveFast
+     0.71%  [.] lam_lam_h5a57f0370d1b_11_2_step
+     0.59%  [.] tsn_fn_adapt
+     0.59%  [.] gc_allocate_slow
+     0.52%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.51%  [.] m_PQueue_g5d010548d19a_priv_emit
+     0.48%  [.] m_M485714197_PriorityQueue_enqueue
+     0.45%  [.] m_M996843667_EventTarget_dispatchEvent
+     0.40%  [.] lam_lam_h1a1aac0d7acc_11_2_step
+     0.35%  [k] clear_page_erms
+     0.34%  [k] asm_exc_page_fault
+     0.30%  [.] tsn_run_microtasks
+     0.25%  [k] sync_regs
+     0.24%  [.] tsn_map_set_kh
+     0.23%  [.] 0x0000000000000b02
+     0.21%  [.] mg_PQueue_g5d010548d19a_priv_add_g4e20e76e8196_step
+
+
+#
+# (Tip: Search options using a keyword: perf report -h <keyword>)
+#

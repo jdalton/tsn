@@ -1,0 +1,80 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 845  of event 'cycles:P'
+# Event count (approx.): 947068346
+#
+# Overhead  Symbol                                          
+# ........  ................................................
+#
+    12.80%  [.] f_M381998483_parseKey
+     6.99%  [.] f_M292546424_skipVoid
+     6.65%  [.] compiler_rt.fastMemset
+     6.03%  [.] f_M502763191_peekTable
+     5.66%  [.] f_M491639421_parseString
+     4.18%  [.] m_M891072318_DateParser_tokenize
+     4.02%  [.] tsn_map_set_kh
+     3.44%  [.] tsn_map_find
+     3.20%  [.] f_M121071541_extractValue
+     2.83%  [.] m_M891072318_DateParser_push
+     2.46%  [.] tsn_arr_reserve
+     2.09%  [.] tsn_dyn_has_own
+     2.09%  [.] m_M891072318_DateParser_es5
+     1.97%  [.] f_M121071541_readDate
+     1.85%  [.] tsn_concat
+     1.84%  [.] f_M121071541_parseNumber
+     1.72%  [.] fi_M528497153_stringifyTable
+     1.56%  [.] compiler_rt.memcpy.memcpyFast
+     1.48%  [.] m_M891072318_DateParser_finish
+     1.34%  [.] f_M502763191_parse
+     1.11%  [.] tsn_map_rebuild
+     0.99%  [.] nofl_allocator_next_hole_in_block
+     0.99%  [.] tsn_map_hash_of
+     0.98%  [.] lre_exec_backtrack_0
+     0.86%  [.] fi_M121071541_parseInteger
+     0.86%  [.] gc_allocate_slow
+     0.74%  [.] tsn_decimal_len
+     0.62%  [.] tsn_alloc
+     0.62%  [.] tsn_dyn_to_str
+     0.61%  [.] m_M891072318_DateParser_next
+     0.49%  [.] f_M891072318_makeDay
+     0.49%  [.] sm_M891072318_Date_new__v
+     0.49%  [.] tsn_re_test
+     0.49%  [.] m_M891072318_DateParser_skipSym
+     0.49%  [.] 0x0000000000171fa3
+     0.49%  [.] lre_exec_f
+     0.49%  [.] fi_M891072318_daysFromYearMonth
+     0.49%  [.] tsn_concat_sn
+     0.39%  [k] asm_exc_page_fault
+     0.37%  [.] tsn_dyn_rec_dyn
+     0.37%  [.] m_M891072318_DateParser_num
+     0.37%  [.] tsn_re_find
+     0.37%  [.] tsn_map_keys_obj
+     0.37%  [.] tsn_concat_arr
+     0.37%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.37%  [.] tsn_app_adopt
+     0.37%  [.] tsn_append_grow_in
+     0.36%  [.] tsn_map_get_sh
+     0.25%  [.] f_M891072318_isSpace
+     0.25%  [.] 0x000000000017b8a7
+     0.25%  [.] m_M891072318_DateParser_isZ
+     0.25%  [.] tsn_re_subj_init
+     0.25%  [.] m_M891072318_DateParser_isFixed
+     0.25%  [.] tsn_s_trim
+     0.25%  [.] f_M528497153_formatWellFormedStringUnchecked
+     0.25%  [.] 0x000000000017585e
+     0.25%  [.] 0x000000000004a3ec
+     0.25%  [.] 0x000000000004a228
+     0.25%  [.] tsn_fmt_num
+     0.25%  [.] tsn_s_slice
+     0.25%  [.] tsn_dyn_set
+     0.25%  [.] f_M528497153_extendedTypeOf
+     0.23%  [k] clear_page_erms
+     0.22%  [k] exc_page_fault
+
+
+#
+# (Tip: To change sampling frequency to 100 Hz: perf record -F 100)
+#

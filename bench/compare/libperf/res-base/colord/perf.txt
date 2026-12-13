@@ -1,0 +1,71 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1578502269
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+     7.71%  [.] lamc_M264763791_hsvaToRgba
+     7.02%  [.] compiler_rt.fastMemset
+     6.57%  [.] tsn_arr_reserve
+     6.46%  [.] lre_exec_backtrack_0
+     6.35%  [.] tsn_map_find
+     5.91%  [.] trace_conservative_edges_wrapper
+     5.91%  [.] large_object_space_mark_conservative_ref
+     4.84%  [.] lamc_M55435585_hsvaToHsla
+     4.50%  [.] lamc_M55435585_parseHsla
+     3.97%  [.] tsn_map_set_kh
+     3.84%  [.] lamc_M55435585_rgbaToHsla
+     2.95%  [.] lamc_M55435585_roundHsla
+     2.22%  [.] lamc_M502763191_parse
+     1.63%  [.] lamc_M686746869_roundRgba
+     1.48%  [.] lamc_M264763791_rgbaToHsva
+     1.33%  [.] tsn_keys_S_e10ddcba3ea5
+     1.26%  [.] tsn_concat_arr
+     1.25%  [.] lamc_M55435585_clampHsla
+     1.11%  [.] tsn_re_exec_t
+     1.11%  [.] tsn_dyn_rec_dyn
+     0.96%  [.] tsn_alloc
+     0.81%  [.] compiler_rt.memcpy.memcpyFast
+     0.81%  [.] tsn_fn_adapt
+     0.81%  [.] tsn_map_get_sh
+     0.81%  [.] tsn_s_trim
+     0.74%  [.] tsn_dyn_to_num
+     0.59%  [.] tsn_map_rebuild
+     0.59%  [.] lamc_M982714355_rgbaToHex
+     0.59%  [.] tsn_re_find
+     0.59%  [.] tsn_s_make_long
+     0.52%  [.] lamc_M27225759_colord
+     0.44%  [.] tsn_re_test
+     0.44%  [.] m_M27225759_Colord_toHsl
+     0.44%  [.] lamc_M686746869_parseRgba
+     0.37%  [.] tsn_get_S_e10ddcba3ea5
+     0.37%  [.] tsn_dfb_b08e4827cdc2
+     0.37%  [.] lamc_M545252266_parseRgbaString
+     0.37%  [.] tsn_dec_b2d4edca9c1b
+     0.37%  [.] lre_exec_f
+     0.37%  [.] main
+     0.37%  [.] lamc_M932808734_parseHslaString
+     0.30%  [.] tsn_str_to_num
+     0.30%  [.] lamc_M832361400_lighten
+     0.30%  [.] lamci_M982714355_byteAt
+     0.30%  [.] tsn_re_exec_off
+     0.30%  [.] lamc_M982714355_parseHex
+     0.29%  [k] mas_walk
+     0.22%  [k] asm_sysvec_apic_timer_interrupt
+     0.22%  [.] tsn_dfu_f1d15c6c5e97
+     0.22%  [.] tsn_dfu_eb2f66a2cc45
+     0.22%  [.] gc_tracer_trace
+     0.22%  [.] collect
+     0.22%  [.] 0x000000000017585e
+     0.22%  [.] tsn_dfb_62e48005ef74
+     0.21%  [.] lre_canonicalize
+
+
+#
+# (Tip: To filter subset of samples with report or script add --time X-Y or --cpu A,B,C or --socket-filter ...)
+#

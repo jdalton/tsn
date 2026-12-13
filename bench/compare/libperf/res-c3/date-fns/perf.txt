@@ -1,0 +1,50 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1599320799
+#
+# Overhead  Symbol                                          
+# ........  ................................................
+#
+    23.73%  [.] fi_M891072318_civil
+    10.64%  [.] f_M891072318_offsetAt
+     8.37%  [.] f_M382462574_getTimezoneOffsetInMilliseconds
+     6.25%  [.] sm_M891072318_Date_new__v
+     4.59%  [.] main
+     3.86%  [.] m_M891072318_Date___setClock
+     3.57%  [.] m_M891072318_Date___setDay
+     3.34%  [.] lre_exec_backtrack_0
+     3.19%  [.] f_M891072318_localToTime
+     3.06%  [.] f_M613987933_compareLocalAsc
+     2.77%  [.] f_M17182019_normalizeDates
+     2.77%  [.] tsn_re_sub
+     2.62%  [.] fi_M891072318_daysFromYearMonth
+     2.26%  [.] compiler_rt.fastMemset
+     2.04%  [.] f_M891072318_civil
+     1.46%  [.] f_M27965039_differenceInCalendarDays
+     1.39%  [.] f_M891072318_makeDay
+     1.36%  [.] f_js_array_join_g137b78fc0905
+     1.16%  [.] compiler_rt.memcpy.memcpyFast
+     0.95%  [.] f_M625180039_constructFrom_gfc49e9eb9117
+     0.80%  [.] tsn_map_find
+     0.66%  [.] fi_M561735287_addLeadingZeros
+     0.59%  [.] tsn_re_exec_off
+     0.51%  [.] f_M850959623_startOfDay_g61b58863e10c
+     0.48%  [k] clear_page_erms
+     0.37%  [.] tsn_re_find
+     0.36%  [.] f_M656873747_startOfWeek_g5703ec4c6a1c
+     0.36%  [.] 0x00000000000d2938
+     0.29%  [.] lre_exec_f
+     0.29%  [.] tsn_s_pad
+     0.22%  [.] tsn_dec_bb35ea83b251
+     0.22%  [.] tsn_re_match
+     0.22%  [.] nofl_allocator_next_hole_in_block
+     0.22%  [.] m_M891072318_Date_getDay
+
+
+#
+# (Tip: To show inline functions in call traces add --inline to perf report)
+#

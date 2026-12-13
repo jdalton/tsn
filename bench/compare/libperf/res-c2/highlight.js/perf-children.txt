@@ -1,0 +1,70 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 2K of event 'cycles:P'
+# Event count (approx.): 2767737253
+#
+# Children      Self  Symbol                                         
+# ........  ........  ...............................................
+#
+    99.60%     0.04%  [.] main
+    99.60%     0.00%  [.] 0x00007f77a224eca8
+    99.29%     0.04%  [.] tsn_dfu_9c8e77c80343
+    99.25%     0.00%  [.] lam_lam_top_91_19
+    99.25%     0.00%  [.] tsn_dfb_467100c377ec
+    98.28%     1.93%  [.] lam_lam_top_91_1
+    52.09%     1.60%  [.] lam_lam_lam_top_91_1_12
+    40.75%     0.80%  [.] lam_lam_lam_top_91_1_8
+    30.25%     2.77%  [.] gc_allocate_slow
+    29.28%     1.18%  [.] lam_lam_lam_top_91_1_5
+    26.51%     0.13%  [.] t_M280936456_inherit_gacb1d79cd7d4
+    26.46%     0.34%  [.] m_M736920252_ResumableMultiRegex_exec
+    25.96%     0.97%  [.] tsn_map_copy_into
+    24.74%     3.36%  [.] lam_ctor_M736920252_MultiRegex_3
+    18.77%     1.51%  [.] tsn_re_exec_t
+    18.06%     1.43%  [.] tsn_re_exec_off
+    17.56%     0.00%  [.] trigger_collection
+    17.52%     0.17%  [.] collect
+    16.85%    16.22%  [.] gc_tracer_trace
+    16.68%     4.16%  [.] tsn_re_find
+    12.39%     1.89%  [.] lre_exec_f
+    11.55%     0.08%  [.] m_M257537573_TokenTreeEmitter_toHTML
+    11.47%     1.05%  [.] sm_M257537573_TokenTree__walk
+    11.00%     7.89%  [.] tsn_map_get_sh
+    10.04%    10.00%  [.] lre_exec_backtrack_0
+     9.79%     0.17%  [.] lam_lam_lam_top_91_1_4
+     9.70%     0.76%  [.] nofl_allocator_next_hole_in_block_of_size
+     9.67%     6.17%  [.] tsn_map_set_kh
+     9.28%     1.85%  [.] lam_lam_lam_top_91_1_2
+     8.40%     6.47%  [.] nofl_allocator_next_hole_in_block
+     6.51%     0.04%  [.] m_M12215824_HTMLRenderer_addText
+     6.13%     0.00%  [.] f_M280936456_escapeHTML
+     6.05%     0.84%  [.] lam_lam_lam_top_91_1_9
+     5.71%     0.50%  [.] tsn_re_replace
+     4.96%     1.39%  [.] tsn_re_repl_begin
+     3.65%     3.57%  [.] compiler_rt.fastMemset
+     3.15%     2.10%  [.] tsn_map_key_eq
+     1.89%     0.17%  [.] lam_lam_lam_top_91_1_6
+     1.81%     1.76%  [.] tsn_re_sub
+     1.67%     1.51%  [.] compiler_rt.memcpy.memcpyFast
+     1.47%     0.50%  [.] tsn_dec_9e184726585c
+     1.46%     0.13%  [.] lam_f_M736920252_compileLanguage_5
+     1.34%     0.17%  [.] m_M12215824_HTMLRenderer_span
+     1.30%     0.71%  [.] m_M736920252_ResumableMultiRegex_getMatcher
+     1.26%     0.50%  [.] tsn_concat
+     1.25%     0.11%  [k] asm_exc_page_fault
+     1.13%     1.13%  [.] compiler_rt.bcmp
+     1.13%     0.08%  [k] exc_page_fault
+     1.05%     0.59%  [.] m_M257537573_TokenTree_add
+     1.04%     0.00%  [k] __handle_mm_fault
+     1.04%     0.00%  [k] do_user_addr_fault
+     1.04%     0.00%  [k] handle_mm_fault
+     1.04%     0.08%  [k] handle_pte_fault
+     1.01%     0.08%  [.] ctor_M145430142_Response
+
+
+#
+# (Tip: To compare scalability of two workload samples use perf diff -c ratio file1 file2)
+#

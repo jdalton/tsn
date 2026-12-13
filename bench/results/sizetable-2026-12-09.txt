@@ -1,0 +1,58 @@
+# tsn start-up / memory / size, tsn 4663d450c
+# reproduce: RUNS=5 HELLO_RUNS=30 tools/v2-cmptable.sh size
+# RSS: ru_maxrss from wait4, median of RUNS runs, launched by a small C program (Linux keeps ru_maxrss across execve). tsn: gcc -O2 one file, size stripped. node/bun: the bun-built bundle (libraries) or main.ts (hello); bunc: bun build --compile of the TS entry. fflate: Node itself fails (rc1).
+tsn 4663d450c (size)  linux-x86_64-epyc-16vcpu  2026-12-09T13:25Z  node v24.22.2  bun 1.4.4  go1.27.1
+node binary 126881248 bytes, bun binary 107308936 bytes
+hello world (30 runs)             tsn       node        bun       bunc         go
+  start-up ms, median             1.05      43.84       2.81       2.26       0.90
+  start-up ms, best               0.89      40.65       2.52       2.07       0.74
+  peak RSS KB (ru_maxrss)         5304      62112      13772      12928       1984
+  executable bytes              942752     (node)      (bun)  109123760    2342588   (tsn stripped; node / bun: the runtime binary, line 2)
+
+libraries: peak RSS KB (median of RUNS runs' ru_maxrss), executable bytes (tsn stripped; bunc = bun build --compile)
+program                   rss:tsn   rss:node    rss:bun   rss:bunc   tsn/node    tsn/bun   tsn/bunc   size:tsn  size:bunc sz:tsn/bunc     .text
+highlight.js                93020     241716      58396      60644       0.38       1.59       1.53    8146544  109303984       0.07    4222014
+date-fns                    22708      62548      58124      59068       0.36       0.39       0.38    1350816  109164720       0.01     833646
+fflate                       DIFF        rc1        rc1          -          -          -          -    5981904          -          -    3776830
+lru-cache                   41988      88068      76972      76392       0.48       0.55       0.55    6067976  109164720       0.06    3722558
+minimatch                   72232      75812      71156      72672       0.95       1.02       0.99    5756272  109168816       0.05    3603966
+mitt                        30104      66332      40808      42252       0.45       0.74       0.71    5313720  109123760       0.05    3284510
+noble-curves                29796      65484      50392      51716       0.46       0.59       0.58    4124296  109197488       0.04    2509486
+noble-hashes                75780      93352     167568     171204       0.81       0.45       0.44    6133968  109144240       0.06    3806670
+partial-json                56116      92752      52032      53248       0.61       1.08       1.05    1009864  109127856       0.01     649198
+uuid                        25896      60028      51576      53336       0.43       0.50       0.49    5918144  109131952       0.05    3678222
+yaml                       125776     277112     114724     127164       0.45       1.10       0.99    6971344  109308080       0.06    4507118
+colord                      25804      61720      47352      48016       0.42       0.54       0.54    5552456  109131952       0.05    3447278
+destr                       22116      54676      41816      42784       0.40       0.53       0.52     971920  109123760       0.01     621390
+entities                    29384      74940      54064      53844       0.39       0.54       0.55    1447224  109177008       0.01     920782
+fuse.js                     41804      83140      81688      84216       0.50       0.51       0.50    2414016  109222064       0.02    1593902
+htmlparser2                 23040      62856      96404      95588       0.37       0.24       0.24    1772712  109209776       0.02    1122126
+jsonc-parser                43732      97008      92824      92216       0.45       0.47       0.47    1206720  109160624       0.01     780046
+minisearch                 430472     511376     601788     619592       0.84       0.72       0.69    8629680  109160624       0.08    5283198
+ms                          22216      58956      51272      52380       0.38       0.43       0.42     984432  109123760       0.01     632574
+p-queue                    282600     350236     328588     329596       0.81       0.86       0.86    2181592  109144240       0.02    1385742
+path-to-regexp              25640      60716      44568      45508       0.42       0.58       0.56    5402408  109131952       0.05    3355070
+scule                       22188      59804      50508      50624       0.37       0.44       0.44     993840  109123760       0.01     633582
+smol-toml                   32048      74484      58592      59788       0.43       0.55       0.54    5571200  109164720       0.05    3484030
+ufo                         31512      61520      56528      55548       0.51       0.56       0.57    1484352  109131952       0.01     947150
+ulid                        24132      56920      49948      50948       0.42       0.48       0.47    2712256  109127856       0.02    1621358
+valibot                     24736      68572      44620      45260       0.36       0.55       0.55    7331496  109136048       0.07    2166638
+marked                      49772      81784      66180      69324       0.61       0.75       0.72    5977344  109197488       0.05    3772622
+superstruct                 30324     260888      56360      58184       0.12       0.54       0.52    5515768  109136048       0.05    3394846
+strbench                    27656      62888      65700      66732       0.44       0.42       0.41    5326552  109123760       0.05    3294958
+fuse.js-hinted              41852      83696      82380      85228       0.50       0.51       0.49    2414024  109222064       0.02    1593582
+path-to-regexp-hinted       25804      58972      44572      45492       0.44       0.58       0.57    5406504  109131952       0.05    3355070
+ufo-hinted                  31524      61940      57448      57252       0.51       0.55       0.55    1484352  109131952       0.01     948686
+fuse.js-perf                40144      83100      80096      83364       0.48       0.50       0.48    2418176  109226160       0.02    1597422
+colord-perf                 26044      61064      49696      50240       0.43       0.52       0.52    5573784  109131952       0.05    3464510
+ufo-perf                    33612      61844      55968      55440       0.54       0.60       0.61    1488448  109131952       0.01     950990
+valibot-perf                24604      69232      44624      44684       0.36       0.55       0.55    7335632  109140144       0.07    2167662
+colord-ago                  25892      60308      46764      48180       0.43       0.55       0.54    5560912  109131952       0.05    3452718
+valibot-ago                 24204      69076      45224      45584       0.35       0.54       0.53    7331464  109136048       0.07    2166702
+minimatch-ago               72196      75124      71444      72196       0.96       1.01       1.00    5747736  109168816       0.05    3594494
+ufo-ago                     31508      61848      56416      56564       0.51       0.56       0.56    1484352  109131952       0.01     947150
+path-to-regexp-ago          25736      60548      44680      45380       0.43       0.58       0.57    5402408  109131952       0.05    3355070
+geomean RSS tsn/node 0.463 (40); highest: minimatch-ago 0.96, minimatch 0.95, minisearch 0.84, p-queue 0.81, noble-hashes 0.81
+geomean RSS tsn/bun 0.584 (40); highest: highlight.js 1.59, yaml 1.10, partial-json 1.08, minimatch 1.02, minimatch-ago 1.01
+geomean RSS tsn/bunc 0.574 (40); highest: highlight.js 1.53, partial-json 1.05, minimatch-ago 1.00, yaml 0.99, minimatch 0.99
+geomean size tsn/bunc 0.030 (40); highest: minisearch 0.08, valibot-perf 0.07, valibot-ago 0.07, valibot 0.07, highlight.js 0.07

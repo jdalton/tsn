@@ -1,0 +1,65 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1434409261
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    96.72%     1.46%  [.] main
+    96.28%     0.00%  [.] 0x00007f6c117b7ca8
+    72.09%     0.73%  [.] lamc_M27225759_colord
+    70.73%     2.60%  [.] lamc_M502763191_parse
+    31.73%     0.24%  [.] tsn_dfu_eb2f66a2cc45
+    31.24%     0.24%  [.] tsn_dfb_62e48005ef74
+    25.72%     7.14%  [.] lamc_M55435585_parseHsla
+    19.29%     0.32%  [.] m_M27225759_Colord_rotate
+    16.49%     0.00%  [.] gc_allocate_slow
+    16.30%    11.27%  [.] lamc_M264763791_hsvaToRgba
+    16.29%     0.24%  [.] m_M27225759_Colord_hue
+    14.50%     0.65%  [.] tsn_dfb_b08e4827cdc2
+    14.42%     0.08%  [.] tsn_dfu_f1d15c6c5e97
+    11.26%     3.57%  [.] lamc_M55435585_rgbaToHsla
+    10.80%     0.00%  [.] trigger_collection
+    10.72%     0.08%  [.] collect
+    10.40%     0.24%  [.] gc_tracer_trace
+    10.15%     2.27%  [.] tsn_dyn_rec_dyn
+     9.25%     1.21%  [.] tsn_arr_data_alloc
+     8.25%     0.33%  [.] lamc_M932808734_parseHslaString
+     8.20%     8.20%  [.] large_object_space_mark_conservative_ref
+     6.74%     1.30%  [.] tsn_map_get_sh
+     6.24%     1.62%  [.] tsn_re_exec_t
+     5.90%     5.90%  [.] lamc_M55435585_hsvaToHsla
+     5.76%     0.24%  [.] m_M27225759_Colord_toHsl
+     5.69%     5.69%  [.] compiler_rt.fastMemset
+     5.68%     5.03%  [.] tsn_map_find
+     5.44%     0.00%  [.] nofl_allocator_acquire_empty_block
+     5.28%     0.41%  [.] lamc_M545252266_parseRgbaString
+     5.11%     1.05%  [.] lamc_M686746869_parseRgba
+     5.02%     4.13%  [.] tsn_map_set_kh
+     3.74%     1.87%  [.] trace_conservative_edges_wrapper
+     3.56%     0.33%  [.] tsn_re_exec_off
+     3.50%     1.62%  [.] tsn_keys_S_e10ddcba3ea5
+     3.01%     3.01%  [.] lamc_M55435585_roundHsla
+     2.76%     0.57%  [.] lamc_M982714355_rgbaToHex
+     2.52%     2.52%  [.] tsn_fn_adapt
+     2.27%     0.49%  [.] lamc_M492383018_saturate
+     2.19%     1.70%  [.] tsn_map_get_ic_miss
+     1.94%     1.94%  [.] lamc_M264763791_rgbaToHsva
+     1.92%     0.49%  [.] lamc_M932808734_rgbaToHslaString
+     1.71%     0.32%  [.] lamc_M832361400_lighten
+     1.71%     1.71%  [.] tsn_rm_32b1bf24c031
+     1.54%     1.22%  [.] tsn_concat_arr
+     1.53%     1.53%  [.] tsn_rm_42a718c76584
+     1.25%     0.00%  [k] asm_exc_page_fault
+     1.24%     0.00%  [k] exc_page_fault
+     1.22%     0.24%  [.] tsn_map_new_l
+     1.02%     0.08%  [k] do_user_addr_fault
+
+
+#
+# (Tip: Boolean options have negative forms, e.g.: perf report --no-children)
+#

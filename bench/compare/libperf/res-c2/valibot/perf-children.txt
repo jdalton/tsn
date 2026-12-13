@@ -1,0 +1,66 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1969772652
+#
+# Children      Self  Symbol                                           
+# ........  ........  .................................................
+#
+    99.93%     0.00%  [.] 0x00007f33e5d60ca8
+    99.90%     0.47%  [.] main
+    93.77%     0.47%  [.] f_M279291944_safeParse_g9787b575e62a
+    92.77%     0.89%  [.] tsn_dfb_03240a41b049
+    91.05%     6.49%  [.] lam_f_M206257134_object_9
+    34.07%     1.13%  [.] lam_f_M462310958_pipe_gfc1caf91e229_5
+    22.85%     3.79%  [.] tsn_map_get_sh
+    21.19%    21.19%  [.] tsn_map_find
+    12.38%     1.07%  [.] lam_f_M586706254_union_15
+     9.36%     1.60%  [.] lam_f_M210549806_array_9
+     8.17%     1.54%  [.] lam_f_M583362322_string_8
+     7.40%     0.83%  [.] lam_f_M930724515_minValue_13
+     7.33%     0.77%  [.] lam_f_M972456179_email_9
+     6.99%     0.53%  [.] f_M988671103__stringify
+     6.34%     0.06%  [.] gc_allocate_slow
+     6.28%     2.07%  [.] tsn_dyn_set
+     5.69%     5.15%  [.] tsn_concat
+     5.57%     1.30%  [.] lam_f_M437381707_integer_9
+     5.14%     1.90%  [.] lam_f_M924462043_minLength_9
+     4.73%     1.90%  [.] tsn_dyn_to_str
+     4.61%     3.07%  [.] tsn_dyn_get_slow
+     4.21%     2.13%  [.] tsn_map_set_kh
+     3.78%     0.53%  [.] lam_f_M716774790_picklist_14
+     3.72%     0.30%  [.] tsn_re_test
+     3.61%     1.60%  [.] tsn_dec_ff70f0b6d647
+     3.42%     0.24%  [.] tsn_re_find
+     3.12%     0.24%  [.] lre_exec_f
+     2.96%     0.71%  [.] lam_f_M143572934_number_8
+     2.90%     0.77%  [.] tsn_fmt_num
+     2.89%     2.89%  [.] lre_exec_backtrack_0
+     2.83%     2.71%  [.] tsn_concat_arr
+     2.43%     0.65%  [.] f_M479243793__addIssue_gd8aa465a7434
+     2.13%     2.13%  [.] tsn_d2d
+     1.90%     0.65%  [.] lam_f_M811001824_optional_10
+     1.71%     1.54%  [.] tsn_arr_reserve
+     1.66%     1.66%  [.] 0x000000000017c115
+     1.66%     0.00%  [.] 0x00007f33e5eb3115
+     1.65%     1.07%  [.] tsn_map_keys_obj
+     1.60%     1.60%  [.] tsn_get_S_0f33c982faf0
+     1.48%     1.48%  [.] 0x000000000017c11c
+     1.48%     0.00%  [.] 0x00007f33e5eb311c
+     1.48%     1.48%  [.] tsn_dec_b9273baf969a
+     1.42%     1.42%  [.] 0x000000000017c10e
+     1.42%     0.00%  [.] 0x00007f33e5eb310e
+     1.25%     1.25%  [.] tsn_map_hash_of
+     1.13%     1.13%  [.] tsn_dyn_eq
+     1.07%     1.07%  [.] tsn_get_G_b839eafecb11
+     1.07%     1.07%  [.] tsn_fn_adapt
+     1.01%     1.01%  [.] tsn_int_str
+     1.01%     0.95%  [.] tsn_get_S_077947c61ea7
+
+
+#
+# (Tip: To group events which need to be collected together for accuracy use {}: perf record -e {cycles,branches}' ...)
+#

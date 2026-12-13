@@ -1,0 +1,33 @@
+adler32 O2: function out.c:4143-4175 __attribute__: 0 loops vectorized
+   out.c:4151: loop nest containing two or more consecutive inner loops cannot be vectorized   | for (; (v_i != ((int64_t)v_l)); ) {
+   out.c:4160: unsupported use in stmt.   | (v_m += (v_n += tsn_ta_get_h(tp597, v_i, 1)));
+   out.c:4164: control flow in loop.   | for (; (v_i < ((int64_t)v_e)); ((double)(v_i += 1))) {
+adler32_naive O2: function out.c:4133-4152 __attribute__: 0 loops vectorized
+   out.c:4144: unsupported use in stmt.   | ((double)(v_b = ((int64_t)((uint64_t)(v_b + v_a) % (uint64_t)65521LL))));
+axpy_f64 O2: function out.c:4134-4153 __attribute__: ? loops vectorized
+axpy_f64 O2: function out.c:4154-4173 __attribute__: 1 loops vectorized
+   out.c:4162: VECTORIZED loop vectorized using 16 byte vectors   | for (; (v_i < lb603); ((double)(v_i += 1))) {
+   out.c:4167: control flow in loop.   | for (; (v_i < ((int64_t)((v_x)->f_length))); ((double)(v_i += 1))) {
+crc32 O2: function out.c:4169-4191 __attribute__: 0 loops vectorized
+   out.c:4169: not suitable for gather load _78 = MEM <unsigned int> [(char * {ref-all})_77];   | static __attribute__((noinline)) void lam_3(struct Env3 *env, struct C_Uint8Arra
+   tsn_rt.h:398: control flow in loop.   | (inlined runtime helper)
+dot_i32 O2: function out.c:4133-4155 __attribute__: 0 loops vectorized
+   out.c:4133: unsupported data-type double   | static __attribute__((noinline)) double f_dot(struct C_Int32Array * v_a, struct 
+   out.c:4147: control flow in loop.   | for (; (v_i < ((int64_t)((v_a)->f_length))); ((double)(v_i += 1))) {
+dot_i32_imul O2: function out.c:4133-4155 __attribute__: 1 loops vectorized
+   out.c:4142: VECTORIZED loop vectorized using 16 byte vectors   | for (; (v_i < lb596); ((double)(v_i += 1))) {
+   out.c:4147: control flow in loop.   | for (; (v_i < ((int64_t)((v_a)->f_length))); ((double)(v_i += 1))) {
+hist_u8 O2: function out.c:4133-4158 __attribute__: 0 loops vectorized
+   out.c:4133: not suitable for gather load _34 = MEM <unsigned int> [(char * {ref-all})vp599_28];   | static __attribute__((noinline)) void f_histogram(struct C_Uint8Array * v_d, str
+   tsn_bytes.h:267: control flow in loop.   | (inlined runtime helper)
+   tsn_bytes.h:294: control flow in loop.   | (inlined runtime helper)
+indexof_u8 O2: function out.c:4134-4147 __attribute__: ? loops vectorized
+indexof_u8 O2: function out.c:4148-4164 __attribute__: 0 loops vectorized
+   tsn_bytes.h:274: control flow in loop.   | (inlined runtime helper)
+sum_u8 O2: function out.c:4133-4172 __attribute__: 1 loops vectorized
+   out.c:4144: VECTORIZED loop vectorized using 16 byte vectors   | for (; (v_i < lb595); ((double)(v_i += 1))) {
+   out.c:4150: control flow in loop.   | ((double)({ int64_t kv599 = (v_s = v_s + ({ TsnView *kw597 = (TsnView *)(v_d); i
+xor_u8 O2: function out.c:4134-4154 __attribute__: 1 loops vectorized
+   out.c:4143: VECTORIZED loop vectorized using 16 byte vectors   | for (; (v_i < lb597); ((double)(v_i += 1))) {
+   out.c:4143: VECTORIZED loop vectorized using 8 byte vectors   | for (; (v_i < lb597); ((double)(v_i += 1))) {
+   out.c:4148: control flow in loop.   | for (; (v_i < ((int64_t)((v_out)->f_length))); ((double)(v_i += 1))) {

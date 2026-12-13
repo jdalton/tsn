@@ -1,0 +1,61 @@
+export {};
+// Event / EventTarget / AbortSignal state: not visible on the objects, checked on every receiver
+const seen: string[] = [];
+const t = new EventTarget();
+t.addEventListener("a", (e) => { seen.push(e.type + " " + (e.target === t) + " " + e.eventPhase + " " + e.composedPath().length); });
+t.addEventListener("a", { handleEvent(e: Event) { seen.push("object " + e.type); e.preventDefault(); } });
+t.addEventListener("once", () => { seen.push("once"); }, { once: true });
+const e = new Event("a", { cancelable: true });
+console.log(t.dispatchEvent(e), e.defaultPrevented, e.eventPhase, e.currentTarget);
+t.dispatchEvent(new Event("once"));
+t.dispatchEvent(new Event("once"));
+console.log(seen.join("|"));
+console.log(Object.keys(e).length, Object.getOwnPropertyNames(t).length, JSON.stringify(t));
+class Mine extends EventTarget { n = 0; hit() { this.dispatchEvent(new CustomEvent("hit", { detail: ++this.n })); } }
+const m = new Mine();
+m.addEventListener("hit", (x) => console.log("hit", (x as CustomEvent).detail));
+m.hit();
+m.hit();
+console.log(new CustomEvent("x").detail, Object.keys(m).join());
+function err(f: () => void): void { try { f(); console.log("no error"); } catch (x: any) { console.log(x.name, x.code); } }
+err(() => { Object.getOwnPropertyDescriptor(Event.prototype, "type")!.get!.call({}); });
+err(() => { Event.prototype.preventDefault.call(Object.create(Event.prototype)); });
+err(() => { t.dispatchEvent({ type: "a" } as any); });
+err(() => { t.dispatchEvent(null as any); });
+err(() => { Object.getOwnPropertyDescriptor(AbortSignal.prototype, "reason")!.get!.call(t); });
+err(() => { new (AbortSignal as any)(); });
+const again = new Event("again");
+t.addEventListener("again", (x) => err(() => { t.dispatchEvent(x); }));
+t.dispatchEvent(again);
+const c = new AbortController();
+let aborts = 0;
+c.signal.onabort = () => { aborts++; };
+c.signal.addEventListener("abort", () => { aborts += 10; }, { once: true });
+c.abort("why");
+c.abort("again");
+console.log(aborts, c.signal.aborted, c.signal.reason);
+const any = AbortSignal.any([new AbortController().signal, c.signal]);
+console.log(any.aborted, any.reason);
+// many events: nothing is kept
+let total = 0;
+t.addEventListener("n", (x) => { total += x.type.length; });
+for (let i = 0; i < 300; i++) t.dispatchEvent(new Event("n"));
+console.log(total);
+// listeners added and removed while the event is dispatched
+const d = new EventTarget(), seq: string[] = [];
+const late = (): void => { seq.push("late"); d.addEventListener("z", tooLate); };
+const tooLate = (): void => { seq.push("too late"); };
+const gone = (): void => { seq.push("gone"); };
+d.addEventListener("z", () => { seq.push("1"); d.removeEventListener("z", gone); d.removeEventListener("z", gone2); d.addEventListener("z", late); });
+const gone2 = (): void => { seq.push("gone2"); };
+d.addEventListener("z", gone);
+d.addEventListener("z", gone2);
+const twice = (): void => { seq.push("2"); };
+d.addEventListener("z", twice);
+d.addEventListener("z", twice);
+d.addEventListener("z", () => { seq.push("3"); }, { once: true });
+d.addEventListener("z", () => { seq.push("4"); }, { once: true, capture: true });
+d.dispatchEvent(new Event("z"));
+seq.push("|");
+d.dispatchEvent(new Event("z"));
+console.log(seq.join(" "));

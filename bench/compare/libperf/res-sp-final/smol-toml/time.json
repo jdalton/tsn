@@ -1,0 +1,24 @@
+{
+ "name": "smol-toml",
+ "tsn_rc": 0,
+ "node_rc": 0,
+ "same_output": true,
+ "tsn_stderr": "ms 242\n",
+ "node_stderr": "ms 388\n",
+ "tsn_ms": 246.0,
+ "node_ms": 414.6,
+ "tsn_all": [
+  245.4,
+  249.9,
+  253.0,
+  246.0,
+  244.5
+ ],
+ "node_all": [
+  413.3,
+  414.6,
+  414.6,
+  416.7,
+  415.4
+ ]
+}

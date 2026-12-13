@@ -1,0 +1,29 @@
+--- a/src-tsn/parse.ts
++++ b/src-tsn/parse.ts
+@@ -78,9 +78,9 @@
+     return defaultProto ? parseURL(defaultProto + input) : parsePath(input);
+   }
+ 
++  // tsn perf TSNP106 (replace builds a new string each time): only when there is a backslash to replace
+   const [, protocol = "", auth, hostAndPath = ""] =
+-    input
+-      .replace(/\\/g, "/")
++    (input.includes("\\") ? input.replace(/\\/g, "/") : input)
+       .match(/^[\s\0]*([\w+.-]{2,}:)?\/\/([^/@]+@)?(.*)/) || [];
+ 
+   // eslint-disable-next-line prefer-const
+@@ -120,9 +120,11 @@
+  * @returns An object with three properties: `pathname`, `search`, and `hash`.
+  */
+ export function parsePath(input = ""): ParsedPath {
+-  const [pathname = "", search = "", hash = ""] = (
+-    input.match(/([^#?]*)(\?[^#]*)?(#.*)?/) || []
+-  ).splice(1);
++  // tsn perf TSNP101: read the groups of the match instead of copying them out with `(… || []).splice(1)`
++  const m = input.match(/([^#?]*)(\?[^#]*)?(#.*)?/);
++  const pathname = (m ? m[1] : undefined) ?? "";
++  const search = (m ? m[2] : undefined) ?? "";
++  const hash = (m ? m[3] : undefined) ?? "";
+ 
+   return {
+     pathname,

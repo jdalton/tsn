@@ -1,0 +1,8994 @@
+{
+ "b-alloc": {
+  "brk": {
+   "generated (out.c)": [
+    2739,
+    2
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_rt.h": [
+    2895,
+    6
+   ],
+   "rt/tsn_str.h": [
+    356,
+    2
+   ]
+  },
+  "c_bytes": 4498,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 4352,
+    ".comment": 31,
+    ".data": 16,
+    ".dynamic": 496,
+    ".dynstr": 296,
+    ".dynsym": 648,
+    ".eh_frame": 612,
+    ".eh_frame_hdr": 124,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 54,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 176,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 320,
+    ".plt.got": 8,
+    ".rela.dyn": 240,
+    ".rela.plt": 456,
+    ".rodata": 10608,
+    ".text": 4772
+   },
+   "gc": {
+    ".bss": 5968,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 738,
+    ".dynsym": 1368,
+    ".eh_frame": 3996,
+    ".eh_frame_hdr": 812,
+    ".gnu.hash": 28,
+    ".gnu.version": 114,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 448,
+    ".hash": 464,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 864,
+    ".rela.dyn": 72,
+    ".rela.plt": 1272,
+    ".relro_padding": 1784,
+    ".rodata": 12480,
+    ".text": 47926
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 4320,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 307,
+    ".dynsym": 648,
+    ".eh_frame": 612,
+    ".eh_frame_hdr": 116,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 54,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 176,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 320,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 456,
+    ".rodata": 10608,
+    ".text": 6273
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 4320,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 307,
+    ".dynsym": 648,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 54,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 176,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 320,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 456,
+    ".rodata": 10608,
+    ".text": 6273
+   },
+   "malloc": {
+    ".bss": 4352,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 307,
+    ".dynsym": 648,
+    ".eh_frame": 612,
+    ".eh_frame_hdr": 116,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 54,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 176,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 320,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 456,
+    ".rodata": 10640,
+    ".text": 6273
+   }
+  },
+  "size_Os=-Os": 26904,
+  "size_gc": 73728,
+  "size_go": 1515352,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 26976,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 26976,
+  "size_malloc": 26976
+ },
+ "b-arrayops": {
+  "brk": {
+   "generated (out.c)": [
+    2692,
+    2
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_rt.h": [
+    3833,
+    13
+   ],
+   "rt/tsn_str.h": [
+    356,
+    2
+   ]
+  },
+  "c_bytes": 3922,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 4416,
+    ".comment": 31,
+    ".data": 16,
+    ".dynamic": 496,
+    ".dynstr": 291,
+    ".dynsym": 624,
+    ".eh_frame": 764,
+    ".eh_frame_hdr": 164,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 52,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 168,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 304,
+    ".plt.got": 8,
+    ".rela.dyn": 240,
+    ".rela.plt": 432,
+    ".rodata": 10832,
+    ".text": 5493
+   },
+   "gc": {
+    ".bss": 6032,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 738,
+    ".dynsym": 1368,
+    ".eh_frame": 4196,
+    ".eh_frame_hdr": 852,
+    ".gnu.hash": 28,
+    ".gnu.version": 114,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 448,
+    ".hash": 464,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 864,
+    ".rela.dyn": 72,
+    ".rela.plt": 1272,
+    ".relro_padding": 184,
+    ".rodata": 12688,
+    ".text": 49078
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 4352,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 302,
+    ".dynsym": 624,
+    ".eh_frame": 844,
+    ".eh_frame_hdr": 172,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 52,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 168,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 304,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 432,
+    ".rodata": 10832,
+    ".text": 7297
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 4352,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 302,
+    ".dynsym": 624,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 52,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 168,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 304,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 432,
+    ".rodata": 10832,
+    ".text": 7297
+   },
+   "malloc": {
+    ".bss": 4416,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 302,
+    ".dynsym": 624,
+    ".eh_frame": 844,
+    ".eh_frame_hdr": 172,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 52,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 168,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 304,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 432,
+    ".rodata": 10832,
+    ".text": 7233
+   }
+  },
+  "size_Os=-Os": 30992,
+  "size_gc": 75328,
+  "size_go": 1515352,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 31064,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 26968,
+  "size_malloc": 31064
+ },
+ "b-closures": {
+  "brk": {
+   "generated (out.c)": [
+    2907,
+    5
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_rt.h": [
+    2945,
+    7
+   ],
+   "rt/tsn_str.h": [
+    212,
+    1
+   ]
+  },
+  "c_bytes": 4479,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 4352,
+    ".comment": 31,
+    ".data": 16,
+    ".dynamic": 496,
+    ".dynstr": 291,
+    ".dynsym": 624,
+    ".eh_frame": 668,
+    ".eh_frame_hdr": 148,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 52,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 168,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 304,
+    ".plt.got": 8,
+    ".rela.dyn": 240,
+    ".rela.plt": 432,
+    ".rodata": 10592,
+    ".text": 4319
+   },
+   "gc": {
+    ".bss": 5952,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 738,
+    ".dynsym": 1368,
+    ".eh_frame": 4052,
+    ".eh_frame_hdr": 828,
+    ".gnu.hash": 28,
+    ".gnu.version": 114,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 448,
+    ".hash": 464,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 864,
+    ".rela.dyn": 72,
+    ".rela.plt": 1272,
+    ".relro_padding": 1128,
+    ".rodata": 12464,
+    ".text": 48518
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 4288,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 295,
+    ".dynsym": 600,
+    ".eh_frame": 596,
+    ".eh_frame_hdr": 132,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 50,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 160,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 288,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 408,
+    ".rodata": 10592,
+    ".text": 6258
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 4288,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 295,
+    ".dynsym": 600,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 50,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 160,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 288,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 408,
+    ".rodata": 10592,
+    ".text": 6258
+   },
+   "malloc": {
+    ".bss": 4352,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 302,
+    ".dynsym": 624,
+    ".eh_frame": 660,
+    ".eh_frame_hdr": 140,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 52,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 168,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 304,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 432,
+    ".rodata": 10624,
+    ".text": 6386
+   }
+  },
+  "size_Os=-Os": 26896,
+  "size_gc": 74384,
+  "size_go": 1515352,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 26960,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 26960,
+  "size_malloc": 26968
+ },
+ "b-csvparse": {
+  "brk": {
+   "generated (out.c)": [
+    4822,
+    3
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_rt.h": [
+    2870,
+    6
+   ],
+   "rt/tsn_str.h": [
+    8764,
+    13
+   ]
+  },
+  "c_bytes": 9684,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 4352,
+    ".comment": 31,
+    ".data": 16,
+    ".dynamic": 496,
+    ".dynstr": 301,
+    ".dynsym": 672,
+    ".eh_frame": 1216,
+    ".eh_frame_hdr": 252,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 56,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 184,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 336,
+    ".plt.got": 8,
+    ".rela.dyn": 240,
+    ".rela.plt": 480,
+    ".rodata": 10384,
+    ".text": 10201
+   },
+   "gc": {
+    ".bss": 5904,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 738,
+    ".dynsym": 1368,
+    ".eh_frame": 4324,
+    ".eh_frame_hdr": 868,
+    ".gnu.hash": 28,
+    ".gnu.version": 114,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 448,
+    ".hash": 464,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 864,
+    ".rela.dyn": 72,
+    ".rela.plt": 1272,
+    ".relro_padding": 1832,
+    ".rodata": 12224,
+    ".text": 60038
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 4256,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 301,
+    ".dynsym": 624,
+    ".eh_frame": 1256,
+    ".eh_frame_hdr": 188,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 52,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 168,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 304,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 432,
+    ".rodata": 10404,
+    ".text": 16698
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 4256,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 301,
+    ".dynsym": 624,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 52,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 168,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 304,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 432,
+    ".rodata": 10404,
+    ".text": 16698
+   },
+   "malloc": {
+    ".bss": 4352,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 308,
+    ".dynsym": 648,
+    ".eh_frame": 1320,
+    ".eh_frame_hdr": 196,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 54,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 176,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 320,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 456,
+    ".rodata": 10432,
+    ".text": 16858
+   }
+  },
+  "size_Os=-Os": 35104,
+  "size_gc": 85968,
+  "size_go": 1523544,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 43352,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 39256,
+  "size_malloc": 43360
+ },
+ "b-fib": {
+  "brk": {
+   "generated (out.c)": [
+    1811,
+    3
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_rt.h": [
+    2497,
+    1
+   ],
+   "rt/tsn_str.h": [
+    244,
+    1
+   ]
+  },
+  "c_bytes": 2470,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 4240,
+    ".comment": 31,
+    ".data": 16,
+    ".dynamic": 480,
+    ".dynstr": 219,
+    ".dynsym": 432,
+    ".eh_frame": 444,
+    ".eh_frame_hdr": 92,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 36,
+    ".gnu.version_r": 48,
+    ".got": 40,
+    ".got.plt": 104,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 176,
+    ".plt.got": 8,
+    ".rela.dyn": 240,
+    ".rela.plt": 240,
+    ".rodata": 10224,
+    ".text": 3318
+   },
+   "gc": {
+    ".bss": 5856,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 651,
+    ".dynsym": 1152,
+    ".eh_frame": 2500,
+    ".eh_frame_hdr": 524,
+    ".gnu.hash": 28,
+    ".gnu.version": 96,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 376,
+    ".hash": 392,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 720,
+    ".rela.dyn": 72,
+    ".rela.plt": 1056,
+    ".relro_padding": 3584,
+    ".rodata": 11840,
+    ".text": 20710
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 4192,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 480,
+    ".dynstr": 205,
+    ".dynsym": 384,
+    ".eh_frame": 368,
+    ".eh_frame_hdr": 68,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 32,
+    ".gnu.version_r": 48,
+    ".got": 40,
+    ".got.plt": 88,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 144,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 192,
+    ".rodata": 10240,
+    ".text": 4591
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 4192,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 480,
+    ".dynstr": 205,
+    ".dynsym": 384,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 32,
+    ".gnu.version_r": 48,
+    ".got": 40,
+    ".got.plt": 88,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 144,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 192,
+    ".rodata": 10240,
+    ".text": 4591
+   },
+   "malloc": {
+    ".bss": 4240,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 480,
+    ".dynstr": 212,
+    ".dynsym": 408,
+    ".eh_frame": 444,
+    ".eh_frame_hdr": 76,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 34,
+    ".gnu.version_r": 48,
+    ".got": 40,
+    ".got.plt": 96,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 160,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 216,
+    ".rodata": 10240,
+    ".text": 4847
+   }
+  },
+  "size_Os=-Os": 22736,
+  "size_gc": 43256,
+  "size_go": 1515352,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 26888,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 26888,
+  "size_malloc": 26896
+ },
+ "b-floatloop": {
+  "brk": {
+   "generated (out.c)": [
+    2111,
+    2
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_rt.h": [
+    3053,
+    8
+   ],
+   "rt/tsn_str.h": [
+    212,
+    1
+   ]
+  },
+  "c_bytes": 2187,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 4416,
+    ".comment": 31,
+    ".data": 16,
+    ".dynamic": 496,
+    ".dynstr": 275,
+    ".dynsym": 600,
+    ".eh_frame": 608,
+    ".eh_frame_hdr": 124,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 50,
+    ".gnu.version_r": 80,
+    ".got": 40,
+    ".got.plt": 160,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 288,
+    ".plt.got": 8,
+    ".rela.dyn": 240,
+    ".rela.plt": 408,
+    ".rodata": 10480,
+    ".text": 4106
+   },
+   "gc": {
+    ".bss": 5968,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 733,
+    ".dynsym": 1344,
+    ".eh_frame": 3996,
+    ".eh_frame_hdr": 812,
+    ".gnu.hash": 28,
+    ".gnu.version": 112,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 440,
+    ".hash": 456,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 848,
+    ".rela.dyn": 72,
+    ".rela.plt": 1248,
+    ".relro_padding": 2400,
+    ".rodata": 12336,
+    ".text": 47542
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 4320,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 279,
+    ".dynsym": 576,
+    ".eh_frame": 568,
+    ".eh_frame_hdr": 116,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 48,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 152,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 272,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 384,
+    ".rodata": 10480,
+    ".text": 5441
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 4320,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 279,
+    ".dynsym": 576,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 48,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 152,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 272,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 384,
+    ".rodata": 10480,
+    ".text": 5441
+   },
+   "malloc": {
+    ".bss": 4416,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 286,
+    ".dynsym": 600,
+    ".eh_frame": 632,
+    ".eh_frame_hdr": 124,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 50,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 160,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 288,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 408,
+    ".rodata": 10512,
+    ".text": 5697
+   }
+  },
+  "size_Os=-Os": 26888,
+  "size_gc": 73112,
+  "size_go": 1515352,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 26952,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 26952,
+  "size_malloc": 26960
+ },
+ "b-intloop": {
+  "brk": {
+   "generated (out.c)": [
+    893,
+    1
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_rt.h": [
+    2449,
+    1
+   ],
+   "rt/tsn_str.h": [
+    356,
+    2
+   ]
+  },
+  "c_bytes": 1555,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 4240,
+    ".comment": 31,
+    ".data": 16,
+    ".dynamic": 480,
+    ".dynstr": 219,
+    ".dynsym": 432,
+    ".eh_frame": 388,
+    ".eh_frame_hdr": 76,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 36,
+    ".gnu.version_r": 48,
+    ".got": 40,
+    ".got.plt": 104,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 176,
+    ".plt.got": 8,
+    ".rela.dyn": 240,
+    ".rela.plt": 240,
+    ".rodata": 10192,
+    ".text": 3176
+   },
+   "gc": {
+    ".bss": 5856,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 651,
+    ".dynsym": 1152,
+    ".eh_frame": 2308,
+    ".eh_frame_hdr": 492,
+    ".gnu.hash": 28,
+    ".gnu.version": 96,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 376,
+    ".hash": 392,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 720,
+    ".rela.dyn": 72,
+    ".rela.plt": 1056,
+    ".relro_padding": 1024,
+    ".rodata": 11776,
+    ".text": 19462
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 4192,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 480,
+    ".dynstr": 212,
+    ".dynsym": 408,
+    ".eh_frame": 396,
+    ".eh_frame_hdr": 68,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 34,
+    ".gnu.version_r": 48,
+    ".got": 40,
+    ".got.plt": 96,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 160,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 216,
+    ".rodata": 10192,
+    ".text": 4033
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 4192,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 480,
+    ".dynstr": 212,
+    ".dynsym": 408,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 34,
+    ".gnu.version_r": 48,
+    ".got": 40,
+    ".got.plt": 96,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 160,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 216,
+    ".rodata": 10192,
+    ".text": 4033
+   },
+   "malloc": {
+    ".bss": 4240,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 480,
+    ".dynstr": 212,
+    ".dynsym": 408,
+    ".eh_frame": 396,
+    ".eh_frame_hdr": 68,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 34,
+    ".gnu.version_r": 48,
+    ".got": 40,
+    ".got.plt": 96,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 160,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 216,
+    ".rodata": 10192,
+    ".text": 3969
+   }
+  },
+  "size_Os=-Os": 22736,
+  "size_gc": 41720,
+  "size_go": 1511256,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 26896,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 26896,
+  "size_malloc": 26896
+ },
+ "b-mapfilter": {
+  "brk": {
+   "generated (out.c)": [
+    5002,
+    2
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_rt.h": [
+    4715,
+    14
+   ],
+   "rt/tsn_str.h": [
+    212,
+    1
+   ]
+  },
+  "c_bytes": 9740,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 4416,
+    ".comment": 31,
+    ".data": 16,
+    ".dynamic": 496,
+    ".dynstr": 303,
+    ".dynsym": 672,
+    ".eh_frame": 928,
+    ".eh_frame_hdr": 188,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 56,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 184,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 336,
+    ".plt.got": 8,
+    ".rela.dyn": 240,
+    ".rela.plt": 480,
+    ".rodata": 11104,
+    ".text": 6956
+   },
+   "gc": {
+    ".bss": 6032,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 738,
+    ".dynsym": 1368,
+    ".eh_frame": 4188,
+    ".eh_frame_hdr": 852,
+    ".gnu.hash": 28,
+    ".gnu.version": 114,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 448,
+    ".hash": 464,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 864,
+    ".rela.dyn": 72,
+    ".rela.plt": 1272,
+    ".relro_padding": 1640,
+    ".rodata": 12752,
+    ".text": 51654
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 4384,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 307,
+    ".dynsym": 648,
+    ".eh_frame": 848,
+    ".eh_frame_hdr": 164,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 54,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 176,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 320,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 456,
+    ".rodata": 11120,
+    ".text": 10041
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 4384,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 307,
+    ".dynsym": 648,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 54,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 176,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 320,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 456,
+    ".rodata": 11120,
+    ".text": 10041
+   },
+   "malloc": {
+    ".bss": 4416,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 314,
+    ".dynsym": 672,
+    ".eh_frame": 912,
+    ".eh_frame_hdr": 172,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 56,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 184,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 336,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 480,
+    ".rodata": 11152,
+    ".text": 10297
+   }
+  },
+  "size_Os=-Os": 31008,
+  "size_gc": 77968,
+  "size_go": 1515352,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 35168,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 31072,
+  "size_malloc": 35176
+ },
+ "b-matmul": {
+  "brk": {
+   "generated (out.c)": [
+    4195,
+    4
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_rt.h": [
+    4072,
+    15
+   ],
+   "rt/tsn_str.h": [
+    212,
+    1
+   ]
+  },
+  "c_bytes": 4970,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 4416,
+    ".comment": 31,
+    ".data": 16,
+    ".dynamic": 496,
+    ".dynstr": 275,
+    ".dynsym": 600,
+    ".eh_frame": 812,
+    ".eh_frame_hdr": 164,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 50,
+    ".gnu.version_r": 80,
+    ".got": 40,
+    ".got.plt": 160,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 288,
+    ".plt.got": 8,
+    ".rela.dyn": 240,
+    ".rela.plt": 408,
+    ".rodata": 10800,
+    ".text": 5584
+   },
+   "gc": {
+    ".bss": 6048,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 733,
+    ".dynsym": 1344,
+    ".eh_frame": 4172,
+    ".eh_frame_hdr": 844,
+    ".gnu.hash": 28,
+    ".gnu.version": 112,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 440,
+    ".hash": 456,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 848,
+    ".rela.dyn": 72,
+    ".rela.plt": 1248,
+    ".relro_padding": 3120,
+    ".rodata": 12672,
+    ".text": 50374
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 4384,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 286,
+    ".dynsym": 600,
+    ".eh_frame": 840,
+    ".eh_frame_hdr": 172,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 50,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 160,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 288,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 408,
+    ".rodata": 10832,
+    ".text": 8579
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 4384,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 286,
+    ".dynsym": 600,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 50,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 160,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 288,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 408,
+    ".rodata": 10832,
+    ".text": 8579
+   },
+   "malloc": {
+    ".bss": 4416,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 293,
+    ".dynsym": 624,
+    ".eh_frame": 904,
+    ".eh_frame_hdr": 180,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 52,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 168,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 304,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 432,
+    ".rodata": 10832,
+    ".text": 8835
+   }
+  },
+  "size_Os=-Os": 30984,
+  "size_gc": 76488,
+  "size_go": 1519448,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 35152,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 31056,
+  "size_malloc": 35160
+ },
+ "b-nbody": {
+  "brk": {
+   "generated (out.c)": [
+    5537,
+    2
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_rt.h": [
+    3861,
+    15
+   ],
+   "rt/tsn_str.h": [
+    212,
+    1
+   ]
+  },
+  "c_bytes": 8089,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 4416,
+    ".comment": 31,
+    ".data": 16,
+    ".dynamic": 496,
+    ".dynstr": 280,
+    ".dynsym": 624,
+    ".eh_frame": 768,
+    ".eh_frame_hdr": 164,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 52,
+    ".gnu.version_r": 80,
+    ".got": 40,
+    ".got.plt": 168,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 304,
+    ".plt.got": 8,
+    ".rela.dyn": 240,
+    ".rela.plt": 432,
+    ".rodata": 10848,
+    ".text": 6878
+   },
+   "gc": {
+    ".bss": 6048,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 733,
+    ".dynsym": 1344,
+    ".eh_frame": 4124,
+    ".eh_frame_hdr": 836,
+    ".gnu.hash": 28,
+    ".gnu.version": 112,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 440,
+    ".hash": 456,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 848,
+    ".rela.dyn": 72,
+    ".rela.plt": 1248,
+    ".relro_padding": 1648,
+    ".rodata": 12800,
+    ".text": 51766
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 4384,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 279,
+    ".dynsym": 576,
+    ".eh_frame": 748,
+    ".eh_frame_hdr": 156,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 48,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 152,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 272,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 384,
+    ".rodata": 10896,
+    ".text": 9793
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 4384,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 279,
+    ".dynsym": 576,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 48,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 152,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 272,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 384,
+    ".rodata": 10896,
+    ".text": 9793
+   },
+   "malloc": {
+    ".bss": 4416,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 286,
+    ".dynsym": 600,
+    ".eh_frame": 812,
+    ".eh_frame_hdr": 164,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 50,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 160,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 288,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 408,
+    ".rodata": 10896,
+    ".text": 9921
+   }
+  },
+  "size_Os=-Os": 30992,
+  "size_gc": 77960,
+  "size_go": 1515352,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 35144,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 31048,
+  "size_malloc": 35152
+ },
+ "b-quicksort": {
+  "brk": {
+   "generated (out.c)": [
+    6301,
+    2
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_rt.h": [
+    3851,
+    15
+   ],
+   "rt/tsn_str.h": [
+    212,
+    1
+   ]
+  },
+  "c_bytes": 9481,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 4416,
+    ".comment": 31,
+    ".data": 16,
+    ".dynamic": 496,
+    ".dynstr": 275,
+    ".dynsym": 600,
+    ".eh_frame": 804,
+    ".eh_frame_hdr": 172,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 50,
+    ".gnu.version_r": 80,
+    ".got": 40,
+    ".got.plt": 160,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 288,
+    ".plt.got": 8,
+    ".rela.dyn": 240,
+    ".rela.plt": 408,
+    ".rodata": 11024,
+    ".text": 7452
+   },
+   "gc": {
+    ".bss": 6032,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 733,
+    ".dynsym": 1344,
+    ".eh_frame": 4180,
+    ".eh_frame_hdr": 852,
+    ".gnu.hash": 28,
+    ".gnu.version": 112,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 440,
+    ".hash": 456,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 848,
+    ".rela.dyn": 72,
+    ".rela.plt": 1248,
+    ".relro_padding": 992,
+    ".rodata": 12872,
+    ".text": 52278
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 4352,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 286,
+    ".dynsym": 600,
+    ".eh_frame": 780,
+    ".eh_frame_hdr": 164,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 50,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 160,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 288,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 408,
+    ".rodata": 11024,
+    ".text": 10497
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 4352,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 286,
+    ".dynsym": 600,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 50,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 160,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 288,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 408,
+    ".rodata": 11024,
+    ".text": 10497
+   },
+   "malloc": {
+    ".bss": 4416,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 293,
+    ".dynsym": 624,
+    ".eh_frame": 844,
+    ".eh_frame_hdr": 172,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 52,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 168,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 304,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 432,
+    ".rodata": 11056,
+    ".text": 10689
+   }
+  },
+  "size_Os=-Os": 30984,
+  "size_gc": 78616,
+  "size_go": 1515352,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 35152,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 31056,
+  "size_malloc": 35160
+ },
+ "b-sieve": {
+  "brk": {
+   "generated (out.c)": [
+    1313,
+    2
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_rt.h": [
+    3357,
+    8
+   ],
+   "rt/tsn_str.h": [
+    212,
+    1
+   ]
+  },
+  "c_bytes": 3186,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 4352,
+    ".comment": 31,
+    ".data": 16,
+    ".dynamic": 496,
+    ".dynstr": 270,
+    ".dynsym": 576,
+    ".eh_frame": 600,
+    ".eh_frame_hdr": 116,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 48,
+    ".gnu.version_r": 80,
+    ".got": 40,
+    ".got.plt": 152,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 272,
+    ".plt.got": 8,
+    ".rela.dyn": 240,
+    ".rela.plt": 384,
+    ".rodata": 10464,
+    ".text": 4193
+   },
+   "gc": {
+    ".bss": 5952,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 728,
+    ".dynsym": 1320,
+    ".eh_frame": 3988,
+    ".eh_frame_hdr": 804,
+    ".gnu.hash": 28,
+    ".gnu.version": 110,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 432,
+    ".hash": 448,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 832,
+    ".rela.dyn": 72,
+    ".rela.plt": 1224,
+    ".relro_padding": 2488,
+    ".rodata": 12304,
+    ".text": 47590
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 4288,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 263,
+    ".dynsym": 552,
+    ".eh_frame": 600,
+    ".eh_frame_hdr": 116,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 46,
+    ".gnu.version_r": 80,
+    ".got": 40,
+    ".got.plt": 144,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 256,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 360,
+    ".rodata": 10464,
+    ".text": 4993
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 4288,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 263,
+    ".dynsym": 552,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 46,
+    ".gnu.version_r": 80,
+    ".got": 40,
+    ".got.plt": 144,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 256,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 360,
+    ".rodata": 10464,
+    ".text": 4993
+   },
+   "malloc": {
+    ".bss": 4352,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 270,
+    ".dynsym": 576,
+    ".eh_frame": 664,
+    ".eh_frame_hdr": 124,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 48,
+    ".gnu.version_r": 80,
+    ".got": 40,
+    ".got.plt": 152,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 272,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 384,
+    ".rodata": 10464,
+    ".text": 5185
+   }
+  },
+  "size_Os=-Os": 26880,
+  "size_gc": 73024,
+  "size_go": 1511256,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 26944,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 26944,
+  "size_malloc": 26952
+ },
+ "b-strconcat": {
+  "brk": {
+   "generated (out.c)": [
+    6712,
+    6
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    3665,
+    7
+   ],
+   "rt/tsn_rt.h": [
+    2629,
+    3
+   ],
+   "rt/tsn_str.h": [
+    5576,
+    10
+   ]
+  },
+  "c_bytes": 3502,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 28928,
+    ".comment": 31,
+    ".data": 40,
+    ".dynamic": 496,
+    ".dynstr": 296,
+    ".dynsym": 648,
+    ".eh_frame": 1336,
+    ".eh_frame_hdr": 284,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 54,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 176,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 320,
+    ".plt.got": 8,
+    ".rela.dyn": 240,
+    ".rela.plt": 456,
+    ".rodata": 10368,
+    ".text": 10863
+   },
+   "gc": {
+    ".bss": 30496,
+    ".comment": 41,
+    ".data": 32,
+    ".dynamic": 368,
+    ".dynstr": 738,
+    ".dynsym": 1368,
+    ".eh_frame": 4636,
+    ".eh_frame_hdr": 932,
+    ".gnu.hash": 28,
+    ".gnu.version": 114,
+    ".gnu.version_r": 176,
+    ".got": 32,
+    ".got.plt": 448,
+    ".hash": 464,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 864,
+    ".rela.dyn": 72,
+    ".rela.plt": 1272,
+    ".relro_padding": 272,
+    ".rodata": 12208,
+    ".text": 61238
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 28832,
+    ".comment": 31,
+    ".data": 40,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 289,
+    ".dynsym": 576,
+    ".eh_frame": 1248,
+    ".eh_frame_hdr": 196,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 48,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 152,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 272,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 384,
+    ".rodata": 10388,
+    ".text": 18762
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 28832,
+    ".comment": 31,
+    ".data": 40,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 289,
+    ".dynsym": 576,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 48,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 152,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 272,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 384,
+    ".rodata": 10388,
+    ".text": 18762
+   },
+   "malloc": {
+    ".bss": 28928,
+    ".comment": 31,
+    ".data": 40,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 296,
+    ".dynsym": 600,
+    ".eh_frame": 1312,
+    ".eh_frame_hdr": 204,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 50,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 160,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 288,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 408,
+    ".rodata": 10416,
+    ".text": 18954
+   }
+  },
+  "size_Os=-Os": 35128,
+  "size_gc": 87560,
+  "size_go": 1519448,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 43360,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 39264,
+  "size_malloc": 43376
+ },
+ "b-strfind": {
+  "brk": {
+   "generated (out.c)": [
+    15757,
+    6
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    268,
+    2
+   ],
+   "rt/tsn_rt.h": [
+    3106,
+    7
+   ],
+   "rt/tsn_str.h": [
+    13042,
+    22
+   ],
+   "rt/tsn_str_tables.h": [
+    5192,
+    2
+   ]
+  },
+  "c_bytes": 5376,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 4416,
+    ".comment": 31,
+    ".data": 16,
+    ".dynamic": 496,
+    ".dynstr": 308,
+    ".dynsym": 696,
+    ".eh_frame": 2092,
+    ".eh_frame_hdr": 436,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 58,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 192,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 352,
+    ".plt.got": 8,
+    ".rela.dyn": 240,
+    ".rela.plt": 504,
+    ".rodata": 15840,
+    ".text": 16569
+   },
+   "gc": {
+    ".bss": 5920,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 750,
+    ".dynsym": 1416,
+    ".eh_frame": 4564,
+    ".eh_frame_hdr": 916,
+    ".gnu.hash": 28,
+    ".gnu.version": 118,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 464,
+    ".hash": 480,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 896,
+    ".rela.dyn": 72,
+    ".rela.plt": 1320,
+    ".relro_padding": 1128,
+    ".rodata": 17968,
+    ".text": 75014
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 4320,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 314,
+    ".dynsym": 672,
+    ".eh_frame": 1664,
+    ".eh_frame_hdr": 284,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 56,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 184,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 336,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 480,
+    ".rodata": 15976,
+    ".text": 31656
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 4320,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 314,
+    ".dynsym": 672,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 56,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 184,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 336,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 480,
+    ".rodata": 15976,
+    ".text": 31656
+   },
+   "malloc": {
+    ".bss": 4416,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 314,
+    ".dynsym": 672,
+    ".eh_frame": 1736,
+    ".eh_frame_hdr": 300,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 56,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 184,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 336,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 480,
+    ".rodata": 15992,
+    ".text": 32552
+   }
+  },
+  "size_Os=-Os": 47400,
+  "size_gc": 107152,
+  "size_go": 1546680,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 59752,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 59752,
+  "size_malloc": 63848
+ },
+ "b-vm": {
+  "brk": {
+   "generated (out.c)": [
+    10900,
+    2
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_rt.h": [
+    1680,
+    18
+   ],
+   "rt/tsn_str.h": [
+    43,
+    1
+   ]
+  },
+  "c_bytes": 14751,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 4416,
+    ".comment": 31,
+    ".data": 16,
+    ".dynamic": 496,
+    ".dynstr": 273,
+    ".dynsym": 600,
+    ".eh_frame": 716,
+    ".eh_frame_hdr": 172,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 50,
+    ".gnu.version_r": 80,
+    ".got": 40,
+    ".got.plt": 160,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 288,
+    ".plt.got": 8,
+    ".rela.dyn": 240,
+    ".rela.plt": 408,
+    ".rodata": 11248,
+    ".text": 8755
+   },
+   "gc": {
+    ".bss": 6048,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 733,
+    ".dynsym": 1344,
+    ".eh_frame": 4132,
+    ".eh_frame_hdr": 844,
+    ".gnu.hash": 28,
+    ".gnu.version": 112,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 440,
+    ".hash": 456,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 848,
+    ".rela.dyn": 72,
+    ".rela.plt": 1248,
+    ".relro_padding": 1280,
+    ".rodata": 13152,
+    ".text": 55862
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 4384,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 284,
+    ".dynsym": 600,
+    ".eh_frame": 804,
+    ".eh_frame_hdr": 188,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 50,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 160,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 288,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 408,
+    ".rodata": 11248,
+    ".text": 12931
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 4384,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 284,
+    ".dynsym": 600,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 50,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 160,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 288,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 408,
+    ".rodata": 11248,
+    ".text": 12931
+   },
+   "malloc": {
+    ".bss": 4416,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 496,
+    ".dynstr": 284,
+    ".dynsym": 600,
+    ".eh_frame": 804,
+    ".eh_frame_hdr": 188,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 50,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 160,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 288,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 408,
+    ".rodata": 11280,
+    ".text": 12931
+   }
+  },
+  "size_Os=-Os": 35080,
+  "size_gc": 82424,
+  "size_go": 1515352,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 39248,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 35152,
+  "size_malloc": 39248
+ },
+ "hello": {
+  "brk": {
+   "generated (out.c)": [
+    511,
+    1
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_str.h": [
+    212,
+    1
+   ]
+  },
+  "c_bytes": 505,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 4240,
+    ".comment": 31,
+    ".data": 16,
+    ".dynamic": 480,
+    ".dynstr": 204,
+    ".dynsym": 384,
+    ".eh_frame": 256,
+    ".eh_frame_hdr": 52,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 32,
+    ".gnu.version_r": 48,
+    ".got": 40,
+    ".got.plt": 88,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 144,
+    ".plt.got": 8,
+    ".rela.dyn": 240,
+    ".rela.plt": 192,
+    ".rodata": 217,
+    ".text": 885
+   },
+   "gc": {
+    ".bss": 5856,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 637,
+    ".dynsym": 1104,
+    ".eh_frame": 2212,
+    ".eh_frame_hdr": 476,
+    ".gnu.hash": 28,
+    ".gnu.version": 92,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 360,
+    ".hash": 376,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 688,
+    ".rela.dyn": 72,
+    ".rela.plt": 1008,
+    ".relro_padding": 2848,
+    ".rodata": 1809,
+    ".text": 15590
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 4192,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 480,
+    ".dynstr": 191,
+    ".dynsym": 336,
+    ".eh_frame": 192,
+    ".eh_frame_hdr": 44,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 28,
+    ".gnu.version_r": 48,
+    ".got": 40,
+    ".got.plt": 72,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 112,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 144,
+    ".rodata": 220,
+    ".text": 745
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 4192,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 480,
+    ".dynstr": 191,
+    ".dynsym": 336,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 28,
+    ".gnu.version_r": 48,
+    ".got": 40,
+    ".got.plt": 72,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 112,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 144,
+    ".rodata": 220,
+    ".text": 745
+   },
+   "malloc": {
+    ".bss": 4240,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 16,
+    ".dynamic": 480,
+    ".dynstr": 198,
+    ".dynsym": 360,
+    ".eh_frame": 256,
+    ".eh_frame_hdr": 52,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 30,
+    ".gnu.version_r": 48,
+    ".got": 40,
+    ".got.plt": 80,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 128,
+    ".plt.got": 8,
+    ".rela.dyn": 288,
+    ".rela.plt": 168,
+    ".rodata": 228,
+    ".text": 964
+   }
+  },
+  "size_Os=-Os": 14528,
+  "size_gc": 27608,
+  "size_go": 1511256,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 14584,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 14584,
+  "size_malloc": 14592
+ },
+ "l-colord": {
+  "brk": {
+   "generated (out.c)": [
+    96421,
+    208
+   ],
+   "libregexp": [
+    129668,
+    223
+   ],
+   "other(no debug info)": [
+    707,
+    18
+   ],
+   "rt/tsn_big.h": [
+    636,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_expando.h": [
+    853,
+    2
+   ],
+   "rt/tsn_json.h": [
+    26905,
+    28
+   ],
+   "rt/tsn_map.h": [
+    9377,
+    19
+   ],
+   "rt/tsn_regex.h": [
+    9430,
+    17
+   ],
+   "rt/tsn_rt.h": [
+    12181,
+    37
+   ],
+   "rt/tsn_str.h": [
+    10300,
+    20
+   ],
+   "rt/tsn_str_tables.h": [
+    7940,
+    4
+   ]
+  },
+  "c_bytes": 129692,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 8976,
+    ".comment": 31,
+    ".data": 20,
+    ".data.rel.ro": 12080,
+    ".dynamic": 496,
+    ".dynstr": 444,
+    ".dynsym": 1080,
+    ".eh_frame": 15280,
+    ".eh_frame_hdr": 3172,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 90,
+    ".gnu.version_r": 112,
+    ".got": 48,
+    ".got.plt": 312,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 592,
+    ".plt.got": 16,
+    ".rela.dyn": 10440,
+    ".rela.plt": 864,
+    ".rodata": 75360,
+    ".text": 128215
+   },
+   "gc": {
+    ".bss": 14608,
+    ".comment": 41,
+    ".data": 20,
+    ".dynamic": 368,
+    ".dynstr": 772,
+    ".dynsym": 1416,
+    ".eh_frame": 31732,
+    ".eh_frame_hdr": 6284,
+    ".gnu.hash": 28,
+    ".gnu.version": 118,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 464,
+    ".hash": 480,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 896,
+    ".rela.dyn": 96,
+    ".rela.plt": 1320,
+    ".relro_padding": 2248,
+    ".rodata": 109984,
+    ".text": 399862
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 8912,
+    ".comment": 31,
+    ".data": 20,
+    ".data.rel.ro": 12096,
+    ".dynamic": 496,
+    ".dynstr": 457,
+    ".dynsym": 1080,
+    ".eh_frame": 16224,
+    ".eh_frame_hdr": 2732,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 90,
+    ".gnu.version_r": 128,
+    ".got": 48,
+    ".got.plt": 312,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 592,
+    ".plt.got": 16,
+    ".rela.dyn": 10488,
+    ".rela.plt": 864,
+    ".rodata": 59448,
+    ".text": 237431
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 8912,
+    ".comment": 31,
+    ".data": 20,
+    ".data.rel.ro": 12096,
+    ".dynamic": 496,
+    ".dynstr": 457,
+    ".dynsym": 1080,
+    ".eh_frame": 184,
+    ".eh_frame_hdr": 52,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 90,
+    ".gnu.version_r": 128,
+    ".got": 48,
+    ".got.plt": 312,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 592,
+    ".plt.got": 16,
+    ".rela.dyn": 10488,
+    ".rela.plt": 864,
+    ".rodata": 59448,
+    ".text": 237431
+   },
+   "malloc": {
+    ".bss": 8976,
+    ".comment": 31,
+    ".data": 20,
+    ".data.rel.ro": 12096,
+    ".dynamic": 496,
+    ".dynstr": 457,
+    ".dynsym": 1080,
+    ".eh_frame": 17712,
+    ".eh_frame_hdr": 3068,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 90,
+    ".gnu.version_r": 128,
+    ".got": 48,
+    ".got.plt": 312,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 592,
+    ".plt.got": 16,
+    ".rela.dyn": 10488,
+    ".rela.plt": 864,
+    ".rodata": 76944,
+    ".text": 243303
+   }
+  },
+  "size_Os=-Os": 260592,
+  "size_gc": 556608,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 354800,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 334320,
+  "size_malloc": 375280
+ },
+ "l-date-fns": {
+  "brk": {
+   "generated (out.c)": [
+    690952,
+    1365
+   ],
+   "libregexp": [
+    129951,
+    223
+   ],
+   "other(no debug info)": [
+    707,
+    18
+   ],
+   "rt/tsn_async.h": [
+    6977,
+    14
+   ],
+   "rt/tsn_big.h": [
+    235,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_expando.h": [
+    869,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    5774,
+    9
+   ],
+   "rt/tsn_json.h": [
+    34146,
+    36
+   ],
+   "rt/tsn_map.h": [
+    11126,
+    21
+   ],
+   "rt/tsn_node.h": [
+    72,
+    1
+   ],
+   "rt/tsn_regex.h": [
+    14251,
+    24
+   ],
+   "rt/tsn_rt.h": [
+    23640,
+    74
+   ],
+   "rt/tsn_str.h": [
+    34636,
+    39
+   ],
+   "rt/tsn_str_tables.h": [
+    13132,
+    6
+   ],
+   "rt/tsn_time.h": [
+    2065,
+    6
+   ],
+   "rt/tsn_tzids.h": [
+    2048,
+    1
+   ],
+   "rt/tsn_tznames.h": [
+    25488,
+    1
+   ]
+  },
+  "c_bytes": 1386155,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 41440,
+    ".comment": 31,
+    ".data": 27532,
+    ".data.rel.ro": 47472,
+    ".dynamic": 496,
+    ".dynstr": 549,
+    ".dynsym": 1320,
+    ".eh_frame": 45768,
+    ".eh_frame_hdr": 9452,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 110,
+    ".gnu.version_r": 128,
+    ".got": 48,
+    ".got.plt": 392,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 752,
+    ".plt.got": 16,
+    ".rela.dyn": 89592,
+    ".rela.plt": 1104,
+    ".rodata": 128272,
+    ".text": 471575
+   },
+   "gc": {
+    ".bss": 45360,
+    ".comment": 41,
+    ".data": 27536,
+    ".dynamic": 368,
+    ".dynstr": 835,
+    ".dynsym": 1584,
+    ".eh_frame": 58556,
+    ".eh_frame_hdr": 11836,
+    ".gnu.hash": 28,
+    ".gnu.version": 132,
+    ".gnu.version_r": 160,
+    ".got": 40,
+    ".got.plt": 520,
+    ".hash": 536,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 1008,
+    ".rela.dyn": 96,
+    ".rela.plt": 1488,
+    ".relro_padding": 1744,
+    ".rodata": 206912,
+    ".text": 942182
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 41408,
+    ".comment": 31,
+    ".data": 27532,
+    ".data.rel.ro": 47488,
+    ".dynamic": 496,
+    ".dynstr": 562,
+    ".dynsym": 1320,
+    ".eh_frame": 54000,
+    ".eh_frame_hdr": 9772,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 110,
+    ".gnu.version_r": 144,
+    ".got": 48,
+    ".got.plt": 392,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 752,
+    ".plt.got": 16,
+    ".rela.dyn": 89640,
+    ".rela.plt": 1104,
+    ".rodata": 113610,
+    ".text": 856119
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 41408,
+    ".comment": 31,
+    ".data": 27532,
+    ".data.rel.ro": 47488,
+    ".dynamic": 496,
+    ".dynstr": 562,
+    ".dynsym": 1320,
+    ".eh_frame": 184,
+    ".eh_frame_hdr": 52,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 110,
+    ".gnu.version_r": 144,
+    ".got": 48,
+    ".got.plt": 392,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 752,
+    ".plt.got": 16,
+    ".rela.dyn": 89640,
+    ".rela.plt": 1104,
+    ".rodata": 113610,
+    ".text": 856119
+   },
+   "malloc": {
+    ".bss": 41440,
+    ".comment": 31,
+    ".data": 27532,
+    ".data.rel.ro": 47488,
+    ".dynamic": 496,
+    ".dynstr": 562,
+    ".dynsym": 1320,
+    ".eh_frame": 55640,
+    ".eh_frame_hdr": 10148,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 110,
+    ".gnu.version_r": 144,
+    ".got": 48,
+    ".got.plt": 392,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 752,
+    ".plt.got": 16,
+    ".rela.dyn": 89640,
+    ".rela.plt": 1104,
+    ".rodata": 130930,
+    ".text": 864263
+   }
+  },
+  "size_Os=-Os": 832952,
+  "size_gc": 1256376,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 1213880,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 1148344,
+  "size_malloc": 1238456
+ },
+ "l-destr": {
+  "brk": {
+   "generated (out.c)": [
+    22735,
+    78
+   ],
+   "libregexp": [
+    134471,
+    218
+   ],
+   "other(no debug info)": [
+    476,
+    17
+   ],
+   "rt/tsn_async.h": [
+    5898,
+    10
+   ],
+   "rt/tsn_big.h": [
+    235,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_json.h": [
+    25293,
+    20
+   ],
+   "rt/tsn_map.h": [
+    7082,
+    16
+   ],
+   "rt/tsn_regex.h": [
+    7989,
+    13
+   ],
+   "rt/tsn_rt.h": [
+    11909,
+    14
+   ],
+   "rt/tsn_str.h": [
+    11619,
+    18
+   ],
+   "rt/tsn_str_tables.h": [
+    7940,
+    4
+   ]
+  },
+  "c_bytes": 35245,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 4960,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 11728,
+    ".dynamic": 496,
+    ".dynstr": 410,
+    ".dynsym": 960,
+    ".eh_frame": 11536,
+    ".eh_frame_hdr": 2380,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 80,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 280,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 528,
+    ".plt.got": 8,
+    ".rela.dyn": 9600,
+    ".rela.plt": 768,
+    ".rodata": 70752,
+    ".text": 97342
+   },
+   "gc": {
+    ".bss": 6448,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 793,
+    ".dynsym": 1536,
+    ".eh_frame": 10996,
+    ".eh_frame_hdr": 2100,
+    ".gnu.hash": 28,
+    ".gnu.version": 128,
+    ".gnu.version_r": 176,
+    ".got": 32,
+    ".got.plt": 504,
+    ".hash": 520,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 976,
+    ".rela.dyn": 72,
+    ".rela.plt": 1440,
+    ".relro_padding": 744,
+    ".rodata": 75080,
+    ".text": 206838
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 4896,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 11744,
+    ".dynamic": 496,
+    ".dynstr": 417,
+    ".dynsym": 936,
+    ".eh_frame": 10184,
+    ".eh_frame_hdr": 1636,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 78,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 272,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 512,
+    ".plt.got": 8,
+    ".rela.dyn": 9648,
+    ".rela.plt": 744,
+    ".rodata": 54868,
+    ".text": 169230
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 4896,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 11744,
+    ".dynamic": 496,
+    ".dynstr": 417,
+    ".dynsym": 936,
+    ".eh_frame": 160,
+    ".eh_frame_hdr": 44,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 78,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 272,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 512,
+    ".plt.got": 8,
+    ".rela.dyn": 9648,
+    ".rela.plt": 744,
+    ".rodata": 54868,
+    ".text": 169230
+   },
+   "malloc": {
+    ".bss": 4960,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 11744,
+    ".dynamic": 496,
+    ".dynstr": 417,
+    ".dynsym": 936,
+    ".eh_frame": 11592,
+    ".eh_frame_hdr": 1964,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 78,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 272,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 512,
+    ".plt.got": 8,
+    ".rela.dyn": 9648,
+    ".rela.plt": 744,
+    ".rodata": 72144,
+    ".text": 175070
+   }
+  },
+  "size_Os=-Os": 215496,
+  "size_gc": 304144,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 272832,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 260544,
+  "size_malloc": 293312
+ },
+ "l-entities": {
+  "brk": {
+   "generated (out.c)": [
+    169148,
+    189
+   ],
+   "libregexp": [
+    131575,
+    221
+   ],
+   "other(no debug info)": [
+    476,
+    17
+   ],
+   "rt/tsn_big.h": [
+    1853,
+    6
+   ],
+   "rt/tsn_bytes.h": [
+    13142,
+    39
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_expando.h": [
+    958,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    5697,
+    12
+   ],
+   "rt/tsn_json.h": [
+    32985,
+    33
+   ],
+   "rt/tsn_map.h": [
+    9937,
+    22
+   ],
+   "rt/tsn_regex.h": [
+    7994,
+    13
+   ],
+   "rt/tsn_rt.h": [
+    10711,
+    42
+   ],
+   "rt/tsn_str.h": [
+    17371,
+    30
+   ]
+  },
+  "c_bytes": 242058,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 33400,
+    ".comment": 31,
+    ".data": 21320,
+    ".data.rel.ro": 13680,
+    ".dynamic": 496,
+    ".dynstr": 423,
+    ".dynsym": 1032,
+    ".eh_frame": 16840,
+    ".eh_frame_hdr": 3468,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 86,
+    ".gnu.version_r": 96,
+    ".got": 48,
+    ".got.plt": 296,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 560,
+    ".plt.got": 16,
+    ".rela.dyn": 11760,
+    ".rela.plt": 816,
+    ".rodata": 85376,
+    ".text": 173950
+   },
+   "gc": {
+    ".bss": 34864,
+    ".comment": 41,
+    ".data": 21280,
+    ".dynamic": 368,
+    ".dynstr": 823,
+    ".dynsym": 1608,
+    ".eh_frame": 14620,
+    ".eh_frame_hdr": 2796,
+    ".gnu.hash": 28,
+    ".gnu.version": 134,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 528,
+    ".hash": 544,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 1024,
+    ".rela.dyn": 96,
+    ".rela.plt": 1512,
+    ".relro_padding": 40,
+    ".rodata": 82736,
+    ".text": 326326
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 33400,
+    ".comment": 31,
+    ".data": 21324,
+    ".data.rel.ro": 13504,
+    ".dynamic": 496,
+    ".dynstr": 436,
+    ".dynsym": 1032,
+    ".eh_frame": 16992,
+    ".eh_frame_hdr": 2844,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 86,
+    ".gnu.version_r": 112,
+    ".got": 48,
+    ".got.plt": 296,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 560,
+    ".plt.got": 16,
+    ".rela.dyn": 11520,
+    ".rela.plt": 816,
+    ".rodata": 61572,
+    ".text": 319822
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 33400,
+    ".comment": 31,
+    ".data": 21324,
+    ".data.rel.ro": 13504,
+    ".dynamic": 496,
+    ".dynstr": 436,
+    ".dynsym": 1032,
+    ".eh_frame": 160,
+    ".eh_frame_hdr": 44,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 86,
+    ".gnu.version_r": 112,
+    ".got": 48,
+    ".got.plt": 296,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 560,
+    ".plt.got": 16,
+    ".rela.dyn": 11520,
+    ".rela.plt": 816,
+    ".rodata": 61572,
+    ".text": 319822
+   },
+   "malloc": {
+    ".bss": 33400,
+    ".comment": 31,
+    ".data": 21320,
+    ".data.rel.ro": 13504,
+    ".dynamic": 496,
+    ".dynstr": 436,
+    ".dynsym": 1032,
+    ".eh_frame": 18544,
+    ".eh_frame_hdr": 3212,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 86,
+    ".gnu.version_r": 112,
+    ".got": 48,
+    ".got.plt": 296,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 560,
+    ".plt.got": 16,
+    ".rela.dyn": 11520,
+    ".rela.plt": 816,
+    ".rodata": 78880,
+    ".text": 326942
+   }
+  },
+  "size_Os=-Os": 339232,
+  "size_gc": 457200,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 462120,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 441640,
+  "size_malloc": 486688
+ },
+ "l-fflate": {
+  "brk": {
+   "generated (out.c)": [
+    1056384,
+    2133
+   ],
+   "libregexp": [
+    129918,
+    223
+   ],
+   "other(no debug info)": [
+    721,
+    19
+   ],
+   "rt/tsn_async.h": [
+    9399,
+    30
+   ],
+   "rt/tsn_big.h": [
+    2378,
+    6
+   ],
+   "rt/tsn_bytes.h": [
+    23031,
+    62
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_expando.h": [
+    869,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    6918,
+    15
+   ],
+   "rt/tsn_iter.h": [
+    61,
+    1
+   ],
+   "rt/tsn_json.h": [
+    12840,
+    25
+   ],
+   "rt/tsn_map.h": [
+    11325,
+    20
+   ],
+   "rt/tsn_node.h": [
+    2422,
+    7
+   ],
+   "rt/tsn_proc.h": [
+    2823,
+    10
+   ],
+   "rt/tsn_regex.h": [
+    4441,
+    10
+   ],
+   "rt/tsn_rt.h": [
+    26752,
+    96
+   ],
+   "rt/tsn_str.h": [
+    30550,
+    42
+   ],
+   "rt/tsn_str_tables.h": [
+    13132,
+    6
+   ],
+   "rt/tsn_time.h": [
+    2065,
+    6
+   ],
+   "rt/tsn_tzids.h": [
+    2048,
+    1
+   ],
+   "rt/tsn_tznames.h": [
+    25488,
+    1
+   ],
+   "rt/tsn_worker.h": [
+    8241,
+    20
+   ]
+  },
+  "c_bytes": 2365326,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 34576,
+    ".comment": 31,
+    ".data": 28264,
+    ".data.rel.ro": 60784,
+    ".dynamic": 496,
+    ".dynstr": 748,
+    ".dynsym": 2016,
+    ".eh_frame": 66280,
+    ".eh_frame_hdr": 14260,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 56,
+    ".gnu.version": 168,
+    ".gnu.version_r": 144,
+    ".got": 40,
+    ".got.plt": 616,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 1200,
+    ".plt.got": 8,
+    ".rela.dyn": 126000,
+    ".rela.plt": 1776,
+    ".rodata": 138736,
+    ".text": 675806
+   },
+   "gc": {
+    ".bss": 37488,
+    ".comment": 41,
+    ".data": 28244,
+    ".dynamic": 368,
+    ".dynstr": 1036,
+    ".dynsym": 2232,
+    ".eh_frame": 70292,
+    ".eh_frame_hdr": 13908,
+    ".gnu.hash": 28,
+    ".gnu.version": 186,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 728,
+    ".hash": 752,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 1424,
+    ".rela.dyn": 96,
+    ".rela.plt": 2112,
+    ".relro_padding": 960,
+    ".rodata": 186248,
+    ".text": 1041638
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 34544,
+    ".comment": 31,
+    ".data": 28268,
+    ".data.rel.ro": 50568,
+    ".dynamic": 496,
+    ".dynstr": 761,
+    ".dynsym": 2016,
+    ".eh_frame": 84320,
+    ".eh_frame_hdr": 16932,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 56,
+    ".gnu.version": 168,
+    ".gnu.version_r": 160,
+    ".got": 40,
+    ".got.plt": 616,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 1200,
+    ".plt.got": 8,
+    ".rela.dyn": 120192,
+    ".rela.plt": 1776,
+    ".rodata": 122784,
+    ".text": 1177166
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 34544,
+    ".comment": 31,
+    ".data": 28268,
+    ".data.rel.ro": 50568,
+    ".dynamic": 496,
+    ".dynstr": 761,
+    ".dynsym": 2016,
+    ".eh_frame": 208,
+    ".eh_frame_hdr": 60,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 56,
+    ".gnu.version": 168,
+    ".gnu.version_r": 160,
+    ".got": 40,
+    ".got.plt": 616,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 1200,
+    ".plt.got": 8,
+    ".rela.dyn": 120192,
+    ".rela.plt": 1776,
+    ".rodata": 122784,
+    ".text": 1177166
+   },
+   "malloc": {
+    ".bss": 34576,
+    ".comment": 31,
+    ".data": 28264,
+    ".data.rel.ro": 60808,
+    ".dynamic": 496,
+    ".dynstr": 761,
+    ".dynsym": 2016,
+    ".eh_frame": 88512,
+    ".eh_frame_hdr": 17740,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 56,
+    ".gnu.version": 168,
+    ".gnu.version_r": 160,
+    ".got": 40,
+    ".got.plt": 616,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 1200,
+    ".plt.got": 8,
+    ".rela.dyn": 126072,
+    ".rela.plt": 1776,
+    ".rodata": 142114,
+    ".text": 1226206
+   }
+  },
+  "size_Os=-Os": 1128832,
+  "size_gc": 1352072,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 1616264,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 1513864,
+  "size_malloc": 1706368
+ },
+ "l-fuse.js": {
+  "brk": {
+   "generated (out.c)": [
+    1120329,
+    2430
+   ],
+   "libregexp": [
+    129518,
+    223
+   ],
+   "other(no debug info)": [
+    721,
+    19
+   ],
+   "rt/tsn_async.h": [
+    9670,
+    27
+   ],
+   "rt/tsn_big.h": [
+    1832,
+    5
+   ],
+   "rt/tsn_bytes.h": [
+    22497,
+    55
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_expando.h": [
+    869,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    6105,
+    14
+   ],
+   "rt/tsn_iter.h": [
+    61,
+    1
+   ],
+   "rt/tsn_json.h": [
+    27263,
+    38
+   ],
+   "rt/tsn_map.h": [
+    11606,
+    24
+   ],
+   "rt/tsn_node.h": [
+    2422,
+    7
+   ],
+   "rt/tsn_normalize.h": [
+    1117,
+    2
+   ],
+   "rt/tsn_proc.h": [
+    1953,
+    9
+   ],
+   "rt/tsn_regex.h": [
+    13517,
+    26
+   ],
+   "rt/tsn_rt.h": [
+    27971,
+    102
+   ],
+   "rt/tsn_str.h": [
+    29585,
+    43
+   ],
+   "rt/tsn_str_tables.h": [
+    13132,
+    6
+   ]
+  },
+  "c_bytes": 2430121,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 37264,
+    ".comment": 31,
+    ".data": 808,
+    ".data.rel.ro": 36496,
+    ".dynamic": 496,
+    ".dynstr": 648,
+    ".dynsym": 1704,
+    ".eh_frame": 73320,
+    ".eh_frame_hdr": 15180,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 56,
+    ".gnu.version": 142,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 512,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 992,
+    ".plt.got": 8,
+    ".rela.dyn": 63024,
+    ".rela.plt": 1464,
+    ".rodata": 128800,
+    ".text": 738766
+   },
+   "gc": {
+    ".bss": 42384,
+    ".comment": 41,
+    ".data": 780,
+    ".dynamic": 368,
+    ".dynstr": 939,
+    ".dynsym": 1944,
+    ".eh_frame": 84684,
+    ".eh_frame_hdr": 17156,
+    ".gnu.hash": 28,
+    ".gnu.version": 162,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 632,
+    ".hash": 656,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 1232,
+    ".rela.dyn": 96,
+    ".rela.plt": 1824,
+    ".relro_padding": 3568,
+    ".rodata": 215648,
+    ".text": 1283894
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 37200,
+    ".comment": 31,
+    ".data": 812,
+    ".data.rel.ro": 36544,
+    ".dynamic": 496,
+    ".dynstr": 661,
+    ".dynsym": 1704,
+    ".eh_frame": 96392,
+    ".eh_frame_hdr": 18476,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 56,
+    ".gnu.version": 142,
+    ".gnu.version_r": 144,
+    ".got": 40,
+    ".got.plt": 512,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 992,
+    ".plt.got": 8,
+    ".rela.dyn": 63240,
+    ".rela.plt": 1464,
+    ".rodata": 131576,
+    ".text": 1320302
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 37200,
+    ".comment": 31,
+    ".data": 812,
+    ".data.rel.ro": 36544,
+    ".dynamic": 496,
+    ".dynstr": 661,
+    ".dynsym": 1704,
+    ".eh_frame": 208,
+    ".eh_frame_hdr": 60,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 56,
+    ".gnu.version": 142,
+    ".gnu.version_r": 144,
+    ".got": 40,
+    ".got.plt": 512,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 992,
+    ".plt.got": 8,
+    ".rela.dyn": 63240,
+    ".rela.plt": 1464,
+    ".rodata": 131576,
+    ".text": 1320302
+   },
+   "malloc": {
+    ".bss": 37264,
+    ".comment": 31,
+    ".data": 808,
+    ".data.rel.ro": 36544,
+    ".dynamic": 496,
+    ".dynstr": 661,
+    ".dynsym": 1704,
+    ".eh_frame": 99480,
+    ".eh_frame_hdr": 19084,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 56,
+    ".gnu.version": 142,
+    ".gnu.version_r": 144,
+    ".got": 40,
+    ".got.plt": 512,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 992,
+    ".plt.got": 8,
+    ".rela.dyn": 63240,
+    ".rela.plt": 1464,
+    ".rodata": 132264,
+    ".text": 1332430
+   }
+  },
+  "size_Os=-Os": 1072608,
+  "size_gc": 1612816,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 1682920,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 1568232,
+  "size_malloc": 1699296
+ },
+ "l-htmlparser2": {
+  "brk": {
+   "generated (out.c)": [
+    285622,
+    676
+   ],
+   "libregexp": [
+    133124,
+    220
+   ],
+   "other(no debug info)": [
+    476,
+    17
+   ],
+   "rt/tsn_big.h": [
+    1853,
+    6
+   ],
+   "rt/tsn_bytes.h": [
+    13113,
+    38
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    4424,
+    9
+   ],
+   "rt/tsn_json.h": [
+    8412,
+    10
+   ],
+   "rt/tsn_map.h": [
+    10257,
+    23
+   ],
+   "rt/tsn_regex.h": [
+    4287,
+    10
+   ],
+   "rt/tsn_rt.h": [
+    13059,
+    42
+   ],
+   "rt/tsn_str.h": [
+    14129,
+    21
+   ],
+   "rt/tsn_str_tables.h": [
+    7940,
+    4
+   ]
+  },
+  "c_bytes": 559613,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 32912,
+    ".comment": 31,
+    ".data": 21064,
+    ".data.rel.ro": 14992,
+    ".dynamic": 496,
+    ".dynstr": 384,
+    ".dynsym": 936,
+    ".eh_frame": 25280,
+    ".eh_frame_hdr": 5876,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 78,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 272,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 512,
+    ".plt.got": 8,
+    ".rela.dyn": 14088,
+    ".rela.plt": 744,
+    ".rodata": 87792,
+    ".text": 222718
+   },
+   "gc": {
+    ".bss": 31776,
+    ".comment": 41,
+    ".data": 21016,
+    ".dynamic": 368,
+    ".dynstr": 799,
+    ".dynsym": 1560,
+    ".eh_frame": 22916,
+    ".eh_frame_hdr": 4532,
+    ".gnu.hash": 28,
+    ".gnu.version": 130,
+    ".gnu.version_r": 176,
+    ".got": 32,
+    ".got.plt": 512,
+    ".hash": 528,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 992,
+    ".rela.dyn": 72,
+    ".rela.plt": 1464,
+    ".relro_padding": 2352,
+    ".rodata": 80424,
+    ".text": 386134
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 32880,
+    ".comment": 31,
+    ".data": 21064,
+    ".data.rel.ro": 14816,
+    ".dynamic": 496,
+    ".dynstr": 397,
+    ".dynsym": 936,
+    ".eh_frame": 28088,
+    ".eh_frame_hdr": 5852,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 78,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 272,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 512,
+    ".plt.got": 8,
+    ".rela.dyn": 13848,
+    ".rela.plt": 744,
+    ".rodata": 71770,
+    ".text": 405022
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 32880,
+    ".comment": 31,
+    ".data": 21064,
+    ".data.rel.ro": 14816,
+    ".dynamic": 496,
+    ".dynstr": 397,
+    ".dynsym": 936,
+    ".eh_frame": 160,
+    ".eh_frame_hdr": 44,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 78,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 272,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 512,
+    ".plt.got": 8,
+    ".rela.dyn": 13848,
+    ".rela.plt": 744,
+    ".rodata": 71770,
+    ".text": 405022
+   },
+   "malloc": {
+    ".bss": 32912,
+    ".comment": 31,
+    ".data": 21064,
+    ".data.rel.ro": 14816,
+    ".dynamic": 496,
+    ".dynstr": 397,
+    ".dynsym": 936,
+    ".eh_frame": 29800,
+    ".eh_frame_hdr": 6252,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 78,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 272,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 512,
+    ".plt.got": 8,
+    ".rela.dyn": 13848,
+    ".rela.plt": 744,
+    ".rodata": 89346,
+    ".text": 413070
+   }
+  },
+  "size_Os=-Os": 404480,
+  "size_gc": 524256,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 576512,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 543744,
+  "size_malloc": 601088
+ },
+ "l-jsonc-parser": {
+  "brk": {
+   "generated (out.c)": [
+    176909,
+    267
+   ],
+   "libregexp": [
+    130058,
+    223
+   ],
+   "other(no debug info)": [
+    707,
+    18
+   ],
+   "rt/tsn_big.h": [
+    235,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    4199,
+    9
+   ],
+   "rt/tsn_json.h": [
+    10562,
+    19
+   ],
+   "rt/tsn_map.h": [
+    11366,
+    21
+   ],
+   "rt/tsn_reflect.h": [
+    50,
+    1
+   ],
+   "rt/tsn_regex.h": [
+    4517,
+    11
+   ],
+   "rt/tsn_rt.h": [
+    19414,
+    58
+   ],
+   "rt/tsn_str.h": [
+    14784,
+    28
+   ]
+  },
+  "c_bytes": 289284,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 29456,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 11568,
+    ".dynamic": 496,
+    ".dynstr": 375,
+    ".dynsym": 912,
+    ".eh_frame": 19616,
+    ".eh_frame_hdr": 3732,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 76,
+    ".gnu.version_r": 96,
+    ".got": 40,
+    ".got.plt": 264,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 496,
+    ".plt.got": 8,
+    ".rela.dyn": 9192,
+    ".rela.plt": 720,
+    ".rodata": 66432,
+    ".text": 172663
+   },
+   "gc": {
+    ".bss": 35168,
+    ".comment": 41,
+    ".data": 16,
+    ".dynamic": 352,
+    ".dynstr": 707,
+    ".dynsym": 1296,
+    ".eh_frame": 34932,
+    ".eh_frame_hdr": 6892,
+    ".gnu.hash": 28,
+    ".gnu.version": 108,
+    ".gnu.version_r": 128,
+    ".got": 32,
+    ".got.plt": 424,
+    ".hash": 440,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 816,
+    ".rela.dyn": 72,
+    ".rela.plt": 1200,
+    ".relro_padding": 3224,
+    ".rodata": 100328,
+    ".text": 458550
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 29424,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 11584,
+    ".dynamic": 496,
+    ".dynstr": 388,
+    ".dynsym": 912,
+    ".eh_frame": 21304,
+    ".eh_frame_hdr": 3508,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 76,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 264,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 496,
+    ".plt.got": 8,
+    ".rela.dyn": 9240,
+    ".rela.plt": 720,
+    ".rodata": 50000,
+    ".text": 313095
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 29424,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 11584,
+    ".dynamic": 496,
+    ".dynstr": 388,
+    ".dynsym": 912,
+    ".eh_frame": 184,
+    ".eh_frame_hdr": 52,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 76,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 264,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 496,
+    ".plt.got": 8,
+    ".rela.dyn": 9240,
+    ".rela.plt": 720,
+    ".rodata": 50000,
+    ".text": 313095
+   },
+   "malloc": {
+    ".bss": 29456,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 11584,
+    ".dynamic": 496,
+    ".dynstr": 388,
+    ".dynsym": 912,
+    ".eh_frame": 23464,
+    ".eh_frame_hdr": 3956,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 76,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 264,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 496,
+    ".plt.got": 8,
+    ".rela.dyn": 9240,
+    ".rela.plt": 720,
+    ".rodata": 67440,
+    ".text": 321271
+   }
+  },
+  "size_Os=-Os": 297400,
+  "size_gc": 608880,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 424376,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 399800,
+  "size_malloc": 453048
+ },
+ "l-lru-cache": {
+  "brk": {
+   "generated (out.c)": [
+    979894,
+    2358
+   ],
+   "other(no debug info)": [
+    315,
+    5
+   ],
+   "rt/tsn_async.h": [
+    11192,
+    38
+   ],
+   "rt/tsn_big.h": [
+    1832,
+    5
+   ],
+   "rt/tsn_bytes.h": [
+    19302,
+    55
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_expando.h": [
+    1688,
+    5
+   ],
+   "rt/tsn_fast.h": [
+    6711,
+    15
+   ],
+   "rt/tsn_iter.h": [
+    769,
+    7
+   ],
+   "rt/tsn_json.h": [
+    26681,
+    29
+   ],
+   "rt/tsn_map.h": [
+    11721,
+    23
+   ],
+   "rt/tsn_node.h": [
+    2422,
+    7
+   ],
+   "rt/tsn_proc.h": [
+    1969,
+    9
+   ],
+   "rt/tsn_rt.h": [
+    18464,
+    80
+   ],
+   "rt/tsn_str.h": [
+    28492,
+    40
+   ],
+   "rt/tsn_str_tables.h": [
+    13132,
+    6
+   ],
+   "rt/tsn_time.h": [
+    2065,
+    6
+   ],
+   "rt/tsn_tzids.h": [
+    2048,
+    1
+   ],
+   "rt/tsn_tznames.h": [
+    25488,
+    1
+   ]
+  },
+  "c_bytes": 2277521,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 34704,
+    ".comment": 31,
+    ".data": 28168,
+    ".data.rel.ro": 50608,
+    ".dynamic": 496,
+    ".dynstr": 698,
+    ".dynsym": 1824,
+    ".eh_frame": 64192,
+    ".eh_frame_hdr": 13820,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 56,
+    ".gnu.version": 152,
+    ".gnu.version_r": 128,
+    ".got": 48,
+    ".got.plt": 544,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 1056,
+    ".plt.got": 16,
+    ".rela.dyn": 119856,
+    ".rela.plt": 1560,
+    ".rodata": 100400,
+    ".text": 582654
+   },
+   "gc": {
+    ".bss": 40272,
+    ".comment": 41,
+    ".data": 28152,
+    ".dynamic": 368,
+    ".dynstr": 983,
+    ".dynsym": 2064,
+    ".eh_frame": 79060,
+    ".eh_frame_hdr": 16396,
+    ".gnu.hash": 28,
+    ".gnu.version": 172,
+    ".gnu.version_r": 160,
+    ".got": 48,
+    ".got.plt": 672,
+    ".hash": 696,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 1312,
+    ".rela.dyn": 120,
+    ".rela.plt": 1944,
+    ".relro_padding": 1360,
+    ".rodata": 195184,
+    ".text": 1009366
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 34672,
+    ".comment": 31,
+    ".data": 28172,
+    ".data.rel.ro": 50704,
+    ".dynamic": 496,
+    ".dynstr": 711,
+    ".dynsym": 1824,
+    ".eh_frame": 85616,
+    ".eh_frame_hdr": 17164,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 56,
+    ".gnu.version": 152,
+    ".gnu.version_r": 144,
+    ".got": 48,
+    ".got.plt": 544,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 1056,
+    ".plt.got": 16,
+    ".rela.dyn": 120144,
+    ".rela.plt": 1560,
+    ".rodata": 102816,
+    ".text": 1056254
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 34672,
+    ".comment": 31,
+    ".data": 28172,
+    ".data.rel.ro": 50704,
+    ".dynamic": 496,
+    ".dynstr": 711,
+    ".dynsym": 1824,
+    ".eh_frame": 184,
+    ".eh_frame_hdr": 52,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 56,
+    ".gnu.version": 152,
+    ".gnu.version_r": 144,
+    ".got": 48,
+    ".got.plt": 544,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 1056,
+    ".plt.got": 16,
+    ".rela.dyn": 120144,
+    ".rela.plt": 1560,
+    ".rodata": 102816,
+    ".text": 1056254
+   },
+   "malloc": {
+    ".bss": 34704,
+    ".comment": 31,
+    ".data": 28168,
+    ".data.rel.ro": 50704,
+    ".dynamic": 496,
+    ".dynstr": 711,
+    ".dynsym": 1824,
+    ".eh_frame": 87856,
+    ".eh_frame_hdr": 17556,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 56,
+    ".gnu.version": 152,
+    ".gnu.version_r": 144,
+    ".got": 48,
+    ".got.plt": 544,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 1056,
+    ".plt.got": 16,
+    ".rela.dyn": 120144,
+    ".rela.plt": 1560,
+    ".rodata": 103074,
+    ".text": 1067582
+   }
+  },
+  "size_Os=-Os": 977120,
+  "size_gc": 1339296,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 1476840,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 1374440,
+  "size_malloc": 1489120
+ },
+ "l-marked": {
+  "brk": {
+   "generated (out.c)": [
+    556500,
+    916
+   ],
+   "libregexp": [
+    129904,
+    223
+   ],
+   "other(no debug info)": [
+    707,
+    18
+   ],
+   "rt/tsn_async.h": [
+    7404,
+    14
+   ],
+   "rt/tsn_big.h": [
+    235,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_expando.h": [
+    1532,
+    4
+   ],
+   "rt/tsn_fast.h": [
+    6618,
+    13
+   ],
+   "rt/tsn_json.h": [
+    34872,
+    40
+   ],
+   "rt/tsn_map.h": [
+    13750,
+    26
+   ],
+   "rt/tsn_regex.h": [
+    17271,
+    36
+   ],
+   "rt/tsn_rt.h": [
+    15608,
+    62
+   ],
+   "rt/tsn_str.h": [
+    28370,
+    40
+   ],
+   "rt/tsn_str_tables.h": [
+    7940,
+    4
+   ]
+  },
+  "c_bytes": 786314,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 143120,
+    ".comment": 31,
+    ".data": 132,
+    ".data.rel.ro": 17040,
+    ".dynamic": 496,
+    ".dynstr": 426,
+    ".dynsym": 1008,
+    ".eh_frame": 33032,
+    ".eh_frame_hdr": 6892,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 84,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 296,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 560,
+    ".plt.got": 8,
+    ".rela.dyn": 18264,
+    ".rela.plt": 816,
+    ".rodata": 94432,
+    ".text": 423863
+   },
+   "gc": {
+    ".bss": 146320,
+    ".comment": 41,
+    ".data": 128,
+    ".dynamic": 352,
+    ".dynstr": 725,
+    ".dynsym": 1344,
+    ".eh_frame": 47492,
+    ".eh_frame_hdr": 9596,
+    ".gnu.hash": 28,
+    ".gnu.version": 112,
+    ".gnu.version_r": 128,
+    ".got": 32,
+    ".got.plt": 440,
+    ".hash": 456,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 848,
+    ".rela.dyn": 72,
+    ".rela.plt": 1248,
+    ".relro_padding": 3416,
+    ".rodata": 141112,
+    ".text": 754390
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 143088,
+    ".comment": 31,
+    ".data": 132,
+    ".data.rel.ro": 17080,
+    ".dynamic": 496,
+    ".dynstr": 439,
+    ".dynsym": 1008,
+    ".eh_frame": 37336,
+    ".eh_frame_hdr": 6716,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 84,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 296,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 560,
+    ".plt.got": 8,
+    ".rela.dyn": 18384,
+    ".rela.plt": 816,
+    ".rodata": 79990,
+    ".text": 749319
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 143088,
+    ".comment": 31,
+    ".data": 132,
+    ".data.rel.ro": 17080,
+    ".dynamic": 496,
+    ".dynstr": 439,
+    ".dynsym": 1008,
+    ".eh_frame": 184,
+    ".eh_frame_hdr": 52,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 84,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 296,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 560,
+    ".plt.got": 8,
+    ".rela.dyn": 18384,
+    ".rela.plt": 816,
+    ".rodata": 79990,
+    ".text": 749319
+   },
+   "malloc": {
+    ".bss": 143120,
+    ".comment": 31,
+    ".data": 132,
+    ".data.rel.ro": 17080,
+    ".dynamic": 496,
+    ".dynstr": 439,
+    ".dynsym": 1008,
+    ".eh_frame": 38704,
+    ".eh_frame_hdr": 7036,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 84,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 296,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 560,
+    ".plt.got": 8,
+    ".rela.dyn": 18384,
+    ".rela.plt": 816,
+    ".rodata": 97254,
+    ".text": 754023
+   }
+  },
+  "size_Os=-Os": 608848,
+  "size_gc": 961056,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 924240,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 879184,
+  "size_malloc": 948816
+ },
+ "l-minimatch": {
+  "brk": {
+   "generated (out.c)": [
+    287089,
+    395
+   ],
+   "libregexp": [
+    129735,
+    223
+   ],
+   "other(no debug info)": [
+    707,
+    18
+   ],
+   "rt/tsn_async.h": [
+    6941,
+    11
+   ],
+   "rt/tsn_big.h": [
+    235,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_expando.h": [
+    869,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    5251,
+    10
+   ],
+   "rt/tsn_json.h": [
+    14102,
+    23
+   ],
+   "rt/tsn_map.h": [
+    13437,
+    27
+   ],
+   "rt/tsn_regex.h": [
+    17888,
+    31
+   ],
+   "rt/tsn_rt.h": [
+    16355,
+    65
+   ],
+   "rt/tsn_str.h": [
+    29871,
+    40
+   ],
+   "rt/tsn_str_tables.h": [
+    13132,
+    6
+   ]
+  },
+  "c_bytes": 441711,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 37520,
+    ".comment": 31,
+    ".data": 20,
+    ".data.rel.ro": 12880,
+    ".dynamic": 496,
+    ".dynstr": 410,
+    ".dynsym": 960,
+    ".eh_frame": 21896,
+    ".eh_frame_hdr": 4100,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 80,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 280,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 528,
+    ".plt.got": 8,
+    ".rela.dyn": 11784,
+    ".rela.plt": 768,
+    ".rodata": 81008,
+    ".text": 254615
+   },
+   "gc": {
+    ".bss": 42224,
+    ".comment": 41,
+    ".data": 20,
+    ".dynamic": 352,
+    ".dynstr": 717,
+    ".dynsym": 1320,
+    ".eh_frame": 35868,
+    ".eh_frame_hdr": 6972,
+    ".gnu.hash": 28,
+    ".gnu.version": 110,
+    ".gnu.version_r": 128,
+    ".got": 32,
+    ".got.plt": 432,
+    ".hash": 448,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 832,
+    ".rela.dyn": 72,
+    ".rela.plt": 1224,
+    ".relro_padding": 1008,
+    ".rodata": 116168,
+    ".text": 607654
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 37456,
+    ".comment": 31,
+    ".data": 20,
+    ".data.rel.ro": 12912,
+    ".dynamic": 496,
+    ".dynstr": 423,
+    ".dynsym": 960,
+    ".eh_frame": 25624,
+    ".eh_frame_hdr": 4012,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 80,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 280,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 528,
+    ".plt.got": 8,
+    ".rela.dyn": 11880,
+    ".rela.plt": 768,
+    ".rodata": 65314,
+    ".text": 461143
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 37456,
+    ".comment": 31,
+    ".data": 20,
+    ".data.rel.ro": 12912,
+    ".dynamic": 496,
+    ".dynstr": 423,
+    ".dynsym": 960,
+    ".eh_frame": 184,
+    ".eh_frame_hdr": 52,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 80,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 280,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 528,
+    ".plt.got": 8,
+    ".rela.dyn": 11880,
+    ".rela.plt": 768,
+    ".rodata": 65314,
+    ".text": 461143
+   },
+   "malloc": {
+    ".bss": 37520,
+    ".comment": 31,
+    ".data": 20,
+    ".data.rel.ro": 12912,
+    ".dynamic": 496,
+    ".dynstr": 423,
+    ".dynsym": 960,
+    ".eh_frame": 27184,
+    ".eh_frame_hdr": 4372,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 80,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 280,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 528,
+    ".plt.got": 8,
+    ".rela.dyn": 11880,
+    ".rela.plt": 768,
+    ".rodata": 82530,
+    ".text": 467991
+   }
+  },
+  "size_Os=-Os": 399824,
+  "size_gc": 774936,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 592336,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 563664,
+  "size_malloc": 621008
+ },
+ "l-minisearch": {
+  "brk": {
+   "generated (out.c)": [
+    291289,
+    509
+   ],
+   "libregexp": [
+    129539,
+    223
+   ],
+   "other(no debug info)": [
+    707,
+    18
+   ],
+   "rt/tsn_async.h": [
+    7855,
+    14
+   ],
+   "rt/tsn_big.h": [
+    1853,
+    6
+   ],
+   "rt/tsn_bytes.h": [
+    10979,
+    35
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_expando.h": [
+    1083,
+    3
+   ],
+   "rt/tsn_fast.h": [
+    3959,
+    8
+   ],
+   "rt/tsn_iter.h": [
+    4202,
+    10
+   ],
+   "rt/tsn_json.h": [
+    28416,
+    33
+   ],
+   "rt/tsn_map.h": [
+    12533,
+    28
+   ],
+   "rt/tsn_regex.h": [
+    9057,
+    15
+   ],
+   "rt/tsn_rt.h": [
+    21673,
+    64
+   ],
+   "rt/tsn_str.h": [
+    14154,
+    26
+   ],
+   "rt/tsn_str_tables.h": [
+    7940,
+    4
+   ]
+  },
+  "c_bytes": 382997,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 33488,
+    ".comment": 31,
+    ".data": 136,
+    ".data.rel.ro": 15696,
+    ".dynamic": 496,
+    ".dynstr": 473,
+    ".dynsym": 1104,
+    ".eh_frame": 28432,
+    ".eh_frame_hdr": 5380,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 92,
+    ".gnu.version_r": 128,
+    ".got": 48,
+    ".got.plt": 320,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 608,
+    ".plt.got": 16,
+    ".rela.dyn": 14928,
+    ".rela.plt": 888,
+    ".rodata": 86640,
+    ".text": 252263
+   },
+   "gc": {
+    ".bss": 39168,
+    ".comment": 41,
+    ".data": 108,
+    ".dynamic": 368,
+    ".dynstr": 761,
+    ".dynsym": 1392,
+    ".eh_frame": 41308,
+    ".eh_frame_hdr": 8188,
+    ".gnu.hash": 28,
+    ".gnu.version": 116,
+    ".gnu.version_r": 160,
+    ".got": 40,
+    ".got.plt": 456,
+    ".hash": 472,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 880,
+    ".rela.dyn": 96,
+    ".rela.plt": 1296,
+    ".relro_padding": 64,
+    ".rodata": 127456,
+    ".text": 598486
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 33424,
+    ".comment": 31,
+    ".data": 140,
+    ".data.rel.ro": 15488,
+    ".dynamic": 496,
+    ".dynstr": 486,
+    ".dynsym": 1104,
+    ".eh_frame": 31488,
+    ".eh_frame_hdr": 5148,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 92,
+    ".gnu.version_r": 144,
+    ".got": 48,
+    ".got.plt": 320,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 608,
+    ".plt.got": 16,
+    ".rela.dyn": 14688,
+    ".rela.plt": 888,
+    ".rodata": 71052,
+    ".text": 467479
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 33424,
+    ".comment": 31,
+    ".data": 140,
+    ".data.rel.ro": 15488,
+    ".dynamic": 496,
+    ".dynstr": 486,
+    ".dynsym": 1104,
+    ".eh_frame": 184,
+    ".eh_frame_hdr": 52,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 92,
+    ".gnu.version_r": 144,
+    ".got": 48,
+    ".got.plt": 320,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 608,
+    ".plt.got": 16,
+    ".rela.dyn": 14688,
+    ".rela.plt": 888,
+    ".rodata": 71052,
+    ".text": 467479
+   },
+   "malloc": {
+    ".bss": 33488,
+    ".comment": 31,
+    ".data": 136,
+    ".data.rel.ro": 15488,
+    ".dynamic": 496,
+    ".dynstr": 486,
+    ".dynsym": 1104,
+    ".eh_frame": 33168,
+    ".eh_frame_hdr": 5532,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 92,
+    ".gnu.version_r": 144,
+    ".got": 48,
+    ".got.plt": 320,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 608,
+    ".plt.got": 16,
+    ".rela.dyn": 14688,
+    ".rela.plt": 888,
+    ".rodata": 88608,
+    ".text": 475751
+   }
+  },
+  "size_Os=-Os": 416384,
+  "size_gc": 784160,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 621192,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 584328,
+  "size_malloc": 649856
+ },
+ "l-mitt": {
+  "brk": {
+   "generated (out.c)": [
+    45977,
+    104
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_big.h": [
+    144,
+    1
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_json.h": [
+    9405,
+    14
+   ],
+   "rt/tsn_map.h": [
+    7904,
+    16
+   ],
+   "rt/tsn_rt.h": [
+    10308,
+    27
+   ],
+   "rt/tsn_str.h": [
+    6409,
+    12
+   ]
+  },
+  "c_bytes": 61193,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 7344,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 752,
+    ".dynamic": 496,
+    ".dynstr": 314,
+    ".dynsym": 744,
+    ".eh_frame": 6448,
+    ".eh_frame_hdr": 1188,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 62,
+    ".gnu.version_r": 80,
+    ".got": 40,
+    ".got.plt": 208,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 384,
+    ".plt.got": 8,
+    ".rela.dyn": 1680,
+    ".rela.plt": 552,
+    ".rodata": 14384,
+    ".text": 34775
+   },
+   "gc": {
+    ".bss": 8928,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 752,
+    ".dynsym": 1416,
+    ".eh_frame": 7700,
+    ".eh_frame_hdr": 1508,
+    ".gnu.hash": 28,
+    ".gnu.version": 118,
+    ".gnu.version_r": 176,
+    ".got": 32,
+    ".got.plt": 464,
+    ".hash": 480,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 896,
+    ".rela.dyn": 72,
+    ".rela.plt": 1320,
+    ".relro_padding": 912,
+    ".rodata": 16888,
+    ".text": 125830
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 7312,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 768,
+    ".dynamic": 480,
+    ".dynstr": 311,
+    ".dynsym": 720,
+    ".eh_frame": 7104,
+    ".eh_frame_hdr": 1140,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 60,
+    ".gnu.version_r": 64,
+    ".got": 40,
+    ".got.plt": 200,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 368,
+    ".plt.got": 8,
+    ".rela.dyn": 1728,
+    ".rela.plt": 528,
+    ".rodata": 14500,
+    ".text": 80167
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 7312,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 768,
+    ".dynamic": 480,
+    ".dynstr": 311,
+    ".dynsym": 720,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 60,
+    ".gnu.version_r": 64,
+    ".got": 40,
+    ".got.plt": 200,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 368,
+    ".plt.got": 8,
+    ".rela.dyn": 1728,
+    ".rela.plt": 528,
+    ".rodata": 14500,
+    ".text": 80167
+   },
+   "malloc": {
+    ".bss": 7344,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 768,
+    ".dynamic": 480,
+    ".dynstr": 311,
+    ".dynsym": 720,
+    ".eh_frame": 7156,
+    ".eh_frame_hdr": 1156,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 60,
+    ".gnu.version_r": 64,
+    ".got": 40,
+    ".got.plt": 200,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 368,
+    ".plt.got": 8,
+    ".rela.dyn": 1728,
+    ".rela.plt": 528,
+    ".rodata": 14528,
+    ".text": 80135
+   }
+  },
+  "size_Os=-Os": 72064,
+  "size_gc": 160616,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 117112,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 108920,
+  "size_malloc": 117112
+ },
+ "l-ms": {
+  "brk": {
+   "generated (out.c)": [
+    44407,
+    90
+   ],
+   "libregexp": [
+    132804,
+    221
+   ],
+   "other(no debug info)": [
+    476,
+    17
+   ],
+   "rt/tsn_big.h": [
+    235,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_json.h": [
+    15131,
+    10
+   ],
+   "rt/tsn_map.h": [
+    3262,
+    4
+   ],
+   "rt/tsn_regex.h": [
+    3512,
+    10
+   ],
+   "rt/tsn_rt.h": [
+    9762,
+    16
+   ],
+   "rt/tsn_str.h": [
+    6445,
+    12
+   ],
+   "rt/tsn_str_tables.h": [
+    7940,
+    4
+   ]
+  },
+  "c_bytes": 41640,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 7096,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 11088,
+    ".dynamic": 496,
+    ".dynstr": 354,
+    ".dynsym": 840,
+    ".eh_frame": 9896,
+    ".eh_frame_hdr": 2068,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 70,
+    ".gnu.version_r": 80,
+    ".got": 40,
+    ".got.plt": 240,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 448,
+    ".plt.got": 8,
+    ".rela.dyn": 8112,
+    ".rela.plt": 648,
+    ".rodata": 68944,
+    ".text": 89646
+   },
+   "gc": {
+    ".bss": 8752,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 769,
+    ".dynsym": 1464,
+    ".eh_frame": 9660,
+    ".eh_frame_hdr": 1884,
+    ".gnu.hash": 28,
+    ".gnu.version": 122,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 480,
+    ".hash": 496,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 928,
+    ".rela.dyn": 72,
+    ".rela.plt": 1368,
+    ".relro_padding": 1976,
+    ".rodata": 70896,
+    ".text": 178838
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 7096,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 11104,
+    ".dynamic": 480,
+    ".dynstr": 356,
+    ".dynsym": 840,
+    ".eh_frame": 8504,
+    ".eh_frame_hdr": 1388,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 70,
+    ".gnu.version_r": 64,
+    ".got": 40,
+    ".got.plt": 240,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 448,
+    ".plt.got": 8,
+    ".rela.dyn": 8160,
+    ".rela.plt": 648,
+    ".rodata": 52816,
+    ".text": 157294
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 7096,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 11104,
+    ".dynamic": 480,
+    ".dynstr": 356,
+    ".dynsym": 840,
+    ".eh_frame": 160,
+    ".eh_frame_hdr": 44,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 70,
+    ".gnu.version_r": 64,
+    ".got": 40,
+    ".got.plt": 240,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 448,
+    ".plt.got": 8,
+    ".rela.dyn": 8160,
+    ".rela.plt": 648,
+    ".rodata": 52816,
+    ".text": 157294
+   },
+   "malloc": {
+    ".bss": 7096,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 11104,
+    ".dynamic": 480,
+    ".dynstr": 356,
+    ".dynsym": 840,
+    ".eh_frame": 9912,
+    ".eh_frame_hdr": 1716,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 70,
+    ".gnu.version_r": 64,
+    ".got": 40,
+    ".got.plt": 240,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 448,
+    ".plt.got": 8,
+    ".rela.dyn": 8160,
+    ".rela.plt": 648,
+    ".rodata": 70048,
+    ".text": 163294
+   }
+  },
+  "size_Os=-Os": 203168,
+  "size_gc": 270144,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 252320,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 240032,
+  "size_malloc": 272800
+ },
+ "l-noble-curves": {
+  "brk": {
+   "generated (out.c)": [
+    471453,
+    1168
+   ],
+   "other(no debug info)": [
+    716,
+    5
+   ],
+   "rt/tsn_async.h": [
+    6964,
+    15
+   ],
+   "rt/tsn_big.h": [
+    14959,
+    28
+   ],
+   "rt/tsn_bytes.h": [
+    15897,
+    49
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    5961,
+    11
+   ],
+   "rt/tsn_json.h": [
+    2070,
+    5
+   ],
+   "rt/tsn_map.h": [
+    8560,
+    19
+   ],
+   "rt/tsn_node.h": [
+    72,
+    1
+   ],
+   "rt/tsn_proto.h": [
+    16,
+    1
+   ],
+   "rt/tsn_rt.h": [
+    15648,
+    70
+   ],
+   "rt/tsn_str.h": [
+    26146,
+    36
+   ],
+   "rt/tsn_str_tables.h": [
+    7940,
+    4
+   ],
+   "rt/tsn_time.h": [
+    2065,
+    6
+   ],
+   "rt/tsn_tzids.h": [
+    2048,
+    1
+   ],
+   "rt/tsn_tznames.h": [
+    25488,
+    1
+   ]
+  },
+  "c_bytes": 1229680,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 33360,
+    ".comment": 31,
+    ".data": 27592,
+    ".data.rel.ro": 35792,
+    ".dynamic": 496,
+    ".dynstr": 537,
+    ".dynsym": 1296,
+    ".eh_frame": 35920,
+    ".eh_frame_hdr": 7412,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 108,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 392,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 752,
+    ".plt.got": 8,
+    ".rela.dyn": 78720,
+    ".rela.plt": 1104,
+    ".rodata": 79024,
+    ".text": 297743
+   },
+   "gc": {
+    ".bss": 39040,
+    ".comment": 41,
+    ".data": 27568,
+    ".dynamic": 368,
+    ".dynstr": 822,
+    ".dynsym": 1584,
+    ".eh_frame": 50956,
+    ".eh_frame_hdr": 10532,
+    ".gnu.hash": 28,
+    ".gnu.version": 132,
+    ".gnu.version_r": 160,
+    ".got": 32,
+    ".got.plt": 520,
+    ".hash": 536,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 1008,
+    ".rela.dyn": 72,
+    ".rela.plt": 1488,
+    ".relro_padding": 664,
+    ".rodata": 148456,
+    ".text": 732134
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 33328,
+    ".comment": 31,
+    ".data": 27592,
+    ".data.rel.ro": 35496,
+    ".dynamic": 496,
+    ".dynstr": 549,
+    ".dynsym": 1296,
+    ".eh_frame": 44992,
+    ".eh_frame_hdr": 8380,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 108,
+    ".gnu.version_r": 144,
+    ".got": 40,
+    ".got.plt": 392,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 752,
+    ".plt.got": 8,
+    ".rela.dyn": 78360,
+    ".rela.plt": 1104,
+    ".rodata": 79696,
+    ".text": 535967
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 33328,
+    ".comment": 31,
+    ".data": 27592,
+    ".data.rel.ro": 35496,
+    ".dynamic": 496,
+    ".dynstr": 549,
+    ".dynsym": 1296,
+    ".eh_frame": 232,
+    ".eh_frame_hdr": 52,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 108,
+    ".gnu.version_r": 144,
+    ".got": 40,
+    ".got.plt": 392,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 752,
+    ".plt.got": 8,
+    ".rela.dyn": 78360,
+    ".rela.plt": 1104,
+    ".rodata": 79696,
+    ".text": 535967
+   },
+   "malloc": {
+    ".bss": 33360,
+    ".comment": 31,
+    ".data": 27592,
+    ".data.rel.ro": 35528,
+    ".dynamic": 496,
+    ".dynstr": 549,
+    ".dynsym": 1296,
+    ".eh_frame": 45264,
+    ".eh_frame_hdr": 8452,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 108,
+    ".gnu.version_r": 144,
+    ".got": 40,
+    ".got.plt": 392,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 752,
+    ".plt.got": 8,
+    ".rela.dyn": 78384,
+    ".rela.plt": 1104,
+    ".rodata": 79970,
+    ".text": 537695
+   }
+  },
+  "size_Os=-Os": 574976,
+  "size_gc": 978960,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 828928,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 775680,
+  "size_malloc": 828928
+ },
+ "l-p-queue": {
+  "brk": {
+   "generated (out.c)": [
+    344930,
+    749
+   ],
+   "other(no debug info)": [
+    301,
+    4
+   ],
+   "rt/tsn_async.h": [
+    9169,
+    33
+   ],
+   "rt/tsn_big.h": [
+    2771,
+    7
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_expando.h": [
+    1083,
+    3
+   ],
+   "rt/tsn_fast.h": [
+    5445,
+    11
+   ],
+   "rt/tsn_json.h": [
+    622,
+    4
+   ],
+   "rt/tsn_map.h": [
+    6452,
+    17
+   ],
+   "rt/tsn_node.h": [
+    438,
+    4
+   ],
+   "rt/tsn_rt.h": [
+    14492,
+    64
+   ],
+   "rt/tsn_str.h": [
+    19825,
+    32
+   ],
+   "rt/tsn_str_tables.h": [
+    13132,
+    6
+   ],
+   "rt/tsn_time.h": [
+    2065,
+    6
+   ],
+   "rt/tsn_tzids.h": [
+    2048,
+    1
+   ],
+   "rt/tsn_tznames.h": [
+    25488,
+    1
+   ]
+  },
+  "c_bytes": 727554,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 32496,
+    ".comment": 31,
+    ".data": 27924,
+    ".data.rel.ro": 31664,
+    ".dynamic": 496,
+    ".dynstr": 490,
+    ".dynsym": 1176,
+    ".eh_frame": 28120,
+    ".eh_frame_hdr": 5148,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 98,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 352,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 672,
+    ".plt.got": 8,
+    ".rela.dyn": 74304,
+    ".rela.plt": 984,
+    ".rodata": 50320,
+    ".text": 202311
+   },
+   "gc": {
+    ".bss": 38160,
+    ".comment": 41,
+    ".data": 27916,
+    ".dynamic": 368,
+    ".dynstr": 789,
+    ".dynsym": 1488,
+    ".eh_frame": 43924,
+    ".eh_frame_hdr": 8596,
+    ".gnu.hash": 28,
+    ".gnu.version": 124,
+    ".gnu.version_r": 160,
+    ".got": 32,
+    ".got.plt": 488,
+    ".hash": 504,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 944,
+    ".rela.dyn": 72,
+    ".rela.plt": 1392,
+    ".relro_padding": 1656,
+    ".rodata": 117736,
+    ".text": 558198
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 32464,
+    ".comment": 31,
+    ".data": 27924,
+    ".data.rel.ro": 31584,
+    ".dynamic": 496,
+    ".dynstr": 503,
+    ".dynsym": 1176,
+    ".eh_frame": 36432,
+    ".eh_frame_hdr": 5908,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 98,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 352,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 672,
+    ".plt.got": 8,
+    ".rela.dyn": 74064,
+    ".rela.plt": 984,
+    ".rodata": 51210,
+    ".text": 376999
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 32464,
+    ".comment": 31,
+    ".data": 27924,
+    ".data.rel.ro": 31584,
+    ".dynamic": 496,
+    ".dynstr": 503,
+    ".dynsym": 1176,
+    ".eh_frame": 160,
+    ".eh_frame_hdr": 44,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 98,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 352,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 672,
+    ".plt.got": 8,
+    ".rela.dyn": 74064,
+    ".rela.plt": 984,
+    ".rodata": 51210,
+    ".text": 376999
+   },
+   "malloc": {
+    ".bss": 32496,
+    ".comment": 31,
+    ".data": 27924,
+    ".data.rel.ro": 31680,
+    ".dynamic": 496,
+    ".dynstr": 503,
+    ".dynsym": 1176,
+    ".eh_frame": 36680,
+    ".eh_frame_hdr": 5972,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 98,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 352,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 672,
+    ".plt.got": 8,
+    ".rela.dyn": 74352,
+    ".rela.plt": 984,
+    ".rodata": 51346,
+    ".text": 377639
+   }
+  },
+  "size_Os=-Os": 435992,
+  "size_gc": 765320,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 620312,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 579352,
+  "size_malloc": 620312
+ },
+ "l-partial-json": {
+  "brk": {
+   "generated (out.c)": [
+    38375,
+    60
+   ],
+   "other(no debug info)": [
+    70,
+    3
+   ],
+   "rt/tsn_async.h": [
+    5634,
+    11
+   ],
+   "rt/tsn_big.h": [
+    198,
+    2
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    944,
+    1
+   ],
+   "rt/tsn_json.h": [
+    21759,
+    19
+   ],
+   "rt/tsn_map.h": [
+    5079,
+    10
+   ],
+   "rt/tsn_rt.h": [
+    11537,
+    32
+   ],
+   "rt/tsn_str.h": [
+    19393,
+    30
+   ]
+  },
+  "c_bytes": 55632,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 4704,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 656,
+    ".dynamic": 496,
+    ".dynstr": 390,
+    ".dynsym": 888,
+    ".eh_frame": 6040,
+    ".eh_frame_hdr": 1204,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 74,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 256,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 480,
+    ".plt.got": 8,
+    ".rela.dyn": 1176,
+    ".rela.plt": 696,
+    ".rodata": 15232,
+    ".text": 51745
+   },
+   "gc": {
+    ".bss": 6240,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 786,
+    ".dynsym": 1512,
+    ".eh_frame": 7468,
+    ".eh_frame_hdr": 1452,
+    ".gnu.hash": 28,
+    ".gnu.version": 126,
+    ".gnu.version_r": 176,
+    ".got": 32,
+    ".got.plt": 496,
+    ".hash": 512,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 960,
+    ".rela.dyn": 72,
+    ".rela.plt": 1416,
+    ".relro_padding": 3200,
+    ".rodata": 19816,
+    ".text": 141030
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 4640,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 672,
+    ".dynamic": 496,
+    ".dynstr": 397,
+    ".dynsym": 864,
+    ".eh_frame": 5960,
+    ".eh_frame_hdr": 988,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 72,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 248,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 464,
+    ".plt.got": 8,
+    ".rela.dyn": 1224,
+    ".rela.plt": 672,
+    ".rodata": 15540,
+    ".text": 102859
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 4640,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 672,
+    ".dynamic": 496,
+    ".dynstr": 397,
+    ".dynsym": 864,
+    ".eh_frame": 136,
+    ".eh_frame_hdr": 36,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 72,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 248,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 464,
+    ".plt.got": 8,
+    ".rela.dyn": 1224,
+    ".rela.plt": 672,
+    ".rodata": 15540,
+    ".text": 102859
+   },
+   "malloc": {
+    ".bss": 4704,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 672,
+    ".dynamic": 496,
+    ".dynstr": 397,
+    ".dynsym": 864,
+    ".eh_frame": 6036,
+    ".eh_frame_hdr": 1012,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 72,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 248,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 464,
+    ".plt.got": 8,
+    ".rela.dyn": 1224,
+    ".rela.plt": 672,
+    ".rodata": 15632,
+    ".text": 102923
+   }
+  },
+  "size_Os=-Os": 88496,
+  "size_gc": 178808,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 141736,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 137640,
+  "size_malloc": 141736
+ },
+ "l-path-to-regexp": {
+  "brk": {
+   "generated (out.c)": [
+    196483,
+    332
+   ],
+   "libregexp": [
+    129467,
+    223
+   ],
+   "other(no debug info)": [
+    476,
+    17
+   ],
+   "rt/tsn_async.h": [
+    5258,
+    11
+   ],
+   "rt/tsn_big.h": [
+    235,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_expando.h": [
+    853,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    4280,
+    9
+   ],
+   "rt/tsn_json.h": [
+    24244,
+    28
+   ],
+   "rt/tsn_map.h": [
+    11150,
+    19
+   ],
+   "rt/tsn_regex.h": [
+    14501,
+    23
+   ],
+   "rt/tsn_rt.h": [
+    12187,
+    43
+   ],
+   "rt/tsn_str.h": [
+    18312,
+    32
+   ]
+  },
+  "c_bytes": 231675,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 32784,
+    ".comment": 31,
+    ".data": 20,
+    ".data.rel.ro": 13232,
+    ".dynamic": 496,
+    ".dynstr": 426,
+    ".dynsym": 1008,
+    ".eh_frame": 21456,
+    ".eh_frame_hdr": 3948,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 84,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 296,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 560,
+    ".plt.got": 8,
+    ".rela.dyn": 11928,
+    ".rela.plt": 816,
+    ".rodata": 66752,
+    ".text": 194318
+   },
+   "gc": {
+    ".bss": 34096,
+    ".comment": 41,
+    ".data": 8,
+    ".dynamic": 368,
+    ".dynstr": 793,
+    ".dynsym": 1536,
+    ".eh_frame": 17276,
+    ".eh_frame_hdr": 3244,
+    ".gnu.hash": 28,
+    ".gnu.version": 128,
+    ".gnu.version_r": 176,
+    ".got": 32,
+    ".got.plt": 504,
+    ".hash": 520,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 976,
+    ".rela.dyn": 72,
+    ".rela.plt": 1440,
+    ".relro_padding": 2488,
+    ".rodata": 72704,
+    ".text": 351606
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 32592,
+    ".comment": 31,
+    ".data": 20,
+    ".data.rel.ro": 13248,
+    ".dynamic": 496,
+    ".dynstr": 431,
+    ".dynsym": 984,
+    ".eh_frame": 23432,
+    ".eh_frame_hdr": 3604,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 82,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 288,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 544,
+    ".plt.got": 8,
+    ".rela.dyn": 11976,
+    ".rela.plt": 792,
+    ".rodata": 51186,
+    ".text": 357374
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 32592,
+    ".comment": 31,
+    ".data": 20,
+    ".data.rel.ro": 13248,
+    ".dynamic": 496,
+    ".dynstr": 431,
+    ".dynsym": 984,
+    ".eh_frame": 160,
+    ".eh_frame_hdr": 44,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 82,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 288,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 544,
+    ".plt.got": 8,
+    ".rela.dyn": 11976,
+    ".rela.plt": 792,
+    ".rodata": 51186,
+    ".text": 357374
+   },
+   "malloc": {
+    ".bss": 32784,
+    ".comment": 31,
+    ".data": 20,
+    ".data.rel.ro": 13248,
+    ".dynamic": 496,
+    ".dynstr": 439,
+    ".dynsym": 1008,
+    ".eh_frame": 24872,
+    ".eh_frame_hdr": 3932,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 84,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 296,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 560,
+    ".plt.got": 8,
+    ".rela.dyn": 11976,
+    ".rela.plt": 816,
+    ".rodata": 68466,
+    ".text": 363566
+   }
+  },
+  "size_Os=-Os": 322016,
+  "size_gc": 453960,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 473560,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 444888,
+  "size_malloc": 498144
+ },
+ "l-scule": {
+  "brk": {
+   "generated (out.c)": [
+    71813,
+    73
+   ],
+   "libregexp": [
+    130090,
+    223
+   ],
+   "other(no debug info)": [
+    476,
+    17
+   ],
+   "rt/tsn_big.h": [
+    128,
+    1
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    3407,
+    7
+   ],
+   "rt/tsn_json.h": [
+    11520,
+    11
+   ],
+   "rt/tsn_map.h": [
+    3863,
+    9
+   ],
+   "rt/tsn_regex.h": [
+    8002,
+    12
+   ],
+   "rt/tsn_rt.h": [
+    6682,
+    26
+   ],
+   "rt/tsn_str.h": [
+    16056,
+    25
+   ],
+   "rt/tsn_str_tables.h": [
+    13132,
+    6
+   ]
+  },
+  "c_bytes": 64978,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 31776,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 11408,
+    ".dynamic": 496,
+    ".dynstr": 352,
+    ".dynsym": 840,
+    ".eh_frame": 10968,
+    ".eh_frame_hdr": 2188,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 70,
+    ".gnu.version_r": 80,
+    ".got": 40,
+    ".got.plt": 240,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 448,
+    ".plt.got": 8,
+    ".rela.dyn": 9000,
+    ".rela.plt": 648,
+    ".rodata": 74048,
+    ".text": 101918
+   },
+   "gc": {
+    ".bss": 33312,
+    ".comment": 41,
+    ".data": 4,
+    ".dynamic": 368,
+    ".dynstr": 769,
+    ".dynsym": 1464,
+    ".eh_frame": 9788,
+    ".eh_frame_hdr": 1868,
+    ".gnu.hash": 28,
+    ".gnu.version": 122,
+    ".gnu.version_r": 176,
+    ".got": 32,
+    ".got.plt": 480,
+    ".hash": 496,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 928,
+    ".rela.dyn": 72,
+    ".rela.plt": 1368,
+    ".relro_padding": 3216,
+    ".rodata": 76840,
+    ".text": 216598
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 31744,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 11328,
+    ".dynamic": 480,
+    ".dynstr": 349,
+    ".dynsym": 816,
+    ".eh_frame": 10640,
+    ".eh_frame_hdr": 1684,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 68,
+    ".gnu.version_r": 64,
+    ".got": 40,
+    ".got.plt": 232,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 432,
+    ".plt.got": 8,
+    ".rela.dyn": 8760,
+    ".rela.plt": 624,
+    ".rodata": 57972,
+    ".text": 192238
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 31744,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 11328,
+    ".dynamic": 480,
+    ".dynstr": 349,
+    ".dynsym": 816,
+    ".eh_frame": 160,
+    ".eh_frame_hdr": 44,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 68,
+    ".gnu.version_r": 64,
+    ".got": 40,
+    ".got.plt": 232,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 432,
+    ".plt.got": 8,
+    ".rela.dyn": 8760,
+    ".rela.plt": 624,
+    ".rodata": 57972,
+    ".text": 192238
+   },
+   "malloc": {
+    ".bss": 31776,
+    ".comment": 31,
+    ".data": 16,
+    ".data.rel.ro": 11424,
+    ".dynamic": 480,
+    ".dynstr": 349,
+    ".dynsym": 816,
+    ".eh_frame": 12104,
+    ".eh_frame_hdr": 2020,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 68,
+    ".gnu.version_r": 64,
+    ".got": 40,
+    ".got.plt": 232,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 432,
+    ".plt.got": 8,
+    ".rela.dyn": 9048,
+    ".rela.plt": 624,
+    ".rodata": 75216,
+    ".text": 197982
+   }
+  },
+  "size_Os=-Os": 223648,
+  "size_gc": 313960,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 297368,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 285080,
+  "size_malloc": 317848
+ },
+ "l-smol-toml": {
+  "brk": {
+   "generated (out.c)": [
+    398807,
+    567
+   ],
+   "libregexp": [
+    129799,
+    223
+   ],
+   "other(no debug info)": [
+    707,
+    18
+   ],
+   "rt/tsn_async.h": [
+    5842,
+    13
+   ],
+   "rt/tsn_big.h": [
+    2455,
+    7
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_expando.h": [
+    869,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    6531,
+    13
+   ],
+   "rt/tsn_json.h": [
+    29134,
+    31
+   ],
+   "rt/tsn_map.h": [
+    12747,
+    22
+   ],
+   "rt/tsn_node.h": [
+    72,
+    1
+   ],
+   "rt/tsn_reflect.h": [
+    1881,
+    2
+   ],
+   "rt/tsn_regex.h": [
+    9903,
+    19
+   ],
+   "rt/tsn_rt.h": [
+    14678,
+    62
+   ],
+   "rt/tsn_str.h": [
+    36469,
+    40
+   ],
+   "rt/tsn_str_tables.h": [
+    7940,
+    4
+   ],
+   "rt/tsn_time.h": [
+    2065,
+    6
+   ],
+   "rt/tsn_tzids.h": [
+    2048,
+    1
+   ],
+   "rt/tsn_tznames.h": [
+    25488,
+    1
+   ]
+  },
+  "c_bytes": 558666,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 33464,
+    ".comment": 31,
+    ".data": 27436,
+    ".data.rel.ro": 42128,
+    ".dynamic": 496,
+    ".dynstr": 552,
+    ".dynsym": 1368,
+    ".eh_frame": 25952,
+    ".eh_frame_hdr": 5548,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 114,
+    ".gnu.version_r": 112,
+    ".got": 48,
+    ".got.plt": 408,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 784,
+    ".plt.got": 16,
+    ".rela.dyn": 81216,
+    ".rela.plt": 1152,
+    ".rodata": 107520,
+    ".text": 298039
+   },
+   "gc": {
+    ".bss": 39088,
+    ".comment": 41,
+    ".data": 27440,
+    ".dynamic": 368,
+    ".dynstr": 832,
+    ".dynsym": 1608,
+    ".eh_frame": 41460,
+    ".eh_frame_hdr": 8356,
+    ".gnu.hash": 28,
+    ".gnu.version": 134,
+    ".gnu.version_r": 160,
+    ".got": 40,
+    ".got.plt": 528,
+    ".hash": 544,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 1024,
+    ".rela.dyn": 96,
+    ".rela.plt": 1512,
+    ".relro_padding": 2520,
+    ".rodata": 176336,
+    ".text": 615654
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 33432,
+    ".comment": 31,
+    ".data": 27436,
+    ".data.rel.ro": 42152,
+    ".dynamic": 496,
+    ".dynstr": 565,
+    ".dynsym": 1368,
+    ".eh_frame": 28064,
+    ".eh_frame_hdr": 5100,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 114,
+    ".gnu.version_r": 128,
+    ".got": 48,
+    ".got.plt": 408,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 784,
+    ".plt.got": 16,
+    ".rela.dyn": 81288,
+    ".rela.plt": 1152,
+    ".rodata": 92660,
+    ".text": 550263
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 33432,
+    ".comment": 31,
+    ".data": 27436,
+    ".data.rel.ro": 42152,
+    ".dynamic": 496,
+    ".dynstr": 565,
+    ".dynsym": 1368,
+    ".eh_frame": 184,
+    ".eh_frame_hdr": 52,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 114,
+    ".gnu.version_r": 128,
+    ".got": 48,
+    ".got.plt": 408,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 784,
+    ".plt.got": 16,
+    ".rela.dyn": 81288,
+    ".rela.plt": 1152,
+    ".rodata": 92660,
+    ".text": 550263
+   },
+   "malloc": {
+    ".bss": 33464,
+    ".comment": 31,
+    ".data": 27436,
+    ".data.rel.ro": 42152,
+    ".dynamic": 496,
+    ".dynstr": 565,
+    ".dynsym": 1368,
+    ".eh_frame": 29504,
+    ".eh_frame_hdr": 5436,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 114,
+    ".gnu.version_r": 128,
+    ".got": 48,
+    ".got.plt": 408,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 784,
+    ".plt.got": 16,
+    ".rela.dyn": 81288,
+    ".rela.plt": 1152,
+    ".rodata": 109938,
+    ".text": 555623
+   }
+  },
+  "size_Os=-Os": 599400,
+  "size_gc": 878672,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 841064,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 808296,
+  "size_malloc": 861544
+ },
+ "l-superstruct": {
+  "brk": {
+   "generated (out.c)": [
+    608832,
+    1090
+   ],
+   "libregexp": [
+    130072,
+    223
+   ],
+   "other(no debug info)": [
+    476,
+    17
+   ],
+   "rt/tsn_async.h": [
+    7005,
+    13
+   ],
+   "rt/tsn_big.h": [
+    1347,
+    4
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_expando.h": [
+    1443,
+    4
+   ],
+   "rt/tsn_fast.h": [
+    6136,
+    11
+   ],
+   "rt/tsn_iter.h": [
+    4723,
+    15
+   ],
+   "rt/tsn_json.h": [
+    36719,
+    48
+   ],
+   "rt/tsn_map.h": [
+    14585,
+    30
+   ],
+   "rt/tsn_node.h": [
+    72,
+    1
+   ],
+   "rt/tsn_proto.h": [
+    194,
+    10
+   ],
+   "rt/tsn_regex.h": [
+    4927,
+    13
+   ],
+   "rt/tsn_rt.h": [
+    17778,
+    75
+   ],
+   "rt/tsn_str.h": [
+    22145,
+    32
+   ],
+   "rt/tsn_str_tables.h": [
+    7940,
+    4
+   ],
+   "rt/tsn_time.h": [
+    2065,
+    6
+   ],
+   "rt/tsn_tzids.h": [
+    2048,
+    1
+   ],
+   "rt/tsn_tznames.h": [
+    25488,
+    1
+   ]
+  },
+  "c_bytes": 1142983,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 33392,
+    ".comment": 31,
+    ".data": 27476,
+    ".data.rel.ro": 43440,
+    ".dynamic": 496,
+    ".dynstr": 534,
+    ".dynsym": 1296,
+    ".eh_frame": 45616,
+    ".eh_frame_hdr": 8364,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 108,
+    ".gnu.version_r": 112,
+    ".got": 48,
+    ".got.plt": 384,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 736,
+    ".plt.got": 16,
+    ".rela.dyn": 82920,
+    ".rela.plt": 1080,
+    ".rodata": 107712,
+    ".text": 428302
+   },
+   "gc": {
+    ".bss": 34928,
+    ".comment": 41,
+    ".data": 27468,
+    ".dynamic": 368,
+    ".dynstr": 892,
+    ".dynsym": 1800,
+    ".eh_frame": 36956,
+    ".eh_frame_hdr": 7204,
+    ".gnu.hash": 28,
+    ".gnu.version": 150,
+    ".gnu.version_r": 176,
+    ".got": 40,
+    ".got.plt": 592,
+    ".hash": 608,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 1152,
+    ".rela.dyn": 96,
+    ".rela.plt": 1704,
+    ".relro_padding": 2712,
+    ".rodata": 148192,
+    ".text": 767302
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 33360,
+    ".comment": 31,
+    ".data": 27476,
+    ".data.rel.ro": 43896,
+    ".dynamic": 496,
+    ".dynstr": 547,
+    ".dynsym": 1296,
+    ".eh_frame": 54632,
+    ".eh_frame_hdr": 8908,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 108,
+    ".gnu.version_r": 128,
+    ".got": 48,
+    ".got.plt": 384,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 736,
+    ".plt.got": 16,
+    ".rela.dyn": 84288,
+    ".rela.plt": 1080,
+    ".rodata": 93280,
+    ".text": 767998
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 33360,
+    ".comment": 31,
+    ".data": 27476,
+    ".data.rel.ro": 43896,
+    ".dynamic": 496,
+    ".dynstr": 547,
+    ".dynsym": 1296,
+    ".eh_frame": 160,
+    ".eh_frame_hdr": 44,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 108,
+    ".gnu.version_r": 128,
+    ".got": 48,
+    ".got.plt": 384,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 736,
+    ".plt.got": 16,
+    ".rela.dyn": 84288,
+    ".rela.plt": 1080,
+    ".rodata": 93280,
+    ".text": 767998
+   },
+   "malloc": {
+    ".bss": 33392,
+    ".comment": 31,
+    ".data": 27476,
+    ".data.rel.ro": 43896,
+    ".dynamic": 496,
+    ".dynstr": 547,
+    ".dynsym": 1296,
+    ".eh_frame": 56072,
+    ".eh_frame_hdr": 9244,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 108,
+    ".gnu.version_r": 128,
+    ".got": 48,
+    ".got.plt": 384,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 736,
+    ".plt.got": 16,
+    ".rela.dyn": 84288,
+    ".rela.plt": 1080,
+    ".rodata": 110498,
+    ".text": 773070
+   }
+  },
+  "size_Os=-Os": 759160,
+  "size_gc": 997288,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 1095032,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 1029496,
+  "size_malloc": 1115512
+ },
+ "l-ufo": {
+  "brk": {
+   "generated (out.c)": [
+    253818,
+    397
+   ],
+   "libregexp": [
+    129976,
+    223
+   ],
+   "other(no debug info)": [
+    476,
+    17
+   ],
+   "rt/tsn_async.h": [
+    7005,
+    13
+   ],
+   "rt/tsn_big.h": [
+    235,
+    3
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_expando.h": [
+    869,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    5385,
+    13
+   ],
+   "rt/tsn_json.h": [
+    26987,
+    28
+   ],
+   "rt/tsn_map.h": [
+    9454,
+    19
+   ],
+   "rt/tsn_node.h": [
+    72,
+    1
+   ],
+   "rt/tsn_regex.h": [
+    13979,
+    25
+   ],
+   "rt/tsn_rt.h": [
+    13847,
+    58
+   ],
+   "rt/tsn_str.h": [
+    25138,
+    43
+   ],
+   "rt/tsn_str_tables.h": [
+    7940,
+    4
+   ]
+  },
+  "c_bytes": 391260,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 36640,
+    ".comment": 31,
+    ".data": 404,
+    ".data.rel.ro": 13424,
+    ".dynamic": 496,
+    ".dynstr": 447,
+    ".dynsym": 1056,
+    ".eh_frame": 21984,
+    ".eh_frame_hdr": 4348,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 88,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 312,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 592,
+    ".plt.got": 8,
+    ".rela.dyn": 12360,
+    ".rela.plt": 864,
+    ".rodata": 79344,
+    ".text": 244574
+   },
+   "gc": {
+    ".bss": 37440,
+    ".comment": 41,
+    ".data": 388,
+    ".dynamic": 368,
+    ".dynstr": 823,
+    ".dynsym": 1608,
+    ".eh_frame": 18588,
+    ".eh_frame_hdr": 3548,
+    ".gnu.hash": 28,
+    ".gnu.version": 134,
+    ".gnu.version_r": 192,
+    ".got": 32,
+    ".got.plt": 528,
+    ".hash": 544,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 1024,
+    ".rela.dyn": 72,
+    ".rela.plt": 1512,
+    ".relro_padding": 368,
+    ".rodata": 85256,
+    ".text": 400694
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 36608,
+    ".comment": 31,
+    ".data": 404,
+    ".data.rel.ro": 13440,
+    ".dynamic": 496,
+    ".dynstr": 465,
+    ".dynsym": 1080,
+    ".eh_frame": 24176,
+    ".eh_frame_hdr": 4028,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 90,
+    ".gnu.version_r": 144,
+    ".got": 40,
+    ".got.plt": 320,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 608,
+    ".plt.got": 8,
+    ".rela.dyn": 12408,
+    ".rela.plt": 888,
+    ".rodata": 63696,
+    ".text": 426078
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 36608,
+    ".comment": 31,
+    ".data": 404,
+    ".data.rel.ro": 13440,
+    ".dynamic": 496,
+    ".dynstr": 465,
+    ".dynsym": 1080,
+    ".eh_frame": 160,
+    ".eh_frame_hdr": 44,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 90,
+    ".gnu.version_r": 144,
+    ".got": 40,
+    ".got.plt": 320,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 608,
+    ".plt.got": 8,
+    ".rela.dyn": 12408,
+    ".rela.plt": 888,
+    ".rodata": 63696,
+    ".text": 426078
+   },
+   "malloc": {
+    ".bss": 36640,
+    ".comment": 31,
+    ".data": 404,
+    ".data.rel.ro": 13440,
+    ".dynamic": 496,
+    ".dynstr": 465,
+    ".dynsym": 1080,
+    ".eh_frame": 25616,
+    ".eh_frame_hdr": 4356,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 90,
+    ".gnu.version_r": 144,
+    ".got": 40,
+    ".got.plt": 320,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 608,
+    ".plt.got": 8,
+    ".rela.dyn": 12408,
+    ".rela.plt": 888,
+    ".rodata": 80992,
+    ".text": 431934
+   }
+  },
+  "size_Os=-Os": 387952,
+  "size_gc": 517896,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 555896,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 531320,
+  "size_malloc": 580472
+ },
+ "l-ulid": {
+  "brk": {
+   "generated (out.c)": [
+    254869,
+    449
+   ],
+   "libregexp": [
+    129375,
+    223
+   ],
+   "other(no debug info)": [
+    707,
+    18
+   ],
+   "rt/tsn_async.h": [
+    5242,
+    11
+   ],
+   "rt/tsn_big.h": [
+    1816,
+    5
+   ],
+   "rt/tsn_bytes.h": [
+    8518,
+    35
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    5758,
+    9
+   ],
+   "rt/tsn_json.h": [
+    11939,
+    17
+   ],
+   "rt/tsn_map.h": [
+    4007,
+    8
+   ],
+   "rt/tsn_node.h": [
+    72,
+    1
+   ],
+   "rt/tsn_regex.h": [
+    12013,
+    21
+   ],
+   "rt/tsn_rt.h": [
+    12164,
+    53
+   ],
+   "rt/tsn_str.h": [
+    29442,
+    38
+   ],
+   "rt/tsn_str_tables.h": [
+    13132,
+    6
+   ],
+   "rt/tsn_time.h": [
+    2065,
+    6
+   ],
+   "rt/tsn_tzids.h": [
+    2048,
+    1
+   ],
+   "rt/tsn_tznames.h": [
+    25488,
+    1
+   ]
+  },
+  "c_bytes": 376866,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 33400,
+    ".comment": 31,
+    ".data": 27560,
+    ".data.rel.ro": 42896,
+    ".dynamic": 496,
+    ".dynstr": 547,
+    ".dynsym": 1320,
+    ".eh_frame": 22728,
+    ".eh_frame_hdr": 4748,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 110,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 400,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 768,
+    ".plt.got": 8,
+    ".rela.dyn": 80352,
+    ".rela.plt": 1128,
+    ".rodata": 99344,
+    ".text": 207335
+   },
+   "gc": {
+    ".bss": 38816,
+    ".comment": 41,
+    ".data": 27520,
+    ".dynamic": 368,
+    ".dynstr": 839,
+    ".dynsym": 1608,
+    ".eh_frame": 38180,
+    ".eh_frame_hdr": 7588,
+    ".gnu.hash": 28,
+    ".gnu.version": 134,
+    ".gnu.version_r": 176,
+    ".got": 32,
+    ".got.plt": 528,
+    ".hash": 544,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 1024,
+    ".rela.dyn": 72,
+    ".rela.plt": 1512,
+    ".relro_padding": 2528,
+    ".rodata": 165080,
+    ".text": 508070
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 33368,
+    ".comment": 31,
+    ".data": 27560,
+    ".data.rel.ro": 42728,
+    ".dynamic": 496,
+    ".dynstr": 560,
+    ".dynsym": 1296,
+    ".eh_frame": 24200,
+    ".eh_frame_hdr": 4204,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 108,
+    ".gnu.version_r": 144,
+    ".got": 40,
+    ".got.plt": 392,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 752,
+    ".plt.got": 8,
+    ".rela.dyn": 80136,
+    ".rela.plt": 1104,
+    ".rodata": 83144,
+    ".text": 386999
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 33368,
+    ".comment": 31,
+    ".data": 27560,
+    ".data.rel.ro": 42728,
+    ".dynamic": 496,
+    ".dynstr": 560,
+    ".dynsym": 1296,
+    ".eh_frame": 184,
+    ".eh_frame_hdr": 52,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 108,
+    ".gnu.version_r": 144,
+    ".got": 40,
+    ".got.plt": 392,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 752,
+    ".plt.got": 8,
+    ".rela.dyn": 80136,
+    ".rela.plt": 1104,
+    ".rodata": 83144,
+    ".text": 386999
+   },
+   "malloc": {
+    ".bss": 33400,
+    ".comment": 31,
+    ".data": 27560,
+    ".data.rel.ro": 42728,
+    ".dynamic": 496,
+    ".dynstr": 560,
+    ".dynsym": 1320,
+    ".eh_frame": 26000,
+    ".eh_frame_hdr": 4612,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 110,
+    ".gnu.version_r": 144,
+    ".got": 40,
+    ".got.plt": 400,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 768,
+    ".plt.got": 8,
+    ".rela.dyn": 80136,
+    ".rela.plt": 1128,
+    ".rodata": 101008,
+    ".text": 395879
+   }
+  },
+  "size_Os=-Os": 497120,
+  "size_gc": 755864,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 660960,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 632288,
+  "size_malloc": 689632
+ },
+ "l-uuid": {
+  "brk": {
+   "generated (out.c)": [
+    249229,
+    270
+   ],
+   "libregexp": [
+    131501,
+    221
+   ],
+   "other(no debug info)": [
+    707,
+    18
+   ],
+   "rt/tsn_async.h": [
+    7652,
+    14
+   ],
+   "rt/tsn_big.h": [
+    1864,
+    5
+   ],
+   "rt/tsn_bytes.h": [
+    13296,
+    40
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_expando.h": [
+    974,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    6546,
+    9
+   ],
+   "rt/tsn_json.h": [
+    4983,
+    3
+   ],
+   "rt/tsn_map.h": [
+    3964,
+    9
+   ],
+   "rt/tsn_node.h": [
+    72,
+    1
+   ],
+   "rt/tsn_regex.h": [
+    7468,
+    11
+   ],
+   "rt/tsn_rt.h": [
+    16994,
+    60
+   ],
+   "rt/tsn_str.h": [
+    24191,
+    31
+   ],
+   "rt/tsn_str_tables.h": [
+    13132,
+    6
+   ],
+   "rt/tsn_time.h": [
+    2065,
+    6
+   ],
+   "rt/tsn_tzids.h": [
+    2048,
+    1
+   ],
+   "rt/tsn_tznames.h": [
+    25488,
+    1
+   ]
+  },
+  "c_bytes": 357402,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 30208,
+    ".comment": 31,
+    ".data": 27560,
+    ".data.rel.ro": 41296,
+    ".dynamic": 496,
+    ".dynstr": 532,
+    ".dynsym": 1296,
+    ".eh_frame": 18696,
+    ".eh_frame_hdr": 3828,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 108,
+    ".gnu.version_r": 112,
+    ".got": 40,
+    ".got.plt": 392,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 752,
+    ".plt.got": 8,
+    ".rela.dyn": 77688,
+    ".rela.plt": 1104,
+    ".rodata": 95616,
+    ".text": 205815
+   },
+   "gc": {
+    ".bss": 35840,
+    ".comment": 41,
+    ".data": 27520,
+    ".dynamic": 368,
+    ".dynstr": 833,
+    ".dynsym": 1608,
+    ".eh_frame": 33836,
+    ".eh_frame_hdr": 6700,
+    ".gnu.hash": 28,
+    ".gnu.version": 134,
+    ".gnu.version_r": 160,
+    ".got": 32,
+    ".got.plt": 528,
+    ".hash": 544,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 1024,
+    ".rela.dyn": 72,
+    ".rela.plt": 1512,
+    ".relro_padding": 736,
+    ".rodata": 160576,
+    ".text": 486854
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 30176,
+    ".comment": 31,
+    ".data": 27564,
+    ".data.rel.ro": 41128,
+    ".dynamic": 496,
+    ".dynstr": 545,
+    ".dynsym": 1296,
+    ".eh_frame": 19568,
+    ".eh_frame_hdr": 3356,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 108,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 392,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 752,
+    ".plt.got": 8,
+    ".rela.dyn": 77472,
+    ".rela.plt": 1104,
+    ".rodata": 79108,
+    ".text": 381799
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 30176,
+    ".comment": 31,
+    ".data": 27564,
+    ".data.rel.ro": 41128,
+    ".dynamic": 496,
+    ".dynstr": 545,
+    ".dynsym": 1296,
+    ".eh_frame": 184,
+    ".eh_frame_hdr": 52,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 108,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 392,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 752,
+    ".plt.got": 8,
+    ".rela.dyn": 77472,
+    ".rela.plt": 1104,
+    ".rodata": 79108,
+    ".text": 381799
+   },
+   "malloc": {
+    ".bss": 30208,
+    ".comment": 31,
+    ".data": 27560,
+    ".data.rel.ro": 41128,
+    ".dynamic": 496,
+    ".dynstr": 545,
+    ".dynsym": 1296,
+    ".eh_frame": 21328,
+    ".eh_frame_hdr": 3756,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gnu.hash": 48,
+    ".gnu.version": 108,
+    ".gnu.version_r": 128,
+    ".got": 40,
+    ".got.plt": 392,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 752,
+    ".plt.got": 8,
+    ".rela.dyn": 77472,
+    ".rela.plt": 1104,
+    ".rodata": 96976,
+    ".text": 390935
+   }
+  },
+  "size_Os=-Os": 484832,
+  "size_gc": 724888,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 644584,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 620008,
+  "size_malloc": 669152
+ },
+ "l-valibot": {
+  "brk": {
+   "generated (out.c)": [
+    1366973,
+    1634
+   ],
+   "libregexp": [
+    129838,
+    223
+   ],
+   "other(no debug info)": [
+    15341,
+    16
+   ],
+   "other:fmod.rs": [
+    538,
+    1
+   ],
+   "other:index.rs": [
+    9,
+    1
+   ],
+   "other:macros.rs": [
+    342,
+    4
+   ],
+   "other:mod.rs": [
+    28,
+    2
+   ],
+   "other:modular.rs": [
+    544,
+    1
+   ],
+   "other:panicking.rs": [
+    27,
+    3
+   ],
+   "other:popcountdi2.c": [
+    98,
+    1
+   ],
+   "rt/tsn_async.h": [
+    7621,
+    18
+   ],
+   "rt/tsn_big.h": [
+    3291,
+    8
+   ],
+   "rt/tsn_bytes.h": [
+    9945,
+    37
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_expando.h": [
+    869,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    6838,
+    14
+   ],
+   "rt/tsn_json.h": [
+    35381,
+    52
+   ],
+   "rt/tsn_map.h": [
+    16997,
+    29
+   ],
+   "rt/tsn_node.h": [
+    72,
+    1
+   ],
+   "rt/tsn_proto.h": [
+    50,
+    1
+   ],
+   "rt/tsn_regex.h": [
+    7560,
+    13
+   ],
+   "rt/tsn_rt.h": [
+    17194,
+    77
+   ],
+   "rt/tsn_segment_tables.h": [
+    27096,
+    2
+   ],
+   "rt/tsn_str.h": [
+    28713,
+    41
+   ],
+   "rt/tsn_str_tables.h": [
+    13132,
+    6
+   ],
+   "rt/tsn_time.h": [
+    2065,
+    6
+   ],
+   "rt/tsn_tzids.h": [
+    2048,
+    1
+   ],
+   "rt/tsn_tznames.h": [
+    25488,
+    1
+   ],
+   "rust-lib": [
+    31231,
+    42
+   ]
+  },
+  "c_bytes": 2018441,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 34096,
+    ".comment": 100,
+    ".data": 27824,
+    ".data.rel.ro": 49312,
+    ".dynamic": 496,
+    ".dynstr": 563,
+    ".dynsym": 1344,
+    ".eh_frame": 63260,
+    ".eh_frame_hdr": 11252,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gcc_except_table": 16,
+    ".gnu.hash": 68,
+    ".gnu.version": 112,
+    ".gnu.version_r": 128,
+    ".got": 120,
+    ".got.plt": 344,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 656,
+    ".plt.got": 56,
+    ".rela.dyn": 90576,
+    ".rela.plt": 960,
+    ".rodata": 3317368,
+    ".text": 874640
+   },
+   "gc": {
+    ".bss": 35504,
+    ".comment": 86,
+    ".data": 27792,
+    ".data.rel.ro": 464,
+    ".dynamic": 368,
+    ".dynstr": 927,
+    ".dynsym": 1872,
+    ".eh_frame": 43272,
+    ".eh_frame_hdr": 8428,
+    ".gcc_except_table": 16,
+    ".gnu.hash": 28,
+    ".gnu.version": 156,
+    ".gnu.version_r": 192,
+    ".got": 112,
+    ".got.plt": 616,
+    ".hash": 632,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 1200,
+    ".rela.dyn": 264,
+    ".rela.plt": 1776,
+    ".relro_padding": 3896,
+    ".rodata": 3365872,
+    ".text": 984614
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 34064,
+    ".comment": 100,
+    ".data": 27832,
+    ".data.rel.ro": 47032,
+    ".dynamic": 496,
+    ".dynstr": 556,
+    ".dynsym": 1320,
+    ".eh_frame": 65628,
+    ".eh_frame_hdr": 11084,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gcc_except_table": 16,
+    ".gnu.hash": 76,
+    ".gnu.version": 110,
+    ".gnu.version_r": 128,
+    ".got": 120,
+    ".got.plt": 336,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 640,
+    ".plt.got": 72,
+    ".rela.dyn": 87576,
+    ".rela.plt": 936,
+    ".rodata": 3302232,
+    ".text": 1173600
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 34064,
+    ".comment": 100,
+    ".data": 27832,
+    ".data.rel.ro": 47032,
+    ".dynamic": 496,
+    ".dynstr": 556,
+    ".dynsym": 1320,
+    ".eh_frame": 2900,
+    ".eh_frame_hdr": 484,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gcc_except_table": 16,
+    ".gnu.hash": 76,
+    ".gnu.version": 110,
+    ".gnu.version_r": 128,
+    ".got": 120,
+    ".got.plt": 336,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 640,
+    ".plt.got": 72,
+    ".rela.dyn": 87576,
+    ".rela.plt": 936,
+    ".rodata": 3302232,
+    ".text": 1173600
+   },
+   "malloc": {
+    ".bss": 34096,
+    ".comment": 100,
+    ".data": 27824,
+    ".data.rel.ro": 49144,
+    ".dynamic": 496,
+    ".dynstr": 556,
+    ".dynsym": 1320,
+    ".eh_frame": 82356,
+    ".eh_frame_hdr": 13548,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gcc_except_table": 16,
+    ".gnu.hash": 76,
+    ".gnu.version": 110,
+    ".gnu.version_r": 128,
+    ".got": 120,
+    ".got.plt": 336,
+    ".init": 23,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 640,
+    ".plt.got": 72,
+    ".rela.dyn": 90360,
+    ".rela.plt": 936,
+    ".rodata": 3320024,
+    ".text": 1549744
+   }
+  },
+  "size_Os=-Os": 4450112,
+  "size_gc": 4441368,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 4728648,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 4654920,
+  "size_malloc": 5150528
+ },
+ "mini-agent": {
+  "brk": {
+   "generated (out.c)": [
+    1172493,
+    2750
+   ],
+   "libregexp": [
+    129498,
+    223
+   ],
+   "other(no debug info)": [
+    122253,
+    120
+   ],
+   "other:aes_nohw.c": [
+    3747,
+    19
+   ],
+   "other:alloc.rs": [
+    376,
+    5
+   ],
+   "other:any.rs": [
+    28,
+    2
+   ],
+   "other:aranges.rs": [
+    613,
+    1
+   ],
+   "other:backtrace.rs": [
+    2033,
+    9
+   ],
+   "other:big.rs": [
+    196,
+    7
+   ],
+   "other:builders.rs": [
+    2153,
+    10
+   ],
+   "other:bytes.rs": [
+    187,
+    1
+   ],
+   "other:c_str.rs": [
+    1672,
+    5
+   ],
+   "other:cache.rs": [
+    1727,
+    1
+   ],
+   "other:cell.rs": [
+    132,
+    4
+   ],
+   "other:convert.rs": [
+    45,
+    2
+   ],
+   "other:converts.rs": [
+    503,
+    1
+   ],
+   "other:count.rs": [
+    521,
+    1
+   ],
+   "other:cpu_intel.c": [
+    310,
+    1
+   ],
+   "other:current.rs": [
+    1114,
+    2
+   ],
+   "other:curve25519.c": [
+    16092,
+    33
+   ],
+   "other:curve25519_64.h": [
+    2367,
+    7
+   ],
+   "other:curve25519_64_adx.h": [
+    4746,
+    8
+   ],
+   "other:curve25519_tables.h": [
+    25656,
+    5
+   ],
+   "other:display_buffer.rs": [
+    66,
+    1
+   ],
+   "other:dwarf.rs": [
+    9306,
+    2
+   ],
+   "other:eager.rs": [
+    88,
+    1
+   ],
+   "other:ecp_nistz.c": [
+    131,
+    1
+   ],
+   "other:ecp_nistz.h": [
+    61,
+    1
+   ],
+   "other:ecp_nistz384.inl": [
+    2492,
+    7
+   ],
+   "other:elf.rs": [
+    9348,
+    8
+   ],
+   "other:env.rs": [
+    801,
+    2
+   ],
+   "other:error.rs": [
+    3127,
+    14
+   ],
+   "other:fmod.rs": [
+    1711,
+    4
+   ],
+   "other:fmt.rs": [
+    384,
+    1
+   ],
+   "other:fs.rs": [
+    612,
+    2
+   ],
+   "other:function.rs": [
+    7033,
+    14
+   ],
+   "other:futex.rs": [
+    2079,
+    7
+   ],
+   "other:gcc.rs": [
+    1520,
+    3
+   ],
+   "other:gfp_p384.c": [
+    849,
+    17
+   ],
+   "other:gimli.rs": [
+    31995,
+    3
+   ],
+   "other:heapsort.rs": [
+    1494,
+    5
+   ],
+   "other:id.rs": [
+    28,
+    1
+   ],
+   "other:index.rs": [
+    894,
+    3
+   ],
+   "other:int_traits.rs": [
+    38,
+    2
+   ],
+   "other:internal.h": [
+    326,
+    6
+   ],
+   "other:ip_addr.rs": [
+    2330,
+    3
+   ],
+   "other:iter.rs": [
+    343,
+    1
+   ],
+   "other:key.rs": [
+    232,
+    1
+   ],
+   "other:lib.rs": [
+    37,
+    2
+   ],
+   "other:libs_dl_iterate_phdr.rs": [
+    703,
+    1
+   ],
+   "other:libunwind.rs": [
+    60,
+    1
+   ],
+   "other:limbs.c": [
+    1064,
+    13
+   ],
+   "other:limbs.inl": [
+    50,
+    3
+   ],
+   "other:line.rs": [
+    4753,
+    6
+   ],
+   "other:linux.rs": [
+    725,
+    1
+   ],
+   "other:linux_like.rs": [
+    322,
+    1
+   ],
+   "other:list.rs": [
+    42,
+    1
+   ],
+   "other:local.rs": [
+    68,
+    2
+   ],
+   "other:lookup.rs": [
+    1392,
+    1
+   ],
+   "other:lossy.rs": [
+    1327,
+    2
+   ],
+   "other:macros.rs": [
+    6020,
+    11
+   ],
+   "other:map.rs": [
+    473,
+    1
+   ],
+   "other:mem.c": [
+    29,
+    1
+   ],
+   "other:memchr.rs": [
+    1290,
+    4
+   ],
+   "other:methods.rs": [
+    704,
+    2
+   ],
+   "other:mod.rs": [
+    22130,
+    138
+   ],
+   "other:modular.rs": [
+    2241,
+    3
+   ],
+   "other:montgomery.c": [
+    326,
+    1
+   ],
+   "other:montgomery_inv.c": [
+    56,
+    1
+   ],
+   "other:narrowing_div.rs": [
+    923,
+    2
+   ],
+   "other:nonzero.rs": [
+    8,
+    1
+   ],
+   "other:num.rs": [
+    3464,
+    17
+   ],
+   "other:once.rs": [
+    14331,
+    7
+   ],
+   "other:once_lock.rs": [
+    174,
+    2
+   ],
+   "other:option.rs": [
+    75,
+    2
+   ],
+   "other:os_str.rs": [
+    26,
+    1
+   ],
+   "other:p256-nistz-table.h": [
+    151552,
+    1
+   ],
+   "other:p256-nistz.c": [
+    2250,
+    17
+   ],
+   "other:panic.rs": [
+    301,
+    1
+   ],
+   "other:panicking.rs": [
+    2614,
+    34
+   ],
+   "other:parser.rs": [
+    2466,
+    3
+   ],
+   "other:path.rs": [
+    4407,
+    9
+   ],
+   "other:pattern.rs": [
+    3305,
+    3
+   ],
+   "other:pivot.rs": [
+    1002,
+    5
+   ],
+   "other:poly1305.c": [
+    1382,
+    3
+   ],
+   "other:popcountdi2.c": [
+    98,
+    1
+   ],
+   "other:print.rs": [
+    985,
+    1
+   ],
+   "other:process.rs": [
+    9,
+    1
+   ],
+   "other:quicksort.rs": [
+    6646,
+    5
+   ],
+   "other:racy.rs": [
+    189,
+    1
+   ],
+   "other:range.rs": [
+    74,
+    1
+   ],
+   "other:read.rs": [
+    1162,
+    2
+   ],
+   "other:reader.rs": [
+    881,
+    3
+   ],
+   "other:result.rs": [
+    81,
+    1
+   ],
+   "other:rnglists.rs": [
+    3106,
+    1
+   ],
+   "other:rt.rs": [
+    9,
+    1
+   ],
+   "other:slice.rs": [
+    113,
+    1
+   ],
+   "other:small_c_string.rs": [
+    661,
+    3
+   ],
+   "other:smallsort.rs": [
+    7681,
+    8
+   ],
+   "other:spawnhook.rs": [
+    195,
+    1
+   ],
+   "other:stack_overflow.rs": [
+    367,
+    1
+   ],
+   "other:stash.rs": [
+    179,
+    1
+   ],
+   "other:string.rs": [
+    1346,
+    6
+   ],
+   "other:sync.rs": [
+    591,
+    5
+   ],
+   "other:thread.rs": [
+    473,
+    1
+   ],
+   "other:time.rs": [
+    2384,
+    5
+   ],
+   "other:unicode_data.rs": [
+    993,
+    5
+   ],
+   "other:unit.rs": [
+    17739,
+    10
+   ],
+   "other:unix.rs": [
+    7198,
+    17
+   ],
+   "other:write.rs": [
+    1088,
+    5
+   ],
+   "other:xsave.rs": [
+    13,
+    1
+   ],
+   "rt/tsn_async.h": [
+    11959,
+    38
+   ],
+   "rt/tsn_big.h": [
+    1832,
+    5
+   ],
+   "rt/tsn_bytes.h": [
+    21740,
+    57
+   ],
+   "rt/tsn_check.h": [
+    816,
+    4
+   ],
+   "rt/tsn_dtoa.h": [
+    9888,
+    2
+   ],
+   "rt/tsn_expando.h": [
+    869,
+    2
+   ],
+   "rt/tsn_fast.h": [
+    6790,
+    15
+   ],
+   "rt/tsn_iter.h": [
+    61,
+    1
+   ],
+   "rt/tsn_json.h": [
+    22684,
+    26
+   ],
+   "rt/tsn_map.h": [
+    11452,
+    24
+   ],
+   "rt/tsn_net.h": [
+    2976,
+    9
+   ],
+   "rt/tsn_node.h": [
+    4397,
+    13
+   ],
+   "rt/tsn_proc.h": [
+    4071,
+    13
+   ],
+   "rt/tsn_regex.h": [
+    12763,
+    19
+   ],
+   "rt/tsn_rt.h": [
+    24955,
+    92
+   ],
+   "rt/tsn_str.h": [
+    34781,
+    45
+   ],
+   "rt/tsn_str_tables.h": [
+    13132,
+    6
+   ],
+   "rt/tsn_time.h": [
+    2065,
+    6
+   ],
+   "rt/tsn_tzids.h": [
+    2048,
+    1
+   ],
+   "rt/tsn_tznames.h": [
+    25488,
+    1
+   ],
+   "rust-lib": [
+    1041782,
+    2057
+   ]
+  },
+  "c_bytes": 2982620,
+  "sec": {
+   "Os=-Os": {
+    ".bss": 34760,
+    ".comment": 100,
+    ".data": 33696,
+    ".data.rel.ro": 119240,
+    ".dynamic": 528,
+    ".dynstr": 1778,
+    ".dynsym": 3624,
+    ".eh_frame": 206880,
+    ".eh_frame_hdr": 38332,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gcc_except_table": 4252,
+    ".gnu.hash": 220,
+    ".gnu.version": 302,
+    ".gnu.version_r": 400,
+    ".got": 1360,
+    ".got.plt": 528,
+    ".init": 23,
+    ".init_array": 16,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 1024,
+    ".plt.got": 176,
+    ".rela.dyn": 204024,
+    ".rela.plt": 1512,
+    ".rodata": 750248,
+    ".tbss": 56,
+    ".tdata": 128,
+    ".text": 2012574
+   },
+   "gc": {
+    ".bss": 38176,
+    ".comment": 117,
+    ".data": 33648,
+    ".data.rel.ro": 53432,
+    ".dynamic": 432,
+    ".dynstr": 1833,
+    ".dynsym": 3768,
+    ".eh_frame": 201884,
+    ".eh_frame_hdr": 36780,
+    ".gcc_except_table": 4252,
+    ".gnu.hash": 28,
+    ".gnu.version": 314,
+    ".gnu.version_r": 384,
+    ".got": 1416,
+    ".got.plt": 952,
+    ".hash": 1264,
+    ".init_array": 8,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".plt": 1872,
+    ".rela.dyn": 1704,
+    ".rela.plt": 2784,
+    ".relro_padding": 2624,
+    ".rodata": 829536,
+    ".tbss": 56,
+    ".tdata": 128,
+    ".text": 2426038
+   },
+   "gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": {
+    ".bss": 34696,
+    ".comment": 100,
+    ".data": 33704,
+    ".data.rel.ro": 119152,
+    ".dynamic": 528,
+    ".dynstr": 1737,
+    ".dynsym": 3552,
+    ".eh_frame": 229568,
+    ".eh_frame_hdr": 41348,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gcc_except_table": 4252,
+    ".gnu.hash": 228,
+    ".gnu.version": 296,
+    ".gnu.version_r": 384,
+    ".got": 1344,
+    ".got.plt": 504,
+    ".init": 23,
+    ".init_array": 16,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 976,
+    ".plt.got": 192,
+    ".rela.dyn": 203880,
+    ".rela.plt": 1440,
+    ".rodata": 733861,
+    ".tbss": 56,
+    ".tdata": 128,
+    ".text": 2593646
+   },
+   "gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": {
+    ".bss": 34696,
+    ".comment": 100,
+    ".data": 33704,
+    ".data.rel.ro": 119152,
+    ".dynamic": 528,
+    ".dynstr": 1737,
+    ".dynsym": 3552,
+    ".eh_frame": 125296,
+    ".eh_frame_hdr": 21108,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gcc_except_table": 4252,
+    ".gnu.hash": 228,
+    ".gnu.version": 296,
+    ".gnu.version_r": 384,
+    ".got": 1344,
+    ".got.plt": 504,
+    ".init": 23,
+    ".init_array": 16,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 976,
+    ".plt.got": 192,
+    ".rela.dyn": 203880,
+    ".rela.plt": 1440,
+    ".rodata": 733861,
+    ".tbss": 56,
+    ".tdata": 128,
+    ".text": 2593646
+   },
+   "malloc": {
+    ".bss": 34760,
+    ".comment": 100,
+    ".data": 33696,
+    ".data.rel.ro": 119264,
+    ".dynamic": 528,
+    ".dynstr": 1737,
+    ".dynsym": 3552,
+    ".eh_frame": 234128,
+    ".eh_frame_hdr": 42260,
+    ".fini": 9,
+    ".fini_array": 8,
+    ".gcc_except_table": 4252,
+    ".gnu.hash": 228,
+    ".gnu.version": 296,
+    ".gnu.version_r": 384,
+    ".got": 1360,
+    ".got.plt": 504,
+    ".init": 23,
+    ".init_array": 16,
+    ".interp": 28,
+    ".note.ABI-tag": 32,
+    ".note.gnu.build-id": 36,
+    ".note.gnu.property": 32,
+    ".plt": 976,
+    ".plt.got": 192,
+    ".rela.dyn": 204096,
+    ".rela.plt": 1440,
+    ".rodata": 754344,
+    ".tbss": 56,
+    ".tdata": 128,
+    ".text": 2616926
+   }
+  },
+  "size_Os=-Os": 3387264,
+  "size_gc": 3609064,
+  "size_go": 7063224,
+  "size_gs=-ffunction-sections+-fdata-sections+-Wl,--gc-sections": 3977064,
+  "size_gsu=-ffunction-sections+-fdata-sections+-Wl,--gc-sections+-fno-asynchronous-unwind-tables": 3854184,
+  "size_malloc": 4030304
+ }
+}

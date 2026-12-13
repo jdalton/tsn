@@ -1,0 +1,51 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1671822702
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    98.95%     0.00%  [.] 0x00007fe924046ca8
+    97.82%    10.55%  [.] main
+    20.08%    16.10%  [.] tsn_concat
+    14.17%     7.05%  [.] f_M803466571_encodeTime
+    14.09%     4.12%  [.] fi_M803466571_encodeRandom
+    12.88%     0.35%  [.] lam_f_M803466571_monotonicFactory_1
+    11.02%     0.70%  [.] tsn_re_exec_off
+    10.39%     2.09%  [.] tsn_re_find
+     9.41%     2.44%  [.] tsn_arr_reserve
+     9.16%     1.87%  [.] tsn_s_split
+     9.05%     8.23%  [.] compiler_rt.memcpy.memcpyFast
+     8.52%     8.52%  [.] compiler_rt.memmove.memmoveFast
+     8.09%     0.56%  [.] lre_exec_f
+     7.92%     5.99%  [.] f_js_array_join_g137b78fc0905
+     7.53%     7.46%  [.] lre_exec_backtrack_0
+     7.27%     0.00%  [.] tsn_re_match
+     5.66%     0.28%  [.] gc_allocate_slow
+     5.30%     5.30%  [.] tsn_s_index_of_i
+     4.68%     4.54%  [.] compiler_rt.fastMemset
+     4.32%     0.07%  [.] tsn_re_test
+     2.87%     0.35%  [.] nofl_allocator_next_hole_in_block
+     2.87%     0.07%  [.] nofl_allocator_next_hole_in_block_of_size
+     2.72%     0.56%  [.] fi_M439488976_replaceCharAt
+     1.94%     1.60%  [.] lamc_lcg
+     1.81%     0.00%  [.] nofl_allocator_acquire_empty_block
+     1.58%     0.27%  [k] asm_exc_page_fault
+     1.47%     1.47%  [.] 0x0000000000171f8b
+     1.47%     0.00%  [.] 0x00007fe92418ef8b
+     1.32%     1.32%  [.] compiler_rt.exp2.exp2
+     1.32%     0.05%  [k] exc_page_fault
+     1.27%     0.00%  [k] do_user_addr_fault
+     1.20%     0.07%  [k] __handle_mm_fault
+     1.20%     0.00%  [k] handle_mm_fault
+     1.13%     0.00%  [k] handle_pte_fault
+     1.00%     0.14%  [k] alloc_anon_folio
+
+
+#
+# (Tip: To trace only single function with Processor Trace use perf record --filter 'filter func @ program' -e intel_pt//u ./program ; perf script --insn-trace)
+#

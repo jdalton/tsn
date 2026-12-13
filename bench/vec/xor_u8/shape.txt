@@ -1,0 +1,3 @@
+# Shape assertions (tests/run-shape.sh); format: see bench/sieve/shape.txt. Vectorization study: docs/REPORT-vec.md.
+有	int64_t lb[0-9]+ = 	loop bound read once
+有	tsn_ta_puti_h\(tp[0-9]+, v_i, 1,	unchecked byte store in the fast copy

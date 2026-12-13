@@ -1,0 +1,5 @@
+fuzzy 800 304.361287
+matches 826
+extended 9024
+token 77.788588
+strings 500

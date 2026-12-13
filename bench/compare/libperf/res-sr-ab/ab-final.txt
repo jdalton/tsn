@@ -1,0 +1,33 @@
+entities {'new': 200.4, 'old': 217.2}
+    25.16%  [.] tsn_append_wide_in
+    19.88%  [.] f_M927357986_encodeHTMLTrieRe
+     8.93%  [.] tsn_s_sub_slow
+     6.21%  [.] f_M780337149_escapeWithRegex
+     5.47%  [.] tsn_sv_seek
+     4.71%  [.] tsn_s_char_at_slow
+     4.33%  [.] f_M375196954_decodeHtmlText
+     4.08%  [.] tsn_re_test
+     3.34%  [.] fi_M375196954_nextOffset
+     2.46%  [.] lre_exec_backtrack_3
+     1.89%  [.] f_js_Math_clz32_ga9993b3dc9c4
+htmlparser2 {'new': 406.9, 'old': 407.4}
+ufo {'new': 191.0, 'old': 197.5}
+marked {'new': 1632.3, 'old': 1760.3}
+    12.95%  [.] lre_exec_backtrack_0
+     9.57%  [.] lre_exec_backtrack_3
+     5.71%  [.] m__Tokenizer_g305d70107b57_list__impl
+     4.71%  [k] clear_page_erms
+     3.97%  [.] tsn_re_subj_init
+     3.21%  [.] m__Tokenizer_g305d70107b57_inlineText__impl
+     3.04%  [.] m__Lexer_g588770f27f52_inlineTokens
+     2.58%  [.] tsn_map_set_kh.isra.0
+     2.37%  [.] tsn_re_exec_t
+     2.13%  [.] tsn_re_sub
+     2.00%  [.] tsn_s_split.constprop.0
+     2.00%  [.] tsn_s_unit_slow.constprop.0
+     1.90%  [.] lre_exec_f
+     1.61%  [.] tsn_re_find
+     1.60%  [.] m__Parser_g4e1cc24ebb9d_parseInline
+strbench {'new': 418.2, 'old': 556.4}
+old seq/ascii ms 2 seq/mixed ms 9 seq/cjk ms 9 rev/ascii ms 23 rev/mixed ms 24 rev/cjk ms 24 rand/ascii ms 33 rand/mixed ms 65 rand/cjk ms 105 escape/ascii ms 3 escape/mixed ms 9 escape/cjk ms 9 split/ascii ms 3 split/mixed ms 20 split/cjk ms 5 randsub/ascii ms 25 randsub/mixed ms 49 randsub/cjk ms 95 cp/ascii ms 13 cp/mixed ms 13 cp/cjk ms 18 ms 556
+new seq/ascii ms 1 seq/mixed ms 10 seq/cjk ms 12 rev/ascii ms 23 rev/mixed ms 29 rev/cjk ms 28 rand/ascii ms 33 rand/mixed ms 36 rand/cjk ms 39 escape/ascii ms 2 escape/mixed ms 9 escape/cjk ms 9 split/ascii ms 4 split/mixed ms 18 split/cjk ms 4 randsub/ascii ms 25 randsub/mixed ms 34 randsub/cjk ms 56 cp/ascii ms 12 cp/mixed ms 13 cp/cjk ms 18 ms 416

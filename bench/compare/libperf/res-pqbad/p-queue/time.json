@@ -1,0 +1,20 @@
+{
+ "name": "p-queue",
+ "tsn_rc": 0,
+ "node_rc": 0,
+ "same_output": true,
+ "tsn_stderr": "",
+ "node_stderr": "",
+ "tsn_ms": 4279.6,
+ "node_ms": 931.4,
+ "tsn_all": [
+  4279.6,
+  4467.8,
+  4204.6
+ ],
+ "node_all": [
+  830.2,
+  931.4,
+  954.6
+ ]
+}

@@ -1,0 +1,48 @@
+[package]
+name = "tsn_icu"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/typenoon/tsn"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[dependencies]
+icu_segmenter = { version = "2.4", default-features = false, features = ["compiled_data"] }
+icu_decimal = { version = "2.4", default-features = false, features = ["compiled_data"] }
+icu_locale = { version = "2.4", default-features = false, features = ["compiled_data"] }
+icu_collator = { version = "2.4", default-features = false, features = ["compiled_data"] }
+fixed_decimal = { version = "0.7", default-features = false, features = ["ryu"] }
+writeable = { version = "0.6", default-features = false }
+# CJK line breaking redone after ICU4C's CjkBreakEngine (see src/cj.rs): it must read the dictionary trie and do NFKC
+icu_collections = { version = "~2.4.0", default-features = false }
+icu_provider = { version = "2.4", default-features = false }
+icu_properties = { version = "2.4", default-features = false, features = ["compiled_data"] }
+icu_normalizer = { version = "2.4", default-features = false, features = ["compiled_data", "utf16_iter"] }
+# The segmentation dictionaries are stored deflate-compressed (build.rs) and inflated on first use (src/dictdata.rs)
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
+zerovec = { version = "0.11", default-features = false }
+zerotrie = { version = "0.2", default-features = false, features = ["zerovec"] }
+
+[build-dependencies]
+icu_segmenter = { version = "2.4", default-features = false, features = ["compiled_data"] }
+icu_provider = { version = "2.4", default-features = false }
+miniz_oxide = { version = "0.9" }
+
+[features]
+# Dictionary that carries CJK (and Thai etc.) scripts: segmenting Han characters and kana by word needs it. Without it those scripts are segmented per character (for size measurement; the TS side doesn't support that build)
+default = ["cjdict"]
+cjdict = []
+
+[profile.release]
+panic = "abort"
+opt-level = 3
+lto = true
+codegen-units = 1
+debug = false
+
+[profile.dev]
+panic = "abort"

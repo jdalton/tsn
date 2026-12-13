@@ -1,0 +1,38 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 3K of event 'cycles:P'
+# Event count (approx.): 3469484085
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    96.90%     0.00%  [.] 0x00007f2759094ca8
+    96.63%     0.00%  [.] main
+    96.37%     2.66%  [.] lam_lamc_M380786517__parseJSON_3
+    96.37%     1.31%  [.] lam_lamc_M380786517__parseJSON_5
+    96.37%     0.00%  [.] f_M380786517_parseJSON
+    96.37%     0.00%  [.] lamc_M380786517__parseJSON
+    96.31%     0.14%  [.] lam_lamc_M380786517__parseJSON_6
+    43.12%     0.00%  [.] 0x00007f27591dcfa3
+    43.02%    43.02%  [.] 0x0000000000171fa3
+    24.76%     3.10%  [.] lam_lamc_M380786517__parseJSON_4
+    22.70%     0.51%  [.] tsn_json_parse_dyn
+    21.66%     5.26%  [.] tsn_jd_value
+    14.92%    14.89%  [.] tsn_jd_string
+    13.37%     1.21%  [.] lam_lamc_M380786517__parseJSON_7
+     7.68%     4.45%  [.] tsn_map_set_kh
+     4.58%     0.00%  [.] 0x00007f27591dcfab
+     4.57%     4.50%  [.] lam_lamc_M380786517__parseJSON_8
+     4.55%     4.55%  [.] 0x0000000000171fab
+     3.98%     0.20%  [.] gc_allocate_slow
+     1.42%     1.42%  [.] 0x0000000000171fa7
+     1.42%     0.00%  [.] 0x00007f27591dcfa7
+     1.32%     1.32%  [.] tsn_s_substring
+
+
+#
+# (Tip: Add -I to perf record to sample register values, which will be visible in perf report sample context.)
+#

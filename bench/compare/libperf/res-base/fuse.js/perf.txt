@@ -1,0 +1,39 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 14K of event 'cycles:P'
+# Event count (approx.): 16950865675
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    65.01%  [.] gc_tracer_trace
+     8.11%  [.] nofl_allocator_next_hole_in_block
+     5.42%  [.] trace_conservative_edges_wrapper
+     3.76%  [.] t_M605584670_myersSearch
+     1.58%  [.] compiler_rt.fastMemset
+     1.57%  [.] gc_allocate_slow
+     0.95%  [.] compiler_rt.fmod.fmod
+     0.88%  [.] m_M918008800_FuzzySearch_searchIn
+     0.82%  [.] tsn_bin_obj_at
+     0.67%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.66%  [.] large_object_space_mark_conservative_ref
+     0.58%  [k] sync_regs
+     0.57%  [.] tsn_dyn_at
+     0.55%  [.] tsn_expando_find
+     0.45%  [.] tsn_map_set_kh
+     0.41%  [k] clear_page_erms
+     0.39%  [.] tsn_dyn_get_slow
+     0.34%  [k] asm_exc_page_fault
+     0.34%  [.] m_Fuse_e__findMatches
+     0.31%  [.] m_Fuse_e__searchObjectList
+     0.28%  [.] tsn_alloc
+     0.28%  [.] f_word
+     0.25%  [k] exc_page_fault
+
+
+#
+# (Tip: Use parent filter to see specific call path: perf report -p <regex>)
+#

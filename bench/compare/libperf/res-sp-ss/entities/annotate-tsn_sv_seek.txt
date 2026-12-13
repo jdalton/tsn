@@ -1,0 +1,340 @@
+ Percent |	Source code & Disassembly of tsn-gc-fp for cycles:P (45 samples, percent: local period)
+-------------------------------------------------------------------------------------------------------
+         :
+         :
+         :
+         : 3       Disassembly of section .text:
+         :
+         : 5       000000000105f450 <tsn_sv_seek>:
+         : 6       *pcu = cu; *pcb = cb;
+         : 7       }
+         : 8       // Which character holds the u-th code unit: return that character's byte position; *half 1 means it is the second half of that four-byte character.
+         : 9       // Returns len when u is at the end (or bad data overshoots); the caller checks itself.
+         : 10      static size_t tsn_sv_seek(const TsnSV *v, size_t u, int *half) {
+         : 11      *half = 0;
+    2.27 :   105f450:        movl   $0x0,(%rdx)
+         : 13      if (v->u16 == v->len) return u < v->len ? u : v->len;
+    1.68 :   105f456:        mov    0x8(%rdi),%rax
+    0.00 :   105f45a:        mov    0x10(%rdi),%rcx
+    0.00 :   105f45e:        cmp    %rax,%rcx
+    6.70 :   105f461:        jne    105f46e <tsn_sv_seek+0x1e>
+    0.00 :   105f463:        cmp    %rcx,%rsi
+    0.00 :   105f466:        cmovb  %rsi,%rcx
+         : 20      tsn_u8_walk(v->d, v->len, &cu, &cb, u);
+         : 21      if (cb >= v->len) return v->len;
+         : 22      *half = cu < u;
+         : 23      if (slot) { slot[0] = (uint32_t)cu; slot[1] = (uint32_t)cb; }
+         : 24      return cb;
+         : 25      }
+    0.00 :   105f46a:        mov    %rcx,%rax
+    0.00 :   105f46d:        ret
+         : 28      if (u >= v->u16) return v->len;
+    0.00 :   105f46e:        cmp    %rcx,%rsi
+    4.54 :   105f471:        jae    105f7bf <tsn_sv_seek+0x36f>
+    0.00 :   105f477:        push   %rbp
+    0.00 :   105f478:        mov    %rsp,%rbp
+    0.00 :   105f47b:        push   %r15
+    0.00 :   105f47d:        push   %r14
+    0.00 :   105f47f:        push   %r13
+    6.77 :   105f481:        push   %r12
+    0.00 :   105f483:        push   %rbx
+    0.00 :   105f484:        push   %rax
+         : 39      size_t cu = 0, cb = 0; uint32_t *t = v->tail, *slot = NULL;
+    6.31 :   105f485:        mov    0x18(%rdi),%r15
+         : 41      if (t && v->len >= TSN_WAY_MIN) {
+    0.00 :   105f489:        test   %r15,%r15
+    0.00 :   105f48c:        je     105f5a1 <tsn_sv_seek+0x151>
+    0.00 :   105f492:        cmp    $0x100,%rax
+    0.00 :   105f498:        jb     105f513 <tsn_sv_seek+0xc3>
+         : 46      uint32_t g = w[n / TSN_WAY_K + 1];
+    0.00 :   105f49a:        mov    %rax,%rcx
+    2.27 :   105f49d:        shr    $0x5,%rcx
+    0.00 :   105f4a1:        mov    0x14(%r15,%rcx,4),%ecx
+   15.48 :   105f4a6:        test   %rcx,%rcx
+         : 51      if (!g) return NULL;
+    0.00 :   105f4a9:        je     105f513 <tsn_sv_seek+0xc3>
+         : 53      const TsnRelC *e = &tsn_relc[g & (TSN_RELC_N - 1)];
+    0.00 :   105f4ab:        mov    %ecx,%r8d
+    2.26 :   105f4ae:        and    $0x1f,%r8d
+    0.00 :   105f4b2:        shl    $0x5,%r8d
+         : 57      return e->gen == g && e->d == d && e->n == n ? e->rel : NULL;
+   11.03 :   105f4b6:        cmp    %ecx,%fs:-0x410(%r8)
+   18.10 :   105f4be:        jne    105f513 <tsn_sv_seek+0xc3>
+    0.00 :   105f4c0:        mov    (%rdi),%r9
+    0.00 :   105f4c3:        mov    %fs:0x0,%rcx
+    0.00 :   105f4cc:        lea    -0x410(%rcx,%r8,1),%rcx
+    0.00 :   105f4d4:        cmp    %r9,0x8(%rcx)
+    2.24 :   105f4d8:        jne    105f513 <tsn_sv_seek+0xc3>
+    0.00 :   105f4da:        mov    0x4(%rcx),%r8d
+    0.00 :   105f4de:        cmp    %r8,%rax
+    0.00 :   105f4e1:        jne    105f513 <tsn_sv_seek+0xc3>
+    0.00 :   105f4e3:        mov    0x10(%rcx),%rcx
+         : 69      if (rel) { // O(1)
+    2.26 :   105f4e7:        test   %rcx,%rcx
+    0.00 :   105f4ea:        je     105f513 <tsn_sv_seek+0xc3>
+         : 72      uint8_t r = rel[u]; size_t j = u / TSN_WAY_K;
+    0.00 :   105f4ec:        movzbl (%rcx,%rsi,1),%eax
+    2.27 :   105f4f0:        shr    $0x5,%rsi
+         : 75      *half = r >> 7;
+    0.00 :   105f4f4:        mov    %eax,%ecx
+    0.00 :   105f4f6:        shr    $0x7,%ecx
+    0.00 :   105f4f9:        mov    %ecx,(%rdx)
+         : 79      return (j ? (w[j] & 0x7FFFFFFFu) : 0) + (r & 0x7Fu);
+    0.00 :   105f4fb:        test   %rsi,%rsi
+    0.00 :   105f4fe:        je     105f7c0 <tsn_sv_seek+0x370>
+    0.00 :   105f504:        mov    $0x7fffffff,%ecx
+    2.27 :   105f509:        and    0x10(%r15,%rsi,4),%ecx
+    0.00 :   105f50e:        jmp    105f7c2 <tsn_sv_seek+0x372>
+         : 85      size_t d0 = u >= t[0] ? u - t[0] : t[0] - u, d1 = u >= t[2] ? u - t[2] : t[2] - u;
+    0.00 :   105f513:        mov    (%r15),%r9d
+    0.00 :   105f516:        mov    0x8(%r15),%ecx
+    0.00 :   105f51a:        mov    %r9d,%r10d
+    0.00 :   105f51d:        mov    %rsi,%r8
+    0.00 :   105f520:        sub    %r9,%r8
+    0.00 :   105f523:        sub    %rsi,%r9
+    0.00 :   105f526:        cmovb  %r8,%r9
+    0.00 :   105f52a:        mov    %rsi,%r11
+    0.00 :   105f52d:        sub    %rcx,%r11
+    0.00 :   105f530:        mov    %rcx,%r8
+    0.00 :   105f533:        sub    %rsi,%r8
+    0.00 :   105f536:        cmovb  %r11,%r8
+         : 98      uint32_t *near = d1 < d0 ? t + 2 : t; size_t dist = d1 < d0 ? d1 : d0;
+    0.00 :   105f53a:        cmp    %r9,%r8
+         : 100     if (dist < u) { cu = near[0]; cb = near[1]; }
+    0.00 :   105f53d:        cmovae %r10d,%ecx
+         : 102     size_t d0 = u >= t[0] ? u - t[0] : t[0] - u, d1 = u >= t[2] ? u - t[2] : t[2] - u;
+    0.00 :   105f541:        lea    0x8(%r15),%r14
+         : 104     uint32_t *near = d1 < d0 ? t + 2 : t; size_t dist = d1 < d0 ? d1 : d0;
+    0.00 :   105f545:        mov    %r15,%r10
+    0.00 :   105f548:        cmovb  %r14,%r10
+    0.00 :   105f54c:        cmovae %r9,%r8
+         : 108     slot = dist <= TSN_WAY_K ? near : (near == t ? t + 2 : t);
+    0.00 :   105f550:        cmovb  %r15,%r14
+    0.00 :   105f554:        cmp    $0x21,%r8
+    0.00 :   105f558:        cmovb  %r10,%r14
+         : 112     if (t && v->len >= TSN_WAY_MIN) {
+    0.00 :   105f55c:        cmp    $0x100,%rax
+         : 114     if (dist > TSN_WAY_K && v->len >= TSN_WAY_MIN) { nfar = (w[0] >> 1) + 1; if (nfar < 255) w[0] += 2; }
+    0.00 :   105f562:        jb     105f593 <tsn_sv_seek+0x143>
+    0.00 :   105f564:        cmp    $0x21,%r8
+    0.00 :   105f568:        jb     105f593 <tsn_sv_seek+0x143>
+    0.00 :   105f56a:        mov    0x10(%r15),%eax
+    0.00 :   105f56e:        cmp    $0x1fb,%eax
+    0.00 :   105f573:        ja     105f5ae <tsn_sv_seek+0x15e>
+    0.00 :   105f575:        lea    0x2(%rax),%r9d
+    0.00 :   105f579:        mov    %r9d,0x10(%r15)
+         : 123     if (nfar >= TSN_IDX_FAR) { // build the per-unit table: from now on O(1)
+    0.00 :   105f57d:        cmp    $0x4,%eax
+    0.00 :   105f580:        jae    105f5ae <tsn_sv_seek+0x15e>
+         : 126     if (nfar == 2 || (nfar && (w[0] & 1))) { // walk from the nearest landmark (built now if not yet)
+    0.00 :   105f582:        cmp    $0x1,%eax
+    0.00 :   105f585:        ja     105f640 <tsn_sv_seek+0x1f0>
+    0.00 :   105f58b:        test   $0x1,%al
+    0.00 :   105f58d:        jne    105f65b <tsn_sv_seek+0x20b>
+         : 131     if (dist < u) { cu = near[0]; cb = near[1]; }
+    0.00 :   105f593:        cmp    %rsi,%r8
+    0.00 :   105f596:        jae    105f5e9 <tsn_sv_seek+0x199>
+    0.00 :   105f598:        mov    %ecx,%r9d
+    0.00 :   105f59b:        mov    0x4(%r10),%ecx
+    0.00 :   105f59f:        jmp    105f5ee <tsn_sv_seek+0x19e>
+    0.00 :   105f5a1:        xor    %r9d,%r9d
+    0.00 :   105f5a4:        xor    %ecx,%ecx
+    0.00 :   105f5a6:        xor    %r14d,%r14d
+         : 140     if (t && v->len >= TSN_WAY_MIN) {
+    0.00 :   105f5a9:        jmp    105f6b9 <tsn_sv_seek+0x269>
+    0.00 :   105f5ae:        mov    %rdi,%rbx
+    0.00 :   105f5b1:        mov    %rdx,%r14
+    0.00 :   105f5b4:        mov    %rsi,%r12
+         : 145     const uint8_t *rel = tsn_sv_build_rel(v);
+    0.00 :   105f5b7:        call   105f7e0 <tsn_sv_build_rel>
+    0.00 :   105f5bc:        mov    %r12,%rdx
+    0.00 :   105f5bf:        mov    %r14,%rcx
+         : 149     w[0] &= 1; // count again from 0 if the table is later replaced in the cache
+    0.00 :   105f5c2:        andl   $0x1,0x10(%r15)
+         : 151     uint8_t r = rel[u]; size_t j = u / TSN_WAY_K;
+    0.00 :   105f5c7:        movzbl (%rax,%r12,1),%eax
+    0.00 :   105f5cc:        shr    $0x5,%rdx
+         : 154     *half = r >> 7;
+    0.00 :   105f5d0:        mov    %eax,%esi
+    0.00 :   105f5d2:        shr    $0x7,%esi
+    0.00 :   105f5d5:        mov    %esi,(%r14)
+         : 158     return (j ? (w[j] & 0x7FFFFFFFu) : 0) + (r & 0x7Fu);
+    0.00 :   105f5d8:        test   %rdx,%rdx
+    0.00 :   105f5db:        je     105f620 <tsn_sv_seek+0x1d0>
+    0.00 :   105f5dd:        mov    $0x7fffffff,%esi
+    0.00 :   105f5e2:        and    0x10(%r15,%rdx,4),%esi
+    0.00 :   105f5e7:        jmp    105f622 <tsn_sv_seek+0x1d2>
+    0.00 :   105f5e9:        xor    %r9d,%r9d
+    0.00 :   105f5ec:        xor    %ecx,%ecx
+         : 166     tsn_u8_walk(v->d, v->len, &cu, &cb, u);
+    0.00 :   105f5ee:        mov    0x8(%rdi),%rax
+         : 168     if (v->u16 - u < (cu > u ? cu - u : u - cu)) { cu = v->u16; cb = v->len; } // walking backward from the end is closer
+    0.00 :   105f5f2:        mov    0x10(%rdi),%r8
+    0.00 :   105f5f6:        mov    %r8,%r10
+    0.00 :   105f5f9:        sub    %rsi,%r10
+    0.00 :   105f5fc:        mov    %rsi,%r11
+    0.00 :   105f5ff:        sub    %r9,%r11
+    0.00 :   105f602:        mov    %r9,%rbx
+    0.00 :   105f605:        sub    %rsi,%rbx
+    0.00 :   105f608:        cmovb  %r11,%rbx
+    0.00 :   105f60c:        cmp    %rbx,%r10
+    0.00 :   105f60f:        jae    105f6b9 <tsn_sv_seek+0x269>
+         : 179     tsn_u8_walk(v->d, v->len, &cu, &cb, u);
+    0.00 :   105f615:        mov    (%rdi),%rdi
+    0.00 :   105f618:        mov    %rax,%rcx
+         : 182     while (cu < u && cb < len) {
+    0.00 :   105f61b:        jmp    105f725 <tsn_sv_seek+0x2d5>
+    0.00 :   105f620:        xor    %esi,%esi
+         : 185     return (j ? (w[j] & 0x7FFFFFFFu) : 0) + (r & 0x7Fu);
+    0.00 :   105f622:        and    $0x7f,%eax
+    0.00 :   105f625:        add    %esi,%eax
+         : 188     if (b >= v->len) { *half = 0; return v->len; }
+    0.00 :   105f627:        cmp    %rax,0x8(%rbx)
+    0.00 :   105f62b:        ja     105f7b1 <tsn_sv_seek+0x361>
+    0.00 :   105f631:        movl   $0x0,(%rcx)
+    0.00 :   105f637:        mov    0x8(%rbx),%rax
+    0.00 :   105f63b:        jmp    105f7b1 <tsn_sv_seek+0x361>
+         : 194     if (!(w[0] & 1)) tsn_sv_build(v);
+    0.00 :   105f640:        test   $0x1,%al
+    0.00 :   105f642:        jne    105f65b <tsn_sv_seek+0x20b>
+    0.00 :   105f644:        mov    %rdi,%rbx
+    0.00 :   105f647:        mov    %rdx,%r12
+    0.00 :   105f64a:        mov    %rsi,%r13
+    0.00 :   105f64d:        call   105fb30 <tsn_sv_build>
+    0.00 :   105f652:        mov    %rbx,%rdi
+    0.00 :   105f655:        mov    %r13,%rsi
+    0.00 :   105f658:        mov    %r12,%rdx
+         : 204     size_t j = u / TSN_WAY_K, maxj = v->len / TSN_WAY_K;
+    0.00 :   105f65b:        mov    %rsi,%rcx
+    0.00 :   105f65e:        shr    $0x5,%rcx
+    0.00 :   105f662:        mov    0x8(%rdi),%rax
+    0.00 :   105f666:        mov    %rax,%r9
+    0.00 :   105f669:        shr    $0x5,%r9
+         : 210     if (u - j * TSN_WAY_K > TSN_WAY_K / 2 && (j + 1) * TSN_WAY_K < v->u16) j++; // closer to the next landmark: walk backward from there
+    0.00 :   105f66d:        mov    %esi,%r8d
+    0.00 :   105f670:        and    $0x1f,%r8d
+    0.00 :   105f674:        cmp    $0x11,%r8d
+    0.00 :   105f678:        jb     105f68d <tsn_sv_seek+0x23d>
+    0.00 :   105f67a:        lea    0x1(%rcx),%r8
+    0.00 :   105f67e:        mov    %r8,%r10
+    0.00 :   105f681:        shl    $0x5,%r10
+    0.00 :   105f685:        cmp    0x10(%rdi),%r10
+    0.00 :   105f689:        cmovb  %r8,%rcx
+         : 220     if (j > maxj) j = maxj; // only overshoots when the bytes are bad
+    0.00 :   105f68d:        cmp    %r9,%rcx
+    0.00 :   105f690:        cmovb  %rcx,%r9
+         : 223     if (j) { cb = w[j] & 0x7FFFFFFFu; cu = j * TSN_WAY_K - (w[j] >> 31); }
+    0.00 :   105f694:        test   %r9,%r9
+    0.00 :   105f697:        je     105f6b4 <tsn_sv_seek+0x264>
+    0.00 :   105f699:        mov    0x10(%r15,%r9,4),%r8d
+    0.00 :   105f69e:        mov    %r8d,%ecx
+    0.00 :   105f6a1:        and    $0x7fffffff,%ecx
+    0.00 :   105f6a7:        shl    $0x5,%r9
+    0.00 :   105f6ab:        shr    $0x1f,%r8d
+    0.00 :   105f6af:        sub    %r8,%r9
+    0.00 :   105f6b2:        jmp    105f6b9 <tsn_sv_seek+0x269>
+    0.00 :   105f6b4:        xor    %r9d,%r9d
+    0.00 :   105f6b7:        xor    %ecx,%ecx
+         : 235     tsn_u8_walk(v->d, v->len, &cu, &cb, u);
+    0.00 :   105f6b9:        mov    (%rdi),%rdi
+         : 237     while (cu < u && cb < len) {
+    0.00 :   105f6bc:        cmp    %rsi,%r9
+    0.00 :   105f6bf:        jae    105f722 <tsn_sv_seek+0x2d2>
+    0.00 :   105f6c1:        cmp    %rax,%rcx
+    0.00 :   105f6c4:        jae    105f722 <tsn_sv_seek+0x2d2>
+         : 242     unsigned char c = d[cb]; size_t un = c >= 0xF0 ? 2 : 1;
+    0.00 :   105f6c6:        mov    %r9,%r8
+    0.00 :   105f6c9:        nopl   0x0(%rax)
+    0.00 :   105f6d0:        movzbl (%rdi,%rcx,1),%r10d
+    0.00 :   105f6d5:        cmp    $0xf0,%r10b
+    0.00 :   105f6d9:        sbb    $0xffffffffffffffff,%r8
+         : 248     if (cu + un > u) break;
+    0.00 :   105f6dd:        inc    %r8
+    0.00 :   105f6e0:        cmp    %rsi,%r8
+    0.00 :   105f6e3:        ja     105f722 <tsn_sv_seek+0x2d2>
+    0.00 :   105f6e5:        mov    $0x1,%r9d
+         : 253     static inline uint32_t tsn_u8_width(unsigned char c) { return c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4; }
+    0.00 :   105f6eb:        test   %r10b,%r10b
+    0.00 :   105f6ee:        jns    105f710 <tsn_sv_seek+0x2c0>
+    0.00 :   105f6f0:        mov    $0x2,%r9d
+    0.00 :   105f6f6:        cmp    $0xe0,%r10b
+    0.00 :   105f6fa:        jb     105f710 <tsn_sv_seek+0x2c0>
+    0.00 :   105f6fc:        cmp    $0xf0,%r10b
+    0.00 :   105f700:        mov    $0x4,%r9d
+    0.00 :   105f706:        sbb    $0x0,%r9
+    0.00 :   105f70a:        nopw   0x0(%rax,%rax,1)
+         : 263     cu += un; cb += tsn_u8_width(c);
+    0.00 :   105f710:        add    %r9,%rcx
+         : 265     while (cu < u && cb < len) {
+    0.00 :   105f713:        cmp    %rsi,%r8
+    0.00 :   105f716:        jae    105f725 <tsn_sv_seek+0x2d5>
+    0.00 :   105f718:        mov    %r8,%r9
+    0.00 :   105f71b:        cmp    %rax,%rcx
+    0.00 :   105f71e:        jb     105f6d0 <tsn_sv_seek+0x280>
+    0.00 :   105f720:        jmp    105f725 <tsn_sv_seek+0x2d5>
+    0.00 :   105f722:        mov    %r9,%r8
+         : 273     while (cu > u && cb > 0) {
+    0.00 :   105f725:        cmp    %rsi,%r8
+    0.00 :   105f728:        jbe    105f793 <tsn_sv_seek+0x343>
+    0.00 :   105f72a:        test   %rcx,%rcx
+    0.00 :   105f72d:        je     105f793 <tsn_sv_seek+0x343>
+    0.00 :   105f72f:        xor    %r9d,%r9d
+    0.00 :   105f732:        data16 data16 data16 data16 cs nopw 0x0(%rax,%rax,1)
+         : 280     do cb--; while (cb > 0 && (d[cb] & 0xC0) == 0x80);
+    0.00 :   105f740:        dec    %rcx
+    0.00 :   105f743:        mov    %rcx,%r10
+    0.00 :   105f746:        cs nopw 0x0(%rax,%rax,1)
+    0.00 :   105f750:        mov    %r10,%rcx
+    0.00 :   105f753:        sub    $0x1,%r10
+    0.00 :   105f757:        jb     105f770 <tsn_sv_seek+0x320>
+    0.00 :   105f759:        movzbl (%rdi,%rcx,1),%r11d
+    0.00 :   105f75e:        cmp    $0xc0,%r11b
+    0.00 :   105f762:        jl     105f750 <tsn_sv_seek+0x300>
+    0.00 :   105f764:        jmp    105f774 <tsn_sv_seek+0x324>
+    0.00 :   105f766:        cs nopw 0x0(%rax,%rax,1)
+         : 292     size_t un = d[cb] >= 0xF0 ? 2 : 1;
+    0.00 :   105f770:        movzbl (%rdi),%r11d
+    0.00 :   105f774:        cmp    $0xf0,%r11b
+    0.00 :   105f778:        mov    $0x1,%r10d
+    0.00 :   105f77e:        sbb    $0xffffffffffffffff,%r10
+         : 297     cu = cu >= un ? cu - un : 0;
+    0.00 :   105f782:        sub    %r10,%r8
+    0.00 :   105f785:        cmovb  %r9,%r8
+         : 300     while (cu > u && cb > 0) {
+    0.00 :   105f789:        test   %rcx,%rcx
+    0.00 :   105f78c:        je     105f793 <tsn_sv_seek+0x343>
+    0.00 :   105f78e:        cmp    %rsi,%r8
+    0.00 :   105f791:        ja     105f740 <tsn_sv_seek+0x2f0>
+         : 305     if (cb >= v->len) return v->len;
+    0.00 :   105f793:        cmp    %rax,%rcx
+    0.00 :   105f796:        jae    105f7b1 <tsn_sv_seek+0x361>
+         : 308     *half = cu < u;
+    0.00 :   105f798:        xor    %eax,%eax
+    0.00 :   105f79a:        cmp    %rsi,%r8
+    0.00 :   105f79d:        setb   %al
+    0.00 :   105f7a0:        mov    %eax,(%rdx)
+         : 313     if (slot) { slot[0] = (uint32_t)cu; slot[1] = (uint32_t)cb; }
+    0.00 :   105f7a2:        test   %r14,%r14
+    0.00 :   105f7a5:        je     105f7ae <tsn_sv_seek+0x35e>
+    0.00 :   105f7a7:        mov    %r8d,(%r14)
+    0.00 :   105f7aa:        mov    %ecx,0x4(%r14)
+    0.00 :   105f7ae:        mov    %rcx,%rax
+    0.00 :   105f7b1:        add    $0x8,%rsp
+    0.00 :   105f7b5:        pop    %rbx
+    2.26 :   105f7b6:        pop    %r12
+    0.00 :   105f7b8:        pop    %r13
+    0.00 :   105f7ba:        pop    %r14
+    2.26 :   105f7bc:        pop    %r15
+    0.00 :   105f7be:        pop    %rbp
+         : 326     }
+    0.00 :   105f7bf:        ret
+    0.00 :   105f7c0:        xor    %ecx,%ecx
+         : 329     return (j ? (w[j] & 0x7FFFFFFFu) : 0) + (r & 0x7Fu);
+    2.25 :   105f7c2:        and    $0x7f,%eax
+    4.52 :   105f7c5:        add    %ecx,%eax
+         : 332     if (b >= v->len) { *half = 0; return v->len; }
+    0.00 :   105f7c7:        cmp    %rax,0x8(%rdi)
+    2.25 :   105f7cb:        ja     105f7b1 <tsn_sv_seek+0x361>
+    0.00 :   105f7cd:        movl   $0x0,(%rdx)
+    0.00 :   105f7d3:        mov    0x8(%rdi),%rax
+    0.00 :   105f7d7:        jmp    105f7b1 <tsn_sv_seek+0x361>

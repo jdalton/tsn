@@ -1,0 +1,16 @@
+ 36.39%  (anon) bundle.mjs:27
+ 20.16%  (anon) bundle.mjs:1
+ 14.73%  emit bundle.mjs:24
+  7.68%  off bundle.mjs:14
+  5.75%  (program) :0
+  5.28%  (anon) bundle.mjs:49
+  3.92%  (garbage collector) :0
+  1.37%  on bundle.mjs:6
+  0.82%  normalizeString node:path:92
+  0.68%  evaluate :0
+  0.68%  (anon) writable:1
+  0.68%  createWritableStdioStream is_main_thread:50
+  0.68%  writeOrBuffer writable:550
+  0.50%  (anon) abort_controller:1
+  0.40%  (idle) :0
+  0.29%  key bundle.mjs:45

@@ -1,0 +1,24 @@
+{
+ "name": "path-to-regexp",
+ "tsn_rc": 0,
+ "node_rc": 0,
+ "same_output": true,
+ "tsn_stderr": "ms 284\n",
+ "node_stderr": "ms 244\n",
+ "tsn_ms": 286.7,
+ "node_ms": 265.9,
+ "tsn_all": [
+  279.5,
+  282.9,
+  307.9,
+  286.7,
+  288.2
+ ],
+ "node_all": [
+  264.5,
+  264.9,
+  272.3,
+  265.9,
+  269.9
+ ]
+}

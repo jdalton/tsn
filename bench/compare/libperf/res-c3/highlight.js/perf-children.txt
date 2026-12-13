@@ -1,0 +1,67 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 2K of event 'cycles:P'
+# Event count (approx.): 3176040492
+#
+# Children      Self  Symbol                                         
+# ........  ........  ...............................................
+#
+    99.50%     0.04%  [.] main
+    99.50%     0.00%  [.] 0x00007f3f2629fca8
+    99.08%     0.00%  [.] tsn_dfu_9c8e77c80343
+    99.01%     0.00%  [.] tsn_dfb_467100c377ec
+    98.94%     0.14%  [.] lam_lam_top_91_19
+    97.93%     1.81%  [.] lam_lam_top_91_1
+    58.27%     1.60%  [.] lam_lam_lam_top_91_1_12
+    46.75%     0.65%  [.] lam_lam_lam_top_91_1_8
+    37.80%     3.32%  [.] gc_allocate_slow
+    37.25%     0.80%  [.] lam_lam_lam_top_91_1_5
+    35.00%     0.18%  [.] t_M280936456_inherit_gacb1d79cd7d4
+    34.45%     1.27%  [.] tsn_map_copy_into
+    24.56%     0.36%  [.] m_M736920252_ResumableMultiRegex_exec
+    23.77%     0.15%  [.] collect
+    23.77%     0.00%  [.] trigger_collection
+    23.00%    22.02%  [.] gc_tracer_trace
+    22.75%     2.70%  [.] lam_ctor_M736920252_MultiRegex_3
+    16.94%     1.78%  [.] tsn_re_exec_t
+    15.44%     1.19%  [.] tsn_re_exec_off
+    14.28%     2.86%  [.] tsn_re_find
+    11.35%     1.31%  [.] lre_exec_f
+    10.54%     0.65%  [.] nofl_allocator_next_hole_in_block_of_size
+     9.86%     9.86%  [.] lre_exec_backtrack_0
+     9.16%     5.79%  [.] nofl_allocator_next_hole_in_block
+     8.94%     5.62%  [.] tsn_map_set_kh
+     8.79%     0.04%  [.] m_M257537573_TokenTreeEmitter_toHTML
+     8.70%     0.36%  [.] lam_lam_lam_top_91_1_4
+     8.68%     0.51%  [.] sm_M257537573_TokenTree__walk
+     8.52%     6.70%  [.] tsn_map_get_sh
+     7.43%     1.70%  [.] lam_lam_lam_top_91_1_2
+     6.23%     1.09%  [.] lam_lam_lam_top_91_1_9
+     4.96%     0.18%  [.] m_M12215824_HTMLRenderer_addText
+     4.74%     4.67%  [.] compiler_rt.fastMemset
+     4.56%     0.07%  [.] f_M280936456_escapeHTML
+     4.16%     0.18%  [.] tsn_re_replace
+     3.69%     1.26%  [.] tsn_re_repl_begin
+     2.11%     1.71%  [.] tsn_map_key_eq
+     1.96%     0.18%  [.] lam_lam_lam_top_91_1_6
+     1.42%     1.31%  [.] tsn_re_sub
+     1.37%     0.47%  [.] tsn_dec_9e184726585c
+     1.31%     1.19%  [.] compiler_rt.memcpy.memcpyFast
+     1.30%     0.62%  [.] m_M257537573_TokenTree_add
+     1.24%     1.24%  [.] large_object_space_mark_conservative_ref
+     1.11%     0.54%  [.] m_M736920252_ResumableMultiRegex_getMatcher
+     1.10%     0.07%  [.] lam_f_M736920252_compileLanguage_5
+     1.08%     0.36%  [.] tsn_map_rebuild
+     1.07%     0.54%  [.] tsn_dyn_at
+     1.05%     0.69%  [.] tsn_dyn_get_slow
+     1.05%     0.11%  [.] m_M12215824_HTMLRenderer_span
+     1.02%     0.00%  [.] tsn_re_new_ck
+     1.01%     0.29%  [.] tsn_re_compile
+
+
+#
+# (Tip: To compute metrics for samples use perf record -e '{cycles,instructions}' ... ; perf script -F +metric)
+#

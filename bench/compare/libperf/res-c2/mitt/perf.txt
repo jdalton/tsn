@@ -1,0 +1,66 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 270  of event 'cycles:P'
+# Event count (approx.): 274767370
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    18.50%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_6
+    14.35%  [.] gc_tracer_trace
+    10.56%  [.] tsn_arr_reserve
+    10.55%  [.] tsn_arr_slice
+     9.21%  [.] lam_top_27
+     3.93%  [.] tsn_int_str
+     3.80%  [.] nofl_allocator_next_hole_in_block
+     3.38%  [.] 0x000000000017c10e
+     2.11%  [.] 0x000000000017c11c
+     1.27%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_5
+     1.26%  [.] large_object_space_mark_conservative_ref
+     1.17%  [k] asm_exc_page_fault
+     0.85%  [.] 0x000000000017b9fd
+     0.85%  [.] tsn_map_find
+     0.85%  [.] 0x000000000017ba0b
+     0.85%  [.] 0x000000000017ba2d
+     0.84%  [.] 0x000000000017c115
+     0.84%  [.] 0x000000000017c107
+     0.84%  [.] 0x000000000017b9be
+     0.74%  [.] main
+     0.73%  [k] _raw_spin_lock
+     0.71%  [k] do_anonymous_page
+     0.50%  [k] smp_call_function_many_cond
+     0.42%  [.] 0x000000000017ba1f
+     0.42%  [.] 0x000000000017b9d5
+     0.42%  [.] 0x000000000017ba5a
+     0.42%  [.] 0x000000000017bacb
+     0.42%  [.] gc_allocate_slow
+     0.42%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_4
+     0.42%  [.] 0x000000000017b80f
+     0.42%  [.] tsn_concat
+     0.42%  [k] lock_vma_under_rcu
+     0.42%  [.] 0x000000000017ba26
+     0.42%  [.] 0x000000000017b824
+     0.42%  [.] 0x000000000017b88b
+     0.42%  [k] get_page_from_freelist
+     0.42%  [.] 0x000000000017c144
+     0.42%  [.] collect
+     0.42%  [.] 0x000000000017bad1
+     0.42%  [.] simple_worklist_grow
+     0.42%  [.] 0x000000000017ba54
+     0.42%  [k] folio_batch_move_lru
+     0.42%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.42%  [k] mas_walk
+     0.41%  [k] __rcu_read_unlock
+     0.41%  [k] __lruvec_stat_mod_folio
+     0.41%  [k] clear_page_erms
+     0.39%  [k] irqentry_exit
+     0.29%  [k] memcg1_commit_charge
+     0.21%  [k] vms_clear_ptes.part.0
+
+
+#
+# (Tip: To record callchains for each sample: perf record -g)
+#

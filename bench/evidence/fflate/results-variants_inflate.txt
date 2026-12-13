@@ -1,0 +1,104 @@
+== 2026-12-04 15:02:15 UTC，variants_inflate.txt，7 次取最小 
+变体                            ms      墙钟ms  输出一致
+wperf                      157.0     611.4  是
+master                     333.0    1006.1  是
+node                       171.0     640.4  是
+a_numguard                 152.0     584.3  是
+b_ta_nochk                 139.0     540.5  是
+b_ta_nochk_eq              140.0     534.6  是
+d_noexc                    157.0     602.0  是
+e_inline                   156.0     630.4  是
+f_nomark                   153.0     601.4  是
+h_nonil                    157.0     615.0  是
+c_viewptr                  136.0     556.0  是
+f_clang_malloc             201.0     706.7  是
+f_clang_gc                 192.0     687.5  是
+i_strictalias              158.0     614.9  是
+all                        116.0     460.4  是
+all_strict                 116.0     459.6  是
+
+== 2026-12-04 15:05:20 UTC，variants_inflate.txt，7 次取最小 
+变体                            ms      墙钟ms  输出一致
+wperf                  构建失败: inflate_wperf.c: In function ‘lamc_M3_inflt’:
+inflate_wperf.c:3770:38: error: implicit declaration of function ‘tsn_mi_ck’; did you mean ‘tsn_s_ck’? [-Wimplicit-function-declaration]
+ 3770 | int32_t v_sym = ((int64_t)(((int32_t)tsn_mi_ck(v_c)) >> ((uint32_t)((int32_t)4LL) & 31)));
+      |           
+master                     331.0    1088.1  是
+node                       135.0     679.3  是
+a_numguard             构建失败: v_inflate_a_numguard.c: In function ‘lamc_M3_inflt’:
+v_inflate_a_numguard.c:3782:38: error: implicit declaration of function ‘tsn_mi_ck’; did you mean ‘tsn_s_ck’? [-Wimplicit-function-declaration]
+ 3782 | int32_t v_sym = ((int64_t)(((int32_t)tsn_mi_ck(v_c)) >> ((uint32_t)((int32_t)4LL) & 31)));
+    
+b_ta_nochk             构建失败: v_inflate_b_ta_nochk.c: In function ‘lamc_M3_inflt’:
+v_inflate_b_ta_nochk.c:3786:38: error: implicit declaration of function ‘tsn_mi_ck’; did you mean ‘tsn_s_ck’? [-Wimplicit-function-declaration]
+ 3786 | int32_t v_sym = ((int64_t)(((int32_t)tsn_mi_ck(v_c)) >> ((uint32_t)((int32_t)4LL) & 31)));
+    
+b_ta_nochk_eq          构建失败: v_inflate_b_ta_nochk_eq.c: In function ‘lamc_M3_inflt’:
+v_inflate_b_ta_nochk_eq.c:3789:38: error: implicit declaration of function ‘tsn_mi_ck’; did you mean ‘tsn_s_ck’? [-Wimplicit-function-declaration]
+ 3789 | int32_t v_sym = ((int64_t)(((int32_t)tsn_mi_ck(v_c)) >> ((uint32_t)((int32_t)4LL) & 31)))
+d_noexc                构建失败: v_inflate_d_noexc.c: In function ‘lamc_M3_inflt’:
+v_inflate_d_noexc.c:3770:38: error: implicit declaration of function ‘tsn_mi_ck’; did you mean ‘tsn_s_ck’? [-Wimplicit-function-declaration]
+ 3770 | int32_t v_sym = ((int64_t)(((int32_t)tsn_mi_ck(v_c)) >> ((uint32_t)((int32_t)4LL) & 31)));
+      |   
+e_inline               构建失败: v_inflate_e_inline.c: In function ‘lamc_M3_inflt’:
+v_inflate_e_inline.c:3770:38: error: implicit declaration of function ‘tsn_mi_ck’; did you mean ‘tsn_s_ck’? [-Wimplicit-function-declaration]
+ 3770 | int32_t v_sym = ((int64_t)(((int32_t)tsn_mi_ck(v_c)) >> ((uint32_t)((int32_t)4LL) & 31)));
+      | 
+f_nomark               构建失败: v_inflate_f_nomark.c: In function ‘lamc_M3_inflt’:
+v_inflate_f_nomark.c:3774:38: error: implicit declaration of function ‘tsn_mi_ck’; did you mean ‘tsn_s_ck’? [-Wimplicit-function-declaration]
+ 3774 | int32_t v_sym = ((int64_t)(((int32_t)tsn_mi_ck(v_c)) >> ((uint32_t)((int32_t)4LL) & 31)));
+      | 
+h_nonil                构建失败: v_inflate_h_nonil.c: In function ‘lamc_M3_inflt’:
+v_inflate_h_nonil.c:3773:38: error: implicit declaration of function ‘tsn_mi_ck’; did you mean ‘tsn_s_ck’? [-Wimplicit-function-declaration]
+ 3773 | int32_t v_sym = ((int64_t)(((int32_t)tsn_mi_ck(v_c)) >> ((uint32_t)((int32_t)4LL) & 31)));
+      |   
+c_viewptr              构建失败: inflate_wperf.c: In function ‘lamc_M3_inflt’:
+inflate_wperf.c:3770:38: error: implicit declaration of function ‘tsn_mi_ck’; did you mean ‘tsn_s_ck’? [-Wimplicit-function-declaration]
+ 3770 | int32_t v_sym = ((int64_t)(((int32_t)tsn_mi_ck(v_c)) >> ((uint32_t)((int32_t)4LL) & 31)));
+      |           
+f_clang_malloc             200.0     703.1  是
+f_clang_gc                 193.0     690.3  是
+i_strictalias          构建失败: inflate_wperf.c: In function ‘lamc_M3_inflt’:
+inflate_wperf.c:3770:38: error: implicit declaration of function ‘tsn_mi_ck’; did you mean ‘tsn_s_ck’? [-Wimplicit-function-declaration]
+ 3770 | int32_t v_sym = ((int64_t)(((int32_t)tsn_mi_ck(v_c)) >> ((uint32_t)((int32_t)4LL) & 31)));
+      |           
+all                    构建失败: v_inflate_all.c: In function ‘lamc_M3_inflt’:
+v_inflate_all.c:3805:38: error: implicit declaration of function ‘tsn_mi_ck’; did you mean ‘tsn_s_ck’? [-Wimplicit-function-declaration]
+ 3805 | int32_t v_sym = ((int64_t)(((int32_t)tsn_mi_ck(v_c)) >> ((uint32_t)((int32_t)4LL) & 31)));
+      |           
+all_strict             构建失败: v_inflate_all.c: In function ‘lamc_M3_inflt’:
+v_inflate_all.c:3805:38: error: implicit declaration of function ‘tsn_mi_ck’; did you mean ‘tsn_s_ck’? [-Wimplicit-function-declaration]
+ 3805 | int32_t v_sym = ((int64_t)(((int32_t)tsn_mi_ck(v_c)) >> ((uint32_t)((int32_t)4LL) & 31)));
+      |           
+
+== 以上各轮作废：用的生成 C 出自 w-perf 工作区里带未提交改动的 tsn（且计时前没有热身）。下面起是 7ce0a181 本身编出的 tsn 生成的 C。
+== 2026-12-04 15:14:53 UTC，variants_inflate.txt，7 次取最小 
+变体                            ms      墙钟ms  输出一致
+wperf                      262.0     857.2  是
+master                     331.0    1091.1  是
+node                       135.0     686.1  是
+a_numguard                 225.0     771.3  是
+b_ta_nochk                 230.0     714.6  是
+b_ta_nochk_eq              232.0     713.9  是
+d_noexc                    256.0     843.1  是
+e_inline                   222.0     818.5  是
+f_nomark                   206.0     768.7  是
+h_nonil                    254.0     840.8  是
+c_viewptr                  228.0     777.2  是
+f_clang_malloc             304.0     963.0  是
+f_clang_gc                 310.0     970.0  是
+i_strictalias              264.0     858.8  是
+all                        158.0     560.8  是
+all_strict                 158.0     559.8  是
+
+== 2026-12-04 15:20:43 UTC，variants_inflate.txt，7 次取最小 （只跑 i_novec,node）
+变体                            ms      墙钟ms  输出一致
+wperf                      261.0     855.8  是
+node                       134.0     677.5  是
+i_novec                    263.0     859.9  是
+
+== 2026-12-04 15:31:29 UTC，variants_inflate.txt，7 次取最小 （只跑 i_novec2）
+变体                            ms      墙钟ms  输出一致
+wperf                      262.0     855.9  是
+i_novec2                   263.0     855.2  是
+

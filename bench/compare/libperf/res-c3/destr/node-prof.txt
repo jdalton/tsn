@@ -1,0 +1,13 @@
+ 58.32%  destr bundle.mjs:15
+  9.05%  (anon) bundle.mjs:1
+  8.52%  RegExp: ^\s*["[{]|^\s*-?\d{1,16}(\.\d{1,17})?([Ee][+-]?\d+)?\s*$ :0
+  7.73%  (program) :0
+  5.98%  (garbage collector) :0
+  2.83%  RegExp: "(?:_|\\u0{2}5[Ff]){2}(?:p|\\u0{2}70)(?:r|\\u0{2}72)(?:o|\\u0{2}6[Ff])(?:t|\\u0{2}74)(?:o|\\u0{2}6[Ff])(?:_|\\u0{2}5[Ff]){2}"\s*: :0
+  1.88%  evaluate :0
+  1.04%  pathToFileURL :0
+  0.94%  Duplex duplex:64
+  0.94%  RegExp: "(?:c|\\u0063)(?:o|\\u006[Ff])(?:n|\\u006[Ee])(?:s|\\u0073)(?:t|\\u0074)(?:r|\\u0072)(?:u|\\u0075)(?:c|\\u0063)(?:t|\\u0074)(?:o|\\u006[Ff])(?:r|\\u0072)"\s*: :0
+  0.94%  (anon) duplexpair:1
+  0.94%  consoleCall :0
+  0.89%  compileForInternalLoader realm:383

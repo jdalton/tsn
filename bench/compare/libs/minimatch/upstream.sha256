@@ -1,0 +1,36 @@
+# minimatch: https://github.com/isaacs/minimatch commit 5b833726b3fb81f83933a2708fade6399c9c86eb (v10.1.1), npm @isaacs/balanced-match@4.0.1, npm @isaacs/brace-expansion@5.0.0
+# written by tools/libs-pristine.py record; checked by tools/libs-pristine.py check
+2c7c5d22ed5a8ee968c64757710979afcd77438c48b4a265b94e615babd8a901  LICENSE.md
+d408f38ffa3355c5faec517153295338892eb0f1ea43f57874bb23c6075979b5  node_modules/@isaacs/balanced-match/LICENSE.md
+e2de6ebcfdb7f13c8f2c58b18dcdc2a98dc2fe9bfbe83bb0a4b2be8a24025c10  node_modules/@isaacs/balanced-match/README.md
+1ba52b275da70d08b5e1d9441ede6f776610f1a560f1d948f2d8225209efe5ce  node_modules/@isaacs/balanced-match/dist/commonjs/index.d.ts
+02f6451d2b2e59833af8a854f46eb420c59dcbeb299b02626d42dead25320ee2  node_modules/@isaacs/balanced-match/dist/commonjs/index.d.ts.map
+180549ef6f34f31e245f3060395dc453a602849558fd6657d11c28509b33347c  node_modules/@isaacs/balanced-match/dist/commonjs/index.js
+125220b59e2d5ce2aa29233e0f294644eecade69400aa56be8774726ccb9ff23  node_modules/@isaacs/balanced-match/dist/commonjs/index.js.map
+8005a3491db7d92f36ac66369861589f9c47123d3a7c71e643fc2c06168cd45a  node_modules/@isaacs/balanced-match/dist/commonjs/package.json
+1ba52b275da70d08b5e1d9441ede6f776610f1a560f1d948f2d8225209efe5ce  node_modules/@isaacs/balanced-match/dist/esm/index.d.ts
+02f6451d2b2e59833af8a854f46eb420c59dcbeb299b02626d42dead25320ee2  node_modules/@isaacs/balanced-match/dist/esm/index.d.ts.map
+3070c820855fe9e6596fc2a00effd7a18882dff166d6326903e1940d6eb4082a  node_modules/@isaacs/balanced-match/dist/esm/index.js
+5ff71c6661e1b4a20fbaf5b048a6a9d9e659861ce4b77fedc49a07f40ec4c236  node_modules/@isaacs/balanced-match/dist/esm/index.js.map
+3ca9d4afd21425087cf31893b8f9f63c81b0b8408db5e343ca76e5f8aa26ab9a  node_modules/@isaacs/balanced-match/dist/esm/package.json
+853cc147f8d08b42e0bbe5ca1a43aec6e430263b11f2b9ec0aec38516eb166df  node_modules/@isaacs/balanced-match/package.json
+9c63a23124d68cd30cd316a94a1a0bca34f032786df6df69fc4b5f136bac8d2e  node_modules/@isaacs/brace-expansion/LICENSE
+705e2de7c5c77399d0c421157b6864d3de590d29e5af25ccc2a84c0989860d49  node_modules/@isaacs/brace-expansion/README.md
+6e6f123d49ee829445151049a0bba99f0713039b86042eff7fd35d37f2d70609  node_modules/@isaacs/brace-expansion/dist/commonjs/index.d.ts
+823b90c2dbae531d3baa8299dde6396e5925ec112dbcfdaa0cab3f4903470715  node_modules/@isaacs/brace-expansion/dist/commonjs/index.d.ts.map
+6404cfe61af1e7c64acee446121ab605c76f4dcfe4e810b3e8f274ba4534b472  node_modules/@isaacs/brace-expansion/dist/commonjs/index.js
+abef527ddefb336c7e817076cba57042e83a00c5bc24461734d596a70d78e27e  node_modules/@isaacs/brace-expansion/dist/commonjs/index.js.map
+8005a3491db7d92f36ac66369861589f9c47123d3a7c71e643fc2c06168cd45a  node_modules/@isaacs/brace-expansion/dist/commonjs/package.json
+6e6f123d49ee829445151049a0bba99f0713039b86042eff7fd35d37f2d70609  node_modules/@isaacs/brace-expansion/dist/esm/index.d.ts
+823b90c2dbae531d3baa8299dde6396e5925ec112dbcfdaa0cab3f4903470715  node_modules/@isaacs/brace-expansion/dist/esm/index.d.ts.map
+4123a422582309554a6d271a2b43a310294c9784ab7d8f1ee497892f3ff14af0  node_modules/@isaacs/brace-expansion/dist/esm/index.js
+3539c31e9cd70379e837af78f2669226c5bae52123f76218d107fbd40f90e360  node_modules/@isaacs/brace-expansion/dist/esm/index.js.map
+3ca9d4afd21425087cf31893b8f9f63c81b0b8408db5e343ca76e5f8aa26ab9a  node_modules/@isaacs/brace-expansion/dist/esm/package.json
+8fce0855d27cf53220a4e61f8d04222cb937b37e9d08ccbbb08d58e36acdb508  node_modules/@isaacs/brace-expansion/package.json
+9fc724ca382e25ecb655eb8e2c253aee8b9e81ecb7d4502d11fdeaea314aa0a9  package.json
+a8b75e3f2527129346d03c5351fd1fb94ba8501a494e2e63bfb81ecfc97e4ed0  src/assert-valid-pattern.ts
+d932a523a2714bacc624bd77839dddc364dc53f5d82e31babaddd803d1808cb8  src/ast.ts
+2256f45f5ff88d7e5f7081b1dc319f5d7162077e17370d5f1f0a8f58801d73be  src/brace-expressions.ts
+47583497610e7c9e0d8a65ff0ed3919e37b005481bd158ad8ae4234b1287b0b7  src/escape.ts
+7aa600e907301ae2b1782974f4d6aa498b4b604d0bc08e007c2d7bbca327ec06  src/index.ts
+9d378babd916243a3a555de2da7781a24cdbbfd9eb16acc5d45e7899a9ce918b  src/unescape.ts

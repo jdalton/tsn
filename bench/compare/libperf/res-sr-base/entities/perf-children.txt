@@ -1,0 +1,47 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 593  of event 'cycles:P'
+# Event count (approx.): 655209907
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.69%     0.00%  [.] 0x00007ff0df464ca8
+    98.72%    14.41%  [.] main
+    43.14%    12.47%  [.] f_M927357986_encodeHTMLTrieRe
+    27.68%     1.78%  [.] tsn_s_sub_slow
+    25.54%    13.41%  [.] tsn_sv_sub
+    17.24%    17.24%  [.] tsn_sv_seek
+    12.01%     6.72%  [.] tsn_s_unit_slow
+     8.39%     6.08%  [.] tsn_append_wide_in
+     8.38%     1.25%  [.] fi_M375196954_emitHtmlValue
+     8.03%     2.30%  [.] tsn_re_test
+     7.13%     0.00%  [.] tsn_s_char_at_slow
+     5.55%     0.36%  [.] tsn_re_find
+     5.19%     0.71%  [.] lre_exec_f
+     5.18%     4.82%  [.] fi_M375196954_findSlotHtml
+     4.82%     0.36%  [.] f_M375196954_findSlotHtml
+     4.47%     4.47%  [.] lre_exec_backtrack_3
+     3.95%     0.21%  [k] asm_exc_page_fault
+     3.74%     0.36%  [k] exc_page_fault
+     3.21%     0.00%  [k] do_user_addr_fault
+     3.03%     0.11%  [k] __handle_mm_fault
+     3.03%     0.00%  [k] handle_mm_fault
+     2.92%     0.00%  [k] handle_pte_fault
+     2.65%     0.00%  [k] do_anonymous_page
+     2.45%     0.36%  [.] gc_allocate_slow
+     2.11%     0.00%  [k] alloc_anon_folio
+     1.79%     0.00%  [.] tsn_s_alloc_wide
+     1.61%     1.61%  [.] fi_M375196954_nextOffset
+     1.59%     0.18%  [k] vma_alloc_folio_noprof
+     1.25%     0.00%  [.] tsn_concat_slow
+     1.24%     0.00%  [k] __alloc_frozen_pages_noprof
+     1.24%     0.00%  [k] alloc_pages_mpol
+
+
+#
+# (Tip: To trace calls using Processor Trace use perf record -e intel_pt// ... ; perf script --call-trace. Then use perf script --time A-B --insn-trace to look at region of interest.)
+#

@@ -1,0 +1,62 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 6K of event 'cycles:P'
+# Event count (approx.): 7492903129
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    42.52%  [.] gc_tracer_trace
+     6.27%  [.] gc_allocate_slow
+     5.43%  [.] nofl_allocator_next_hole_in_block
+     3.38%  [.] compiler_rt.fastMemset
+     3.27%  [.] lre_exec_backtrack_0
+     2.84%  [.] sm_M873229085_AST_priv_parseAST
+     2.75%  [.] f_js_array_join_g137b78fc0905
+     2.70%  [.] sm_M873229085_AST_priv_parseGlob
+     2.34%  [.] trace_conservative_edges_wrapper
+     2.19%  [.] tsn_arr_reserve
+     2.17%  [.] tsn_re_replace
+     1.78%  [.] m_M873229085_AST_toRegExpSource
+     1.67%  [.] large_object_space_mark_conservative_ref
+     1.54%  [.] m_M380786517_Minimatch_matchOne
+     1.46%  [.] tsn_re_exec_off
+     1.04%  [.] tsn_re_find
+     1.01%  [.] m_M873229085_AST_toString
+     0.88%  [.] ctor_M873229085_AST
+     0.88%  [.] lre_exec_f
+     0.79%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.70%  [.] tsn_map_set_kh
+     0.67%  [.] tsn_re_subj_init
+     0.67%  [.] m_M380786517_Minimatch_make
+     0.67%  [.] compiler_rt.memcpy.memcpyFast
+     0.62%  [.] tsn_map_find
+     0.54%  [.] tsn_re_exec_t
+     0.51%  [.] tsn_re_match
+     0.51%  [.] tsn_concat_arr
+     0.48%  [.] tsn_map_hash_of
+     0.45%  [.] m_M380786517_Minimatch_parse
+     0.40%  [.] tsn_re_sub
+     0.34%  [.] m_M873229085_AST_toMMPattern
+     0.31%  [.] compiler_rt.floor_ceil.ceil
+     0.29%  [.] 0x0000000000171fa3
+     0.28%  [.] tsn_dyn_to_str
+     0.28%  [.] lamc_M856416019_assertValidPattern
+     0.26%  [.] m_M380786517_Minimatch_levelOneOptimize
+     0.23%  [.] tsn_re_compile
+     0.23%  [.] lamc_M405682345_unescape
+     0.23%  [.] tsn_re_split
+     0.23%  [.] m_M873229085_AST_push
+     0.22%  [.] m_M873229085_AST_isEnd
+     0.20%  [k] asm_sysvec_apic_timer_interrupt
+     0.20%  [.] tsn_dyn_eq
+     0.20%  [.] tsn_map_rebuild
+     0.20%  [.] lamc_M380786517_braceExpand
+
+
+#
+# (Tip: To set sampling period of individual events use perf record -e cpu/cpu-cycles,period=100001/,cpu/branches,period=10001/ ...)
+#

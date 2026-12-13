@@ -1,0 +1,44 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 2K of event 'cycles:P'
+# Event count (approx.): 3336497442
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    46.58%  [.] 0x0000000000171fa3
+    13.90%  [.] tsn_jd_string
+     5.39%  [.] 0x0000000000171fab
+     4.94%  [.] lam_lamc_M380786517__parseJSON_8
+     4.66%  [.] lam_lamc_M380786517__parseJSON_4
+     4.38%  [.] tsn_jd_value
+     3.14%  [.] tsn_map_set_kh
+     2.14%  [.] lam_lamc_M380786517__parseJSON_3
+     1.54%  [.] lam_lamc_M380786517__parseJSON_5
+     1.51%  [.] tsn_s_substring
+     1.44%  [.] lam_lamc_M380786517__parseJSON_7
+     1.09%  [.] 0x0000000000171fa7
+     0.98%  [.] 0x000000000017c107
+     0.63%  [.] tsn_dyn_str
+     0.60%  [.] 0x000000000017c115
+     0.60%  [.] 0x000000000017c10e
+     0.60%  [.] tsn_json_parse_dyn
+     0.46%  [.] 0x000000000017b8a7
+     0.39%  [.] tsn_alloc
+     0.39%  [.] 0x000000000017c11c
+     0.35%  [.] tsn_s_index_of_i
+     0.28%  [k] asm_sysvec_apic_timer_interrupt
+     0.28%  [.] 0x000000000017b803
+     0.25%  [.] gc_tracer_trace
+     0.25%  [.] 0x000000000017b843
+     0.21%  [.] collect
+     0.21%  [.] 0x000000000017b863
+     0.21%  [.] memchr@plt
+
+
+#
+# (Tip: For a higher level overview, try: perf report --sort comm,dso)
+#

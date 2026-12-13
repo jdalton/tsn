@@ -1,0 +1,37 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 5K of event 'cycles:P'
+# Event count (approx.): 6578243710
+#
+# Children      Self  Symbol                                           
+# ........  ........  .................................................
+#
+    99.97%    13.64%  [.] main
+    90.51%     0.00%  [.] 0x00007fd00c6ebca8
+    77.39%     0.21%  [.] m_HashMD_e_update
+    76.24%     0.00%  [.] f_run
+    54.45%     0.00%  [.] lam_f_M462351506_createHasher_g11479b8e504e_1
+    54.45%     0.00%  [.] lam_top_168
+    54.44%    54.03%  [.] m_M992382277_SHA512_process
+    18.49%     0.09%  [.] lam_f_M462351506_createHasher_gd75fcebcfcca_1
+    12.35%    12.12%  [.] m_M992382277_SHA256_process
+     9.46%     0.00%  [.] 0x00007fd00c6ebca8
+     9.00%     0.00%  [.] lam_top_167
+     7.22%     0.07%  [.] m_HashMD_e_digest
+     6.66%     0.00%  [.] lam_f_M462351506_createHasher_gd1a516f87d63_1
+     6.66%     0.00%  [.] lam_top_169
+     6.60%     6.50%  [.] m_M772711056_SHA1_process
+     6.13%     0.00%  [.] lam_f_M462351506_createHasher_gff0a35c76bab_1
+     6.13%     0.00%  [.] lam_top_170
+     6.10%     5.97%  [.] m_M772711056_MD5_process
+     5.87%     0.59%  [.] m_HashMD_e_digestInto
+     1.60%     1.60%  [.] f_M462351506_clean
+     1.05%     0.00%  [.] m_M992382277_SHA256_destroy
+
+
+#
+# (Tip: To adjust path to source files to local file system use perf report --prefix=... --prefix-strip=...)
+#

@@ -1,0 +1,60 @@
+ 12.32%  _highlight bundle.mjs:909
+ 10.77%  exec bundle.mjs:527
+ 10.39%  startNewMode bundle.mjs:973
+  7.94%  escapeHTML bundle.mjs:71
+  6.02%  highlight bundle.mjs:884
+  5.41%  (garbage collector) :0
+  4.76%  compileLanguage bundle.mjs:501
+  4.05%  doBeginMatch bundle.mjs:1009
+  3.79%  doEndMatch bundle.mjs:1038
+  3.20%  processKeywords bundle.mjs:914
+  2.62%  processBuffer bundle.mjs:965
+  2.42%  processLexeme bundle.mjs:1084
+  1.94%  endOfMode bundle.mjs:980
+  1.55%  startsWith bundle.mjs:236
+  1.49%  keywordData bundle.mjs:910
+  1.46%  exec bundle.mjs:568
+  1.26%  _walk bundle.mjs:157
+  0.96%  (anon) bundle.mjs:1
+  0.93%  (program) :0
+  0.83%  countMatchGroups bundle.mjs:233
+  0.68%  addText bundle.mjs:97
+  0.68%  RegExp: (/\*\*)|(import java\.[a-z]+\.)|(//)|(/\*)|(')|(")|(\b(class|interface|enum)(?!\.)(?=\b|\s))|(\b(new|throw|return|else)(?!\.)(?=\b|\s))|(record\s+[a-zA-Z_]\w*\s*\()|(([À-ʸa-zA-Z_$][À-ʸa-zA-Z_$0-9]*(<[À-ʸa-zA-Z_$][À-ʸa-zA-Z_$0-9]*(\s*,\s*[À-ʸa-zA-Z_$][À-ʸa-zA-Z_$0-9]*)*>)?\s+)+[a-zA-Z_]\w*\s*\()|((\b([0-9](_*[0-9])*)((\.([0-9](_*[0-9])*))|\.)?|(\.([0-9](_*[0-9])*)))[eE][+-]?([0-9](_*[0-9])*)[fFdD]?\b)|(\b([0-9](_*[0-9])*)((\.([0-9](_*[0-9])*))[fFdD]?\b|\.([fFdD]\b)?))|((\.([0-9](_*[0-9])*))[fFdD]?\b)|(\b([0-9](_*[0-9])*)[fFdD]\b)|(\b0[xX](([0-9a-fA-F](_*[0-9a-fA-F])*)\.?|([0-9a-fA-F](_*[0-9a-fA-F])*)?\.([0-9a-fA-F](_*[0-9a-fA-F])*))[pP][+-]?([0-9](_*[0-9])*)[fFdD]?\b)|(\b(0|[1-9](_*[0-9])*)[lL]?\b)|(\b0[xX]([0-9a-fA-F](_*[0-9a-fA-F])*)[lL]?\b)|(\b0(_*[0-7])*[lL]?\b)|(\b0[bB][01](_*[01])*[lL]?\b)|(@[À-ʸa-zA-Z_$][À-ʸa-zA-Z_$0-9]*)|(<\/|#) :0
+  0.68%  RegExp: (^#![ ]*\/.*\bnode\b.*)|(^\s*['"]use (strict|asm)['"])|(')|(")|(html`)|(css`)|(`)|(\/\*\*(?!\/))|(/\*)|(//)|((\b(0|[1-9](_?[0-9])*|0[0-7]*[89][0-9]*)((\.([0-9](_?[0-9])*))|\.)?|(\.([0-9](_?[0-9])*)))[eE][+-]?([0-9](_?[0-9])*)\b)|(\b(0|[1-9](_?[0-9])*|0[0-7]*[89][0-9]*)\b((\.([0-9](_?[0-9])*))\b|\.)?|(\.([0-9](_?[0-9])*))\b)|(\b(0|[1-9](_?[0-9])*)n\b)|(\b0[xX][0-9a-fA-F](_?[0-9a-fA-F])*n?\b)|(\b0[bB][0-1](_?[0-1])*n?\b)|(\b0[oO][0-7](_?[0-7])*n?\b)|(\b0[0-7]+n?\b)|([{,\n]\s*(?=(((\/\/.*$)|(\/\*(\*[^/]|[^*])*\*\/))\s*)*[A-Za-z$_][0-9A-Za-z$_]*\s*:))|((!|!=|!==|%|%=|&|&&|&=|\*|\*=|\+|\+=|,|-|-=|/=|/|:|;|<<|<<=|<=|<|===|==|=|>>>=|>>=|>=|>>>|>>|>|\?|\[|\{|\(|\^|\^=|\||\|=|\|\||~|\b(case|return|throw)\b)\s*)|(\b(function)(?!\.)(?=\b|\s))|(\b(while|if|switch|catch|for)(?!\.)(?=\b|\s))|([a-zA-Z_]\w*\([^()]*(\([^()]*(\([^()]*\)[^()]*)*\)[^()]*)*\)\s*\{)|(\.[A-Za-z$_][0-9A-Za-z$_]*)|(\$[A-Za-z$_][0-9A-Za-z$_]*)|(\b(class)(?!\.)(?=\b|\s))|(\b(?=constructor))|((get|set)\s+(?=[A-Za-z$_][0-9A-Za-z$_]*\())|(\$[(.])|(#(?![$_ :0
+  0.58%  RegExp: (///)|(//)|(/\*)|(#)|(\$@")|(\$")|(@")|(')|(")|(\b(0b[01']+))|((-?)\b([\d']+(\.[\d']*)?|\.[\d']+)(u|U|l|L|ul|UL|f|F|b|B))|((-?)(\b0[xX][a-fA-F0-9']+|(\b[\d']+(\.[\d']*)?|\.[\d']+)([eE][-+]?[\d']+)?))|(\b(class|interface)(?!\.)(?=\b|\s))|(\b(namespace)(?!\.)(?=\b|\s))|(\b(record)(?!\.)(?=\b|\s))|(^\s*\[)|(\b(new|return|throw|await|else)(?!\.)(?=\b|\s))|(([a-zA-Z]\w*(<[a-zA-Z]\w*(\s*,\s*[a-zA-Z]\w*)*>)?(\[\])?\s+)+[a-zA-Z]\w*\s*(<.+>\s*)?\()|(@[a-zA-Z]\w*)|(::) :0
+  0.58%  RegExp: (^(>>>|\.\.\.) )|((\b([0-9](_?[0-9])*)|((\b([0-9](_?[0-9])*))?\.([0-9](_?[0-9])*)|\b([0-9](_?[0-9])*)\.))[eE][+-]?([0-9](_?[0-9])*)[jJ]?\b)|(((\b([0-9](_?[0-9])*))?\.([0-9](_?[0-9])*)|\b([0-9](_?[0-9])*)\.)[jJ]?)|(\b([1-9](_?[0-9])*|0+(_?0)*)[lLjJ]?\b)|(\b0[bB](_?[01])+[lL]?\b)|(\b0[oO](_?[0-7])+[lL]?\b)|(\b0[xX](_?[0-9a-fA-F])+[lL]?\b)|(\b([0-9](_?[0-9])*)[jJ]\b)|(\bself\b)|(\b(if)(?!\.)(?=\b|\s))|(([uU]|[bB]|[rR]|[bB][rR]|[rR][bB])?''')|(([uU]|[bB]|[rR]|[bB][rR]|[rR][bB])?""")|(([fF][rR]|[rR][fF]|[fF])''')|(([fF][rR]|[rR][fF]|[fF])""")|(([uU]|[rR])')|(([uU]|[rR])")|(([bB]|[bB][rR]|[rR][bB])')|(([bB]|[bB][rR]|[rR][bB])")|(([fF][rR]|[rR][fF]|[fF])')|(([fF][rR]|[rR][fF]|[fF])")|(')|(")|((?=# type:))|(#)|(\b(def)(?!\.)(?=\b|\s))|(\b(class)(?!\.)(?=\b|\s))|(^[\t ]*@)|((<\/|->|\?)|=>) :0
+  0.49%  RegExp: (^#![ ]*\/)|(^\s*['"]use strict['"])|(')|(")|(html`)|(css`)|(`)|(\/\*\*(?!\/))|(/\*)|(//)|((\b(0|[1-9](_?[0-9])*|0[0-7]*[89][0-9]*)((\.([0-9](_?[0-9])*))|\.)?|(\.([0-9](_?[0-9])*)))[eE][+-]?([0-9](_?[0-9])*)\b)|(\b(0|[1-9](_?[0-9])*|0[0-7]*[89][0-9]*)\b((\.([0-9](_?[0-9])*))\b|\.)?|(\.([0-9](_?[0-9])*))\b)|(\b(0|[1-9](_?[0-9])*)n\b)|(\b0[xX][0-9a-fA-F](_?[0-9a-fA-F])*n?\b)|(\b0[bB][0-1](_?[0-1])*n?\b)|(\b0[oO][0-7](_?[0-7])*n?\b)|(\b0[0-7]+n?\b)|([{,\n]\s*(?=(((\/\/.*$)|(\/\*(\*[^/]|[^*])*\*\/))\s*)*[A-Za-z$_][0-9A-Za-z$_]*\s*:))|((!|!=|!==|%|%=|&|&&|&=|\*|\*=|\+|\+=|,|-|-=|/=|/|:|;|<<|<<=|<=|<|===|==|=|>>>=|>>=|>=|>>>|>>|>|\?|\[|\{|\(|\^|\^=|\||\|=|\|\||~|\b(case|return|throw)\b)\s*)|(\b(function)(?!\.)(?=\b|\s))|(\b(while|if|switch|catch|for)(?!\.)(?=\b|\s))|([a-zA-Z_]\w*\([^()]*(\([^()]*(\([^()]*\)[^()]*)*\)[^()]*)*\)\s*\{)|(\.[A-Za-z$_][0-9A-Za-z$_]*)|(\$[A-Za-z$_][0-9A-Za-z$_]*)|(\b(class)(?!\.)(?=\b|\s))|(\b(?=constructor))|((get|set)\s+(?=[A-Za-z$_][0-9A-Za-z$_]*\())|(\$[(.])|(@[A-Za-z$_][0-9A-Za-z$_]* :0
+  0.49%  openNode bundle.mjs:100
+  0.48%  (anon) bundle.mjs:486
+  0.48%  addText bundle.mjs:195
+  0.39%  (anon) bundle.mjs:162
+  0.39%  RegExp: (decltype\(auto\))|(([a-zA-Z_]\w*::)?[a-zA-Z]\w*\s*\()|(\()|(\b[a-z\d_]*_t\b)|(//)|(/\*)|(#\s*[a-z]+\b)|([{;=])|([^\w\s\*&:<>.]) :0
+  0.39%  RegExp: (\()|(([a-zA-Z_]|[\u00A8\u00AA\u00AD\u00AF\u00B2-\u00B5\u00B7-\u00BA]|[\u00BC-\u00BE\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF]|[\u0100-\u02FF\u0370-\u167F\u1681-\u180D\u180F-\u1DBF]|[\u1E00-\u1FFF]|[\u200B-\u200D\u202A-\u202E\u203F-\u2040\u2054\u2060-\u206F]|[\u2070-\u20CF\u2100-\u218F\u2460-\u24FF\u2776-\u2793]|[\u2C00-\u2DFF\u2E80-\u2FFF]|[\u3004-\u3007\u3021-\u302F\u3031-\u303F\u3040-\uD7FF]|[\uF900-\uFD3D\uFD40-\uFDCF\uFDF0-\uFE1F\uFE30-\uFE44]|[\uFE47-\uFEFE\uFF00-\uFFFD])(([a-zA-Z_]|[\u00A8\u00AA\u00AD\u00AF\u00B2-\u00B5\u00B7-\u00BA]|[\u00BC-\u00BE\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF]|[\u0100-\u02FF\u0370-\u167F\u1681-\u180D\u180F-\u1DBF]|[\u1E00-\u1FFF]|[\u200B-\u200D\u202A-\u202E\u203F-\u2040\u2054\u2060-\u206F]|[\u2070-\u20CF\u2100-\u218F\u2460-\u24FF\u2776-\u2793]|[\u2C00-\u2DFF\u2E80-\u2FFF]|[\u3004-\u3007\u3021-\u302F\u3031-\u303F\u3040-\uD7FF]|[\uF900-\uFD3D\uFD40-\uFDCF\uFDF0-\uFE1F\uFE30-\uFE44]|[\uFE47-\uFEFE\uFF00-\uFFFD])|\d|[\u0300-\u036F\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F])*\s*:)|(// :0
+  0.39%  RegExp: (//)|(/\*)|(""")|(")|([a-z]+")|([a-z]+""")|('\w[\w\d_]*(?!'))|(\b[A-Z][A-Za-z0-9_]*)|(\b(def)(?!\.)(?=\b|\s))|(\b(class|object|trait|type)(?!\.)(?=\b|\s))|((-?)(\b0[xX][a-fA-F0-9]+|(\b\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?))|(@[A-Za-z]+) :0
+  0.39%  RegExp: (//)|(/\*)|((?=\bfunc\b))|(\b(subscript|init[?!]?)\s*(?=[<(]))|(\b(struct|protocol|class|extension|enum)(?!\.)(?=\b|\s))|(\b(operator)(?!\.)(?=\b|\s))|(\b(precedencegroup)(?!\.)(?=\b|\s))|(\b(import)(?!\.)(?=\b|\s))|(\.(?=(\bProtocol\b|\bType\b|\binit\b|\bself\b)))|(\.(associatedtype|async|await|as\?|as!|as|break|case|catch|class|continue|convenience|default|defer|deinit|didSet|do|dynamic|else|enum|extension|fallthrough|fileprivate\(set\)|fileprivate|final|for|func|get|guard|if|import|indirect|infix|init\?|init!|inout|internal\(set\)|internal|in|is|lazy|let|mutating|nonmutating|open\(set\)|open|operator|optional|override|postfix|precedencegroup|prefix|private\(set\)|private|protocol|public\(set\)|public|repeat|required|rethrows|return|set|some|static|struct|subscript|super|switch|throws|throw|try\?|try!|try|typealias|unowned\(safe\)|unowned\(unsafe\)|unowned|var|weak|where|while|willSet))|((\bas\?\B|\bas!\B|\bfileprivate\(set\)\B|\binit\?\B|\binit!\B|\binternal\(set\)\B|\bopen\(set\)\B|\bprivate\(set\)\B|\bpu :0
+  0.29%  RegExp: (//)|(/\*)|(b?")|(r(#*)"(.|\n)*?"\5(?!#))|(b?'\\?(x\w{2}|u\w{4}|U\w{8}|.)')|('[a-zA-Z_][a-zA-Z0-9_]*)|(\b0b([01_]+)([ui](8|16|32|64|128|size)|f(32|64))?)|(\b0o([0-7_]+)([ui](8|16|32|64|128|size)|f(32|64))?)|(\b0x([A-Fa-f0-9_]+)([ui](8|16|32|64|128|size)|f(32|64))?)|(\b(\d[\d_]*(\.[0-9_]+)?([eE][+-]?[0-9_]+)?)([ui](8|16|32|64|128|size)|f(32|64))?)|(\b(fn)(?!\.)(?=\b|\s))|(#!?\[)|(\b(type)(?!\.)(?=\b|\s))|(\b(trait|enum|struct|union)(?!\.)(?=\b|\s))|([a-zA-Z]\w*::)|(->)|(</) :0
+  0.29%  (anon) bundle.mjs:477
+  0.29%  Response bundle.mjs:61
+  0.29%  RegExp: (\B|\b) :0
+  0.29%  getMatcher bundle.mjs:548
+  0.29%  RegExp: \w+ :0
+  0.29%  RegExp: (\b\d+(\.\d+)?)|(#)|(/\*)|('')|(")|([a-zA-Z0-9-_]+(\s*=)) :0
+  0.29%  RegExp: (=)|(\()|(\b(new|throw|return|else)(?!\.)(?=\b|\s))|(((decltype\(auto\)|([a-zA-Z_]\w*::)?[a-zA-Z_]\w*(<[^<>]+>)?)[\*&\s]+)+([a-zA-Z_]\w*::)?[a-zA-Z]\w*\s*\()|(#\s*[a-z]+\b)|(\b[a-z\d_]*_t\b)|(//)|(/\*)|(\b(0b[01']+))|((-?)\b([\d']+(\.[\d']*)?|\.[\d']+)((ll|LL|l|L)(u|U)?|(u|U)(ll|LL|l|L)?|f|F|b|B))|((-?)(\b0[xX][a-fA-F0-9']+|(\b[\d']+(\.[\d']*)?|\.[\d']+)([eE][-+]?[\d']+)?))|((u8?|U|L)?")|((u8?|U|L)?'(\\(x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4,8}|[0-7]{3}|\S)|.))|((?:u8?|U|L)?R"([^()\\ ]{0,16})\()|(#\s*[a-z]+\b)|(\b(deque|list|queue|priority_queue|pair|stack|vector|map|set|bitset|multiset|multimap|unordered_map|unordered_set|unordered_multiset|unordered_multimap|array)\s*<)|([a-zA-Z]\w*::)|(\b(enum|class|struct|union)(?!\.)(?=\b|\s))|(</) :0
+  0.24%  (anon) bundle.mjs:243
+  0.20%  RegExp: [A-Za-z$_][0-9A-Za-z$_]* :0
+  0.20%  RegExp: (^#![ ]*\/.*\bgroovy\b.*)|(//)|(/\*)|(/\*\*)|(""")|(''')|(\$/)|(')|(")|(~?\/[^\/\n]+\/)|(\b(0b[01]+))|((-?)(\b0[xX][a-fA-F0-9]+|(\b\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?))|(\b(class|interface|trait|enum)(?!\.)(?=\b|\s))|(@[A-Za-z]+)|([A-Za-z0-9_$]+[ 	]*:)|(\?)|(^[ 	]*(?=[A-Za-z0-9_$]+:))|(#|<\/) :0
+  0.20%  RegExp: (\$@")|(\$")|(@")|(')|(")|(\b(0b[01']+))|((-?)\b([\d']+(\.[\d']*)?|\.[\d']+)(u|U|l|L|ul|UL|f|F|b|B))|((-?)(\b0[xX][a-fA-F0-9']+|(\b[\d']+(\.[\d']*)?|\.[\d']+)([eE][-+]?[\d']+)?))|(/\*)|(\)) :0
+  0.19%  (anon) bundle.mjs:33
+  0.19%  join bundle.mjs:241
+  0.19%  langRe bundle.mjs:502
+  0.19%  RegExp: (=)|(\()|(\b(new|throw|return|else)(?!\.)(?=\b|\s))|(((decltype\(auto\)|([a-zA-Z_]\w*::)?[a-zA-Z_]\w*(<[^<>]+>)?)[\*&\s]+)+([a-zA-Z_]\w*::)?[a-zA-Z]\w*\s*\()|(\b(?!decltype)(?!if)(?!for)(?!while)[a-zA-Z]\w*(?=\s*\())|(\b(?!decltype)(?!if)(?!for)(?!while)[a-zA-Z]\w*(?=\s*\())|(#\s*[a-z]+\b)|(\b[a-z\d_]*_t\b)|(//)|(/\*)|(\b(0b[01']+))|((-?)\b([\d']+(\.[\d']*)?|\.[\d']+)((ll|LL|l|L)(u|U)?|(u|U)(ll|LL|l|L)?|f|F|b|B))|((-?)(\b0[xX][a-fA-F0-9']+|(\b[\d']+(\.[\d']*)?|\.[\d']+)([eE][-+]?[\d']+)?))|((u8?|U|L)?")|((u8?|U|L)?'(\\(x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4,8}|[0-7]{3}|\S)|.))|((?:u8?|U|L)?R"([^()\\ ]{0,16})\()|(#\s*[a-z]+\b)|(\b(deque|list|queue|priority_queue|pair|stack|vector|map|set|bitset|multiset|multimap|unordered_map|unordered_set|unordered_multiset|unordered_multimap|array)\s*<)|([a-zA-Z]\w*::)|(\b(enum|class|struct|union)(?!\.)(?=\b|\s))|(</) :0
+  0.19%  evaluate :0
+  0.19%  RegExp: (\b(public|private|protected|static|internal|protected|abstract|async|extern|override|unsafe|virtual|new|sealed|partial)(?!\.)(?=\b|\s))|([a-zA-Z]\w*\s*(<.+>\s*)?\()|(\()|(//)|(/\*)|(\s*[{;=]) :0
+  0.19%  RegExp: (\$\d)|([$%@](\^\w\b|#\w+(::\w+)*|\{\w+\}|\w+(::\w*)*)(?![A-Za-z])(?![@$%]))|([$%@][^\s\w{])|(#)|(^=\w)|(->\{)|(q[qwxr]?\s*\()|(q[qwxr]?\s*\[)|(q[qwxr]?\s*\{)|(q[qwxr]?\s*\|)|(q[qwxr]?\s*<)|(qw\s+q)|(')|(")|(`)|(\{\w+\})|(-?\w+\s*=>)|((\b0[0-7_]+)|(\b0x[0-9a-fA-F_]+)|(\b[1-9][0-9_]*(\.[0-9_]+)?)|[0_]\b)|((\/\/|!|!=|!==|%|%=|&|&&|&=|\*|\*=|\+|\+=|,|-|-=|/=|/|:|;|<<|<<=|<=|<|===|==|=|>>>=|>>=|>=|>>>|>>|>|\?|\[|\{|\(|\^|\^=|\||\|=|\|\||~|\b(split|return|print|reverse|grep)\b)\s*)|(\b(sub)(?!\.)(?=\b|\s))|(-\w\b)|(^__DATA__$) :0
+  0.19%  compileSourceTextModule utils:317
+  0.17%  compileForInternalLoader realm:383
+  0.12%  normalizeString node:path:92
+  0.10%  HTMLRenderer bundle.mjs:92
+  0.10%  (anon) bundle.mjs:651
+  0.10%  RegExp: (//)|(/\*)|((u8?|U|L)?")|((u8?|U|L)?'(\\(x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4,8}|[0-7]{3}|\S)|.))|((?:u8?|U|L)?R"([^()\\ ]{0,16})\()|(\b(0b[01']+))|((-?)\b([\d']+(\.[\d']*)?|\.[\d']+)((ll|LL|l|L)(u|U)?|(u|U)(ll|LL|l|L)?|f|F|b|B))|((-?)(\b0[xX][a-fA-F0-9']+|(\b[\d']+(\.[\d']*)?|\.[\d']+)([eE][-+]?[\d']+)?))|(\b[a-z\d_]*_t\b)|(\()|(\)) :0
+  0.10%  RegExp: [A-Za-z]\w+|__\w+__ :0

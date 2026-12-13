@@ -1,0 +1,60 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1597928474
+#
+# Children      Self  Symbol                                                  
+# ........  ........  ........................................................
+#
+    99.12%     0.00%  [.] 0x00007fbc09969ca8
+    99.01%     0.05%  [.] main
+    98.82%     0.00%  [.] m_M525936037_Parser_end
+    98.82%     0.00%  [.] m_M525936037_Parser_write
+    98.16%    27.93%  [.] m_M19112029_Tokenizer_parse
+    17.49%     0.59%  [.] m_M19112029_Tokenizer_stateInTagName
+    12.95%     0.51%  [.] m_M19112029_Tokenizer_stateInEntity
+    12.44%     0.95%  [.] m_M800855098_EntityDecoderBase_write
+    11.25%     4.54%  [.] m_M525936037_Parser_emitOpenTag
+    11.00%     1.62%  [.] m_M19112029_Tokenizer_handleInAttributeValue
+    10.99%     0.66%  [.] m_M19112029_Tokenizer_stateInClosingTagName
+    10.41%     1.54%  [.] m_M525936037_Parser_onclosetag
+     8.64%     2.62%  [.] m_M800855098_HtmlEntityDecoder_stateNamedEntity
+     7.70%     4.11%  [.] m_M525936037_Parser_readTagName
+     7.26%     7.26%  [.] m_M525936037_Parser_getSlice
+     5.72%     1.61%  [.] m_M525936037_Parser_onattribend
+     5.27%     3.74%  [.] m_M525936037_Parser_isVoidElement
+     5.20%     0.15%  [.] m_M19112029_Tokenizer_emitCodePoint
+     4.69%     3.44%  [.] m_M525936037_Parser_onattribdata
+     4.62%     0.37%  [.] m_M800855098_HtmlEntityDecoder_emitSlot
+     4.03%     3.23%  [.] m_M19112029_Tokenizer_stateText
+     4.03%     4.03%  [.] tsn_map_hash_of
+     3.96%     1.25%  [.] tsn_map_set_kh
+     3.80%     2.86%  [.] m_M19112029_Tokenizer_stateBeforeTagName
+     3.67%     2.20%  [.] m_M19112029_Tokenizer_stateBeforeAttributeName
+     3.37%     1.10%  [.] m_M19112029_Tokenizer_stateInAttributeName
+     3.08%     0.15%  [.] gc_allocate_slow
+     2.85%     0.36%  [.] m_M800855098_EntityDecoderBase_stateNumericStart
+     2.49%     0.73%  [.] m_M800855098_EntityDecoderBase_stateNumericHex
+     2.42%     1.61%  [.] m_M525936037_Parser_popElement
+     2.42%     0.37%  [.] m_M19112029_Tokenizer_stateInAttributeValueNoQuotes
+     1.91%     1.91%  [.] tsn_s_from_points
+     1.83%     0.15%  [.] m_M525936037_Parser_onattribname
+     1.83%     0.15%  [.] m_M525936037_Parser_ontextentity
+     1.76%     0.07%  [.] m_M800855098_EntityDecoderBase_emitNumericEntity
+     1.39%     0.37%  [.] m_M19112029_Tokenizer_stateInCommentLike
+     1.32%     0.37%  [.] m_M525936037_Parser_ontext
+     1.32%     1.25%  [.] m_M525936037_Parser_endOpenTag
+     1.32%     0.66%  [.] m_M525936037_Parser_onattribentity
+     1.27%     0.15%  [k] asm_exc_page_fault
+     1.25%     0.15%  [.] f_M800855098_findSlotHtml
+     1.12%     0.00%  [k] do_user_addr_fault
+     1.12%     0.00%  [k] exc_page_fault
+     1.10%     1.10%  [.] fi_M800855098_findSlotHtml
+
+
+#
+# (Tip: Use parent filter to see specific call path: perf report -p <regex>)
+#

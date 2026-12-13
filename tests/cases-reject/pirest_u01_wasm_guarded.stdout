@@ -1,0 +1,4 @@
+start
+not supported by tsn: loading a WebAssembly module (new WebAssembly.Module) (main.ts:20)
+true TsnUnsupportedError true
+fallback true

@@ -1,0 +1,16 @@
+ 29.46%  parse bundle.mjs:9
+ 25.61%  (anon) bundle.mjs:1
+ 10.65%  (garbage collector) :0
+ 10.34%  (program) :0
+  8.27%  evaluate :0
+  3.56%  RegExp: ^(?<value>-?\d*\.?\d+) *(?<unit>milliseconds?|msecs?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|months?|mo|years?|yrs?|y)?$ :0
+  1.77%  format bundle.mjs:117
+  1.44%  compileForInternalLoader realm:383
+  1.39%  initializeDefaultConditions utils:75
+  1.23%  fmtLong bundle.mjs:92
+  1.18%  internalBinding realm:182
+  1.18%  Socket node:net:611
+  1.17%  compileSourceTextModule utils:317
+  1.17%  writeGeneric stream_base_commons:93
+  0.98%  (idle) :0
+  0.61%  fmtShort bundle.mjs:67

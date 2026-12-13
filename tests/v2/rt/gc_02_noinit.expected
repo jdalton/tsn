@@ -1,0 +1,6 @@
+non-zero words in zeroed blocks: 0
+young block start bit: none
+noinit objects: 1.94883e+07; through the interior pointer: 28000 28003
+string: hello, world len 12 interned 0 hash 0
+array: len 1000 sum 499500
+exit 0

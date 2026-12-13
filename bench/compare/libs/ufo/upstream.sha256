@@ -1,0 +1,11 @@
+# ufo: https://github.com/unjs/ufo commit f06c800d0c59f2a4a1b9ba65eb6cb61a84419be6 (v1.6.4)
+# written by tools/libs-pristine.py record; checked by tools/libs-pristine.py check
+46231df5a7733c3f52f11b71f3df61813007745b62b09031acfb45fb42d75082  LICENSE
+4ef029b2bde70c3007f3520d3d4ba14b754e4e8c4defa8d58a8e53434ebdf028  package.json
+8700a80814edd5ecfa19bc19d61b8ad0be0dfc60dfde5ddd86ab399fda5503dc  src/encoding.ts
+42486fac22b82f8b6be79c8941e3b1827dde1a8103e9772f6ccddf2d7fdd50d3  src/index.ts
+c8b4224297787a599669cc7e41242113a927c1f5fd9b2d1c835440f247d716ea  src/parse.ts
+e389c56c10d46e33804ca595f0ece4adce3f4f16526c1f7556aeecdb53509c7b  src/punycode.ts
+be4106f9d10b9ac90da3893c0046956375d7c67ff1430ddc8a77de899e19db49  src/query.ts
+ddf9f468f1f1c169ea6fd6bc72b746c9fc4d928ee59bb08968f894452e64feca  src/url.ts
+bced262a057669ad04a2f4f6cb47439dbe3851f7c9db0f9b965ac7a004047933  src/utils.ts

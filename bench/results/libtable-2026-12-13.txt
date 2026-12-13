@@ -1,0 +1,87 @@
+libs-pristine: 28 library trees are the recorded upstream sources
+bun 1.4.4  node v24.22.2
+program                           tsn     node      bun tsn/node  tsn/bun      .text
+highlight.js                      715     1110      835     0.64     0.86    1335310
+date-fns                          441      592      437     0.74     1.01    1289038
+fflate                          13525    13254    13844     1.02     0.98    1451006
+lru-cache                         412      450      491     0.92     0.84    1564318
+minimatch                         729     1123      779     0.65     0.94    1297902
+mitt                               60      171       61     0.35     0.98     731214
+noble-curves                      267      772      269     0.35     0.99    2221294
+noble-hashes                     1716     2087     2623     0.82     0.65    1789838
+partial-json                     1104     1567     1184     0.70     0.93     757518
+uuid                              870     1145     1113     0.76     0.78    1363262
+yaml                             1109     1321     1033     0.84     1.07    3402718
+colord                            176      208      237     0.85     0.74     907198
+destr                              64      122       72     0.52     0.89     716942
+entities                          112      135      127     0.83     0.88    1026814
+fuse.js                           353      368      483     0.96     0.73    1751854
+htmlparser2                       445      448      479     0.99     0.93    1248302
+jsonc-parser                      159      256      226     0.62     0.70     860286
+minisearch                       6081     7701     6225     0.79     0.98    1243742
+ms                                 36       94       61     0.38     0.59     749982
+p-queue                           849      820      826     1.04     1.03    1451582
+path-to-regexp                    132      272      191     0.49     0.69     833246
+scule                             165      237      209     0.70     0.79     751006
+smol-toml                         212      424      229     0.50     0.93    1687518
+ufo                               118      256      203     0.46     0.58    1038046
+ulid                              539      683      859     0.79     0.63    1301198
+valibot                           317      304      234     1.04     1.35    1756814
+marked                           1147     1418     1641     0.81     0.70    1474206
+superstruct                       844     1560     1034     0.54     0.82     838894
+strbench                          187      214      238     0.87     0.79     747566
+fuse.js-hinted                    331      338      375     0.98     0.88    1738254
+path-to-regexp-hinted             130      264      179     0.49     0.73     833278
+ufo-hinted                        117      243      173     0.48     0.68    1041086
+fuse.js-perf                      338      358      323     0.94     1.05    1742206
+colord-perf                       146      194      168     0.75     0.87     918158
+ufo-perf                          110      233      168     0.47     0.65    1041294
+valibot-perf                      316      300      211     1.05     1.50    1751534
+colord-ago                        175      207      223     0.85     0.78     910334
+valibot-ago                       313      296      231     1.06     1.35    1756814
+minimatch-ago                     716     1108      767     0.65     0.93    1293518
+ufo-ago                           118      243      187     0.49     0.63    1038046
+path-to-regexp-ago                131      264      185     0.50     0.71     833246
+geomean tsn/node 0.69 (41; 5 slower than Node), tsn/bun 0.85 (41; 7 slower than Bun)
+bun vs node: bun faster on 29, slower on 12
+profile: colord-ago none (24be6d13726e)
+profile: colord none (24be6d13726e)
+profile: colord-perf none (24be6d13726e)
+profile: date-fns none (cb96c913e620)
+profile: destr none (24be6d13726e)
+profile: entities none (24be6d13726e)
+profile: fflate none (24be6d13726e)
+profile: fuse.js-hinted none (24be6d13726e)
+profile: fuse.js none (24be6d13726e)
+profile: fuse.js-perf none (24be6d13726e)
+profile: highlight.js none (24be6d13726e)
+profile: htmlparser2 none (24be6d13726e)
+profile: jsonc-parser none (24be6d13726e)
+profile: lru-cache none (24be6d13726e)
+profile: marked none (24be6d13726e)
+profile: minimatch-ago none (24be6d13726e)
+profile: minimatch none (24be6d13726e)
+profile: minisearch none (24be6d13726e)
+profile: mitt none (24be6d13726e)
+profile: ms none (24be6d13726e)
+profile: noble-curves none (cb96c913e620)
+profile: noble-hashes none (cb96c913e620)
+profile: partial-json none (24be6d13726e)
+profile: path-to-regexp-ago none (24be6d13726e)
+profile: path-to-regexp-hinted none (24be6d13726e)
+profile: path-to-regexp none (24be6d13726e)
+profile: p-queue none (24be6d13726e)
+profile: scule none (24be6d13726e)
+profile: smol-toml none (5ccbd20f108b)
+profile: strbench none (24be6d13726e)
+profile: superstruct none (24be6d13726e)
+profile: ufo-ago none (24be6d13726e)
+profile: ufo-hinted none (24be6d13726e)
+profile: ufo none (24be6d13726e)
+profile: ufo-perf none (24be6d13726e)
+profile: ulid none (cb96c913e620)
+profile: uuid none (cb96c913e620)
+profile: valibot-ago none (e08183056508)
+profile: valibot none (e08183056508)
+profile: valibot-perf none (e08183056508)
+profile: yaml none (cb96c913e620)

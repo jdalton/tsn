@@ -1,0 +1,66 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 668  of event 'cycles:P'
+# Event count (approx.): 742083036
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    28.57%  [.] lam_f_M634822057_createScanner_6
+    11.43%  [.] compiler_rt.fastMemset
+     8.87%  [.] compiler_rt.memcpy.memcpyFast
+     7.83%  [.] lam_f_M634822057_createScanner_5
+     5.18%  [.] lam_f_M726629574_visit_1
+     2.67%  [.] gc_tracer_trace
+     1.84%  [.] lam_f_M726629574_visit_5
+     1.72%  [.] large_object_space_mark_conservative_ref
+     1.42%  [.] lam_f_M634822057_createScanner_4
+     1.41%  [.] gc_allocate_slow
+     1.26%  [.] lam_lam_f_M726629574_visit_14_1
+     1.25%  [.] lam_f_M634822057_createScanner_16
+     1.23%  [.] lam_lam_f_M726629574_visit_11_1
+     1.08%  [.] lam_f_M726629574_parseTree_6
+     0.94%  [.] collect
+     0.79%  [.] lam_f_M726629574_visit_4
+     0.79%  [.] lam_f_M634822057_createScanner_12
+     0.79%  [.] lam_f_M726629574_visit_8
+     0.63%  [.] lam_lam_f_M726629574_visit_13_1
+     0.63%  [.] tsn_arr_reserve
+     0.63%  [.] lam_f_M726629574_visit_6
+     0.63%  [.] lam_f_M726629574_visit_3
+     0.63%  [.] t_M726629574_stripComments
+     0.63%  [.] nofl_allocator_next_hole_in_block
+     0.47%  [.] lam_f_M634822057_createScanner_10
+     0.47%  [.] lam_f_M634822057_createScanner_13
+     0.47%  [.] lam_f_M634822057_createScanner_1
+     0.47%  [.] lam_f_M726629574_parseTree_13
+     0.47%  [.] lam_lam_f_M726629574_visit_15_1
+     0.47%  [k] clear_page_erms
+     0.47%  [k] asm_sysvec_apic_timer_interrupt
+     0.47%  [.] pthread_mutex_lock
+     0.47%  [.] address_map_remove
+     0.47%  [.] gc_scan_pending_ephemerons
+     0.47%  [.] 0x00000000000974ac
+     0.47%  [.] large_object_space_add_hole
+     0.46%  [k] exc_page_fault
+     0.46%  [k] asm_exc_page_fault
+     0.32%  [.] lam_f_M634822057_createScanner_14
+     0.32%  [.] f_M726629574_setObjectProperty
+     0.32%  [k] __rcu_read_lock
+     0.31%  [.] lam_f_M634822057_createScanner_9
+     0.31%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.31%  [.] lam_f_M634822057_createScanner_11
+     0.31%  [.] 0x0000000000049c75
+     0.31%  [.] hash_map_do_insert
+     0.31%  [.] nofl_space_shrink
+     0.31%  [.] main
+     0.29%  [.] lam_f_M726629574_parseTree_9
+     0.28%  [k] mas_walk
+
+
+#
+# (Tip: To record callchains for each sample: perf record -g)
+#

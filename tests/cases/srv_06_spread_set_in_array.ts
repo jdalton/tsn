@@ -1,0 +1,11 @@
+const LINK_TYPES = new Set(["link", "linkReference", "image", "imageReference", "definition"]);
+const ATOMIC_INLINE_TYPES = new Set(["inlineCode", "inlineMath", "html", ...LINK_TYPES]);
+console.log(ATOMIC_INLINE_TYPES.size, ATOMIC_INLINE_TYPES.has("image"), ATOMIC_INLINE_TYPES.has("text"));
+console.log([...ATOMIC_INLINE_TYPES].join(","));
+const counts = new Map<string, number>([["a", 1], ["b", 2]]);
+const ks = ["z", ...counts.keys(), "y"];
+const vs = [0, ...counts.values(), 9];
+console.log(ks.join(","), vs.join(","));
+const nums = new Set([3, 1, 2]);
+const all = [...nums, 4, ...new Set([5, 3])];
+console.log(all.join(","));

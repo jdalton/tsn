@@ -1,0 +1,68 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 677  of event 'cycles:P'
+# Event count (approx.): 752807177
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    97.86%     0.31%  [.] main
+    97.86%     0.00%  [.] 0x00007f93a9367ca8
+    55.85%     0.46%  [.] lam_f_M726629574_visit_8
+    55.85%     0.00%  [.] f_M726629574_visit
+    55.70%     1.38%  [.] lam_f_M726629574_visit_6
+    51.82%     0.93%  [.] lam_f_M726629574_visit_5
+    37.42%    26.45%  [.] lam_f_M634822057_createScanner_6
+    33.99%     4.77%  [.] lam_f_M726629574_visit_1
+    30.67%     0.15%  [.] f_M381923087_applyEdits
+    22.83%     0.16%  [.] t_M726629574_parseTree
+    20.90%     0.91%  [.] gc_allocate_slow
+    18.00%     0.00%  [.] t_M726629574_parse
+    14.49%     0.15%  [.] tsn_concat_arr
+    12.50%    10.63%  [.] compiler_rt.memcpy.memcpyFast
+    10.78%     1.70%  [.] lam_f_M726629574_visit_3
+    10.02%     1.08%  [.] lam_f_M726629574_visit_7
+     9.42%     9.26%  [.] lam_f_M634822057_createScanner_5
+     9.25%     0.00%  [.] trigger_collection
+     9.10%     0.62%  [.] collect
+     8.98%     1.08%  [.] t_M726629574_stripComments
+     7.87%     7.87%  [.] compiler_rt.fastMemset
+     5.26%     0.62%  [.] lam_f_M726629574_visit_4
+     4.63%     3.70%  [.] gc_tracer_trace
+     3.54%     0.31%  [.] lam_lam_f_M726629574_visit_13_1
+     3.50%     0.31%  [k] asm_exc_page_fault
+     3.41%     0.78%  [.] lam_lam_f_M726629574_visit_14_1
+     3.19%     0.89%  [k] exc_page_fault
+     2.92%     1.24%  [.] lam_f_M726629574_parseTree_9
+     2.30%     0.00%  [k] do_user_addr_fault
+     2.30%     0.16%  [k] handle_pte_fault
+     2.30%     0.00%  [k] __handle_mm_fault
+     2.30%     0.00%  [k] handle_mm_fault
+     2.16%     0.16%  [.] lam_f_M726629574_parse_4
+     2.01%     0.16%  [.] f_M726629574_setObjectProperty
+     1.99%     0.00%  [k] do_anonymous_page
+     1.85%     0.46%  [.] nofl_allocator_next_hole_in_block_of_size
+     1.85%     1.54%  [.] tsn_map_set_kh
+     1.83%     0.00%  [k] alloc_anon_folio
+     1.82%     0.46%  [.] lam_lam_f_M726629574_visit_15_1
+     1.68%     0.00%  [k] __alloc_frozen_pages_noprof
+     1.68%     0.00%  [k] alloc_pages_mpol
+     1.68%     0.00%  [k] vma_alloc_folio_noprof
+     1.55%     0.78%  [.] tsn_arr_reserve
+     1.54%     0.46%  [.] large_object_space_free_run
+     1.39%     1.39%  [.] large_object_space_mark_conservative_ref
+     1.39%     1.39%  [.] address_map_remove
+     1.24%     0.47%  [.] lam_f_M726629574_visit_2
+     1.09%     0.47%  [.] lam_f_M726629574_parseTree_6
+     1.09%     1.09%  [.] lam_f_M634822057_createScanner_16
+     1.08%     0.00%  [k] get_page_from_freelist
+     1.08%     0.93%  [.] nofl_allocator_next_hole_in_block
+     1.04%     0.00%  [.] f_js_array_join_g137b78fc0905
+
+
+#
+# (Tip: Show current config key-value pairs: perf config --list)
+#

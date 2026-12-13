@@ -1,0 +1,44 @@
+ 10.42%  encodeQueryValue bundle.mjs:138
+  9.69%  mapDomain bundle.mjs:100
+  7.81%  (garbage collector) :0
+  7.37%  parseURL bundle.mjs:295
+  4.78%  parsePath bundle.mjs:329
+  4.64%  (anon) bundle.mjs:1
+  4.34%  parseQuery bundle.mjs:167
+  4.24%  stringifyQuery bundle.mjs:204
+  4.13%  encode2 bundle.mjs:132
+  3.86%  encodePath bundle.mjs:144
+  3.65%  (program) :0
+  3.59%  withQuery bundle.mjs:249
+  3.09%  decode bundle.mjs:147
+  3.04%  encode bundle.mjs:43
+  2.75%  normalizeURL bundle.mjs:270
+  2.17%  RegExp: ([^#?]*)(\?[^#]*)?(#.*)? :0
+  2.17%  encodeQueryItem bundle.mjs:192
+  1.73%  markProtocolRelative bundle.mjs:290
+  1.73%  evaluate :0
+  1.73%  hasProtocol bundle.mjs:214
+  1.31%  RegExp: %20 :0
+  0.87%  RegExp: ([^#/?]*)(.*)? :0
+  0.87%  (anon) bundle.mjs:112
+  0.87%  encodeQueryKey bundle.mjs:141
+  0.86%  RegExp: ^[\s\w\0+.-]{2,}:([/\\]{2})? :0
+  0.73%  withTrailingSlash bundle.mjs:229
+  0.50%  realpathSync node:fs:2781
+  0.44%  RegExp: ([^=]+)=?(.*) :0
+  0.44%  decodePath bundle.mjs:154
+  0.43%  RegExp: ^\.?\/ :0
+  0.43%  withoutFragment bundle.mjs:278
+  0.43%  RegExp: %7c :0
+  0.43%  joinURL bundle.mjs:258
+  0.43%  RegExp: ^[\s\0]*([\w+.-]{2,}:)?\/\/([^/@]+@)?(.*) :0
+  0.43%  (anon) readable:1
+  0.43%  (anon) observe:1
+  0.43%  RegExp: %60 :0
+  0.43%  (anon) bundle.mjs:205
+  0.43%  createWritableStdioStream is_main_thread:50
+  0.43%  RegExp: [\x2E。．｡] :0
+  0.43%  encodeHash bundle.mjs:135
+  0.43%  compileSourceTextModule utils:317
+  0.39%  (idle) :0
+  0.18%  compileForInternalLoader realm:383

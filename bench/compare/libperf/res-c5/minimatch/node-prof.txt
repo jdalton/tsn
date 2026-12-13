@@ -1,0 +1,60 @@
+ 28.26%  unescape bundle.mjs:331
+ 17.89%  regExpEscape bundle.mjs:349
+  7.31%  toRegExpSource bundle.mjs:614
+  4.09%  (anon) bundle.mjs:954
+  4.00%  parse bundle.mjs:1289
+  3.08%  (garbage collector) :0
+  2.95%  unescapeBraces bundle.mjs:73
+  2.89%  #parseGlob bundle.mjs:691
+  2.84%  toString bundle.mjs:390
+  2.61%  toMMPattern bundle.mjs:596
+  2.29%  #parseAST bundle.mjs:487
+  2.16%  make bundle.mjs:934
+  1.80%  (anon) bundle.mjs:620
+  1.42%  RegExp: [-[\]{}()*+?.,\\^$|#\s] :0
+  1.33%  fromGlob bundle.mjs:591
+  1.33%  isExtglobType bundle.mjs:343
+  1.21%  slashSplit bundle.mjs:1377
+  1.14%  RegExp: \\([^\/]) :0
+  1.00%  (program) :0
+  0.85%  RegExp: ^\*+([^+@!?\*\[\(]*)$ :0
+  0.76%  (anon) bundle.mjs:1016
+  0.76%  RegExp: ^\*+\.\*+$ :0
+  0.74%  expand bundle.mjs:96
+  0.67%  RegExp: ^\*+$ :0
+  0.66%  RegExp: ((?!\\).|^)\[([^\/\\])\] :0
+  0.57%  RegExp: ^\?+([^+@!?\*\[\(]*)?$ :0
+  0.48%  (anon) bundle.mjs:1015
+  0.47%  match bundle.mjs:1386
+  0.45%  matchOne bundle.mjs:1193
+  0.38%  RegExp: \/+ :0
+  0.38%  RegExp: ^\.\*+$ :0
+  0.28%  levelOneOptimize bundle.mjs:1014
+  0.26%  preprocess bundle.mjs:978
+  0.20%  (anon) bundle.mjs:1480
+  0.19%  compileForInternalLoader realm:383
+  0.19%  escapeBraces bundle.mjs:70
+  0.19%  balanced bundle.mjs:2
+  0.11%  realpathSync node:fs:2781
+  0.10%  expand_ bundle.mjs:118
+  0.10%  isPadded bundle.mjs:109
+  0.10%  (anon) bundle.mjs:964
+  0.10%  #fillNegs bundle.mjs:399
+  0.10%  afterWriteTick writable:695
+  0.09%  Minimatch bundle.mjs:896
+  0.09%  isStart bundle.mjs:446
+  0.09%  (anon) bundle.mjs:1
+  0.09%  Duplex duplex:64
+  0.09%  isEnd bundle.mjs:462
+  0.09%  inspect inspect:352
+  0.09%  (anon) bundle.mjs:394
+  0.09%  RegExp: \{(?:(?!\{).)*\} :0
+  0.09%  afterWriteDispatched stream_base_commons:132
+  0.09%  (anon) bundle.mjs:951
+  0.09%  compileSourceTextModule utils:317
+  0.08%  braceExpand bundle.mjs:1286
+  0.08%  AST bundle.mjs:355
+  0.05%  (anon) bundle.mjs:1459
+  0.03%  (anon) bundle.mjs:1473
+  0.02%  (anon) bundle.mjs:967
+  0.01%  (anon) bundle.mjs:1466

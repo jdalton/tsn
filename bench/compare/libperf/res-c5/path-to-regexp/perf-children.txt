@@ -1,0 +1,78 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 932  of event 'cycles:P'
+# Event count (approx.): 1048654757
+#
+# Children      Self  Symbol                                          
+# ........  ........  ................................................
+#
+    96.30%     0.00%  [.] 0x00007ff22b4a7ca8
+    95.75%     2.22%  [.] main
+    76.61%     3.00%  [.] lam_f_M748013230_match_g1f8c6a9b4eb6_9
+    52.82%     8.01%  [.] tsn_re_exec_t
+    45.19%     3.01%  [.] tsn_re_exec_off
+    42.29%     3.45%  [.] tsn_re_find
+    38.29%     6.54%  [.] lre_exec_f
+    30.08%    30.08%  [.] lre_exec_backtrack_0
+    11.63%     0.11%  [.] f_M748013230_pathToRegexp
+     9.01%     0.33%  [.] gc_allocate_slow
+     8.42%     2.22%  [.] tsn_map_set_kh
+     8.10%     0.45%  [.] tsn_dfu_2aec3c8a9ff9
+     7.22%     0.33%  [.] tsn_dfb_ac14005bb038
+     5.99%     0.00%  [.] tsn_fa_e18c74c46488
+     5.85%     0.00%  [.] lam_f_M748013230_pathToRegexp_4
+     5.00%     1.33%  [.] tsn_re_compile
+     4.79%     0.22%  [.] nofl_allocator_next_hole_in_block_of_size
+     4.11%     4.11%  [.] tsn_gfv_decodeURIComponent_f_s_s
+     4.08%     0.22%  [k] asm_exc_page_fault
+     4.00%     0.00%  [.] lam_lam_f_M748013230_match_g1f8c6a9b4eb6_6_1
+     4.00%     0.00%  [.] tsn_fa_f17b31d716a7
+     3.86%     0.11%  [k] exc_page_fault
+     3.64%     0.00%  [k] do_user_addr_fault
+     3.52%     0.00%  [.] f_M748013230_flatten
+     3.44%     2.00%  [.] tsn_map_keys_obj
+     3.40%     0.62%  [.] lam_lam_f_M748013230_pathToRegexp_4_6
+     3.33%     0.11%  [.] f_M748013230_parse
+     3.31%     0.00%  [k] __handle_mm_fault
+     3.31%     0.00%  [k] handle_mm_fault
+     3.31%     0.00%  [k] handle_pte_fault
+     3.15%     0.11%  [k] do_anonymous_page
+     2.55%     1.22%  [.] lam_f_M748013230_parse_3
+     2.49%     0.00%  [k] alloc_anon_folio
+     2.22%     0.66%  [.] tsn_arr_reserve
+     2.11%     0.00%  [.] 0x00007ff22b51fe34
+     1.89%     0.78%  [.] f_M748013230_escape
+     1.85%     1.85%  [.] tsn_re_subj_init
+     1.84%     0.11%  [k] vma_alloc_folio_noprof
+     1.78%     1.78%  [.] lre_canonicalize
+     1.74%     0.11%  [k] alloc_pages_mpol
+     1.67%     1.67%  [.] 0x000000000017c115
+     1.67%     0.00%  [.] 0x00007ff22b5fa115
+     1.67%     1.67%  [.] 0x000000000017c107
+     1.67%     0.00%  [.] 0x00007ff22b5fa107
+     1.67%     1.67%  [.] 0x000000000017c10e
+     1.67%     0.00%  [.] 0x00007ff22b5fa10e
+     1.56%     1.56%  [.] lre_fs_walk
+     1.56%     0.33%  [.] collect
+     1.56%     0.00%  [.] trigger_collection
+     1.45%     0.33%  [.] re_parse_term
+     1.45%     0.22%  [.] re_parse_disjunction
+     1.40%     0.00%  [k] __alloc_frozen_pages_noprof
+     1.22%     1.22%  [.] 0x000000000017b863
+     1.22%     0.00%  [.] 0x00007ff22b5f9863
+     1.11%     1.11%  [.] 0x0000000000171fa3
+     1.11%     0.00%  [.] 0x00007ff22b5effa3
+     1.11%     1.00%  [.] tsn_s_split
+     1.11%     1.11%  [.] 0x000000000017b835
+     1.11%     0.00%  [.] 0x00007ff22b5f9835
+     1.11%     1.11%  [.] 0x000000000017c11c
+     1.11%     0.00%  [.] 0x00007ff22b5fa11c
+     1.00%     0.00%  [.] lam_f_M748013230_flatten_2
+
+
+#
+# (Tip: For memory address profiling, try: perf mem record / perf mem report)
+#

@@ -1,0 +1,69 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 16K of event 'cycles:P'
+# Event count (approx.): 19436128339
+#
+# Children      Self  Symbol                                                 
+# ........  ........  .......................................................
+#
+    99.93%     0.00%  [.] main
+    99.93%     0.00%  [.] 0x00007f42cc1aaca8
+    91.17%     0.59%  [.] gc_allocate_slow
+    86.82%     0.30%  [.] tsn_run_microtasks
+    82.82%     0.00%  [.] trigger_collection
+    82.70%     0.04%  [.] collect
+    80.93%    77.07%  [.] gc_tracer_trace
+    54.19%     0.00%  [.] tsn_iv_11504709c27d
+    53.63%     0.14%  [.] m_PQueue_g5d010548d19a_priv_startNextTask
+    48.42%     0.05%  [.] tsn_fa_53f302231217
+    44.38%     0.01%  [.] lam_lam_lam_h5a57f0370d1b_11_2_56
+    43.31%     0.00%  [.] lam_lam_h5a57f0370d1b_11_2
+    41.53%     0.00%  [.] f_main_step
+    31.01%     0.71%  [.] lam_lam_h5a57f0370d1b_11_2_step
+    30.08%     0.09%  [.] mg_PQueue_g5d010548d19a_add_g8b2499a0bd58
+    18.28%     0.02%  [.] f_withEvents_step
+    18.19%     0.04%  [.] mg_PQueue_g5d010548d19a_addAll_g88358dcfd3ab_step
+    17.38%     0.01%  [.] lam_h89fbad64ed6b_2_step
+    17.31%     0.05%  [.] tsn_promise_view
+    13.05%     0.02%  [.] f_plain_step
+    10.18%     0.03%  [.] f_prio_step
+     9.81%     0.01%  [.] lam_lam_lam_h1a1aac0d7acc_11_2_56
+     9.78%     0.17%  [.] mg_PQueue_g5d010548d19a_priv_add_g99bcfa14dc41_step
+     9.01%     0.21%  [.] mg_PQueue_g5d010548d19a_priv_add_g4e20e76e8196_step
+     7.79%     0.52%  [.] nofl_allocator_next_hole_in_block_of_size
+     6.37%     6.28%  [.] nofl_allocator_next_hole_in_block
+     6.07%     0.02%  [.] tsn_arr_reserve
+     5.51%     0.02%  [.] tsn_arr_splice
+     5.50%     0.24%  [.] tsn_map_set_kh
+     5.17%     0.40%  [.] lam_lam_h1a1aac0d7acc_11_2_step
+     5.06%     0.01%  [.] lam_lam_h1a1aac0d7acc_11_2
+     5.03%     0.04%  [.] tsn_map_rebuild
+     5.02%     0.59%  [.] tsn_fn_adapt
+     4.46%     0.04%  [.] m_M485714197_PriorityQueue_priv_removeFirst
+     4.42%     0.00%  [.] m_M485714197_PriorityQueue_priv_compact
+     3.82%     3.82%  [.] large_object_space_mark_conservative_ref
+     3.22%     0.48%  [.] m_M485714197_PriorityQueue_enqueue
+     2.79%     0.34%  [k] asm_exc_page_fault
+     2.45%     0.12%  [k] exc_page_fault
+     2.28%     0.02%  [k] do_user_addr_fault
+     2.13%     0.06%  [k] handle_mm_fault
+     2.06%     0.07%  [k] __handle_mm_fault
+     1.99%     0.01%  [k] handle_pte_fault
+     1.90%     0.03%  [k] do_anonymous_page
+     1.78%     0.51%  [.] m_PQueue_g5d010548d19a_priv_emit
+     1.58%     0.00%  [.] tsn_promise_resolve_thenable
+     1.52%     0.01%  [k] alloc_anon_folio
+     1.49%     0.00%  [.] tsn_ev_grow
+     1.33%     1.20%  [.] compiler_rt.fastMemset
+     1.13%     0.03%  [k] vma_alloc_folio_noprof
+     1.09%     1.09%  [.] compiler_rt.memmove.memmoveFast
+     1.09%     0.02%  [k] alloc_pages_mpol
+     1.04%     0.05%  [k] __alloc_frozen_pages_noprof
+
+
+#
+# (Tip: To compute metrics for samples use perf record -e '{cycles,instructions}' ... ; perf script -F +metric)
+#

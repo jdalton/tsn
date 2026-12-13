@@ -1,0 +1,68 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 2K of event 'cycles:P'
+# Event count (approx.): 2825627110
+#
+# Overhead  Symbol                                         
+# ........  ...............................................
+#
+    16.90%  [.] gc_tracer_trace
+    10.78%  [.] lre_exec_backtrack_0
+     7.56%  [.] tsn_map_get_sh
+     6.33%  [.] tsn_map_set_kh
+     5.39%  [.] compiler_rt.fastMemset
+     5.02%  [.] nofl_allocator_next_hole_in_block
+     3.62%  [.] tsn_re_find
+     3.00%  [.] lam_ctor_M736920252_MultiRegex_3
+     2.14%  [.] lam_lam_top_91_1
+     2.10%  [.] lam_lam_lam_top_91_1_12
+     2.06%  [.] tsn_map_key_eq
+     1.97%  [.] gc_allocate_slow
+     1.85%  [.] tsn_re_sub
+     1.77%  [.] tsn_map_copy_into
+     1.56%  [.] tsn_re_repl_begin
+     1.48%  [.] lam_lam_lam_top_91_1_2
+     1.48%  [.] tsn_re_exec_off
+     1.40%  [.] tsn_re_exec_t
+     1.32%  [.] large_object_space_mark_conservative_ref
+     1.23%  [.] lre_exec_f
+     1.07%  [.] compiler_rt.bcmp
+     0.91%  [.] sm_M257537573_TokenTree__walk
+     0.91%  [.] compiler_rt.memcpy.memcpyFast
+     0.82%  [.] tsn_re_subj_init
+     0.74%  [.] lam_lam_top_91_7
+     0.70%  [.] lam_lam_lam_top_91_1_5
+     0.70%  [.] lam_lam_lam_top_91_1_9
+     0.65%  [.] tsn_arr_reserve
+     0.62%  [.] tsn_dyn_get_slow
+     0.62%  [.] m_M736920252_ResumableMultiRegex_getMatcher
+     0.58%  [.] tsn_concat
+     0.53%  [.] m_M736920252_ResumableMultiRegex_exec
+     0.53%  [.] tsn_dec_9e184726585c
+     0.49%  [.] lam_lam_lam_top_91_1_8
+     0.49%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.45%  [.] tsn_dyn_eq
+     0.45%  [.] m_M257537573_TokenTree_add
+     0.45%  [.] tsn_alloc
+     0.41%  [.] tsn_dyn_get_miss
+     0.37%  [.] tsn_re_replace
+     0.33%  [.] tsn_dyn_at
+     0.29%  [.] main
+     0.28%  [k] __list_del_entry_valid_or_report
+     0.25%  [.] 0x0000000000171fa3
+     0.25%  [.] tsn_dec_5cc85fa149d3
+     0.25%  [.] tsn_re_compile
+     0.21%  [.] tsn_arr_iter_next
+     0.21%  [.] tsn_re_repl_end
+     0.21%  [.] lam_lam_lam_top_91_1_1
+     0.21%  [.] tsn_map_get_k
+     0.21%  [.] tsn_dyn_to_num
+     0.20%  [k] asm_exc_page_fault
+
+
+#
+# (Tip: To only collect call graph on one event use perf record -e cpu/cpu-cycles,callgraph=1/,branches ; perf report --show-ref-call-graph)
+#

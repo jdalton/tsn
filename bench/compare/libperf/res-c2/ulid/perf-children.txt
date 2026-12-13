@@ -1,0 +1,42 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 2K of event 'cycles:P'
+# Event count (approx.): 2798722456
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.92%     0.00%  [.] 0x00007febf4ce0ca8
+    98.91%     6.94%  [.] main
+    50.31%     7.78%  [.] fi_M803466571_encodeRandom
+    36.77%     4.35%  [.] lamc_lcg
+    32.75%    32.67%  [.] compiler_rt.fmod.fmod
+    15.50%    13.12%  [.] tsn_concat
+     8.95%     0.21%  [.] lam_f_M803466571_monotonicFactory_1
+     7.27%     1.51%  [.] f_M803466571_encodeTime
+     6.68%     2.30%  [.] tsn_arr_reserve
+     5.96%     5.68%  [.] compiler_rt.memcpy.memcpyFast
+     5.93%     1.13%  [.] tsn_s_split
+     4.98%     0.84%  [.] tsn_re_exec_off
+     4.40%     3.31%  [.] f_js_array_join_g137b78fc0905
+     4.27%     0.96%  [.] tsn_re_find
+     3.31%     0.29%  [.] lre_exec_f
+     3.18%     0.21%  [.] gc_allocate_slow
+     3.14%     3.10%  [.] tsn_s_index_of_i
+     3.01%     3.01%  [.] lre_exec_backtrack_0
+     2.92%     0.13%  [.] tsn_re_match
+     2.72%     0.00%  [.] tsn_re_test
+     2.64%     2.64%  [.] compiler_rt.memmove.memmoveFast
+     1.99%     1.97%  [.] compiler_rt.fastMemset
+     1.55%     0.21%  [.] nofl_allocator_next_hole_in_block_of_size
+     1.42%     1.30%  [.] tsn_re_sub
+     1.34%     0.29%  [.] nofl_allocator_next_hole_in_block
+     1.25%     0.29%  [.] fi_M439488976_replaceCharAt
+
+
+#
+# (Tip: For tracepoint events, try: perf report -s trace_fields)
+#

@@ -1,0 +1,48 @@
+{
+ "minisearch": {
+  "_:0:score": {
+   "cat": "a",
+   "why": "byScore = ({score: a}: Scored, {score: b}: Scored) => b - a, the comparator of results.sort (MiniSearch.ts:2225; its code has no source positions, so the tools cannot read it): parameter (destructured), interface Scored, 1 shape for 99.97% of 72M reads, objects = the literal at MiniSearch.ts:1374 after Object.assign"
+  }
+ },
+ "date-fns": {
+  "index.ts:56:": {
+   "cat": "f",
+   "why": "array/builtin (by hand): constructFrom: `constructFromSymbol in date` / `date instanceof Date` on Date objects (has / instanceof lookups)"
+  },
+  "index.ts:56:Date": {
+   "cat": "f",
+   "why": "array/builtin (by hand): global `Date` lookup"
+  },
+  "index.ts:57:date.constructor": {
+   "cat": "f",
+   "why": "array/builtin (by hand): `date.constructor` of a Date"
+  },
+  "index.ts:59:Date": {
+   "cat": "f",
+   "why": "array/builtin (by hand): global `Date` lookup"
+  },
+  ":0:": {
+   "cat": "f",
+   "why": "array/builtin (by hand): Array.prototype.map's species lookup (`constructor` of the array, lib)"
+  }
+ },
+ "minimatch": {
+  ":0:": {
+   "cat": "f",
+   "why": "array/builtin (by hand): Array.prototype.map's species lookup (`constructor` of the array, lib)"
+  }
+ },
+ "colord": {
+  "colord.ts:0:": {
+   "cat": "f",
+   "why": "class (by hand): `input instanceof Colord` (prototype lookup)"
+  }
+ },
+ "p-queue": {
+  "event_target.ts:134:Super constructor": {
+   "cat": "f",
+   "why": "class (by hand): lib CustomEvent construction (super constructor / prototype lookups)"
+  }
+ }
+}

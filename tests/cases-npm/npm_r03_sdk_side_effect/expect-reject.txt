@@ -1,0 +1,1 @@
+third-party package "fake-sdk" has no stub yet (lib/npm/fake-sdk.ts); importing it only for side effects (which requires running the package's code) is not supported yet

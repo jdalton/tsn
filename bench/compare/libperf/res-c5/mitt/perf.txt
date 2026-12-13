@@ -1,0 +1,67 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 280  of event 'cycles:P'
+# Event count (approx.): 287578816
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    16.92%  [.] lam_top_27
+    14.94%  [.] gc_tracer_trace
+    12.52%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_6
+    11.28%  [.] tsn_arr_reserve
+     6.05%  [.] tsn_arr_slice
+     5.66%  [.] nofl_allocator_next_hole_in_block
+     3.23%  [.] 0x000000000017c107
+     2.02%  [.] tsn_map_get_k
+     1.81%  [.] main
+     1.62%  [.] 0x000000000017c11c
+     1.62%  [.] 0x000000000017b824
+     1.61%  [.] collect
+     1.21%  [.] 0x000000000017b9f6
+     1.21%  [.] 0x000000000017c115
+     1.21%  [.] nofl_allocator_next_hole_in_block_of_size
+     1.20%  [k] clear_page_erms
+     1.12%  [.] tsn_concat
+     0.81%  [.] tsn_map_key_eq
+     0.81%  [.] 0x000000000017b874
+     0.72%  [k] __list_del_entry_valid_or_report
+     0.71%  [k] memcg1_commit_charge
+     0.69%  [k] asm_exc_page_fault
+     0.41%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_4
+     0.41%  [k] free_frozen_page_commit
+     0.41%  [.] 0x000000000017b9fd
+     0.41%  [.] 0x000000000017b88b
+     0.40%  [.] 0x000000000017ba26
+     0.40%  [.] 0x000000000017b8d8
+     0.40%  [.] 0x000000000017ba40
+     0.40%  [.] 0x000000000017babd
+     0.40%  [.] 0x000000000017b9e3
+     0.40%  [.] 0x000000000017b92c
+     0.40%  [.] tsn_map_set_k
+     0.40%  [.] 0x000000000017b8bb
+     0.40%  [.] 0x000000000017b9be
+     0.40%  [.] 0x000000000017ba2d
+     0.40%  [.] 0x000000000017b8fd
+     0.40%  [k] get_mem_cgroup_from_mm
+     0.40%  [k] perf_iterate_ctx
+     0.40%  [k] free_pages_and_swap_cache
+     0.40%  [k] __alloc_frozen_pages_noprof
+     0.40%  [k] sync_regs
+     0.40%  [k] __lruvec_stat_mod_folio
+     0.37%  [k] _find_first_bit
+     0.37%  [k] __rcu_read_lock
+     0.35%  [k] rmqueue.isra.0
+     0.28%  [k] exc_page_fault
+     0.24%  [k] __memcg_slab_post_alloc_hook
+     0.23%  [k] smp_call_function_many_cond
+     0.23%  [k] mas_topiary_replace
+     0.21%  [.] __libc_early_init
+
+
+#
+# (Tip: To compare hot regions in two workloads use perf record -b -o file ... ; perf diff --stream file1 file2)
+#

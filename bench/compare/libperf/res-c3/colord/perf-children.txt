@@ -1,0 +1,78 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1417951745
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    97.21%     0.58%  [.] main
+    97.04%     0.00%  [.] 0x00007f9a6b955ca8
+    68.94%     0.49%  [.] lamc_M27225759_colord
+    67.05%     1.81%  [.] lamc_M502763191_parse
+    29.83%     0.08%  [.] tsn_dfu_eb2f66a2cc45
+    29.50%     0.41%  [.] tsn_dfb_62e48005ef74
+    23.58%     4.57%  [.] lamc_M55435585_parseHsla
+    21.14%     0.08%  [.] m_M27225759_Colord_rotate
+    20.11%     0.17%  [.] tsn_dfu_f1d15c6c5e97
+    19.94%     0.08%  [.] tsn_dfb_b08e4827cdc2
+    18.51%     0.08%  [.] m_M27225759_Colord_hue
+    16.39%    11.46%  [.] lamc_M264763791_hsvaToRgba
+    15.46%     0.00%  [.] gc_allocate_slow
+    14.39%     6.09%  [.] lamc_M55435585_rgbaToHsla
+    13.25%     1.89%  [.] tsn_dyn_rec_dyn
+    12.35%     3.29%  [.] tsn_map_set_kh
+    10.78%     0.08%  [.] collect
+    10.78%     0.00%  [.] trigger_collection
+    10.61%     0.08%  [.] gc_tracer_trace
+    10.52%     0.25%  [.] lamc_M932808734_parseHslaString
+     9.53%     0.91%  [.] tsn_re_exec_t
+     9.52%     0.82%  [.] tsn_re_find
+     9.52%     0.00%  [.] tsn_re_exec_off
+     8.96%     1.40%  [.] tsn_map_get_sh
+     8.71%     8.71%  [.] tsn_map_find
+     8.54%     0.33%  [.] lre_exec_f
+     7.96%     7.96%  [.] lre_exec_backtrack_0
+     6.95%     0.24%  [.] lamc_M545252266_parseRgbaString
+     6.75%     4.61%  [.] trace_conservative_edges_wrapper
+     6.01%     6.01%  [.] lamc_M55435585_hsvaToHsla
+     5.92%     5.84%  [.] large_object_space_mark_conservative_ref
+     5.26%     0.41%  [.] m_M27225759_Colord_toHsl
+     5.01%     0.49%  [.] lamc_M686746869_parseRgba
+     4.89%     4.77%  [.] compiler_rt.fastMemset
+     4.44%     0.00%  [.] nofl_allocator_acquire_empty_block
+     4.36%     0.41%  [.] lamc_M832361400_lighten
+     3.37%     3.37%  [.] lamc_M55435585_roundHsla
+     3.21%     0.16%  [.] lamc_M982714355_rgbaToHex
+     2.96%     0.08%  [.] lamc_M492383018_saturate
+     2.51%     0.30%  [k] asm_exc_page_fault
+     2.38%     0.25%  [.] lamc_M982714355_parseHex
+     2.38%     2.38%  [.] lamc_M264763791_rgbaToHsva
+     2.21%     0.00%  [k] exc_page_fault
+     2.15%     0.00%  [k] do_user_addr_fault
+     1.87%     0.16%  [k] __handle_mm_fault
+     1.87%     0.00%  [k] handle_mm_fault
+     1.81%     1.07%  [.] lamc_M686746869_roundRgba
+     1.71%     0.00%  [k] handle_pte_fault
+     1.65%     0.82%  [.] lamc_M866294697_parseHue
+     1.65%     1.32%  [.] tsn_concat_arr
+     1.64%     0.16%  [.] tsn_re_test
+     1.62%     0.00%  [k] do_anonymous_page
+     1.54%     0.00%  [k] alloc_anon_folio
+     1.47%     0.49%  [.] tsn_map_new
+     1.38%     0.57%  [.] tsn_str_to_num
+     1.32%     0.08%  [.] lamc_M932808734_rgbaToHslaString
+     1.22%     1.22%  [.] compiler_rt.memcpy.memcpyFast
+     1.15%     0.25%  [.] tsn_map_rebuild
+     1.15%     0.82%  [.] tsn_keys_S_e10ddcba3ea5
+     1.13%     0.08%  [k] vma_alloc_folio_noprof
+     1.06%     0.58%  [.] lamc_M55435585_clampHsla
+     1.05%     0.00%  [k] alloc_pages_mpol
+
+
+#
+# (Tip: To separate samples by time use perf report --sort time,overhead,sym)
+#

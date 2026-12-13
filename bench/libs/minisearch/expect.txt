@@ -1,0 +1,7 @@
+index 2500 2059
+search 284143
+prefix 339275
+fuzzy 8323
+suggest 4224
+json 996121 2059
+discard 1250 9362

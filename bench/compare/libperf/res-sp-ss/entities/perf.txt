@@ -1,0 +1,70 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 527  of event 'cycles:P'
+# Event count (approx.): 574130798
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    17.99%  [.] f_M927357986_encodeHTMLTrieRe
+    17.25%  [.] f_M375196954_decodeHtmlText
+    13.59%  [.] tsn_s_unit_slow
+     9.01%  [.] tsn_sv_seek
+     5.67%  [.] fi_M375196954_findSlotHtml
+     4.64%  [.] tsn_append_wide_in
+     3.40%  [.] tsn_sv_sub
+     2.85%  [.] tsn_re_test
+     2.44%  [.] main
+     2.42%  [.] tsn_s_sub_slow
+     1.52%  [.] tsn_map_find
+     1.23%  [.] fi_M375196954_emitHtmlValue
+     1.22%  [.] f_M375196954_nextOffset
+     1.20%  [k] clear_page_erms
+     1.02%  [.] 0x000000000017b835
+     0.98%  [.] tsn_sv_unit_of
+     0.80%  [.] f_M375196954_parseNumericEntity
+     0.80%  [.] 0x000000000017b8a7
+     0.78%  [.] tsn_append_slow_in
+     0.74%  [.] tsn_concat_arr
+     0.61%  [.] 0x0000000000171fab
+     0.61%  [.] f_M375196954_findSlotHtml
+     0.61%  [.] 0x000000000017b843
+     0.60%  [.] 0x000000000017b853
+     0.41%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.41%  [.] tsn_map_hash_of
+     0.41%  [k] percpu_counter_add_batch
+     0.38%  [.] tsn_rm_3d5189f47fa5
+     0.20%  [.] tsn_gc_trace_fields
+     0.20%  [k] __kvm_handle_async_pf
+     0.20%  [k] get_vma_policy
+     0.20%  [.] tsn_map_key_eq
+     0.20%  [.] tsn_s_char_at_slow
+     0.20%  [.] 0x000000000017b863
+     0.20%  [.] 0x000000000017c107
+     0.20%  [k] __list_del_entry_valid_or_report
+     0.20%  [k] __vma_start_write
+     0.20%  [k] __handle_mm_fault
+     0.20%  [.] memcpy@plt
+     0.20%  [.] tsn_dec_6538d7270108
+     0.20%  [.] 0x000000000017b838
+     0.20%  [k] blk_cgroup_congested
+     0.20%  [k] entry_SYSCALL_64
+     0.20%  [k] _raw_spin_unlock
+     0.20%  [.] 0x000000000017b83d
+     0.20%  [.] fi_M348005638_codePointToString
+     0.20%  [.] fi_M375196954_isMidMatchHtml
+     0.20%  [k] charge_memcg
+     0.20%  [.] tsn_s_units
+     0.20%  [.] 0x00000000000974ac
+     0.20%  [k] asm_exc_page_fault
+     0.20%  [k] do_mprotect_pkey
+     0.20%  [.] gc_allocate_slow
+     0.20%  [.] 0x000000000017ba2d
+
+
+#
+# (Tip: If you prefer Intel style assembly, try: perf annotate -M intel)
+#

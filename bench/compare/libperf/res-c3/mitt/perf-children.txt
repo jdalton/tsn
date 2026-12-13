@@ -1,0 +1,51 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 238  of event 'cycles:P'
+# Event count (approx.): 237579734
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    98.48%     0.32%  [.] main
+    98.48%     0.00%  [.] 0x00007f5b1dd13ca8
+    75.53%     9.70%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_6
+    39.31%    11.11%  [.] tsn_arr_slice
+    31.01%     0.49%  [.] gc_allocate_slow
+    20.39%    19.41%  [.] lam_top_27
+    19.48%     0.00%  [.] trigger_collection
+    19.00%     0.00%  [.] collect
+    18.51%    17.05%  [.] gc_tracer_trace
+     6.97%     1.89%  [k] asm_exc_page_fault
+     6.82%     0.97%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_5
+     4.86%     0.00%  [.] nofl_allocator_next_hole_in_block_of_size
+     4.68%     0.48%  [k] exc_page_fault
+     4.60%     4.60%  [.] tsn_int_str
+     4.11%     0.49%  [k] handle_mm_fault
+     4.11%     0.00%  [k] do_user_addr_fault
+     3.88%     3.88%  [.] nofl_allocator_next_hole_in_block
+     3.63%     0.39%  [k] handle_pte_fault
+     3.63%     0.00%  [k] __handle_mm_fault
+     2.92%     2.92%  [.] tsn_map_find
+     2.48%     0.00%  [k] do_anonymous_page
+     2.44%     2.44%  [.] 0x000000000017c11c
+     2.44%     0.00%  [.] 0x00007f5b1de6611c
+     2.44%     2.44%  [.] 0x000000000017c10e
+     2.44%     0.00%  [.] 0x00007f5b1de6610e
+     1.84%     0.00%  [k] alloc_anon_folio
+     1.48%     0.00%  [k] asm_sysvec_apic_timer_interrupt
+     1.48%     0.00%  [k] sysvec_apic_timer_interrupt
+     1.46%     1.46%  [.] 0x000000000017b88b
+     1.46%     0.00%  [.] 0x00007f5b1de6588b
+     1.45%     1.45%  [.] tsn_concat
+     1.35%     1.35%  [k] clear_page_erms
+     1.35%     0.00%  [k] __alloc_frozen_pages_noprof
+     1.35%     0.00%  [k] alloc_pages_mpol
+     1.35%     0.00%  [k] vma_alloc_folio_noprof
+
+
+#
+# (Tip: To set sampling period of individual events use perf record -e cpu/cpu-cycles,period=100001/,cpu/branches,period=10001/ ...)
+#

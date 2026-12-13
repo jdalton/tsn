@@ -1,0 +1,80 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 836  of event 'cycles:P'
+# Event count (approx.): 933513200
+#
+# Overhead  Symbol                                          
+# ........  ................................................
+#
+    12.28%  [.] f_M381998483_parseKey
+     7.09%  [.] compiler_rt.fastMemset
+     6.94%  [.] f_M502763191_peekTable
+     6.92%  [.] f_M292546424_skipVoid
+     5.85%  [.] f_M491639421_parseString
+     4.60%  [.] m_M891072318_DateParser_tokenize
+     3.49%  [.] fi_M528497153_stringifyTable
+     3.24%  [.] f_M121071541_extractValue
+     2.98%  [.] f_M502763191_parse
+     2.37%  [.] f_M121071541_readDate
+     2.32%  [.] tsn_map_set_kh
+     2.10%  [.] m_M891072318_DateParser_push
+     1.86%  [.] tsn_map_hash_of
+     1.86%  [.] tsn_arr_reserve
+     1.62%  [.] f_M121071541_parseNumber
+     1.36%  [.] tsn_dyn_has_own
+     1.25%  [.] tsn_map_key_eq
+     1.24%  [.] lre_exec_backtrack_0
+     1.12%  [.] m_M891072318_DateParser_es5
+     1.00%  [.] m_M891072318_DateParser_isFixed
+     0.99%  [.] tsn_map_get_sh
+     0.87%  [.] tsn_s_slice
+     0.87%  [.] tsn_concat
+     0.87%  [.] lre_exec_f
+     0.75%  [.] compiler_rt.memcpy.memcpyFast
+     0.75%  [.] gc_allocate_slow
+     0.75%  [.] f_M528497153_formatWellFormedStringUnchecked
+     0.74%  [.] tsn_concat_arr
+     0.62%  [.] fi_M891072318_civil
+     0.62%  [.] f_M121071541_parseDate
+     0.62%  [.] tsn_dyn_set
+     0.62%  [.] tsn_map_get_k
+     0.62%  [.] nofl_allocator_next_hole_in_block
+     0.50%  [.] tsn_map_keys_obj
+     0.50%  [.] tsn_fmt_num
+     0.50%  [.] tsn_s_trim
+     0.50%  [.] tsn_re_test
+     0.50%  [.] tsn_append_grow_in
+     0.49%  [.] fi_M121071541_parseInteger
+     0.48%  [.] tsn_re_exec_off
+     0.38%  [.] tsn_decimal_len
+     0.38%  [.] tsn_map_rebuild
+     0.37%  [.] f_M891072318_daysFromYearMonth
+     0.37%  [.] m_M891072318_DateParser_skipSym
+     0.37%  [.] 0x000000000004bd92
+     0.37%  [.] m_M891072318_DateParser_finish
+     0.37%  [.] tsn_concat_sn
+     0.37%  [.] f_M528497153_formatKey
+     0.37%  [.] m_M891072318_DateParser_next
+     0.37%  [.] trace_conservative_edges_wrapper
+     0.35%  [.] 0x0000000000171fa3
+     0.25%  [.] tsn_app_adopt
+     0.25%  [.] sm_M891072318_Date_new__v
+     0.25%  [.] tsn_re_find
+     0.25%  [.] tsn_dyn_str
+     0.25%  [.] f_M528497153_extendedTypeOf
+     0.25%  [.] f_M891072318_makeDay
+     0.25%  [.] tsn_app_home
+     0.25%  [k] asm_exc_page_fault
+     0.25%  [.] m_M891072318_DateParser_isZ
+     0.25%  [.] gc_tracer_trace
+     0.25%  [k] memcg1_commit_charge
+     0.25%  [.] tsn_d2d
+     0.21%  [k] clear_page_erms
+
+
+#
+# (Tip: See assembly instructions with percentage: perf annotate <symbol>)
+#

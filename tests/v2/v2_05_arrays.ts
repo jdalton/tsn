@@ -1,0 +1,21 @@
+export {};
+const xs = [3, 1, 4, 1, 5];
+xs.push(9, 2);
+console.log(xs.length, xs[0], xs[6], xs[7], xs.indexOf(4), xs.join("-"), xs.join());
+const ys = xs.map((x) => x * 2).filter((x) => x > 4);
+console.log(ys, ys.reduce((a, b) => a + b, 0));
+let sum = 0;
+xs.forEach((x, i) => { sum += x * i; });
+console.log(sum, xs.pop(), xs);
+const big: number[] = [];
+for (let i = 0; i < 30; i++) big.push(i * i);
+console.log(big);
+const words = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta"];
+console.log(words, [], [[1, 2], [3, [4, [5, [6]]]]]);
+const objs = [{ a: 1 }, { a: 2, b: "x" }];
+console.log(objs, { list: [1, 2, 3] });
+const grid: number[][] = [];
+for (let r = 0; r < 3; r++) { const row: number[] = []; for (let c = 0; c < 3; c++) row[c] = r * 3 + c; grid.push(row); }
+console.log(grid, grid[1][2], "abc"[1], "abc".length);
+const o = { n: 1, inc() { this.n++; return this.n; } };
+console.log(o.inc(), o.inc(), o.n);

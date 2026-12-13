@@ -1,0 +1,33 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 40K of event 'cycles:P'
+# Event count (approx.): 47341477995
+#
+# Overhead  Symbol                                         
+# ........  ...............................................
+#
+    64.07%  [.] lamc_M380786517_dopt
+     9.33%  [.] compiler_rt.fastMemset
+     6.22%  [.] lamci_M380786517_wbits16
+     5.60%  [.] lamc_M380786517_inflt
+     3.94%  [.] lamci_M380786517_hTree
+     2.60%  [.] lamc_M380786517_wblk
+     1.34%  [.] lam_lamc_M380786517_crc_2
+     0.66%  [.] lamc_M380786517_ln
+     0.56%  [.] lam_lamc_M380786517_lc_3
+     0.46%  [.] lamc_M380786517_lc
+     0.42%  [.] lam_lamc_M380786517_adler_2
+     0.40%  [.] tsn_ta_copy_elems
+     0.30%  [.] compiler_rt.memcpy.memcpyFast
+     0.29%  [.] main
+     0.25%  [.] gc_allocate_slow
+     0.24%  [.] tsn_arr_reserve
+     0.23%  [.] f_sortMergeLow_gf130716df767.specialized.1
+
+
+#
+# (Tip: If you have debuginfo enabled, try: perf report -s sym,srcline)
+#

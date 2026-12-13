@@ -1,0 +1,13 @@
+ 38.26%  parse bundle.mjs:9
+ 27.29%  (anon) bundle.mjs:1
+ 10.82%  (program) :0
+  6.51%  RegExp: ^(?<value>-?\d*\.?\d+) *(?<unit>milliseconds?|msecs?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|months?|mo|years?|yrs?|y)?$ :0
+  6.47%  (garbage collector) :0
+  2.59%  evaluate :0
+  2.02%  fmtShort bundle.mjs:67
+  1.49%  normalizeString node:path:92
+  1.31%  (anon) readable:1
+  1.31%  log constructor:413
+  1.31%  compileForInternalLoader realm:383
+  0.59%  requireBuiltin realm:420
+  0.04%  fmtLong bundle.mjs:92

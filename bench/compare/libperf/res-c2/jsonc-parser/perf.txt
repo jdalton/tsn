@@ -1,0 +1,65 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 683  of event 'cycles:P'
+# Event count (approx.): 760021348
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    29.26%  [.] lam_f_M634822057_createScanner_6
+    10.85%  [.] compiler_rt.memcpy.memcpyFast
+     9.50%  [.] lam_f_M634822057_createScanner_5
+     9.02%  [.] compiler_rt.fastMemset
+     4.25%  [.] lam_f_M726629574_visit_1
+     2.60%  [.] gc_tracer_trace
+     2.60%  [.] large_object_space_mark_conservative_ref
+     1.54%  [.] lam_lam_f_M726629574_visit_14_1
+     1.22%  [.] t_M726629574_stripComments
+     0.92%  [.] lam_lam_f_M726629574_visit_11_1
+     0.92%  [.] nofl_allocator_next_hole_in_block
+     0.92%  [.] address_map_remove
+     0.77%  [.] lam_lam_f_M726629574_visit_15_1
+     0.77%  [.] lam_f_M726629574_parseTree_9
+     0.77%  [k] asm_exc_page_fault
+     0.76%  [.] hash_map_do_insert
+     0.62%  [.] lam_f_M726629574_parseTree_14
+     0.61%  [.] lam_f_M634822057_createScanner_4
+     0.61%  [.] lam_f_M726629574_visit_2
+     0.61%  [.] lam_f_M634822057_createScanner_12
+     0.61%  [.] gc_allocate_slow
+     0.60%  [.] lam_f_M726629574_visit_6
+     0.58%  [.] tsn_arr_reserve
+     0.57%  [.] lam_f_M634822057_createScanner_14
+     0.57%  [k] mas_walk
+     0.46%  [.] f_M726629574_getNodeType
+     0.46%  [.] lam_f_M726629574_visit_5
+     0.46%  [.] lam_f_M726629574_visit_8
+     0.46%  [.] lam_f_M634822057_createScanner_10
+     0.46%  [.] lam_f_M634822057_createScanner_16
+     0.46%  [.] lam_f_M726629574_visit_3
+     0.46%  [.] lam_f_M634822057_createScanner_13
+     0.46%  [k] clear_page_erms
+     0.46%  [.] 0x00000000000974ac
+     0.46%  [.] collect
+     0.31%  [.] lam_f_M634822057_createScanner_15
+     0.31%  [.] lam_f_M726629574_visit_4
+     0.31%  [.] tsn_s_substring
+     0.31%  [.] lam_lam_f_M726629574_visit_12_1
+     0.31%  [.] lam_f_M726629574_parseTree_6
+     0.31%  [.] lam_f_M726629574_parse_4
+     0.31%  [.] tsn_map_set_kh
+     0.31%  [.] 0x000000000017585e
+     0.31%  [.] lam_lam_f_M726629574_visit_16_1
+     0.31%  [k] rmqueue.isra.0
+     0.31%  [k] try_charge_memcg
+     0.31%  [.] pthread_mutex_lock
+     0.31%  [.] gc_scan_pending_ephemerons
+     0.31%  [.] malloc
+
+
+#
+# (Tip: To record every process run by a user: perf record -u <user>)
+#

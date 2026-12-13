@@ -1,0 +1,46 @@
+ 26.60%  getTimezoneOffsetInMilliseconds bundle.mjs:542
+ 15.26%  constructFrom bundle.mjs:526
+ 10.55%  (anon) bundle.mjs:1
+  7.45%  differenceInCalendarDays bundle.mjs:563
+  6.51%  format bundle.mjs:1373
+  6.11%  compareLocalAsc bundle.mjs:1453
+  3.65%  (garbage collector) :0
+  3.09%  startOfDay bundle.mjs:556
+  2.39%  (anon) bundle.mjs:1389
+  1.96%  differenceInDays bundle.mjs:1444
+  1.91%  (program) :0
+  1.83%  addDays bundle.mjs:1433
+  1.27%  startOfWeek bundle.mjs:589
+  1.27%  normalizeDates bundle.mjs:550
+  0.91%  (anon) bundle.mjs:1413
+  0.73%  RegExp: P+p+|P+|p+|''|'(''|[^'])+('|$)|. :0
+  0.72%  evaluate :0
+  0.59%  getISOWeekYear bundle.mjs:606
+  0.55%  (anon) bundle.mjs:1382
+  0.55%  isProtectedWeekYearToken bundle.mjs:1343
+  0.55%  RegExp: ^D+$ :0
+  0.54%  RegExp: [a-zA-Z] :0
+  0.54%  RegExp: [yYQqMLwIdDecihHKkms]o|(\w)\1*|''|'(''|[^'])+('|$)|. :0
+  0.54%  getWeekYear bundle.mjs:643
+  0.36%  startOfISOWeekYear bundle.mjs:627
+  0.36%  startOfWeekYear bundle.mjs:666
+  0.22%  normalizeString node:path:92
+  0.18%  E bundle.mjs:922
+  0.18%  isProtectedDayOfYearToken bundle.mjs:1340
+  0.18%  internalBinding realm:182
+  0.18%  w bundle.mjs:895
+  0.18%  createWritableStdioStream is_main_thread:50
+  0.18%  ordinalNumber bundle.mjs:278
+  0.18%  addLeadingZeros bundle.mjs:685
+  0.18%  dateTimeLongFormatter bundle.mjs:1306
+  0.18%  getWeek bundle.mjs:678
+  0.18%  WritableState.onwrite writable:351
+  0.18%  RegExp: ^Y+$ :0
+  0.18%  getISOWeek bundle.mjs:636
+  0.18%  (anon) node:string_decoder:1
+  0.17%  compileSourceTextModule utils:317
+  0.15%  compileForInternalLoader realm:383
+  0.12%  m bundle.mjs:1176
+  0.07%  (idle) :0
+  0.07%  processTicksAndRejections task_queues:72
+  0.04%  inspect inspect:352

@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "files": [
+    "packages/coding-agent/src/cli.ts",
+    "packages/coding-agent/src/utils/highlight-js.d.ts",
+    "packages/ai/src/providers/data-json.d.ts"
+  ],
+  "include": []
+}

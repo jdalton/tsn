@@ -1,0 +1,175 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-banner-dark.svg">
+    <img alt="tsn by Type Noon — TypeScript compiled ahead-of-time to native executables" src="docs/assets/hero-banner-light.svg" width="100%">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="#benchmarks">Benchmarks</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#use-with-ai-coding-agents-skill">Agent Skill</a> ·
+  <a href="#design-philosophy">Design Philosophy</a> ·
+  <a href="docs/guide/README.md">Docs</a>
+</p>
+
+`tsn` is a language carved out of TypeScript and an ahead-of-time compiler written in Rust. Its front end is [tsrs](https://github.com/oxc-project/tsrs) (the Rust port of the TypeScript 7 checker); its back end lowers whole-program typed IR to portable C, which `gcc` compiles into a standalone native executable.
+
+---
+
+## Why tsn?
+
+- **Faster than Node and Bun — with zero JIT warm-up.** Across 41 real-world benchmark programs (28 unchanged upstream npm libraries, no PGO), `tsn` runs in **0.69×** Node's time and **0.85×** Bun's time with byte-identical stdout.
+- **Tiny, instant-start native executables.** A stripped Hello World binary is **0.94 MB** (smaller than Go's 2.3 MB, **116× smaller** than `bun build --compile`'s 109 MB), boots in **1.05 ms**, and uses **5.2 MiB** peak RSS.
+- **Compiles real-world Node projects as they are.** `tsn` compiles the unmodified [`pi` coding agent](bench/results/pitable-2026-12-13.txt) into a **67.8 MB** native binary that matches Node on **40/40** end-to-end tests while cutting CPU time by **10–38×** and peak memory by **3–4×**.
+- **Built for both humans and AI coding agents.** Deterministic JSON diagnostics (`--format json`), exact auto-fix edits, built-in `tsn explain TSNxxxx` rewrite guides, and a ready-to-install [Agent Skill](skills/tsn/SKILL.md).
+
+---
+
+## Benchmarks
+
+Every chart below is generated directly (`tools/gen-readme-charts.py`) from the committed result files in [bench/results/](bench/results/). All programs must match Node's stdout byte for byte.
+
+### 1. Real-world npm libraries ([libtable-2026-12-13.txt](bench/results/libtable-2026-12-13.txt))
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/bench-libs-dark.svg">
+  <img alt="Real-world npm libraries execution time: tsn vs Bun vs Node.js" src="docs/assets/bench-libs-light.svg" width="100%">
+</picture>
+
+- **Setup:** 41 programs (28 unchanged upstream npm libraries verified by `tools/libs-pristine.py check`, `strbench`, plus 12 hinted/perf/AGO variants), `RTPGO=0` (no pre-trained runtime profile), best-of-runs wall-clock milliseconds, 0 `DIFF`.
+- **Unchanged libraries alone (28/28):** **0.68× Node** (25/28 faster) and **0.84× Bun** (24/28 faster) — the variants do not flatter the headline summary.
+
+### 2. Real-world Node app: the `pi` coding agent ([pitable-2026-12-13.txt](bench/results/pitable-2026-12-13.txt))
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/bench-pi-dark.svg">
+  <img alt="pi coding agent benchmark: tsn vs Bun vs Node.js" src="docs/assets/bench-pi-light.svg" width="100%">
+</picture>
+
+- **Setup:** Unmodified `pi-mono` (`e9134c2f9`), `-O2` split build (`67.8 MB` stripped, `.text 48.0 MB`), median per-process metrics.
+- **Full 4-workload geomean:** **0.10× time / 0.31× peak RSS** vs Node, **0.22× time / 0.46× RSS** vs Bun, **0.26× time / 0.60× RSS** vs `bun build --compile` (`121.5 MB`), with **40/40** exact e2e output parity.
+
+### 3. Hello World: start-up, memory & binary size ([sizetable-2026-12-09.txt](bench/results/sizetable-2026-12-09.txt))
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/bench-hello-dark.svg">
+  <img alt="Hello World startup latency, peak RSS, and binary size: tsn vs Go vs Bun vs Node.js" src="docs/assets/bench-hello-light.svg" width="100%">
+</picture>
+
+- Across the 40 library programs in the same file, geometric means are **0.46× peak RSS** vs Node, **0.58×** vs Bun, and **0.03× executable size** vs `bun build --compile`.
+
+---
+
+## Quick Start
+
+### One-line install
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/typenoon/tsn/main/install.sh | sh
+```
+
+The installer fetches a prebuilt archive when available for your platform, or falls back to building from source (`git`, Rust `edition = "2024"`, and `gcc`) into `~/.tsn` and placing the `tsn` launcher in `~/.local/bin`.
+
+<details>
+<summary>Build manually from source</summary>
+
+Prerequisites: Rust (`edition = "2024"`) and `gcc`. `Cargo.toml` pulls the `tsrs_*` front-end crates from `https://github.com/typenoon/tsrs.git` automatically.
+
+```bash
+git clone https://github.com/typenoon/tsn && cd tsn
+cargo build --release
+
+# Optional static runtime libraries (linked only when your program uses Intl, fetch, node:tls, or node:sqlite)
+(cd icu && cargo build --release)
+(cd net && cargo build --release)
+```
+
+</details>
+
+### Compile and run your first native program
+
+Create `hello.ts`:
+
+```ts
+function fib(n: number): number {
+  return n <= 1 ? n : fib(n - 1) + fib(n - 2);
+}
+
+console.log(`fib(30) = ${fib(30)}`);
+```
+
+Run or compile to a standalone binary:
+
+```bash
+tsn run hello.ts              # compile, link, cache, and run
+tsn build hello.ts -o hello   # emit a standalone native executable
+./hello
+```
+
+Inspect diagnostics, auto-fixes, or generated C:
+
+```bash
+tsn check hello.ts            # full check without invoking gcc
+tsn explain --list            # list every TSNxxxx diagnostic code
+tsn explain TSN1003           # show why a code exists and how to rewrite it
+TSN_OUT=out.c tsn build hello.ts
+```
+
+---
+
+## Use with AI Coding Agents (Skill)
+
+`tsn` ships an [Agent Skill](skills/tsn/SKILL.md) and a compact LLM reference ([docs/llms.txt](docs/llms.txt)) so coding agents (Claude Code, Codex, Cursor, Antigravity, etc.) can check, port, and optimize TypeScript projects automatically:
+
+```bash
+npx skills add typenoon/tsn
+```
+
+Or copy [skills/tsn/SKILL.md](skills/tsn/SKILL.md) directly into your agent's skills directory. The skill teaches agents to loop on `tsn check --format json`, apply exact compiler-suggested fixes, rewrite unsupported dynamic constructs via `tsn explain`, and tune hot paths with [AGO hints](docs/ago-v2.md) without touching upstream dependencies.
+
+---
+
+## Design Philosophy
+
+Most "compile JS/TS to a single executable" tools pack a full JavaScript engine (V8 or JavaScriptCore) alongside your script. You keep the 100+ MB runtime, the cold-start penalty, and the JIT memory overhead.
+
+`tsn` takes the opposite bet: **real-world TypeScript programs are overwhelmingly static.** If you carve away the tiny dynamic corner of JavaScript that prevents ahead-of-time reasoning (`eval`, arbitrary runtime code loading, mutating built-in prototypes after startup) and keep the full TypeScript type checker in the compiler, you don't need a JS VM at all.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
+  <img alt="tsn ahead-of-time compilation pipeline" src="docs/assets/architecture-light.svg" width="100%">
+</picture>
+
+Four principles guide the language and compiler:
+
+1. **Static first.** `tsn` embeds no JavaScript interpreter, bytecode VM, or JIT. Modules whose top level only defines things are evaluated at compile time and emitted directly as static data (`src/modeval.rs`). See [docs/design-v2-ir.md](docs/design-v2-ir.md) §10.
+2. **Closed world.** The compiler sees the entire program and every npm dependency at build time. That enables whole-program analysis, devirtualization, dead-code elimination, and sealed built-in prototypes and globals — while keeping explicit, documented escape hatches where real libraries need them. See [Language & Semantics](docs/language/README.md).
+3. **One object model, unboxed on hot paths.** Every heap object starts with a hidden-class pointer (`rt/tsn2_obj.h`). Static types and whole-program facts erase dynamic checks, specialize generics, and unbox numbers/structs on hot paths, with entry contracts guarding dynamic boundaries. See [docs/design-v2-ir.md](docs/design-v2-ir.md) §1 and §11.
+4. **A small, pay-as-you-go runtime.** Every executable links only a small C runtime with a precise-heap / conservative-stack generational mark-region garbage collector ([docs/design-v2-ir.md](docs/design-v2-ir.md) §8). Heavier subsystems (`Intl` via `icu/`, TLS/HTTP/SQLite via `net/`) are linked only when your program actually imports them.
+
+---
+
+## Documentation
+
+| Guide | What it covers |
+|---|---|
+| **[User Guide](docs/guide/README.md)** | Building, CLI (`run`, `build`, `check`, `explain`), `tsconfig.json`, debugging, AGO hints |
+| **[Language & Semantics](docs/language/README.md)** | Closed-world rules, Node parity, and intentional deviations |
+| **[Diagnostic Codes](docs/unsupported.md)** | Every `TSNxxxx` code with before/after rewrites (same text as `tsn explain`) |
+| **[Architecture Overview](docs/architecture/README.md)** | Map of the HIR → MIR → LIR → C pipeline, object model, and GC |
+| **[Agent Skill](skills/tsn/SKILL.md) & [llms.txt](docs/llms.txt)** | Machine-friendly reference and workflow for AI coding agents |
+| **[Contributing Guide](docs/contributing/README.md)** | Running tests, pristine benchmark rules, and code conventions |
+
+---
+
+## License
+
+Licensed under either of:
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <http://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or <http://opensource.org/licenses/MIT>)
+
+at your option.
+
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party components and licenses.

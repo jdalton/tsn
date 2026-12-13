@@ -1,0 +1,47 @@
+ 15.31%  encodeQueryValue bundle.mjs:138
+  7.45%  mapDomain bundle.mjs:100
+  6.13%  (anon) bundle.mjs:1
+  5.27%  parseQuery bundle.mjs:167
+  4.79%  (garbage collector) :0
+  4.41%  parseURL bundle.mjs:295
+  3.96%  encode bundle.mjs:43
+  3.65%  (program) :0
+  3.54%  encodePath bundle.mjs:144
+  3.08%  encode2 bundle.mjs:132
+  3.04%  stringifyQuery bundle.mjs:204
+  2.65%  RegExp: ^[\s\0]*([\w+.-]{2,}:)?\/\/([^/@]+@)?(.*) :0
+  2.20%  RegExp: %7c :0
+  2.20%  evaluate :0
+  2.20%  encodeQueryItem bundle.mjs:192
+  2.19%  (anon) bundle.mjs:205
+  1.94%  decodeQueryValue bundle.mjs:160
+  1.76%  markProtocolRelative bundle.mjs:290
+  1.76%  decodeQueryKey bundle.mjs:157
+  1.74%  RegExp: ([^#/?]*)(.*)? :0
+  1.43%  normalizeURL bundle.mjs:270
+  1.32%  (anon) bundle.mjs:112
+  1.32%  RegExp: ([^=]+)=?(.*) :0
+  1.32%  RegExp: %20 :0
+  1.32%  RegExp: ([^#?]*)(\?[^#]*)?(#.*)? :0
+  1.32%  decode bundle.mjs:147
+  1.32%  RegExp: %60 :0
+  1.32%  withQuery bundle.mjs:249
+  0.88%  encodeHash bundle.mjs:135
+  0.88%  hasProtocol bundle.mjs:214
+  0.88%  parsePath bundle.mjs:329
+  0.88%  stringifyParsedURL bundle.mjs:337
+  0.88%  RegExp: [\x2E。．｡] :0
+  0.51%  pathToFileURL :0
+  0.45%  withoutFragment bundle.mjs:278
+  0.44%  encodeQueryKey bundle.mjs:141
+  0.44%  decodePath bundle.mjs:154
+  0.44%  joinURL bundle.mjs:258
+  0.44%  (anon) writable:1
+  0.44%  isProtocolRelativeParsed bundle.mjs:287
+  0.44%  createWritableStdioStream is_main_thread:50
+  0.44%  Socket._writeGeneric node:net:1293
+  0.44%  withTrailingSlash bundle.mjs:229
+  0.44%  RegExp: %5e :0
+  0.34%  (idle) :0
+  0.30%  (anon) abort_controller:1
+  0.10%  RegExp: %252f :0

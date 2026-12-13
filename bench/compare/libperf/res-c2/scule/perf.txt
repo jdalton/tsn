@@ -1,0 +1,57 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 429  of event 'cycles:P'
+# Event count (approx.): 464537096
+#
+# Overhead  Symbol                                      
+# ........  ............................................
+#
+    53.91%  [.] f_M369947537_splitByCase_gf62b7242dc66
+     8.79%  [.] lre_exec_backtrack_0
+     7.73%  [.] f_js_array_join_g137b78fc0905
+     4.79%  [.] tsn_re_test
+     4.52%  [.] tsn_concat
+     3.52%  [.] tsn_re_find
+     1.51%  [.] tsn_arr_reserve
+     1.44%  [.] main
+     1.26%  [.] f_M369947537_kebabCase_g6627a19423c8
+     1.26%  [.] 0x000000000017c107
+     1.00%  [.] tsn_s_slice_i
+     0.95%  [.] tsn_s_case
+     0.51%  [.] 0x000000000017c11c
+     0.51%  [.] 0x000000000017c115
+     0.50%  [.] memcpy@plt
+     0.50%  [.] 0x000000000017c10e
+     0.50%  [.] lre_exec_f
+     0.25%  [.] tsn_append_slow_in
+     0.25%  [.] 0x000000000017b84d
+     0.25%  [.] 0x000000000017c136
+     0.25%  [.] gc_allocate_slow
+     0.25%  [.] f_M369947537_upperFirst_ga7d0f3ca4d47
+     0.25%  [.] 0x000000000017b853
+     0.25%  [k] clear_page_erms
+     0.25%  [k] memcg1_commit_charge
+     0.25%  [k] get_mem_cgroup_from_mm
+     0.25%  [k] __lruvec_stat_mod_folio
+     0.25%  [k] __pte_offset_map_lock
+     0.25%  [k] __rcu_read_unlock
+     0.25%  [.] 0x000000000017b848
+     0.25%  [k] __list_del_entry_valid_or_report
+     0.25%  [k] pte_mkwrite
+     0.25%  [.] 0x000000000017c063
+     0.25%  [.] f_M369947537_pascalCase_g044eeff0989d
+     0.25%  [.] tsn_append_grow_in
+     0.25%  [k] __folio_throttle_swaprate
+     0.25%  [.] nofl_allocator_next_hole_in_block
+     0.25%  [.] large_object_space_mark_conservative_ref
+     0.25%  [k] try_charge_memcg
+     0.24%  [k] count_memcg_events
+     0.23%  [k] page_counter_try_charge
+
+
+#
+# (Tip: To compare hot regions in two workloads use perf record -b -o file ... ; perf diff --stream file1 file2)
+#

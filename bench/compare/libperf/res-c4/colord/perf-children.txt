@@ -1,0 +1,75 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1513600246
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    95.70%     0.54%  [.] main
+    95.70%     0.00%  [.] 0x00007fe32ee4eca8
+    72.83%     0.31%  [.] lamc_M27225759_colord
+    71.75%     1.85%  [.] lamc_M502763191_parse
+    31.29%     0.23%  [.] tsn_dfu_eb2f66a2cc45
+    30.98%     0.39%  [.] tsn_dfb_62e48005ef74
+    26.20%     4.24%  [.] lamc_M55435585_parseHsla
+    19.70%     0.23%  [.] m_M27225759_Colord_rotate
+    18.03%    10.40%  [.] lamc_M264763791_hsvaToRgba
+    17.82%     0.39%  [.] tsn_dfu_f1d15c6c5e97
+    17.39%     0.15%  [.] m_M27225759_Colord_hue
+    17.29%     0.23%  [.] tsn_dfb_b08e4827cdc2
+    17.01%     1.46%  [.] tsn_dyn_rec_dyn
+    16.97%     0.08%  [.] gc_allocate_slow
+    14.93%     4.32%  [.] tsn_map_set_kh
+    12.50%     0.15%  [.] collect
+    12.50%     0.00%  [.] trigger_collection
+    12.03%     0.31%  [.] gc_tracer_trace
+    10.03%     6.17%  [.] trace_conservative_edges_wrapper
+    10.00%     1.47%  [.] tsn_re_exec_t
+     9.93%     0.62%  [.] lamc_M932808734_parseHslaString
+     9.75%     4.13%  [.] lamc_M55435585_rgbaToHsla
+     8.32%     0.69%  [.] tsn_map_get_sh
+     8.09%     8.09%  [.] tsn_map_find
+     8.08%     0.46%  [.] tsn_re_find
+     8.08%     0.00%  [.] tsn_re_exec_off
+     7.24%     0.39%  [.] lre_exec_f
+     6.70%     6.70%  [.] lre_exec_backtrack_0
+     5.55%     5.55%  [.] large_object_space_mark_conservative_ref
+     5.51%     0.69%  [.] lamc_M545252266_parseRgbaString
+     5.08%     0.46%  [.] m_M27225759_Colord_toHsl
+     4.93%     3.78%  [.] tsn_arr_reserve
+     4.55%     4.47%  [.] compiler_rt.fastMemset
+     4.09%     0.00%  [.] nofl_allocator_acquire_empty_block
+     4.00%     0.31%  [.] lamc_M686746869_parseRgba
+     4.00%     3.92%  [.] lamc_M55435585_hsvaToHsla
+     3.32%     3.32%  [.] lamc_M55435585_roundHsla
+     3.01%     0.92%  [.] tsn_keys_S_e10ddcba3ea5
+     2.99%     0.46%  [.] lamc_M982714355_rgbaToHex
+     2.62%     0.31%  [.] lamc_M832361400_lighten
+     2.09%     0.15%  [k] asm_exc_page_fault
+     2.07%     0.31%  [.] lamc_M492383018_saturate
+     1.94%     0.08%  [k] exc_page_fault
+     1.87%     0.08%  [k] do_user_addr_fault
+     1.77%     0.39%  [.] lamc_M982714355_parseHex
+     1.63%     0.15%  [k] handle_pte_fault
+     1.63%     0.00%  [k] handle_mm_fault
+     1.63%     0.00%  [k] __handle_mm_fault
+     1.62%     1.62%  [.] lamc_M264763791_rgbaToHsva
+     1.37%     1.22%  [.] tsn_concat_arr
+     1.35%     0.08%  [k] do_anonymous_page
+     1.31%     0.46%  [.] tsn_re_test
+     1.31%     1.08%  [.] lamc_M55435585_clampHsla
+     1.31%     1.23%  [.] tsn_fn_adapt
+     1.23%     1.23%  [.] lamc_M686746869_roundRgba
+     1.14%     0.38%  [.] tsn_s_make_long
+     1.08%     0.08%  [.] lamc_M932808734_rgbaToHslaString
+     1.00%     0.39%  [.] tsn_map_rebuild
+     1.00%     1.00%  [.] tsn_dyn_to_num
+
+
+#
+# (Tip: To compare hot regions in two workloads use perf record -b -o file ... ; perf diff --stream file1 file2)
+#

@@ -1,0 +1,3 @@
+# Shape-only (no main.go: not timed by bench/remote). The fflate pattern: an optional integer field of an object type (State.i, fflate DeflateState.i)
+# next to a class with a numeric field of the same name (lib/classes/stream.ts ArrayPull.i): it stays an integer (objclash.rs). Format: see bench/vm/shape.txt.
+有	^int64_t v_i = 	State.i 读出来是整数（同名的类字段到不了 State，objclash.rs）

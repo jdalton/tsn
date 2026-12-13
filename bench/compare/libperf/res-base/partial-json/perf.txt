@@ -1,0 +1,42 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 3K of event 'cycles:P'
+# Event count (approx.): 3584992455
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    39.15%  [.] 0x0000000000171fa3
+    10.49%  [.] tsn_jd_string
+     6.15%  [.] tsn_jd_value
+     5.67%  [.] lam_lamc_M380786517__parseJSON_4
+     5.46%  [.] lam_lamc_M380786517__parseJSON_8
+     4.98%  [.] 0x0000000000171fab
+     3.18%  [.] lam_lamc_M380786517__parseJSON_3
+     2.48%  [.] lam_lamc_M380786517__parseJSON_5
+     2.02%  [.] tsn_s_substring
+     1.76%  [.] tsn_map_set_kh
+     1.53%  [.] lam_lamc_M380786517__parseJSON_7
+     1.37%  [.] 0x000000000017c115
+     1.30%  [.] 0x0000000000171fa7
+     1.30%  [.] tsn_dyn_str
+     1.27%  [.] 0x000000000017c107
+     1.24%  [.] tsn_json_parse_dyn
+     0.98%  [.] 0x000000000017c10e
+     0.81%  [.] 0x000000000017c11c
+     0.49%  [.] gc_tracer_trace
+     0.46%  [.] 0x000000000017b8a7
+     0.46%  [.] tsn_map_find
+     0.42%  [.] tsn_s_index_of_i
+     0.36%  [.] tsn_map_rebuild
+     0.36%  [.] tsn_alloc
+     0.33%  [.] tsn_alloc_np
+     0.23%  [.] collect
+
+
+#
+# (Tip: To trace calls using Processor Trace use perf record -e intel_pt// ... ; perf script --call-trace. Then use perf script --time A-B --insn-trace to look at region of interest.)
+#

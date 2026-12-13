@@ -1,0 +1,72 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1513600246
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    10.40%  [.] lamc_M264763791_hsvaToRgba
+     8.09%  [.] tsn_map_find
+     6.70%  [.] lre_exec_backtrack_0
+     6.17%  [.] trace_conservative_edges_wrapper
+     5.55%  [.] large_object_space_mark_conservative_ref
+     4.47%  [.] compiler_rt.fastMemset
+     4.32%  [.] tsn_map_set_kh
+     4.24%  [.] lamc_M55435585_parseHsla
+     4.13%  [.] lamc_M55435585_rgbaToHsla
+     3.92%  [.] lamc_M55435585_hsvaToHsla
+     3.78%  [.] tsn_arr_reserve
+     3.32%  [.] lamc_M55435585_roundHsla
+     1.85%  [.] lamc_M502763191_parse
+     1.62%  [.] lamc_M264763791_rgbaToHsva
+     1.47%  [.] tsn_re_exec_t
+     1.46%  [.] tsn_dyn_rec_dyn
+     1.23%  [.] tsn_fn_adapt
+     1.23%  [.] lamc_M686746869_roundRgba
+     1.22%  [.] tsn_concat_arr
+     1.08%  [.] lamc_M55435585_clampHsla
+     1.00%  [.] tsn_dyn_to_num
+     0.92%  [.] tsn_keys_S_e10ddcba3ea5
+     0.85%  [.] compiler_rt.memcpy.memcpyFast
+     0.77%  [.] tsn_get_S_e10ddcba3ea5
+     0.70%  [.] tsn_dec_b2d4edca9c1b
+     0.69%  [.] tsn_alloc
+     0.69%  [.] tsn_map_get_sh
+     0.69%  [.] lamc_M545252266_parseRgbaString
+     0.62%  [.] lamc_M932808734_parseHslaString
+     0.62%  [.] tsn_str_to_num
+     0.61%  [k] asm_sysvec_apic_timer_interrupt
+     0.54%  [.] main
+     0.46%  [.] tsn_re_find
+     0.46%  [.] lamc_M982714355_rgbaToHex
+     0.46%  [.] m_M27225759_Colord_toHsl
+     0.46%  [.] tsn_re_test
+     0.45%  [k] __list_del_entry_valid_or_report
+     0.39%  [.] lre_exec_f
+     0.39%  [.] tsn_map_rebuild
+     0.39%  [.] tsn_dfu_f1d15c6c5e97
+     0.39%  [.] lamc_M982714355_parseHex
+     0.39%  [.] tsn_dfb_62e48005ef74
+     0.38%  [.] tsn_s_make_long
+     0.31%  [.] lamc_M492383018_saturate
+     0.31%  [.] lre_canonicalize
+     0.31%  [.] lamc_M27225759_colord
+     0.31%  [.] lamc_M686746869_parseRgba
+     0.31%  [.] lamc_M832361400_lighten
+     0.31%  [.] gc_tracer_trace
+     0.31%  [.] tsn_s_trim
+     0.23%  [.] tsn_dfb_b08e4827cdc2
+     0.23%  [.] 0x000000000004b9d2
+     0.23%  [.] tsn_dfu_eb2f66a2cc45
+     0.23%  [.] m_M27225759_Colord_rotate
+     0.23%  [.] tsn_fmt_num
+     0.22%  [.] 0x0000000000049c6c
+
+
+#
+# (Tip: To compare hot regions in two workloads use perf record -b -o file ... ; perf diff --stream file1 file2)
+#

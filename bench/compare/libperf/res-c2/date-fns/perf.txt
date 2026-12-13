@@ -1,0 +1,59 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1594111612
+#
+# Overhead  Symbol                                          
+# ........  ................................................
+#
+    28.90%  [.] fi_M891072318_civil
+     6.84%  [.] f_M891072318_offsetAt
+     6.62%  [.] f_M382462574_getTimezoneOffsetInMilliseconds
+     4.77%  [.] m_M891072318_Date___setClock
+     4.63%  [.] sm_M891072318_Date_new__v
+     4.43%  [.] main
+     4.19%  [.] fi_M891072318_daysFromYearMonth
+     3.60%  [.] m_M891072318_Date___setDay
+     3.44%  [.] lre_exec_backtrack_0
+     3.16%  [.] f_M891072318_makeDay
+     3.09%  [.] f_M891072318_localToTime
+     2.87%  [.] f_M613987933_compareLocalAsc
+     2.57%  [.] compiler_rt.fastMemset
+     1.99%  [.] f_M17182019_normalizeDates
+     1.84%  [.] f_M891072318_civil
+     1.81%  [.] f_js_array_join_g137b78fc0905
+     1.50%  [.] tsn_re_sub
+     1.17%  [.] tsn_re_exec_off
+     0.96%  [.] tsn_re_find
+     0.88%  [.] compiler_rt.memcpy.memcpyFast
+     0.81%  [.] tsn_arr_reserve
+     0.59%  [.] f_M27965039_differenceInCalendarDays
+     0.59%  [.] tsn_map_find
+     0.58%  [.] tsn_re_match
+     0.51%  [.] tsn_dyn_get_slow
+     0.37%  [.] lre_exec_f
+     0.36%  [.] fi_M561735287_addLeadingZeros
+     0.29%  [.] nofl_allocator_next_hole_in_block
+     0.29%  [.] f_M625180039_constructFrom_gfc49e9eb9117
+     0.29%  [.] gc_allocate_slow
+     0.29%  [.] compiler_rt.bcmp
+     0.29%  [k] exc_page_fault
+     0.28%  [.] f_M656873747_startOfWeek_g5703ec4c6a1c
+     0.22%  [.] 0x00000000000d17f0
+     0.22%  [.] tsn_re_subj_init
+     0.22%  [.] tsn_dec_5b5b0cdfffdd
+     0.22%  [k] __list_del_entry_valid_or_report
+     0.22%  [.] tsn_fmt_num
+     0.22%  [.] tsn_dec_893d07c64aa2
+     0.22%  [.] large_object_space_mark_conservative_ref
+     0.22%  [k] get_mem_cgroup_from_mm
+     0.22%  [k] clear_page_erms
+     0.20%  [.] 0x0000000000171fa3
+
+
+#
+# (Tip: Skip collecting build-id when recording: perf record -B)
+#

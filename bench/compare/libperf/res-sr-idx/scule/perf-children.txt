@@ -1,0 +1,47 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 442  of event 'cycles:P'
+# Event count (approx.): 476340944
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.33%     1.82%  [.] main
+    99.33%     0.00%  [.] 0x00007f6642b20ca8
+    67.80%    53.05%  [.] f_M369947537_splitByCase_gf62b7242dc66
+    24.71%     0.24%  [.] f_M369947537_pascalCase_g044eeff0989d
+    22.96%     1.23%  [.] f_M369947537_kebabCase_g6627a19423c8
+    13.28%     4.18%  [.] tsn_re_test
+     9.35%     1.72%  [.] tsn_re_find
+     7.86%     1.23%  [.] f_M369947537_upperFirst_ga7d0f3ca4d47
+     7.69%     6.85%  [.] f_js_array_join_g137b78fc0905
+     7.62%     0.49%  [.] lre_exec_f
+     7.13%     7.13%  [.] lre_exec_backtrack_0
+     6.27%     6.02%  [.] tsn_concat
+     5.80%     1.23%  [.] tsn_arr_reserve
+     4.94%     0.73%  [k] asm_exc_page_fault
+     4.57%     0.25%  [.] gc_allocate_slow
+     4.21%     0.24%  [k] exc_page_fault
+     3.96%     0.00%  [k] __handle_mm_fault
+     3.96%     0.00%  [k] do_user_addr_fault
+     3.96%     0.00%  [k] handle_mm_fault
+     3.96%     0.00%  [k] handle_pte_fault
+     3.81%     0.00%  [k] do_anonymous_page
+     2.82%     0.21%  [k] alloc_anon_folio
+     1.98%     0.24%  [k] vma_alloc_folio_noprof
+     1.96%     1.96%  [.] tsn_s_case
+     1.49%     0.00%  [k] __alloc_frozen_pages_noprof
+     1.49%     0.00%  [k] alloc_pages_mpol
+     1.29%     0.00%  [k] get_page_from_freelist
+     1.23%     1.23%  [.] 0x000000000017c107
+     1.23%     0.00%  [.] 0x00007f6642c73107
+     1.23%     1.23%  [.] 0x000000000017c11c
+     1.23%     0.00%  [.] 0x00007f6642c7311c
+
+
+#
+# (Tip: To see callchains in a more compact form: perf report -g folded)
+#

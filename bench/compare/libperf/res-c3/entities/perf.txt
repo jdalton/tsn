@@ -1,0 +1,52 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 645  of event 'cycles:P'
+# Event count (approx.): 697345635
+#
+# Overhead  Symbol                              
+# ........  ....................................
+#
+    17.22%  [.] f_M927357986_encodeHTMLTrieRe
+    12.03%  [.] main
+    11.77%  [.] tsn_sv_sub
+    11.33%  [.] tsn_sv_seek
+     9.70%  [.] tsn_s_unit_slow
+     6.19%  [.] fi_M375196954_findSlotHtml
+     4.07%  [.] f_M375196954_nextOffset
+     3.94%  [.] tsn_append_wide_in
+     2.90%  [.] lre_exec_backtrack_3
+     2.16%  [.] tsn_re_test
+     1.50%  [.] tsn_append_slow_in
+     1.48%  [.] tsn_re_find
+     1.43%  [.] fi_M375196954_emitHtmlValue
+     1.11%  [.] fi_M375196954_isMidMatchHtml
+     0.67%  [.] tsn_s_sub_slow
+     0.51%  [.] 0x000000000017c107
+     0.51%  [.] tsn_sv_unit_of
+     0.50%  [.] tsn_concat_arr
+     0.49%  [.] lre_exec_f
+     0.48%  [.] f_M375196954_findSlotHtml
+     0.47%  [.] 0x000000000017b863
+     0.34%  [.] 0x000000000017c10e
+     0.34%  [.] 0x000000000017b84d
+     0.34%  [.] tsn_s_cut
+     0.34%  [.] tsn_map_hash_of
+     0.34%  [.] 0x000000000017b853
+     0.34%  [.] tsn_s_norm
+     0.34%  [.] 0x000000000017b85c
+     0.33%  [k] __list_del_entry_valid_or_report
+     0.32%  [.] tsn_s_char_at_slow
+     0.32%  [.] tsn_map_find
+     0.32%  [k] get_mem_cgroup_from_mm
+     0.31%  [.] 0x0000000000171fab
+     0.31%  [.] 0x000000000017b8a7
+     0.30%  [k] asm_exc_page_fault
+     0.30%  [k] __handle_mm_fault
+
+
+#
+# (Tip: To measure approximate function latency with Processor Trace use perf record -e intel_pt// ... ; perf script --call-ret-trace)
+#

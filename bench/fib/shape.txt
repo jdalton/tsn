@@ -1,0 +1,7 @@
+# Shape assertions (tests/run-shape.sh): compile this benchmark and check each assertion in the generated C (grep -E). One per line, three tab-separated columns:
+#   have<TAB>regex<TAB>why    the C has at least one match
+#   none<TAB>regex<TAB>why    the C has no match
+# Add the shape a performance improvement needs when it lands; a failing assertion means some change lost that fast path (without waiting for a benchmark run to find it).
+有	fi_fib\(int64_t v_n\)	fib 有整数版（K2）
+有	fi_isEven\(int64_t v_n\)	isEven 有整数版
+无	tsn_ck_num	没有“读出来查是不是 undefined”

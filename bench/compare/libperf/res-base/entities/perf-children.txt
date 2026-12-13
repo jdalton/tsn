@@ -1,0 +1,43 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 616  of event 'cycles:P'
+# Event count (approx.): 683483619
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    99.62%     0.00%  [.] 0x00007f62ad5f2ca8
+    98.48%    14.15%  [.] main
+    39.70%    13.01%  [.] f_M927357986_encodeHTMLTrieRe
+    23.59%     2.40%  [.] tsn_s_sub_slow
+    20.33%    11.95%  [.] tsn_sv_sub
+    11.48%    11.48%  [.] tsn_sv_seek
+    10.62%     7.89%  [.] tsn_s_unit_slow
+     8.05%     2.23%  [.] tsn_re_test
+     7.53%     0.86%  [.] f_M375196954_findSlotHtml
+     6.85%     0.51%  [.] fi_M375196954_emitHtmlValue
+     6.84%     6.15%  [.] fi_M375196954_findSlotHtml
+     5.99%     0.69%  [.] tsn_s_char_at_slow
+     4.97%     0.51%  [.] tsn_re_find
+     4.79%     4.11%  [.] tsn_append_wide_in
+     4.46%     0.17%  [.] lre_exec_f
+     4.28%     4.11%  [.] lre_exec_backtrack_3
+     3.77%     3.77%  [.] tsn_map_find
+     3.60%     0.96%  [k] asm_exc_page_fault
+     3.60%     3.60%  [.] f_M375196954_nextOffset
+     2.64%     0.34%  [k] exc_page_fault
+     2.30%     0.00%  [k] do_user_addr_fault
+     1.96%     0.00%  [k] __handle_mm_fault
+     1.96%     0.00%  [k] handle_mm_fault
+     1.85%     0.00%  [k] handle_pte_fault
+     1.37%     0.00%  [k] do_anonymous_page
+     1.34%     0.00%  [.] lamc_M927357986_numericReference
+     1.03%     0.00%  [k] alloc_anon_folio
+
+
+#
+# (Tip: To analyze cache line scalability issues use perf c2c record ... ; perf c2c report)
+#

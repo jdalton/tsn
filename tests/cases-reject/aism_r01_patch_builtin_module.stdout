@@ -1,0 +1,2 @@
+TsnUnsupportedError not supported by tsn: viewing the built-in module object node:os as another object type (patching its members) (main.ts:10)
+false

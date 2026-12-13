@@ -1,0 +1,26 @@
+ 23.01%  ~run bundle.mjs:298
+ 11.14%  ~run bundle.mjs:512
+  9.90%  (garbage collector) :0
+  7.07%  _stringify bundle.mjs:39
+  5.94%  ~run bundle.mjs:223
+  5.57%  _addIssue bundle.mjs:54
+  4.82%  safeParse bundle.mjs:530
+  4.50%  (anon) bundle.mjs:1
+  4.46%  ~run bundle.mjs:119
+  3.70%  ~run bundle.mjs:459
+  3.09%  (program) :0
+  2.97%  ~run bundle.mjs:277
+  2.60%  ~run bundle.mjs:421
+  2.23%  ~run bundle.mjs:138
+  2.23%  ~run bundle.mjs:401
+  1.49%  ~run bundle.mjs:178
+  1.48%  ~run bundle.mjs:157
+  0.74%  ~run bundle.mjs:196
+  0.43%  compileForInternalLoader realm:383
+  0.43%  isFileType node:fs:205
+  0.38%  createHandle node:net:195
+  0.37%  #translate loader:429
+  0.37%  internalBinding realm:182
+  0.37%  RegExp: ^[\w+-]+(?:\.[\w+-]+)*@[\da-zA-Z]+(?:[.-][\da-zA-Z]+)*\.[a-zA-Z]{2,}$ :0
+  0.37%  evaluate :0
+  0.35%  (idle) :0

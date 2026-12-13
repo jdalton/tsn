@@ -1,0 +1,43 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 2K of event 'cycles:P'
+# Event count (approx.): 2790193976
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.83%     0.00%  [.] main
+    99.83%     0.00%  [.] 0x00007f3039c9cca8
+    99.76%     0.00%  [.] f_run
+    52.51%     5.56%  [.] f_M262336500_parse
+    40.31%     0.08%  [.] lam_top_40
+    37.85%     0.92%  [.] lam_top_41
+    35.70%     7.22%  [.] f_M303957046_unsafeStringify
+    27.44%     0.33%  [.] tsn_re_test
+    27.11%     0.13%  [.] tsn_re_find
+    26.69%     0.96%  [.] lre_exec_f
+    25.14%    25.02%  [.] lre_exec_backtrack_0
+    21.29%     2.05%  [.] f_M858941181_v1ToV6
+    17.98%     0.13%  [.] f_M993421395_v4
+    17.21%     7.77%  [.] tsn_concat_arr
+    12.71%    12.51%  [.] compiler_rt.memcpy.memcpyFast
+    12.66%     0.04%  [.] lam_top_39
+     9.82%     7.70%  [.] tsn_arr_reserve
+     8.89%     0.17%  [.] lam_top_42
+     8.12%     7.83%  [.] tsn_s_case
+     7.33%     6.28%  [.] tsn_parse_int
+     6.77%     2.46%  [.] tsn_ta_new_arr
+     5.02%     3.60%  [.] tsn_ta_alloc
+     3.77%     3.77%  [.] compiler_rt.fastMemset
+     3.56%     0.08%  [.] gc_allocate_slow
+     3.51%     0.08%  [.] f_M384215482_v1
+     2.97%     0.04%  [.] nofl_allocator_acquire_empty_block
+     1.30%     0.67%  [.] f_M384215482_v1Bytes
+
+
+#
+# (Tip: To separate samples by time use perf report --sort time,overhead,sym)
+#

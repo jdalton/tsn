@@ -1,0 +1,62 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1599320799
+#
+# Children      Self  Symbol                                          
+# ........  ........  ................................................
+#
+    98.07%     4.59%  [.] main
+    97.18%     0.00%  [.] 0x00007f9d6ec59ca8
+    39.32%     1.46%  [.] f_M27965039_differenceInCalendarDays
+    25.77%     8.37%  [.] f_M382462574_getTimezoneOffsetInMilliseconds
+    23.81%    23.73%  [.] fi_M891072318_civil
+    18.86%     3.06%  [.] f_M613987933_compareLocalAsc
+    10.84%     3.57%  [.] m_M891072318_Date___setDay
+    10.78%    10.64%  [.] f_M891072318_offsetAt
+     8.54%     0.22%  [.] tsn_re_match
+     7.65%     0.51%  [.] f_M850959623_startOfDay_g61b58863e10c
+     6.93%     3.86%  [.] m_M891072318_Date___setClock
+     6.61%     6.25%  [.] sm_M891072318_Date_new__v
+     5.68%     2.77%  [.] f_M17182019_normalizeDates
+     4.74%     0.59%  [.] tsn_re_exec_off
+     4.08%     0.37%  [.] tsn_re_find
+     4.07%     3.19%  [.] f_M891072318_localToTime
+     4.01%     1.39%  [.] f_M891072318_makeDay
+     3.42%     0.29%  [.] lre_exec_f
+     3.34%     3.34%  [.] lre_exec_backtrack_0
+     3.06%     2.77%  [.] tsn_re_sub
+     3.06%     0.95%  [.] f_M625180039_constructFrom_gfc49e9eb9117
+     2.84%     0.14%  [.] gc_allocate_slow
+     2.81%     0.07%  [.] lam_top_158
+     2.62%     2.62%  [.] fi_M891072318_daysFromYearMonth
+     2.26%     2.26%  [.] compiler_rt.fastMemset
+     2.04%     0.36%  [.] f_M656873747_startOfWeek_g5703ec4c6a1c
+     2.04%     2.04%  [.] f_M891072318_civil
+     1.90%     0.00%  [.] lam_top_156
+     1.80%     1.36%  [.] f_js_array_join_g137b78fc0905
+     1.65%     0.15%  [k] asm_exc_page_fault
+     1.58%     0.00%  [.] f_M287660340_getISOWeekYear
+     1.50%     0.16%  [k] exc_page_fault
+     1.48%     0.00%  [.] 0x00007f9d6ec59ca8
+     1.34%     0.07%  [k] handle_mm_fault
+     1.34%     0.00%  [k] do_user_addr_fault
+     1.32%     0.66%  [.] fi_M561735287_addLeadingZeros
+     1.31%     0.00%  [.] tsn_fa_91b1a7c62b5c
+     1.30%     1.16%  [.] compiler_rt.memcpy.memcpyFast
+     1.27%     0.00%  [k] __handle_mm_fault
+     1.27%     0.00%  [k] handle_pte_fault
+     1.24%     0.22%  [.] nofl_allocator_next_hole_in_block
+     1.24%     0.00%  [.] nofl_allocator_next_hole_in_block_of_size
+     1.18%     0.00%  [k] do_anonymous_page
+     1.17%     0.07%  [.] f_M56218911_getWeekYear
+     1.11%     0.00%  [k] alloc_anon_folio
+     1.09%     0.00%  [.] nofl_allocator_acquire_empty_block
+
+
+#
+# (Tip: To show inline functions in call traces add --inline to perf report)
+#

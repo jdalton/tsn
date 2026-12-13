@@ -1,0 +1,47 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 270  of event 'cycles:P'
+# Event count (approx.): 274767370
+#
+# Children      Self  Symbol                                        
+# ........  ........  ..............................................
+#
+    99.01%     0.74%  [.] main
+    78.55%    18.50%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_6
+    53.21%     0.00%  [.] 0x00007faf2f15aca8
+    47.05%    10.55%  [.] tsn_arr_slice
+    45.81%     0.00%  [.] 0x00007faf2f15aca8
+    38.75%    10.56%  [.] tsn_arr_reserve
+    29.04%     0.42%  [.] gc_allocate_slow
+    16.45%     0.42%  [.] collect
+    16.45%     0.00%  [.] trigger_collection
+    16.03%    14.35%  [.] gc_tracer_trace
+     9.21%     9.21%  [.] lam_top_27
+     6.70%     1.17%  [k] asm_exc_page_fault
+     5.54%     0.00%  [k] exc_page_fault
+     5.15%     0.00%  [k] do_user_addr_fault
+     4.30%     0.00%  [k] __handle_mm_fault
+     4.30%     0.00%  [k] handle_mm_fault
+     4.30%     0.00%  [k] handle_pte_fault
+     4.22%     0.42%  [.] nofl_allocator_next_hole_in_block_of_size
+     3.93%     3.93%  [.] tsn_int_str
+     3.80%     1.27%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_5
+     3.80%     0.71%  [k] do_anonymous_page
+     3.80%     3.80%  [.] nofl_allocator_next_hole_in_block
+     3.38%     3.38%  [.] 0x000000000017c10e
+     2.11%     2.11%  [.] 0x000000000017c11c
+     1.69%     0.00%  [.] 0x00007faf2f2ad10e
+     1.68%     0.00%  [.] 0x00007faf2f2ad10e
+     1.54%     0.00%  [k] alloc_anon_folio
+     1.27%     0.00%  [.] 0x00007faf2f2ad11c
+     1.26%     1.26%  [.] large_object_space_mark_conservative_ref
+     1.25%     0.00%  [.] 0x00007faf2f2acab6
+     1.19%     0.42%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_4
+
+
+#
+# (Tip: To record callchains for each sample: perf record -g)
+#

@@ -1,0 +1,3 @@
+# Format: see bench/vm/shape.txt. See main.ts.
+有	f_options = \(\(struct S_	Required<Opts<T>> is a struct
+无	f_options = \(\(TsnMap	Required<Opts<T>> is not stored as a dictionary

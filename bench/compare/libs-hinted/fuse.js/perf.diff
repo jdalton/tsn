@@ -1,0 +1,224 @@
+--- a/src-upstream/src/core/index.ts
++++ b/src-upstream/src/core/index.ts
+@@ -45,6 +45,16 @@
+   ignoreFieldNorm?: boolean
+ }
+ 
++// tsn perf TSNP101: Config.sortFn's order, typed for InternalResult (scores are set before any comparison)
++const defaultComparator: Comparator = (a, b) => {
++  const sa = a.score!
++  const sb = b.score!
++  return sa === sb ? (a.idx < b.idx ? -1 : 1) : sa < sb ? -1 : 1
++}
++
++// tsn perf TSNP101: one shared empty match list for every "no match" answer of _findMatches (callers only read it)
++const NO_MATCHES: MatchScore[] = []
++
+ export default class Fuse<T> {
+   options: Required<IFuseOptions<T>>
+   _keyStore: KeyStore
+@@ -278,7 +288,10 @@
+ 
+     // sortFn is typed for the public FuseSortFunctionArg shape, but at sort and
+     // heap time we operate on InternalResult; one assertion bridges the two.
+-    const comparator = sortFn as unknown as Comparator
++    // tsn perf TSNP101 (callback taken out of a dynamic value): the default sortFn reaches here through `as unknown`, so every
++    // comparison went through an adapter boxing both arguments; the default order is written once for InternalResult instead
++    const comparator: Comparator =
++      sortFn === Config.sortFn ? defaultComparator : (sortFn as unknown as Comparator)
+ 
+     // Canonical tie-break for string/object search: break comparator ties by
+     // item index so heap selection and the full sort agree. Both then equal a
+@@ -543,13 +556,15 @@
+     const results: InternalResult[] | null = heap ? null : []
+ 
+     // List is Array<Object>
++    // tsn perf TSNP101: one scratch match list reused for every record; a matching record gets its own copy
++    const matches: MatchScore[] = []
+     for (let r = 0; r < recCount; r += 1) {
+       // String records have no fields (only in parsed indexes).
+       if (recKind[r] !== OBJECT_RECORD) {
+         continue
+       }
+ 
+-      const matches: MatchScore[] = []
++      matches.length = 0
+       let anyKeyFailed = false
+       let hasInverse = false
+ 
+@@ -596,7 +611,7 @@
+         const result: InternalResult = {
+           idx: recDoc[r],
+           item: needItem ? index._materializeFields(r) : undefined,
+-          matches
++          matches: matches.slice()
+         }
+ 
+         if (heap) {
+@@ -620,7 +635,7 @@
+     searcher: Searcher
+   ): MatchScore[] {
+     if (start === end) {
+-      return []
++      return NO_MATCHES
+     }
+ 
+     const index = this._myIndex
+@@ -628,13 +643,14 @@
+     const pos = entIdx[start]
+ 
+     if (pos === EMPTY_ARRAY) {
+-      return []
++      return NO_MATCHES
+     }
+ 
+     const entValue = index._entValue
+     const normValues = index._normValues
+     const entNormId = index._entNormId
+-    const matches: MatchScore[] = []
++    // tsn perf TSNP101: allocated at the first match only
++    let matches: MatchScore[] = NO_MATCHES
+ 
+     if (pos !== SCALAR) {
+       let anyElementFailed = false
+@@ -660,6 +676,7 @@
+             match.matchedTerms = searchResult.matchedTerms
+             match.termCount = searchResult.termCount
+           }
++          if (matches === NO_MATCHES) matches = []
+           matches.push(match)
+           hasInverse ||= !!searchResult.hasInverse
+         } else {
+@@ -669,7 +686,7 @@
+       // Mirror cross-key inverse aggregation: a matching sibling must not
+       // hide an excluded array element. Positive searches still match any.
+       if (hasInverse && anyElementFailed) {
+-        return []
++        return NO_MATCHES
+       }
+     } else {
+       const text = entValue[start]
+@@ -689,7 +706,8 @@
+           match.matchedTerms = searchResult.matchedTerms
+           match.termCount = searchResult.termCount
+         }
+-        matches.push(match)
++        if (matches === NO_MATCHES) matches = []
++          matches.push(match)
+       }
+     }
+ 
+--- a/src-upstream/src/search/fuzzy/index.ts
++++ b/src-upstream/src/search/fuzzy/index.ts
+@@ -15,6 +15,18 @@
+   startIndex: number
+ }
+ 
++// tsn perf TSNP101: the per-chunk scan options and the "no indices" array are made once, not per searchIn call
++interface ScanOptions {
++  location: number
++  distance: number
++  threshold: number
++  findAllMatches: boolean
++  minMatchCharLength: number
++  includeMatches: boolean
++  ignoreLocation: boolean
++}
++const NO_INDICES: RangeTuple[] = []
++
+ interface BitapOptions {
+   location: number
+   threshold: number
+@@ -34,6 +46,7 @@
+   chunks: BitapChunk[]
+   // The per-chunk scan, chosen once at construction from matchAlgorithm.
+   private _scan: typeof bitapSearch
++  private _scanOpts: ScanOptions
+ 
+   constructor(
+     pattern: string,
+@@ -66,6 +79,16 @@
+     // Myers finds every match Bitap's levels test in a single pass. A negative
+     // distance rewards matches for being far away, which breaks the bounds the
+     // single pass prunes with, so that (invalid) setting stays on Bitap.
++    this._scanOpts = {
++      location,
++      distance,
++      threshold,
++      findAllMatches,
++      minMatchCharLength,
++      includeMatches,
++      ignoreLocation
++    }
++
+     this._scan =
+       matchAlgorithm === 'myers' && (ignoreLocation || !(distance < 0))
+         ? myersSearch
+@@ -146,20 +169,18 @@
+       ignoreLocation
+     } = this.options
+ 
+-    const allIndices: RangeTuple[] = []
++    // tsn perf TSNP101: indices are only collected with includeMatches; a for loop instead of forEach (no closure, and
++    // totalScore / hasMatches stay plain locals instead of captured heap cells); one reused options object
++    const allIndices: RangeTuple[] = includeMatches ? [] : NO_INDICES
+     let totalScore = 0
+     let hasMatches = false
++    const scanOpts = this._scanOpts
++    const chunks = this.chunks
+ 
+-    this.chunks.forEach(({ pattern, alphabet, startIndex }) => {
+-      const { isMatch, score, indices } = this._scan(text, pattern, alphabet, {
+-        location: location + startIndex,
+-        distance,
+-        threshold,
+-        findAllMatches,
+-        minMatchCharLength,
+-        includeMatches,
+-        ignoreLocation
+-      })
++    for (let c = 0; c < chunks.length; c++) {
++      const { pattern, alphabet, startIndex } = chunks[c]
++      scanOpts.location = location + startIndex
++      const { isMatch, score, indices } = this._scan(text, pattern, alphabet, scanOpts)
+ 
+       if (isMatch) {
+         hasMatches = true
+@@ -170,7 +191,7 @@
+       if (isMatch && indices) {
+         allIndices.push(...indices)
+       }
+-    })
++    }
+ 
+     const result: SearchResult = {
+       isMatch: hasMatches,
+--- a/src-upstream/src/search/fuzzy/myers.ts
++++ b/src-upstream/src/search/fuzzy/myers.ts
+@@ -36,6 +36,8 @@
+   return Math.imul((v + (v >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24
+ }
+ 
++const SCAN_RESULT: SearchResult = { isMatch: false, score: 1 }
++
+ export default function myersSearch(
+   text: string,
+   pattern: string,
+@@ -289,11 +291,12 @@
+     }
+   }
+ 
+-  const result: SearchResult = {
+-    isMatch: bestLocation >= 0,
+-    // Count exact matches (those with a score of 0) to be "almost" exact
+-    score: bestLocation >= 0 ? Math.max(0.001, currentThreshold) : 1
+-  }
++  // tsn perf TSNP101: one result object reused by every scan (the only caller, FuzzySearch.searchIn, destructures it at once)
++  const result = SCAN_RESULT
++  result.isMatch = bestLocation >= 0
++  // Count exact matches (those with a score of 0) to be "almost" exact
++  result.score = bestLocation >= 0 ? Math.max(0.001, currentThreshold) : 1
++  result.indices = undefined
+ 
+   if (computeMatches) {
+     const indices = convertMaskToIndices(

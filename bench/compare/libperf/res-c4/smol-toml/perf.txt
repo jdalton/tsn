@@ -1,0 +1,80 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 831  of event 'cycles:P'
+# Event count (approx.): 930011483
+#
+# Overhead  Symbol                                          
+# ........  ................................................
+#
+    11.89%  [.] f_M381998483_parseKey
+     6.33%  [.] f_M502763191_peekTable
+     5.62%  [.] f_M292546424_skipVoid
+     5.38%  [.] f_M491639421_parseString
+     4.76%  [.] compiler_rt.fastMemset
+     4.75%  [.] tsn_map_find
+     4.13%  [.] f_M121071541_extractValue
+     3.51%  [.] tsn_map_set_kh
+     3.50%  [.] m_M891072318_DateParser_tokenize
+     3.38%  [.] f_M121071541_readDate
+     3.25%  [.] m_M891072318_DateParser_push
+     3.12%  [.] tsn_arr_reserve
+     2.72%  [.] fi_M528497153_stringifyTable
+     2.01%  [.] f_M502763191_parse
+     1.63%  [.] compiler_rt.memcpy.memcpyFast
+     1.50%  [.] f_M121071541_parseNumber
+     1.50%  [.] m_M891072318_DateParser_isFixed
+     1.13%  [.] lre_exec_backtrack_0
+     1.13%  [.] tsn_map_keys_obj
+     1.00%  [.] tsn_map_hash_of
+     1.00%  [.] m_M891072318_DateParser_es5
+     0.88%  [.] f_M528497153_formatWellFormedStringUnchecked
+     0.88%  [.] tsn_concat
+     0.87%  [.] fi_M121071541_parseInteger
+     0.86%  [.] tsn_map_rebuild
+     0.75%  [.] tsn_s_trim
+     0.75%  [.] tsn_alloc
+     0.63%  [.] fi_M528497153_stringifyArray
+     0.63%  [.] tsn_dyn_set
+     0.63%  [.] fi_M891072318_civil
+     0.63%  [.] tsn_s_slice
+     0.63%  [.] m_M891072318_DateParser_num
+     0.63%  [.] m_M891072318_DateParser_next
+     0.62%  [.] 0x0000000000171fa3
+     0.62%  [.] fi_M891072318_daysFromYearMonth
+     0.62%  [.] gc_allocate_slow
+     0.62%  [.] f_M528497153_formatKey
+     0.50%  [.] lre_exec_f
+     0.50%  [.] tsn_concat_arr
+     0.50%  [.] tsn_dyn_to_str
+     0.50%  [.] trace_conservative_edges_wrapper
+     0.50%  [.] tsn_concat_sn
+     0.50%  [.] tsn_d2d
+     0.50%  [.] m_M891072318_DateParser_finish
+     0.38%  [k] asm_sysvec_apic_timer_interrupt
+     0.38%  [.] tsn_decimal_len
+     0.38%  [.] tsn_fmt_num
+     0.38%  [.] m_M891072318_DateParser_isEnd
+     0.38%  [.] f_M891072318_makeDay
+     0.37%  [.] tsn_dyn_rec_dyn
+     0.25%  [.] nofl_allocator_next_hole_in_block
+     0.25%  [.] gc_tracer_trace
+     0.25%  [.] tsn_dyn_has_own
+     0.25%  [.] 0x000000000004bb85
+     0.25%  [.] tsn_app_home
+     0.25%  [.] m_M891072318_DateParser_isSign
+     0.25%  [.] tsn_re_test
+     0.25%  [.] f_M528497153_stringifyValue
+     0.25%  [.] 0x0000000000053b38
+     0.25%  [.] 0x0000000000171fab
+     0.25%  [.] f_M121071541_parseDate
+     0.25%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.22%  [k] asm_exc_page_fault
+     0.21%  [k] rmqueue.isra.0
+
+
+#
+# (Tip: To browse sample contexts use perf report --sample 10 and select in context menu)
+#

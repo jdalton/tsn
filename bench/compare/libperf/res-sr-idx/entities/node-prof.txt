@@ -1,0 +1,27 @@
+ 20.75%  encodeHTMLTrieRe bundle.mjs:517
+ 19.86%  decodeHtmlText bundle.mjs:318
+ 11.35%  (garbage collector) :0
+  9.07%  (program) :0
+  5.35%  escapeWithRegex bundle.mjs:412
+  3.81%  encodeHTML bundle.mjs:506
+  3.81%  decodeHTML bundle.mjs:402
+  3.05%  RegExp: ["&'<>] :0
+  3.05%  escapeUTF8 bundle.mjs:429
+  2.32%  compileForInternalLoader realm:383
+  2.30%  encodeNonAsciiHTML bundle.mjs:509
+  1.55%  initDecodeData bundle.mjs:86
+  1.54%  findSlotHtml bundle.mjs:180
+  1.53%  compileSourceTextModule utils:317
+  1.51%  findLongClassMatch bundle.mjs:296
+  1.06%  requireBuiltin realm:420
+  0.77%  getOptions utils:319
+  0.77%  (anon) bundle.mjs:1
+  0.76%  emitHtmlValue bundle.mjs:176
+  0.76%  compileFunction :0
+  0.76%  (anon) run_main_module:1
+  0.76%  parseNumericEntity bundle.mjs:231
+  0.76%  inspect inspect:352
+  0.76%  nextOffset bundle.mjs:313
+  0.73%  Socket node:net:611
+  0.66%  (idle) :0
+  0.61%  getCLIOptionsValues :0

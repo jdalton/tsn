@@ -1,0 +1,62 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 1K of event 'cycles:P'
+# Event count (approx.): 1645299250
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    12.22%  [.] tsn_concat
+    11.16%  [.] main
+     8.70%  [.] compiler_rt.memcpy.memcpyFast
+     7.31%  [.] f_M803466571_encodeTime
+     6.12%  [.] fi_M803466571_encodeRandom
+     5.45%  [.] lre_exec_backtrack_0
+     5.27%  [.] tsn_s_index_of_i
+     4.55%  [.] f_js_array_join_g137b78fc0905
+     4.34%  [.] compiler_rt.fastMemset
+     3.55%  [.] compiler_rt.memmove.memmoveFast
+     2.92%  [.] tsn_arr_reserve
+     2.70%  [.] tsn_re_sub
+     2.42%  [.] lamc_lcg
+     2.06%  [.] tsn_s_split
+     1.56%  [.] tsn_re_exec_off
+     1.35%  [.] lre_exec_f
+     1.28%  [.] compiler_rt.fmod.fmod
+     1.27%  [.] tsn_re_find
+     1.14%  [.] 0x0000000000171f8b
+     1.07%  [.] pow
+     1.00%  [.] tsn_s_case
+     0.99%  [.] tsn_mod
+     0.85%  [.] f_js_array_reverse_g781bb047a34e
+     0.64%  [.] fi_M439488976_replaceCharAt
+     0.57%  [.] tsn_re_match
+     0.50%  [.] tsn_ta_new_arr
+     0.48%  [.] gc_allocate_slow
+     0.43%  [.] lam_f_M803466571_monotonicFactory_1
+     0.43%  [.] nofl_allocator_next_hole_in_block
+     0.43%  [.] tsn_concat_arr
+     0.36%  [.] tsn_ta_alloc
+     0.35%  [k] clear_page_erms
+     0.29%  [.] gc_tracer_trace
+     0.28%  [k] __list_del_entry_valid_or_report
+     0.28%  [.] 0x000000000007df08
+     0.28%  [.] 0x000000000007de16
+     0.28%  [.] 0x000000000007def6
+     0.21%  [.] 0x000000000007de39
+     0.21%  [.] 0x000000000007dd7b
+     0.21%  [.] 0x000000000007deaa
+     0.21%  [.] 0x000000000007ded1
+     0.21%  [.] 0x000000000007deed
+     0.21%  [.] 0x000000000007de46
+     0.21%  [.] 0x000000000007dedf
+     0.21%  [.] compiler_rt.float_from_int.__floatuntidf
+     0.21%  [.] 0x000000000007de24
+
+
+#
+# (Tip: To show context switches in perf report sample context add --switch-events to perf record.)
+#

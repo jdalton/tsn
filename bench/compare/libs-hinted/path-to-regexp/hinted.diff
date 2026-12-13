@@ -1,0 +1,20 @@
+--- a/src-upstream/src/index.ts
++++ b/src-upstream/src/index.ts
+@@ -418,7 +418,7 @@
+     if (!m) return false;
+ 
+     const path = m[0];
+-    const params = Object.create(null);
++    const params: Record<string, string | string[]> = Object.create(null); // tsn --perf TSNP002: a concrete type (P is a Record of these)
+ 
+     for (let i = 1; i < m.length; i++) {
+       if (m[i] === undefined) continue;
+@@ -428,7 +428,7 @@
+       params[key.name] = decoder(m[i]);
+     }
+ 
+-    return { path, params };
++    return { path, params: params as P };
+   };
+ }
+ 

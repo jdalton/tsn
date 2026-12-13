@@ -1,0 +1,48 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 246  of event 'cycles:P'
+# Event count (approx.): 250114739
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    32.59%  [.] lre_exec_backtrack_0
+    12.94%  [.] tsn_re_exec_t
+    11.04%  [.] main
+     6.82%  [.] tsn_concat
+     5.95%  [.] tsn_d2d
+     3.76%  [.] 0x000000000017221a
+     3.51%  [.] tsn_fmt_num
+     3.26%  [.] 0x000000000017b835
+     1.88%  [.] 0x0000000000172221
+     1.41%  [.] tsn_s_case
+     1.41%  [.] 0x0000000000172227
+     1.41%  [.] 0x000000000004bd92
+     1.40%  [.] fi_M748013230_plural
+     1.39%  [.] tsn_re_m_named
+     1.32%  [.] tsn_re_find
+     0.94%  [.] 0x000000000017b853
+     0.94%  [.] lre_canonicalize
+     0.93%  [.] 0x000000000004bb85
+     0.51%  [k] smp_call_function_many_cond
+     0.47%  [.] 0x0000000000049c60
+     0.47%  [.] tsn_s_make_long
+     0.47%  [.] 0x0000000000049c57
+     0.47%  [.] 0x000000000004a0d1
+     0.47%  [k] clear_page_erms
+     0.47%  [k] __free_frozen_pages
+     0.47%  [k] __rcu_read_unlock
+     0.47%  [k] mas_walk
+     0.47%  [.] 0x0000000000175848
+     0.47%  [.] 0x000000000004aaff
+     0.47%  [k] access_error
+     0.46%  [.] 0x000000000004bb73
+     0.39%  [.] 0x000000000017b863
+
+
+#
+# (Tip: To collect Processor Trace with samples use perf record -e '{intel_pt//,cycles}' ; perf script --call-trace or --insn-trace --xed -F +ipc (remove --xed if no xed))
+#

@@ -1,0 +1,53 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 944  of event 'cycles:P'
+# Event count (approx.): 1064063120
+#
+# Children      Self  Symbol                                          
+# ........  ........  ................................................
+#
+    98.71%     0.00%  [.] 0x00007f14a1deeca8
+    98.38%     2.41%  [.] main
+    86.50%     2.96%  [.] lam_f_M748013230_match_g1f8c6a9b4eb6_9
+    68.18%    10.96%  [.] tsn_re_exec_t
+    55.60%     3.73%  [.] tsn_re_exec_off
+    50.34%    16.71%  [.] tsn_re_find_bc
+    14.60%     1.43%  [.] lre_exec_f
+    12.19%    12.19%  [.] lre_exec_backtrack_0
+    11.48%    11.48%  [.] 0x000000000017221a
+    11.48%     0.00%  [.] 0x00007f14a1f3721a
+     6.59%     2.86%  [.] tsn_map_set_kh
+     6.32%     0.55%  [.] f_M748013230_pathToRegexp
+     6.01%     0.52%  [.] gc_allocate_slow
+     5.47%     0.00%  [.] lam_f_M748013230_pathToRegexp_4
+     5.16%     0.55%  [.] tsn_dfu_2aec3c8a9ff9
+     5.02%     5.02%  [.] tsn_dfa_state
+     4.50%     0.11%  [.] tsn_fa_e18c74c46488
+     4.17%     0.33%  [.] tsn_dfb_ac14005bb038
+     3.18%     0.11%  [.] nofl_allocator_next_hole_in_block_of_size
+     3.07%     0.77%  [.] lam_lam_f_M748013230_pathToRegexp_4_6
+     3.07%     0.00%  [.] f_M748013230_flatten
+     2.63%     0.11%  [.] f_M748013230_parse
+     2.52%     2.52%  [.] tsn_re_subj_init
+     2.20%     0.66%  [.] lam_f_M748013230_parse_3
+     2.19%     0.11%  [.] lam_lam_f_M748013230_match_g1f8c6a9b4eb6_6_1
+     2.19%     0.00%  [.] tsn_fa_f17b31d716a7
+     2.08%     1.10%  [.] tsn_map_keys_obj
+     1.98%     1.98%  [.] tsn_gfv_decodeURIComponent_f_s_s
+     1.54%     0.44%  [.] tsn_arr_data_alloc
+     1.21%     1.21%  [.] 0x000000000017c115
+     1.21%     0.00%  [.] 0x00007f14a1f41115
+     1.10%     1.10%  [.] 0x000000000017b863
+     1.10%     0.00%  [.] 0x00007f14a1f40863
+     1.10%     0.00%  [.] lam_f_M748013230_flatten_2
+     1.10%     0.88%  [.] tsn_re_find
+     1.02%     0.11%  [k] exc_page_fault
+     1.02%     0.00%  [k] asm_exc_page_fault
+
+
+#
+# (Tip: For tracepoint events, try: perf report -s trace_fields)
+#

@@ -1,0 +1,26 @@
+// bigint as array elements.
+const xs: bigint[] = [3n, 1n, 2n ** 70n, -5n, 10n ** 25n, 0n];
+xs.push(42n);
+xs.push(2n ** 70n);
+console.log(xs.length, xs[2], xs[xs.length - 1]);
+console.log(xs.join(","));
+console.log(xs.map((x) => x * 2n).join(" "));
+console.log(xs.filter((x) => x > 2n).join(" "));
+console.log(xs.reduce((a, b) => a + b, 0n));
+console.log(xs.indexOf(2n ** 70n), xs.lastIndexOf(2n ** 70n), xs.indexOf(1n << 70n, 3), xs.indexOf(7n));
+console.log(xs.includes(10n ** 25n), xs.includes(10n ** 25n + 1n), xs.includes(0n), xs.includes(-5n));
+const sorted = xs.slice().sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+console.log(sorted.join(" "));
+console.log(xs.some((x) => x < 0n), xs.every((x) => x < 0n), xs.find((x) => x > 100n), xs.findIndex((x) => x === 42n));
+xs[0] = xs[0] + xs[1];
+xs[1] *= 100n;
+xs[2]++;
+console.log(xs.slice(0, 3).join(" "));
+const last = xs.pop();
+console.log(last, xs.length);
+const grid: bigint[][] = [[1n, 2n], [3n, 4n]];
+let det = grid[0][0] * grid[1][1] - grid[0][1] * grid[1][0];
+console.log(det);
+for (const x of xs) det += x;
+console.log(det);
+console.log(xs.reverse().join(" "), xs.concat([1n, 2n]).length);

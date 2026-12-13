@@ -1,0 +1,63 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 270  of event 'cycles:P'
+# Event count (approx.): 275773829
+#
+# Overhead  Symbol                                       
+# ........  .............................................
+#
+    17.20%  [.] lam_top_27
+    16.38%  [.] gc_tracer_trace
+    11.33%  [.] tsn_arr_reserve
+    10.87%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_6
+     8.00%  [.] tsn_arr_slice
+     4.45%  [.] tsn_int_str
+     3.36%  [.] nofl_allocator_next_hole_in_block
+     2.52%  [.] 0x000000000017c11c
+     2.52%  [.] 0x000000000017c115
+     1.59%  [.] tsn_map_find
+     1.26%  [.] 0x000000000017c10e
+     1.22%  [.] 0x000000000017ba1f
+     0.84%  [.] 0x000000000017ba26
+     0.84%  [.] 0x000000000017ba2d
+     0.84%  [.] 0x000000000017b8bb
+     0.84%  [.] large_object_space_mark_conservative_ref
+     0.84%  [.] 0x000000000017b9be
+     0.84%  [.] gc_allocate_slow
+     0.84%  [.] 0x000000000017c107
+     0.84%  [.] 0x000000000017b824
+     0.80%  [k] get_page_from_freelist
+     0.79%  [k] __handle_mm_fault
+     0.74%  [k] __raw_callee_save___pv_queued_spin_unlock
+     0.69%  [k] exc_page_fault
+     0.58%  [.] main
+     0.42%  [.] tsn_concat
+     0.42%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_5
+     0.42%  [.] 0x000000000017ba18
+     0.42%  [.] 0x000000000017ba40
+     0.42%  [.] 0x000000000017c0d6
+     0.42%  [.] collect
+     0.42%  [.] 0x000000000017b9f6
+     0.42%  [.] 0x000000000017ba5a
+     0.42%  [.] 0x000000000017bad1
+     0.42%  [k] folio_lruvec_lock_irqsave
+     0.42%  [.] 0x000000000017b92c
+     0.42%  [k] get_mem_cgroup_from_mm
+     0.41%  [.] 0x000000000017ba8a
+     0.41%  [k] rmqueue.isra.0
+     0.41%  [k] mas_walk
+     0.41%  [k] asm_exc_page_fault
+     0.41%  [k] clear_page_erms
+     0.39%  [k] _raw_spin_trylock
+     0.37%  [k] __rcu_read_unlock
+     0.27%  [k] m_stop
+     0.24%  [k] smp_call_function_many_cond
+     0.21%  [k] entry_SYSCALL_64
+
+
+#
+# (Tip: Skip collecting build-id when recording: perf record -B)
+#

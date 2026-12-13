@@ -1,0 +1,22 @@
+ 22.15%  decodeHtmlText bundle.mjs:318
+ 18.76%  encodeHTMLTrieRe bundle.mjs:517
+ 12.30%  (garbage collector) :0
+  8.50%  (program) :0
+  7.24%  decodeHTML bundle.mjs:402
+  4.58%  encodeHTML bundle.mjs:506
+  4.57%  encodeNonAsciiHTML bundle.mjs:509
+  4.57%  escapeUTF8 bundle.mjs:429
+  3.66%  nextOffset bundle.mjs:313
+  1.82%  escapeWithRegex bundle.mjs:412
+  1.82%  RegExp: ["&'<>] :0
+  1.04%  normalizeString node:path:92
+  1.00%  internalBinding realm:182
+  0.92%  parseNumericEntity bundle.mjs:231
+  0.91%  compileForInternalLoader realm:383
+  0.91%  readEntity bundle.mjs:452
+  0.91%  (anon) bundle.mjs:1
+  0.91%  initDecodeData bundle.mjs:86
+  0.91%  processTicksAndRejections task_queues:72
+  0.91%  compileSourceTextModule utils:317
+  0.84%  ReadableState readable:270
+  0.77%  findSlotHtml bundle.mjs:180

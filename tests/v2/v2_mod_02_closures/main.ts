@@ -1,0 +1,14 @@
+import { inc, same, named, anon, mutable, swap, fact, keep } from "./fns.ts";
+import { arrows } from "./arrays.ts";
+import { viaImport } from "./user.ts";
+export {};
+console.log(inc(1), same === inc, viaImport === inc, arrows[0] === inc);
+console.log(named.name, named.length, named(6, 7), anon.name, anon());
+console.log(inc.name, typeof inc, inc.length, mutable("x"));
+swap();
+console.log(mutable("y"), typeof String(inc));
+(inc as any).tag = 5;
+console.log((same as any).tag, Object.keys(inc));
+let junk: number[][] = [];
+for (let i = 0; i < 200; i++) junk.push([i, i + 1]);
+console.log(fact(10), fact.name, keep(), junk.length);

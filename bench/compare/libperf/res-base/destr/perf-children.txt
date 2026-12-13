@@ -1,0 +1,38 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 362  of event 'cycles:P'
+# Event count (approx.): 386845385
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    97.33%     0.00%  [.] 0x00007fb6f3f95ca8
+    95.21%     5.74%  [.] main
+    61.29%     7.27%  [.] tsn_re_test
+    54.02%     9.97%  [.] tsn_re_find
+    43.44%     4.67%  [.] lre_exec_f
+    39.08%    38.48%  [.] lre_exec_backtrack_0
+    26.27%     1.21%  [.] tsn_json_parse_dyn
+    23.24%     6.57%  [.] tsn_jd_value
+     8.16%     7.85%  [.] tsn_jd_string
+     6.16%     1.81%  [.] tsn_map_set_kh
+     4.21%     0.65%  [k] asm_exc_page_fault
+     3.83%     0.00%  [.] gc_allocate_slow
+     3.55%     0.48%  [k] exc_page_fault
+     2.78%     0.00%  [k] __handle_mm_fault
+     2.78%     0.00%  [k] do_user_addr_fault
+     2.78%     0.00%  [k] handle_mm_fault
+     2.77%     0.00%  [k] handle_pte_fault
+     2.60%     0.00%  [k] do_anonymous_page
+     1.99%     0.00%  [k] alloc_anon_folio
+     1.52%     1.52%  [k] asm_sysvec_apic_timer_interrupt
+     1.47%     0.00%  [k] __mem_cgroup_charge
+     1.17%     0.00%  [k] charge_memcg
+
+
+#
+# (Tip: To record callchains for each sample: perf record -g)
+#

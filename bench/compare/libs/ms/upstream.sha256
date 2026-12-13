@@ -1,0 +1,9 @@
+# ms: https://github.com/vercel/ms commit 4ff48cec099f0514c3e9bbca18706c9c21122bfb (main on 2026-05-20, 4.0.0)
+# written by tools/libs-pristine.py record; checked by tools/libs-pristine.py check
+ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224  LICENSE
+356dba107f1b15fdffb890a6c14723cbc6b0bb0eb088d9c57712e48465522dc1  package.json
+2a1cbbfb80136320bca7f650e8d1f5b510616662956ada1fe9258e0fcc5fdf61  src/format.test.ts
+37546e8c2d287e51d59d921e0a47731fad20904d819a0d854a98f69b32793c85  src/index.test.ts
+e1a602896c1433dcebc88cb0e075733c51ea036533296d4df513e417cf9d387e  src/index.ts
+96e901cf20d6551a0461b849c309f680e4664fb3c99ad4751b962bb27ae32c17  src/parse-strict.test.ts
+b094687b26d405e39bd5efaabc255feb1bd7c68afc6d45e6710e97bc3c19efba  src/parse.test.ts

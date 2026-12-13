@@ -1,0 +1,50 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 11K of event 'cycles:P'
+# Event count (approx.): 13074321918
+#
+# Overhead  Symbol                                                 
+# ........  .......................................................
+#
+    24.35%  [.] tsn_gc_trace_fields
+    13.96%  [.] trace_edge
+    11.65%  [.] gc_resolve_pending_ephemerons
+    10.95%  [.] gc_tracer_trace
+     5.42%  [.] nofl_allocator_next_hole_in_block
+     4.64%  [.] gc_visit_ephemeron_key
+     4.36%  [.] gc_scan_pending_ephemerons
+     2.58%  [.] tsn_weak_put
+     1.76%  [.] tsn_expando_find
+     1.61%  [.] compiler_rt.memmove.memmoveFast
+     1.46%  [.] gc_trace_ephemeron
+     1.30%  [.] tsn_fn_adapt
+     1.23%  [.] gc_allocate_slow
+     1.00%  [.] compiler_rt.fastMemset
+     1.00%  [k] clear_page_erms
+     0.71%  [.] tsn_map_find
+     0.68%  [.] lam_lam_h5a57f0370d1b_11_2_step
+     0.66%  [.] m_PQueue_g5d010548d19a_priv_emit
+     0.55%  [.] m_M485714197_PriorityQueue_enqueue
+     0.52%  [.] tracer_visit
+     0.45%  [.] tsn_promise_settled
+     0.43%  [.] tsn_map_delete_k
+     0.43%  [.] tsn_reaction_new
+     0.42%  [.] m_M996843667_EventTarget_dispatchEvent
+     0.42%  [.] tsn_run_microtasks
+     0.37%  [.] tsn_promise_new
+     0.37%  [.] nofl_allocator_next_hole_in_block_of_size
+     0.34%  [.] mg_PQueue_g5d010548d19a_priv_add_g4e20e76e8196_step
+     0.34%  [.] collect
+     0.30%  [.] m_PQueue_g5d010548d19a_priv_startNextTask
+     0.29%  [.] 0x0000000000000b02
+     0.28%  [.] lam_lam_h1a1aac0d7acc_11_2_step
+     0.26%  [.] tsn_map_set_kh
+     0.20%  [k] asm_exc_page_fault
+
+
+#
+# (Tip: Search options using a keyword: perf report -h <keyword>)
+#

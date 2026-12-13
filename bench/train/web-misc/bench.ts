@@ -1,0 +1,26 @@
+// mime + email-addresses + card-validator + netmask + ip (with platform: bench/train/platform): MIME type lookup, RFC 5322
+// address parsing, payment card validation, and IPv4 network arithmetic, over generated inputs.
+import mimeNs from "mime";
+import emailNs from "email-addresses";
+import validNs from "card-validator";
+import netmaskNs from "netmask";
+import ipNs from "ip";
+
+let seed = 12345;
+function rnd(n: number): number { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) % n; }
+const words = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "lambda", "mu", "server", "client", "timeout", "retry", "path", "name", "value", "enabled"];
+function word(): string { return words[rnd(words.length)]; }
+function hash(h: number, s: string): number { for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return h; }
+const mime: any = (mimeNs as any).getType ? mimeNs : (mimeNs as any).default, emails: any = (emailNs as any).parseOneAddress ? emailNs : (emailNs as any).default, valid: any = (validNs as any).number ? validNs : (validNs as any).default, Netmask: any = (netmaskNs as any).Netmask ?? (netmaskNs as any).default.Netmask, ip: any = (ipNs as any).toLong ? ipNs : (ipNs as any).default;
+const uas = ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/#.0.0.0 Safari/537.36", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/#.1 Safari/605.1.15", "Mozilla/5.0 (X11; Linux x86_64; rv:#.0) Gecko/20100101 Firefox/#.0", "Mozilla/5.0 (iPhone; CPU iPhone OS 17_# like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.# Mobile/15E148 Safari/604.1", "Mozilla/5.0 (Linux; Android 1#; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/#.0.0.0 Mobile Safari/537.36", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/#.0.0.0 Safari/537.36 Edg/#.0.0.0", "Opera/9.80 (Windows NT 6.1; WOW64) Presto/2.12.388 Version/12.#", "Mozilla/5.0 (compatible; MSIE 1#.0; Windows NT 6.1; Trident/6.0)", "curl/8.#.0", "Mozilla/5.0 (PlayStation 4 3.11) AppleWebKit/537.73 (KHTML, like Gecko)"], exts = ["html", "json", "png", "tar.gz", "mjs", "woff2", "txt", "md", "unknownext", "svg", "mp4", "wasm", "csv", "xlsx"], types = ["text/html", "application/json", "image/jpeg", "text/plain; charset=utf-8", "application/vnd.ms-excel", "video/mp4", "x/none"];
+const cards = ["4111111111111111", "5555555555554444", "378282246310005", "6011111111111117", "3530111333300000", "6200000000000005", "4012888888881881", "36227206271667"];
+let h = 282, acc = 0;
+for (let i = 0; i < 6000; i++) {
+  const ua = uas[i % uas.length].replace(/#/g, () => String(rnd(10))), m = /(Chrome|Firefox|Version|Opera|MSIE|curl)[ \/]([0-9.]+)/.exec(ua); let s = m ? m[1] + ":" + m[2] : ua.slice(0, 20);
+  s += "|" + mime.getType(word() + "." + exts[i % exts.length]) + ":" + mime.getExtension(types[i % types.length]) + ":" + mime.getType("/a/b." + exts[(i + 3) % exts.length].toUpperCase());
+  const addr = (rnd(3) == 0 ? "\"" + word() + " " + word() + "\" <" : rnd(2) ? word() + " " + word() + " <" : "<") + word() + (rnd(4) == 0 ? "+tag" : "") + "@" + (rnd(5) == 0 ? "[192.168.1." + rnd(255) + "]" : word() + "." + ["com", "co.uk", "org"][rnd(3)]) + ">" + (rnd(6) == 0 ? " (comment)" : ""), one = emails.parseOneAddress(i % 29 == 0 ? addr.replace("@", " at ") : addr), list = emails.parseAddressList(addr + ", " + word() + "@x.org, Group: a@b.c, d@e.f;"); s += "|" + (one ? one.name + ":" + one.local + ":" + one.domain + ":" + one.address : "null") + ":" + (list ? list.length + ":" + (list[2].addresses ? list[2].addresses.length : 0) : "null");
+  const num = i % 4 == 0 ? cards[i % cards.length].slice(0, -1) + rnd(10) : cards[i % cards.length], v = valid.number(num), ex = valid.expirationDate((1 + rnd(14)) + "/" + (20 + rnd(20)), 10), cvv = valid.cvv(String(rnd(10000)), v.card ? v.card.code.size : 3); s += "|" + v.isValid + v.isPotentiallyValid + (v.card ? v.card.type + v.card.gaps.join("") + v.card.lengths.length : "-") + ":" + ex.isValid + ex.month + ex.year + ":" + cvv.isValid + ":" + valid.postalCode(word() + rnd(999)).isValid + valid.cardholderName(word() + " " + (i % 9 ? word() : "4111")).isValid;
+  const a = rnd(223) + 1 + "." + rnd(256) + "." + rnd(256) + "." + rnd(256), bits = 8 + rnd(23), nm = new Netmask(a + "/" + bits), other = rnd(256) + "." + rnd(256) + ".1.1", sub = ip.cidrSubnet(a + "/" + bits); s += "|" + nm.base + ":" + nm.mask + ":" + nm.hostmask + ":" + nm.broadcast + ":" + nm.size + ":" + nm.first + ":" + nm.last + ":" + nm.contains(other) + ":" + nm.next().base + ":" + ip.toLong(a) + ":" + ip.fromLong(ip.toLong(a) ^ 0xff) + ":" + ip.isPrivate(a) + ":" + sub.numHosts + ":" + sub.contains(other) + ":" + ip.mask(a, "255.255.0.0") + ":" + ip.not(nm.mask) + ":" + ip.or(a, "0.0.0.255") + ":" + ip.isV4Format(a) + ip.isEqual(a, "::ffff:" + a) + ":" + ip.toBuffer(a).length + ip.toString(ip.toBuffer("::1")).length + ":" + ip.subnet(a, "255.255.255.192").subnetMaskLength;
+  acc += s.length; h = hash(h, s);
+}
+console.log("acc", acc, "hash", h);

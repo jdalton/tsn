@@ -1,0 +1,53 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 270  of event 'cycles:P'
+# Event count (approx.): 275773829
+#
+# Children      Self  Symbol                                       
+# ........  ........  .............................................
+#
+    99.13%     0.00%  [.] 0x00007f821fa05ca8
+    98.78%     0.58%  [.] main
+    81.56%    10.87%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_6
+    45.25%     8.00%  [.] tsn_arr_slice
+    41.13%    11.33%  [.] tsn_arr_reserve
+    29.80%     0.84%  [.] gc_allocate_slow
+    18.07%     0.00%  [.] trigger_collection
+    17.64%     0.42%  [.] collect
+    17.20%    17.20%  [.] lam_top_27
+    16.81%    16.38%  [.] gc_tracer_trace
+     6.50%     0.41%  [k] asm_exc_page_fault
+     6.09%     0.69%  [k] exc_page_fault
+     5.40%     0.00%  [k] do_user_addr_fault
+     4.99%     0.79%  [k] __handle_mm_fault
+     4.99%     0.00%  [k] handle_mm_fault
+     4.63%     0.42%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_5
+     4.45%     4.45%  [.] tsn_int_str
+     4.20%     0.00%  [k] handle_pte_fault
+     3.96%     0.00%  [k] do_anonymous_page
+     3.78%     0.00%  [.] nofl_allocator_next_hole_in_block_of_size
+     3.54%     0.00%  [k] alloc_anon_folio
+     3.36%     3.36%  [.] nofl_allocator_next_hole_in_block
+     2.75%     0.00%  [k] __alloc_frozen_pages_noprof
+     2.75%     0.00%  [k] alloc_pages_mpol
+     2.75%     0.00%  [k] vma_alloc_folio_noprof
+     2.52%     2.52%  [.] 0x000000000017c11c
+     2.52%     0.00%  [.] 0x00007f821fb5811c
+     2.52%     2.52%  [.] 0x000000000017c115
+     2.52%     0.00%  [.] 0x00007f821fb58115
+     2.35%     0.80%  [k] get_page_from_freelist
+     1.59%     1.59%  [.] tsn_map_find
+     1.26%     1.26%  [.] 0x000000000017c10e
+     1.26%     0.00%  [.] 0x00007f821fb5810e
+     1.22%     1.22%  [.] 0x000000000017ba1f
+     1.22%     0.00%  [.] 0x00007f821fb57a1f
+     1.16%     0.00%  [.] lam_f_M380786517_mitt_gd5fb7f420fce_4
+     1.15%     0.41%  [k] rmqueue.isra.0
+
+
+#
+# (Tip: Skip collecting build-id when recording: perf record -B)
+#

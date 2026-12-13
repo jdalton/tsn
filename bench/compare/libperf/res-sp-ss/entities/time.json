@@ -1,0 +1,23 @@
+{
+ "name": "entities",
+ "tsn_rc": 0,
+ "node_rc": 0,
+ "same_output": true,
+ "tsn_stderr": "ms 151\n",
+ "node_stderr": "ms 98\n",
+ "tsn_ms": 156.5,
+ "node_ms": 121.8,
+ "tsn_all": [
+  156.5,
+  162.1,
+  154.2
+ ],
+ "node_all": [
+  131.5,
+  121.8,
+  121.8
+ ],
+ "strstat": [
+  "strstat unit-ascii=5752120 unit-slow=5136725 unit-slow-index=4691200 unit-slow-cursor=445176 sub-ascii=515413 sub-slow=1232725 find-ascii=512111 find-slow=0 seek=2763955 seek-index=2760678 seek-walk=3274 seek-build=3 re-subj-ascii=0 re-subj-wide=300300 unit-of=300000 unit-of-walk=0"
+ ]
+}

@@ -1,0 +1,93 @@
+== 2026-12-04 15:00:38 UTC，variants_deflate.txt，7 次取最小 
+变体                            ms      墙钟ms  输出一致
+wperf                      317.0     383.3  是
+master                     488.0     556.9  是
+node                       231.0     379.1  是
+a_numguard                 297.0     359.4  是
+b_ta_nochk                 267.0     332.8  是
+b_ta_nochk_eq              261.0     325.3  是
+d_noexc                    310.0     377.3  是
+e_inline                   335.0     401.5  是
+f_nomark                   309.0     376.0  是
+h_nonil                    316.0     381.8  是
+c_viewptr                  285.0     350.5  是
+f_clang_malloc             358.0     420.2  是
+f_clang_gc                 356.0     419.6  是
+i_strictalias              316.0     383.8  是
+all                        223.0     281.6  是
+all_strict                 222.0     280.7  是
+
+== 2026-12-04 15:04:50 UTC，variants_deflate.txt，7 次取最小 
+变体                            ms      墙钟ms  输出一致
+wperf                  构建失败: deflate_wperf.c: In function ‘lamc_M3_lc’:
+deflate_wperf.c:3837:24: error: implicit declaration of function ‘tsn_mi2d’; did you mean ‘tsn_min’? [-Wimplicit-function-declaration]
+ 3837 | if (((!({ double to_ = tsn_mi2d(v_cln); !tsn_nil_num(to_) && ({ double tr_ = to_; tr_ != 0 && tr_ == tr_; }); })) 
+master                     489.0    1049.0  是
+node                       212.0     593.9  是
+a_numguard             构建失败: v_deflate_a_numguard.c: In function ‘lamc_M3_lc’:
+v_deflate_a_numguard.c:3849:24: error: implicit declaration of function ‘tsn_mi2d’; did you mean ‘tsn_min’? [-Wimplicit-function-declaration]
+ 3849 | if (((!({ double to_ = tsn_mi2d(v_cln); !tsn_nil_num(to_) && ({ double tr_ = to_; tr_ != 0 && tr_ ==
+b_ta_nochk             构建失败: v_deflate_b_ta_nochk.c: In function ‘lamc_M3_lc’:
+v_deflate_b_ta_nochk.c:3853:24: error: implicit declaration of function ‘tsn_mi2d’; did you mean ‘tsn_min’? [-Wimplicit-function-declaration]
+ 3853 | if (((!({ double to_ = tsn_mi2d(v_cln); !tsn_nil_num(to_) && ({ double tr_ = to_; tr_ != 0 && tr_ ==
+b_ta_nochk_eq          构建失败: v_deflate_b_ta_nochk_eq.c: In function ‘lamc_M3_lc’:
+v_deflate_b_ta_nochk_eq.c:3856:24: error: implicit declaration of function ‘tsn_mi2d’; did you mean ‘tsn_min’? [-Wimplicit-function-declaration]
+ 3856 | if (((!({ double to_ = tsn_mi2d(v_cln); !tsn_nil_num(to_) && ({ double tr_ = to_; tr_ != 0 && 
+d_noexc                构建失败: v_deflate_d_noexc.c: In function ‘lamc_M3_lc’:
+v_deflate_d_noexc.c:3837:24: error: implicit declaration of function ‘tsn_mi2d’; did you mean ‘tsn_min’? [-Wimplicit-function-declaration]
+ 3837 | if (((!({ double to_ = tsn_mi2d(v_cln); !tsn_nil_num(to_) && ({ double tr_ = to_; tr_ != 0 && tr_ == tr_; 
+e_inline               构建失败: v_deflate_e_inline.c: In function ‘lamc_M3_lc’:
+v_deflate_e_inline.c:3837:24: error: implicit declaration of function ‘tsn_mi2d’; did you mean ‘tsn_min’? [-Wimplicit-function-declaration]
+ 3837 | if (((!({ double to_ = tsn_mi2d(v_cln); !tsn_nil_num(to_) && ({ double tr_ = to_; tr_ != 0 && tr_ == tr_
+f_nomark               构建失败: v_deflate_f_nomark.c: In function ‘lamc_M3_lc’:
+v_deflate_f_nomark.c:3841:24: error: implicit declaration of function ‘tsn_mi2d’; did you mean ‘tsn_min’? [-Wimplicit-function-declaration]
+ 3841 | if (((!({ double to_ = tsn_mi2d(v_cln); !tsn_nil_num(to_) && ({ double tr_ = to_; tr_ != 0 && tr_ == tr_
+h_nonil                构建失败: v_deflate_h_nonil.c: In function ‘lamc_M3_lc’:
+v_deflate_h_nonil.c:3840:24: error: implicit declaration of function ‘tsn_mi2d’; did you mean ‘tsn_min’? [-Wimplicit-function-declaration]
+ 3840 | if (((!({ double to_ = tsn_mi2d(v_cln); !tsn_nil_num(to_) && ({ double tr_ = to_; tr_ != 0 && tr_ == tr_; 
+c_viewptr              构建失败: deflate_wperf.c: In function ‘lamc_M3_lc’:
+deflate_wperf.c:3837:24: error: implicit declaration of function ‘tsn_mi2d’; did you mean ‘tsn_min’? [-Wimplicit-function-declaration]
+ 3837 | if (((!({ double to_ = tsn_mi2d(v_cln); !tsn_nil_num(to_) && ({ double tr_ = to_; tr_ != 0 && tr_ == tr_; }); })) 
+f_clang_malloc             355.0     417.7  是
+f_clang_gc                 356.0     419.5  是
+i_strictalias          构建失败: deflate_wperf.c: In function ‘lamc_M3_lc’:
+deflate_wperf.c:3837:24: error: implicit declaration of function ‘tsn_mi2d’; did you mean ‘tsn_min’? [-Wimplicit-function-declaration]
+ 3837 | if (((!({ double to_ = tsn_mi2d(v_cln); !tsn_nil_num(to_) && ({ double tr_ = to_; tr_ != 0 && tr_ == tr_; }); })) 
+all                    构建失败: v_deflate_all.c: In function ‘lamc_M3_lc’:
+v_deflate_all.c:3872:24: error: implicit declaration of function ‘tsn_mi2d’; did you mean ‘tsn_min’? [-Wimplicit-function-declaration]
+ 3872 | if (((!({ double to_ = tsn_mi2d(v_cln); !tsn_nil_num(to_) && ({ double tr_ = to_; tr_ != 0 && tr_ == tr_; }); })) 
+all_strict             构建失败: v_deflate_all.c: In function ‘lamc_M3_lc’:
+v_deflate_all.c:3872:24: error: implicit declaration of function ‘tsn_mi2d’; did you mean ‘tsn_min’? [-Wimplicit-function-declaration]
+ 3872 | if (((!({ double to_ = tsn_mi2d(v_cln); !tsn_nil_num(to_) && ({ double tr_ = to_; tr_ != 0 && tr_ == tr_; }); })) 
+
+== 以上各轮作废：用的生成 C 出自 w-perf 工作区里带未提交改动的 tsn（且计时前没有热身）。下面起是 7ce0a181 本身编出的 tsn 生成的 C。
+== 2026-12-04 15:12:42 UTC，variants_deflate.txt，7 次取最小 
+变体                            ms      墙钟ms  输出一致
+wperf                      361.0     789.5  是
+master                     487.0    1043.5  是
+node                       212.0     595.9  是
+a_numguard                 340.0     743.6  是
+b_ta_nochk                 270.0     606.4  是
+b_ta_nochk_eq              265.0     596.7  是
+d_noexc                    360.0     786.2  是
+e_inline                   386.0     839.7  是
+f_nomark                   359.0     785.5  是
+h_nonil                    359.0     787.5  是
+c_viewptr                  337.0     740.6  是
+f_clang_malloc             415.0     891.8  是
+f_clang_gc                 416.0     898.9  是
+i_strictalias              359.0     785.5  是
+all                        230.0     518.2  是
+all_strict                 229.0     518.1  是
+
+== 2026-12-04 15:20:14 UTC，variants_deflate.txt，7 次取最小 （只跑 i_novec,node）
+变体                            ms      墙钟ms  输出一致
+wperf                      362.0     790.9  是
+node                       211.0     591.2  是
+i_novec                    361.0     790.5  是
+
+== 2026-12-04 15:31:04 UTC，variants_deflate.txt，7 次取最小 （只跑 i_novec2）
+变体                            ms      墙钟ms  输出一致
+wperf                      361.0     788.9  是
+i_novec2                   361.0     792.6  是
+
