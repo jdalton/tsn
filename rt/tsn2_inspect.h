@@ -934,6 +934,10 @@ TSN2_FNS int tsn2_color_depth(void) {
   return 1;
 }
 TSN2_VAR signed char tsn2_console_col[3] TSN2_I(= { -1, -1, -1 });
+// The decision below is kept per descriptor (it asks the terminal), but not for good: the process environment can change
+// under it (process.env.FORCE_COLOR = "1", delete process.env.NO_COLOR: rt/tsn2_node.h's __tsn2_setenv / __tsn2_unsetenv
+// call this), and FORCE_COLOR / NO_COLOR / NODE_DISABLE_COLORS must be honored from the next write on.
+TSN2_FN void tsn2_colorize_reset(void) { tsn2_console_col[0] = -1; tsn2_console_col[1] = -1; tsn2_console_col[2] = -1; }
 TSN2_FN bool tsn2_should_colorize(int fd) {
   if (fd < 0 || fd > 2) return false;
   if (tsn2_console_col[fd] < 0) tsn2_console_col[fd] = getenv("FORCE_COLOR") ? tsn2_color_depth() > 2 : isatty(fd) == 1 && tsn2_color_depth() > 2;

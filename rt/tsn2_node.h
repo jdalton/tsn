@@ -252,6 +252,28 @@ TSN2_FN TsnV __tsn2_cwd(void) {
   if (!getcwd(buf, sizeof buf)) { tsn2_node_throw(errno, "uv_cwd", TSN2_UNDEF, TSN2_UNDEF); return TSN2_UNDEF; }
   return tsn2_node_str(buf);
 }
+// process.env writes and deletes (lib/node/process.ts keeps it a Proxy) reach the C environment, so that getenv and the
+// environment of a child process see them, as in Node. Node's rules: a name setenv refuses ("" or one with '=') is ignored
+// rather than thrown, and the value is already String(value) (the Proxy does that). false = the name is not in the
+// environment now, and the JavaScript object does not keep it either.
+TSN2_FN TsnV __tsn2_setenv(TsnV k, TsnV v) {
+  char *ks = tsn2_node_cstr(k), *vs = tsn2_node_cstr(v);
+  int r = setenv(ks, vs, 1);
+  free(ks); free(vs);
+#ifdef TSN2_INSPECT_H
+  tsn2_colorize_reset();   // FORCE_COLOR / NO_COLOR: the console decides per write again (tsn2_should_colorize)
+#endif
+  return tsn2_bool(r == 0);
+}
+TSN2_FN TsnV __tsn2_unsetenv(TsnV k) {
+  char *ks = tsn2_node_cstr(k);
+  int r = unsetenv(ks);
+  free(ks);
+#ifdef TSN2_INSPECT_H
+  tsn2_colorize_reset();
+#endif
+  return tsn2_bool(r == 0);
+}
 // process.chdir (node_process_methods.cc Chdir): uvException with the old cwd as path and the target as dest
 TSN2_FN TsnV __tsn2_chdir(TsnV dir) {
   char *d = tsn2_node_cstr(dir); int r = chdir(d); int e = errno; free(d);

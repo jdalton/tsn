@@ -5,6 +5,8 @@ import { validateString } from "./internal/validators.ts";
 import { defineGlobalAccessor } from "./internal/globals.ts";
 declare function __tsn2_argv(): string[];
 declare function __tsn2_environ(): string[];
+declare function __tsn2_setenv(k: string, v: string): boolean;
+declare function __tsn2_unsetenv(k: string): boolean;
 declare function __tsn2_cwd(): string | undefined;
 declare function __tsn2_pid(): number;
 declare function __tsn2_ppid(): number;
@@ -33,9 +35,35 @@ export const argv0: string = argv[0];
 export const execPath: string = argv[0];
 export const execArgv: string[] = [];
 
-export const env: Record<string, string | undefined> = {};
-const kv = __tsn2_environ();
-for (let i = 0; i + 1 < kv.length; i += 2) env[kv[i]] = kv[i + 1];
+// process.env is not a plain object (Node: lib/internal/process/per_thread.js, an EnvVar proxy over the C environment): a
+// write or a delete has to reach the C environment, so that getenv, the console's color decision and the environment of a
+// child process see it. Reads, `in`, Object.keys, spread and for-in are the target object's, as before.
+const envStore: Record<string, string> = {};
+{
+  const kv = __tsn2_environ();
+  for (let i = 0; i + 1 < kv.length; i += 2) envStore[kv[i]] = kv[i + 1];
+}
+// Node's rules for a value, and for a name: String(value) (a Symbol throws TypeError, as String(Symbol()) would not), and a
+// name setenv refuses ("" or one with "=") is not kept — a read of it is undefined, as in Node.
+function envString(v: unknown): string {
+  if (typeof v === "symbol") throw new TypeError("Cannot convert a Symbol value to a string");
+  return String(v);
+}
+export const env: Record<string, string | undefined> = new Proxy(envStore, {
+  set(target, p, value) {
+    const k = envString(p);
+    const s = envString(value);
+    if (!__tsn2_setenv(k, s)) return true;
+    target[k] = s;
+    return true;
+  },
+  deleteProperty(target, p) {
+    if (typeof p === "symbol") return true;   // nothing to delete: a name is a string (Node ignores it too)
+    delete target[p];
+    __tsn2_unsetenv(p);
+    return true;
+  },
+});
 
 export const version = "v24.21.0";
 export const platform = __tsn2_uname()[0] === "Darwin" ? "darwin" : "linux";
