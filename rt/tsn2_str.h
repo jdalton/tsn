@@ -42,7 +42,8 @@ TSN2_FN void tsn2_oom(void) { fputs("tsn: out of memory\n", stderr); exit(134); 
 TSN2_FN void tsn2_fatal(const char *msg) { tsn2_flush(); fprintf(stderr, "%s\n", msg); exit(1); }
 // An operation v2 does not implement yet, never a wrong result:
 //  tsn2_unsup: a built-in the program called: a catchable Error with the code ERR_TSN_UNSUPPORTED is pending (returns
-//    undefined), and the first time each one is met a line on stderr, so that a catch does not hide it (tsn2_exc.h);
+//    undefined), and nothing on stderr — a caught refusal stays silent; TSN_TRACE_UNSUPPORTED=1 (or
+//    TSN_V2_UNSUPPORTED_STACK=1) has the first time each one is met print a line, to find what a library probes (tsn2_exc.h);
 //  tsn2_unsupported: where the runtime cannot go on to the caller's exception check: stop loudly.
 TSN2_FN TsnV tsn2_unsup(const char *what);
 // TSN_V2_UNSUPPORTED_STACK=1: a refusal also prints the JavaScript stack where it happened (tsn2_err.h sets the hook)

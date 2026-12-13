@@ -64,16 +64,21 @@ TSN2_FN void tsn2_throw(TsnV v, const TsnLoc2 *loc) {
 }
 static inline void tsn2_rethrow(TsnV v) { tsn2_pend = true; tsn2_exc_val = v; }
 static inline TsnV tsn2_catch(void) { tsn2_pend = false; return tsn2_exc_val; }
-// a built-in v2 does not implement yet (tsn2_str.h)
+// a built-in v2 does not implement yet (tsn2_str.h): an Error with code ERR_TSN_UNSUPPORTED, thrown where the built-in was
+// called. Nothing is printed unless asked for (TSN_V2_UNSUPPORTED_STACK=1, or TSN_TRACE_UNSUPPORTED=1 for the line alone): a
+// refusal the program catches is silent, as a library's probe of an optional feature expects, and one it does not catch is a
+// normal uncaught error with this message on stderr. The line (once per distinct refusal) names the operation.
 TSN2_FNS TsnV tsn2_unsup(const char *what) {
-  static char **seen; static size_t n;
-  size_t k = 0;
-  while (k < n && strcmp(seen[k], what)) k++;
-  if (k == n) {
-    seen = (char **)realloc(seen, sizeof *seen * (n + 1)); seen[n++] = strdup(what);
-    tsn2_flush();
-    fprintf(stderr, "v2: %s not supported yet\n", what);
-    if (tsn2_unsupported_hook) tsn2_unsupported_hook();
+  if (tsn2_unsupported_hook || getenv("TSN_TRACE_UNSUPPORTED")) {
+    static char **seen; static size_t n;
+    size_t k = 0;
+    while (k < n && strcmp(seen[k], what)) k++;
+    if (k == n) {
+      seen = (char **)realloc(seen, sizeof *seen * (n + 1)); seen[n++] = strdup(what);
+      tsn2_flush();
+      fprintf(stderr, "v2: %s not supported yet\n", what);
+      if (tsn2_unsupported_hook) tsn2_unsupported_hook();
+    }
   }
   size_t z = strlen(what) + 32; char *m = (char *)malloc(z);
   snprintf(m, z, "v2: %s not supported yet", what);
