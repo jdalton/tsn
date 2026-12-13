@@ -790,6 +790,48 @@ impl<'a> Lower<'a> {
         let ok = b.icmp_imm(IntCC::Ugt, m, 1);
         self.guarded(b, ok, Type::I32, |_, b| Ok(b.unary(UnaryOp::Trunc, Type::I32, i)), |l, b| l.rt(b, "tsn2_toi32", "d", 'i', &[x]))
     }
+    /// the double result of a generic operator (`num_op`) on number operands ds
+    fn num_op_inline(&mut self, b: &mut FunctionBuilder, name: &str, ds: &[Value]) -> R<Value> {
+        let bin = |b: &mut FunctionBuilder, op| b.binary(op, ds[0], ds[1]);
+        Ok(match name {
+            "tsn2_sub_v" => bin(b, BinaryOp::Fsub),
+            "tsn2_mul_v" => bin(b, BinaryOp::Fmul),
+            "tsn2_div_v" => bin(b, BinaryOp::Fdiv),
+            "tsn2_neg_v" => b.unary(UnaryOp::Fneg, Type::F64, ds[0]),
+            "tsn2_tonumeric" => ds[0],
+            "tsn2_inc_v" | "tsn2_dec_v" => {
+                let one = b.f64const(1.0);
+                b.binary(if name == "tsn2_inc_v" { BinaryOp::Fadd } else { BinaryOp::Fsub }, ds[0], one)
+            }
+            _ => {
+                let x = self.toi32(b, ds[0])?;
+                let r = if name == "tsn2_bitnot_v" {
+                    b.unary(UnaryOp::Bnot, Type::I32, x)
+                } else {
+                    let y = self.toi32(b, ds[1])?;
+                    match name {
+                        "tsn2_band_v" => b.band(x, y),
+                        "tsn2_bor_v" => b.bor(x, y),
+                        "tsn2_bxor_v" => b.bxor(x, y),
+                        _ => {
+                            let y = b.band_imm(y, 31);
+                            match name {
+                                "tsn2_shl_v" => b.ishl(x, y),
+                                "tsn2_shr_v" => b.sshr(x, y),
+                                _ => {
+                                    // (>>>: the unsigned 32-bit result)
+                                    let u = b.ushr(x, y);
+                                    let u = b.unary(UnaryOp::Uext, Type::I64, u);
+                                    return Ok(b.unary(UnaryOp::SToF, Type::F64, u));
+                                }
+                            }
+                        }
+                    }
+                };
+                b.unary(UnaryOp::SToF, Type::F64, r)
+            }
+        })
+    }
     /// the runtime's one-value predicates (rt/tsn2.h), inline
     fn pred_inline(&mut self, b: &mut FunctionBuilder, name: &str, v: Value) -> R<Option<Value>> {
         let top = |b: &mut FunctionBuilder| {
@@ -955,6 +997,94 @@ impl<'a> Lower<'a> {
         b.switch_to_block(join);
         Ok(r)
     }
+    /// a typed array index as int64 (rt/tsn2_bytes.h: an int64 key as it is; a double one when it is an integer, tsn2p_index_of;
+    /// a value one when it is such a number); else to `slow`
+    fn ta_index(&mut self, b: &mut FunctionBuilder, kv: Value, kt: LTy, slow: forge_ir::Block) -> R<Value> {
+        let d = match kt {
+            LTy::I64 => return Ok(kv),
+            LTy::F64 => kv,
+            LTy::V => {
+                let ok = self.isnum(b, kv);
+                let c = b.create_block();
+                b.brif(ok, c, &[], slow, &[]);
+                b.switch_to_block(c);
+                b.unary(UnaryOp::Bitcast, Type::F64, kv)
+            }
+            t => return no(format!("ta index {t:?}")),
+        };
+        let j = b.unary(UnaryOp::FToSSat, Type::I64, d);
+        let back = b.unary(UnaryOp::SToF, Type::F64, j);
+        let eq = b.fcmp(FloatCC::Eq, back, d);
+        let c = b.create_block();
+        b.brif(eq, c, &[], slow, &[]);
+        b.switch_to_block(c);
+        Ok(j)
+    }
+    /// the address of element k of `ov` when it is a typed array (TsnTA2: hc, s0, ab, off, len, ek) of kind ek with k below its
+    /// length; else to `slow`
+    fn ta_addr(&mut self, b: &mut FunctionBuilder, ov: Value, k: Value, ek: u32, slow: forge_ir::Block) -> Value {
+        let s48 = b_i64(b, 48);
+        let top = b.ushr(ov, s48);
+        let isobj = b.icmp_imm(IntCC::Eq, top, 0xFFFC);
+        let c1 = b.create_block();
+        b.brif(isobj, c1, &[], slow, &[]);
+        b.switch_to_block(c1);
+        let p = self.obj(b, ov);
+        let hc = b.load(Type::I64, MemFlags::trusted(), p, 0);
+        let kind = b.load(Type::I16, MemFlags::trusted(), hc, HC_KIND);
+        let isb = b.icmp_imm(IntCC::Eq, kind, TA_K_BYTES);
+        let tek = b.load(Type::I32, MemFlags::trusted(), p, TA_EK);
+        let ise = b.icmp_imm(IntCC::Eq, tek, ek as i64);
+        let c2 = b.create_block();
+        let both = b.band(isb, ise);
+        b.brif(both, c2, &[], slow, &[]);
+        b.switch_to_block(c2);
+        let len = b.load(Type::I64, MemFlags::trusted(), p, TA_LEN);
+        let inb = b.icmp(IntCC::Ult, k, len);
+        let c3 = b.create_block();
+        b.brif(inb, c3, &[], slow, &[]);
+        b.switch_to_block(c3);
+        let ab = b.load(Type::I64, MemFlags::trusted(), p, TA_AB);
+        let abp = self.obj(b, ab);
+        let base = b.load(Type::I64, MemFlags::trusted(), abp, AB_P);
+        let off = b.load(Type::I64, MemFlags::trusted(), p, TA_OFF);
+        let at = b.iadd(base, off);
+        let sz = ta_size(ek);
+        let ko = if sz == 1 { k } else { b.imul_imm(k, sz) };
+        b.iadd(at, ko)
+    }
+    /// the address of byte j of `ov` when it is a DataView of the original class (tsn2_isdv0) with es bytes there; else to `slow`
+    fn dv_addr(&mut self, b: &mut FunctionBuilder, ov: Value, j: Value, es: i64, slow: forge_ir::Block) -> Value {
+        let s48 = b_i64(b, 48);
+        let top = b.ushr(ov, s48);
+        let isobj = b.icmp_imm(IntCC::Eq, top, 0xFFFC);
+        let c1 = b.create_block();
+        b.brif(isobj, c1, &[], slow, &[]);
+        b.switch_to_block(c1);
+        let p = self.obj(b, ov);
+        let hc = b.load(Type::I64, MemFlags::trusted(), p, 0);
+        let rootp = self.import_data_b(b, "tsn2_dv_root");
+        let root = b.load(Type::I64, MemFlags::trusted(), rootp, 0);
+        let isdv = b.icmp(IntCC::Eq, hc, root);
+        let c2 = b.create_block();
+        b.brif(isdv, c2, &[], slow, &[]);
+        b.switch_to_block(c2);
+        // (len >= es && j <= len - es, unsigned)
+        let len = b.load(Type::I64, MemFlags::trusted(), p, TA_LEN);
+        let big = b.icmp_imm(IntCC::Uge, len, es);
+        let room = b.iadd_imm(len, -es);
+        let inb = b.icmp(IntCC::Ule, j, room);
+        let ok = b.band(big, inb);
+        let c3 = b.create_block();
+        b.brif(ok, c3, &[], slow, &[]);
+        b.switch_to_block(c3);
+        let ab = b.load(Type::I64, MemFlags::trusted(), p, TA_AB);
+        let abp = self.obj(b, ab);
+        let base = b.load(Type::I64, MemFlags::trusted(), abp, AB_P);
+        let off = b.load(Type::I64, MemFlags::trusted(), p, TA_OFF);
+        let at = b.iadd(base, off);
+        b.iadd(at, j)
+    }
     fn isnum(&self, b: &mut FunctionBuilder, v: Value) -> Value {
         b.icmp_imm(IntCC::Ult, v, (0xFFF9u64 << 48) as i64)
     }
@@ -981,6 +1111,41 @@ impl<'a> Lower<'a> {
         let i = b.unary(UnaryOp::FToSSat, Type::I64, d);
         let back = b.unary(UnaryOp::SToF, Type::F64, i);
         let exact = b.fcmp(FloatCC::Eq, back, d);
+        if inline_on() {
+            // a typed array's element (tsn2p_get_elemn: the common element kinds; tsn2_canon for a float)
+            let (arr, ta) = (b.create_block(), b.create_block());
+            b.brif(isarr, arr, &[], ta, &[]);
+            b.switch_to_block(ta);
+            let isb = b.icmp_imm(IntCC::Eq, kind, TA_K_BYTES);
+            let len = b.load(Type::I64, MemFlags::trusted(), p, TA_LEN);
+            let inb = b.icmp(IntCC::Ult, i, len);
+            let c = b.band(isb, exact);
+            let c = b.band(c, inb);
+            let t1 = b.create_block();
+            b.brif(c, t1, &[], slow, &[]);
+            b.switch_to_block(t1);
+            let ab = b.load(Type::I64, MemFlags::trusted(), p, TA_AB);
+            let abp = self.obj(b, ab);
+            let base = b.load(Type::I64, MemFlags::trusted(), abp, AB_P);
+            let off = b.load(Type::I64, MemFlags::trusted(), p, TA_OFF);
+            let base = b.iadd(base, off);
+            let ek = b.load(Type::I32, MemFlags::trusted(), p, TA_EK);
+            for k in [TA_EK_U8, TA_EK_I32, TA_EK_U32, TA_EK_U16, TA_EK_I16, TA_EK_I8, TA_EK_F64, TA_EK_F32, TA_EK_U8C] {
+                let (hit, next) = (b.create_block(), b.create_block());
+                let is = b.icmp_imm(IntCC::Eq, ek, k as i64);
+                b.brif(is, hit, &[], next, &[]);
+                b.switch_to_block(hit);
+                let sz = ta_size(k);
+                let ko = if sz == 1 { i } else { b.imul_imm(i, sz) };
+                let a = b.iadd(base, ko);
+                let x = ta_load_f64(b, a, k);
+                let v = b.unary(UnaryOp::Bitcast, Type::I64, x);
+                b.jump(join, &[v]);
+                b.switch_to_block(next);
+            }
+            b.jump(slow, &[]);
+            b.switch_to_block(arr);
+        }
         let len = b.load(Type::I32, MemFlags::trusted(), p, ARR_LEN);
         let len = b.unary(UnaryOp::Uext, Type::I64, len);
         let inb = b.icmp(IntCC::Ult, i, len);
@@ -1273,6 +1438,29 @@ impl<'a> Lower<'a> {
                     let a = self.argv(b, args)?;
                     let n = b.iconst(Type::I32, ((args.len().max(2) - 2) / 2) as i64);
                     return self.rt(b, "tsn2p_init_run_o", "ppi", 'v', &[cp, a, n]);
+                }
+                let dt = f.tys[i.dst as usize];
+                if inline_on() && (dt == LTy::V || (dt == LTy::F64 && *name == "tsn2_ushr_v")) && args.iter().all(|&a| self.ty(a) == LTy::V) && num_op(name, args.len()) {
+                    // a generic operator on numbers (emit_c_fast.rs rt_num): the double result inline, the runtime's for
+                    // anything else (a BigInt, an object's valueOf)
+                    let xs: Vec<Value> = args.iter().map(|&a| self.v(a)).collect::<R<_>>()?;
+                    let mut c = self.isnum(b, xs[0]);
+                    for &x in &xs[1..] {
+                        let d = self.isnum(b, x);
+                        c = b.band(c, d);
+                    }
+                    let name = *name;
+                    return self.guarded(
+                        b,
+                        c,
+                        if dt == LTy::V { Type::I64 } else { Type::F64 },
+                        |l, b| {
+                            let ds: Vec<Value> = xs.iter().map(|&x| b.unary(UnaryOp::Bitcast, Type::F64, x)).collect();
+                            let r = l.num_op_inline(b, name, &ds)?;
+                            Ok(if dt == LTy::V { b.unary(UnaryOp::Bitcast, Type::I64, r) } else { r })
+                        },
+                        |l, b| l.typed_call(b, name, args, i.dst),
+                    );
                 }
                 if rt_sym(name).is_none() && !LIBM.contains(name) {
                     // (not in the runtime archive: another library's, icu / openssl / wasm; the C names it)
@@ -2132,8 +2320,33 @@ impl<'a> Lower<'a> {
                     _ => return no(format!("TaGet ({n}, {kt:?})")),
                 };
                 let (ov, kv) = (self.v(*o)?, self.v(*k)?);
+                let rty = match ret { 'd' => Type::F64, 'i' => Type::I32, _ => Type::I64 };
+                let inline = inline_on() && ta_inline_ek(*ek) && (*n <= 1 || (*n == 2 && *ek <= TA_EK_U32));
+                let (slow, join) = (b.create_block(), b.create_block());
+                let r = b.append_block_param(join, rty);
+                b.set_cold(slow);
+                if inline {
+                    // (rt/tsn2_bytes.h tsn2p_ta_get_*: a typed array of this element kind, the index in bounds; anything
+                    // else, past the end included, the call below)
+                    let ki = self.ta_index(b, kv, kt, slow)?;
+                    let a = self.ta_addr(b, ov, ki, *ek, slow);
+                    let x = match *n {
+                        2 => ta_load_i32(b, a, *ek),
+                        _ => {
+                            let d = ta_load_f64(b, a, *ek);
+                            if *n == 0 { b.unary(UnaryOp::Bitcast, Type::I64, d) } else { d }
+                        }
+                    };
+                    b.jump(join, &[x]);
+                } else {
+                    b.jump(slow, &[]);
+                }
+                b.switch_to_block(slow);
                 let e = b.iconst(Type::I32, *ek as i64);
-                self.rt(b, name, ps, ret, &[ov, kv, e])?
+                let x = self.rt(b, name, ps, ret, &[ov, kv, e])?;
+                b.jump(join, &[x]);
+                b.switch_to_block(join);
+                r
             }
             OOp::TaSet(o, k, x, ek) => {
                 let (kt, xt) = (self.ty(*k), self.ty(*x));
@@ -2150,8 +2363,55 @@ impl<'a> Lower<'a> {
                     _ => return no(format!("TaSet ({kt:?}, {xt:?})")),
                 };
                 let (ov, kv, xv) = (self.v(*o)?, self.v(*k)?, self.v(*x)?);
+                let (slow, join) = (b.create_block(), b.create_block());
+                b.set_cold(slow);
+                if inline_on() && ta_inline_ek(*ek) && *ek != TA_EK_U8C {
+                    // (rt/tsn2_bytes.h tsn2p_ta_set_*: the element converted as tsn2p_ek_store_fast does; a value that is
+                    // no number (ToNumber may run user code), another array, an index out of bounds: the call below)
+                    let ki = self.ta_index(b, kv, kt, slow)?;
+                    let a = self.ta_addr(b, ov, ki, *ek, slow);
+                    match xt {
+                        LTy::I64 if *ek <= TA_EK_U32 => {
+                            let t = if *ek == TA_EK_I8 || *ek == TA_EK_U8 { Type::I8 } else if *ek <= TA_EK_U16 { Type::I16 } else { Type::I32 };
+                            let y = b.unary(UnaryOp::Trunc, t, xv);
+                            b.store(MemFlags::trusted(), y, a, 0);
+                        }
+                        _ => {
+                            let d = match xt {
+                                LTy::F64 => xv,
+                                LTy::I64 => b.unary(UnaryOp::SToF, Type::F64, xv),
+                                _ => {
+                                    let ok = self.isnum(b, xv);
+                                    let c = b.create_block();
+                                    b.brif(ok, c, &[], slow, &[]);
+                                    b.switch_to_block(c);
+                                    b.unary(UnaryOp::Bitcast, Type::F64, xv)
+                                }
+                            };
+                            match *ek {
+                                TA_EK_F64 => b.store(MemFlags::trusted(), d, a, 0),
+                                TA_EK_F32 => {
+                                    let f = b.unary(UnaryOp::FDemote, Type::F32, d);
+                                    b.store(MemFlags::trusted(), f, a, 0);
+                                }
+                                ek => {
+                                    let i = self.toi32(b, d)?;
+                                    let t = if ek == TA_EK_I8 || ek == TA_EK_U8 { Type::I8 } else if ek <= TA_EK_U16 { Type::I16 } else { Type::I32 };
+                                    let y = if t == Type::I32 { i } else { b.unary(UnaryOp::Trunc, t, i) };
+                                    b.store(MemFlags::trusted(), y, a, 0);
+                                }
+                            }
+                        }
+                    }
+                    b.jump(join, &[]);
+                } else {
+                    b.jump(slow, &[]);
+                }
+                b.switch_to_block(slow);
                 let e = b.iconst(Type::I32, *ek as i64);
                 self.rt(b, name, ps, '_', &[ov, kv, xv, e])?;
+                b.jump(join, &[]);
+                b.switch_to_block(join);
                 self.undef(b)
             }
             // a String.prototype method of a proven string with typed arguments (rt/tsn2_strfn.h; lir_opt.rs STR_TYPED)
@@ -2255,17 +2515,53 @@ impl<'a> Lower<'a> {
                     (None | Some(4..), Some(v)) => self.v(v)?,
                     _ => b.iconst(Type::I64, lev),
                 };
-                let ekv = b.iconst(Type::I32, *ek as i64);
-                let argc = b.iconst(Type::I32, argc);
-                let kp = self.key(b, *key);
-                let pic = self.ic(b, "pic", *site);
                 let (nm, r) = match ret {
                     LTy::I32 => ("tsn2p_dvget_i32", 'i'),
                     LTy::I64 => ("tsn2p_dvget_i64", 'v'),
                     LTy::F64 => ("tsn2p_dvget_d", 'd'),
                     _ => ("tsn2p_dvget_v", 'v'),
                 };
-                self.rt(b, nm, "vvivipp", r, &[ov, offb, ekv, lev, argc, kp, pic])?
+                let rty = match r { 'i' => Type::I32, 'd' => Type::F64, _ => Type::I64 };
+                // the byte order when the call says it as a constant (undefined / false: big-endian)
+                let little = match (*le, *le_val) {
+                    (Some(0 | 1 | 3), _) => Some(false),
+                    (Some(2), _) => Some(true),
+                    _ => None,
+                };
+                let (slow, join) = (b.create_block(), b.create_block());
+                let res = b.append_block_param(join, rty);
+                b.set_cold(slow);
+                match little {
+                    Some(little) if inline_on() && *ek <= TA_EK_F64 && *ek != TA_EK_U8C && matches!(off_ty, LTy::I64 | LTy::F64 | LTy::V) && (*ek < TA_EK_F32 || matches!(ret, LTy::F64 | LTy::V)) => {
+                        // (rt/tsn2_bytes.h TSN2P_DVGET: a DataView of the original class, the offset an index with the
+                        // element inside the view; anything else: the call below)
+                        let j = self.ta_index(b, x, *off_ty, slow)?;
+                        let a = self.dv_addr(b, ov, j, ta_size(*ek), slow);
+                        let x = dv_load(b, a, *ek, little);
+                        let x = match (r, *ek) {
+                            ('d', TA_EK_F32 | TA_EK_F64) => x,
+                            (_, TA_EK_F32 | TA_EK_F64) => b.unary(UnaryOp::Bitcast, Type::I64, x),
+                            ('i', _) => b.unary(UnaryOp::Trunc, Type::I32, x),
+                            ('d', _) => b.unary(UnaryOp::SToF, Type::F64, x),
+                            ('v', _) if *ret == LTy::I64 => x,
+                            _ => {
+                                let d = b.unary(UnaryOp::SToF, Type::F64, x);
+                                b.unary(UnaryOp::Bitcast, Type::I64, d)
+                            }
+                        };
+                        b.jump(join, &[x]);
+                    }
+                    _ => b.jump(slow, &[]),
+                }
+                b.switch_to_block(slow);
+                let ekv = b.iconst(Type::I32, *ek as i64);
+                let argc = b.iconst(Type::I32, argc);
+                let kp = self.key(b, *key);
+                let pic = self.ic(b, "pic", *site);
+                let y = self.rt(b, nm, "vvivipp", r, &[ov, offb, ekv, lev, argc, kp, pic])?;
+                b.jump(join, &[y]);
+                b.switch_to_block(join);
+                res
             }
             // `new C(...)` of a class whose instances have a predicted layout (lir_opt.rs `emit`): the instance from the
             // class's cache, then the constructor's body on it; a callee that is no object: the generic construct (throws)
@@ -3491,6 +3787,103 @@ fn b_one(b: &mut FunctionBuilder) -> Value {
 /// CallM keys lir_opt.rs `emit` gives a dedicated runtime entry (not covered here yet)
 /// The glue defines no function but main and the modules' static initializers si_<id> (the glue's text so far: the
 /// thunks come after; a function definition's head is a line at column 0 with a parameter list that ends in `{`)
+// typed arrays (rt/tsn2_bytes.h TsnTA2 / TsnAB2 and the element kinds; checked by the glue's static assertions)
+const TA_K_BYTES: i64 = 21;
+const TA_AB: i32 = 16;
+const TA_OFF: i32 = 24;
+const TA_LEN: i32 = 32;
+const TA_EK: i32 = 40;
+const AB_P: i32 = 16;
+const TA_EK_I8: u32 = 0;
+const TA_EK_U8: u32 = 1;
+const TA_EK_U8C: u32 = 2;
+const TA_EK_I16: u32 = 3;
+const TA_EK_U16: u32 = 4;
+const TA_EK_I32: u32 = 5;
+const TA_EK_U32: u32 = 6;
+const TA_EK_F32: u32 = 7;
+const TA_EK_F64: u32 = 8;
+/// the element kinds read and written inline (not the BigInt ones, not a DataView)
+fn ta_inline_ek(ek: u32) -> bool {
+    ek <= TA_EK_F64
+}
+/// the generic operators on tagged values `num_op_inline` computes for number operands (emit_c_fast.rs rt_num)
+fn num_op(name: &str, argc: usize) -> bool {
+    match name {
+        "tsn2_sub_v" | "tsn2_mul_v" | "tsn2_div_v" | "tsn2_band_v" | "tsn2_bor_v" | "tsn2_bxor_v" | "tsn2_shl_v" | "tsn2_shr_v" | "tsn2_ushr_v" => argc == 2,
+        "tsn2_neg_v" | "tsn2_inc_v" | "tsn2_dec_v" | "tsn2_bitnot_v" | "tsn2_tonumeric" => argc == 1,
+        _ => false,
+    }
+}
+/// bytes per element of kind ek (tsn2_ek_size)
+fn ta_size(ek: u32) -> i64 {
+    [1, 1, 1, 2, 2, 4, 4, 4, 8][ek as usize]
+}
+/// a DataView read at `a` (rt/tsn2_bytes.h tsn2p_dvli / tsn2p_dvld): an integer kind as int64, a float one as a canonical double
+fn dv_load(b: &mut FunctionBuilder, a: Value, ek: u32, little: bool) -> Value {
+    let t = match ek {
+        TA_EK_I8 | TA_EK_U8 => Type::I8,
+        TA_EK_I16 | TA_EK_U16 => Type::I16,
+        TA_EK_F64 => Type::I64,
+        _ => Type::I32,
+    };
+    let mut x = b.load(t, MemFlags::trusted().without(MemFlags::ALIGNED), a, 0);
+    if !little && t != Type::I8 {
+        x = b.unary(UnaryOp::Bswap, t, x);
+    }
+    match ek {
+        TA_EK_F32 | TA_EK_F64 => {
+            let d = if ek == TA_EK_F64 {
+                b.unary(UnaryOp::Bitcast, Type::F64, x)
+            } else {
+                let f = b.unary(UnaryOp::Bitcast, Type::F32, x);
+                b.unary(UnaryOp::FPromote, Type::F64, f)
+            };
+            let ok = b.fcmp(FloatCC::Eq, d, d);
+            let nan = b.f64const(f64::NAN);
+            b.select(ok, d, nan)
+        }
+        TA_EK_I8 | TA_EK_I16 | TA_EK_I32 => b.unary(UnaryOp::Sext, Type::I64, x),
+        _ => b.unary(UnaryOp::Uext, Type::I64, x),
+    }
+}
+/// element of kind ek at `a` as a number (tsn2p_ta_load: a float element canonical, tsn2_canon)
+fn ta_load_f64(b: &mut FunctionBuilder, a: Value, ek: u32) -> Value {
+    match ek {
+        TA_EK_F64 | TA_EK_F32 => {
+            let d = if ek == TA_EK_F64 {
+                b.load(Type::F64, MemFlags::trusted(), a, 0)
+            } else {
+                let f = b.load(Type::F32, MemFlags::trusted(), a, 0);
+                b.unary(UnaryOp::FPromote, Type::F64, f)
+            };
+            let ok = b.fcmp(FloatCC::Eq, d, d);
+            let nan = b.f64const(f64::NAN);
+            b.select(ok, d, nan)
+        }
+        TA_EK_U32 => {
+            let x = b.load(Type::I32, MemFlags::trusted(), a, 0);
+            let x = b.unary(UnaryOp::Uext, Type::I64, x);
+            b.unary(UnaryOp::SToF, Type::F64, x)
+        }
+        _ => {
+            let x = ta_load_i32(b, a, ek);
+            b.unary(UnaryOp::SToF, Type::F64, x)
+        }
+    }
+}
+/// element of an integer kind at `a` as int32 (tsn2p_ta_geti32: U32 as its bits)
+fn ta_load_i32(b: &mut FunctionBuilder, a: Value, ek: u32) -> Value {
+    let (t, signed) = match ek {
+        TA_EK_I8 => (Type::I8, true),
+        TA_EK_U8 | TA_EK_U8C => (Type::I8, false),
+        TA_EK_I16 => (Type::I16, true),
+        TA_EK_U16 => (Type::I16, false),
+        _ => (Type::I32, true),
+    };
+    let x = b.load(t, MemFlags::trusted(), a, 0);
+    if t == Type::I32 { x } else { b.unary(if signed { UnaryOp::Sext } else { UnaryOp::Uext }, Type::I32, x) }
+}
 fn glue_cold(o: &str) -> bool {
     o.lines().all(|l| {
         let h = l.split("//").next().unwrap_or(l).trim_end();
@@ -3816,7 +4209,7 @@ pub fn glue(c: &str, p: &mut Program) -> String {
     if glue_cold(&o) && p.fns.iter().all(|(_, l)| l.thunks.is_empty()) {
         o.push_str("// tsn-forge-glue: cold\n");
     }
-    o.push_str("_Static_assert(offsetof(TsnPT2, d) == 32, \"emit_forge.rs PT_D\");\n_Static_assert(sizeof(TsnIter2) == 40, \"emit_forge.rs ITER_SIZE\");\n_Static_assert(offsetof(TsnArr2, len) == 16, \"emit_forge.rs ARR_LEN\");\n_Static_assert(offsetof(TsnObj2, s) == 8, \"emit_forge.rs OBJ_S\");\n_Static_assert(offsetof(TsnFn2, env) == 64, \"emit_forge.rs FN_ENV\");\n_Static_assert(offsetof(TsnStr2, len) == 0 && offsetof(TsnStr2, interned) == 5 && offsetof(TsnHC2, kind) == 8 && TSN2_K_FUNC == 1 && TSN2_K_PROXY == 8, \"emit_forge.rs stricteq / tyobj\");\n_Static_assert(offsetof(TsnGFrame2, env) == 8 && offsetof(TsnGFrame2, this_) == 16 && offsetof(TsnGFrame2, state) == 24 && offsetof(TsnGFrame2, why) == 28 && offsetof(TsnGFrame2, s) == 40 && sizeof(TsnSlot2) == 8, \"emit_forge.rs GF_*\");\n_Static_assert(offsetof(TsnArr2, el) == 24 && offsetof(TsnPICE2, p) == 8 && offsetof(TsnPICE2, ep) == 16 && offsetof(TsnPICE2, off) == 24 && offsetof(TsnHC2, kind) == 8 && TSN2_K_ARRAY == 2, \"emit_forge.rs PICE / ARR_EL / HC_KIND\");\n#ifdef TSN2_EK\n#error \"emit_forge.rs arr_geti_inline: no elements kinds\"\n#endif\n#ifdef TSN2_BIGT\n_Static_assert(TSN2_BIGT == 17, \"emit_forge.rs bigint buf\");\n#endif\n");
+    o.push_str("_Static_assert(offsetof(TsnPT2, d) == 32, \"emit_forge.rs PT_D\");\n_Static_assert(sizeof(TsnIter2) == 40, \"emit_forge.rs ITER_SIZE\");\n_Static_assert(offsetof(TsnArr2, len) == 16, \"emit_forge.rs ARR_LEN\");\n_Static_assert(offsetof(TsnObj2, s) == 8, \"emit_forge.rs OBJ_S\");\n_Static_assert(offsetof(TsnFn2, env) == 64, \"emit_forge.rs FN_ENV\");\n_Static_assert(offsetof(TsnStr2, len) == 0 && offsetof(TsnStr2, interned) == 5 && offsetof(TsnHC2, kind) == 8 && TSN2_K_FUNC == 1 && TSN2_K_PROXY == 8, \"emit_forge.rs stricteq / tyobj\");\n_Static_assert(offsetof(TsnGFrame2, env) == 8 && offsetof(TsnGFrame2, this_) == 16 && offsetof(TsnGFrame2, state) == 24 && offsetof(TsnGFrame2, why) == 28 && offsetof(TsnGFrame2, s) == 40 && sizeof(TsnSlot2) == 8, \"emit_forge.rs GF_*\");\n_Static_assert(offsetof(TsnArr2, el) == 24 && offsetof(TsnPICE2, p) == 8 && offsetof(TsnPICE2, ep) == 16 && offsetof(TsnPICE2, off) == 24 && offsetof(TsnHC2, kind) == 8 && TSN2_K_ARRAY == 2, \"emit_forge.rs PICE / ARR_EL / HC_KIND\");\n#ifdef TSN2_EK\n#error \"emit_forge.rs arr_geti_inline: no elements kinds\"\n#endif\n#ifdef TSN2_BIGT\n_Static_assert(TSN2_BIGT == 17, \"emit_forge.rs bigint buf\");\n#endif\n#ifdef TSN2_EK_DV\n_Static_assert(offsetof(TsnTA2, ab) == 16 && offsetof(TsnTA2, off) == 24 && offsetof(TsnTA2, len) == 32 && offsetof(TsnTA2, ek) == 40 && offsetof(TsnAB2, p) == 16 && TSN2_K_BYTES == 21 && TSN2_EK_U8C == 2 && TSN2_EK_U32 == 6 && TSN2_EK_F64 == 8, \"emit_forge.rs TA_*\");\n#endif\n");
     let mut bases: Vec<&str> = elems.values().map(|(base, _)| *base).filter(|b| need.contains(b)).collect();
     bases.sort();
     bases.dedup();
