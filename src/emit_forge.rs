@@ -2492,8 +2492,12 @@ fn precheck(f: &LFunc, _strs: &Strings) -> R<()> {
         return no("rcon (unsplit)");
     }
     // a function whose innermost loops emit_c copies into fast loops (emit_c_fast.rs: loop versioning, bounds and kind
-    // checks hoisted) stays C until Forge has the same (TSN_FORGE_FASTLOOP=1: Forge anyway)
-    if std::env::var("TSN_FORGE_FASTLOOP").map_or(true, |v| v != "1") {
+    // checks hoisted) stays C until Forge has the same (TSN_FORGE_FASTLOOP=1: Forge anyway), unless no loop may run it
+    // and no hint says hot (TSN_FORGE_FASTLOOP=all: every one stays C). Not "a loop calls it directly": fflate's dflt
+    // (called once per compress, its own loops hot) is 3.7x slower without its fast loops, htmlparser2 1.5x.
+    let fl = std::env::var("TSN_FORGE_FASTLOOP").unwrap_or_default();
+    let once_cold = f.once && super::super::heat::hinted(f.id) != Some(super::super::heat::Heat::Hot);
+    if fl != "1" && (!once_cold || fl == "all") {
         let fr = emit_gc::frame(f);
         let sw = super::switch::Switches::new(f);
         if !super::fast::plan(f, &fr, _strs, &sw).text.is_empty() {
