@@ -94,6 +94,8 @@ pub struct Program {
     pub done: FxHashSet<u64>,
     /// functions with a receiver contract whose generic body r_<id> Forge compiled (the entry f_<id> stays C)
     pub rdone: FxHashSet<u64>,
+    /// functions whose [[Call]] entry e_<id> Forge compiled (`Lower::entry`)
+    pub edone: FxHashSet<u64>,
     /// glue statics named through fx_ aliases
     pub refs: FxHashSet<String>,
     /// fxw_<id> words needed
@@ -182,6 +184,8 @@ struct Lowered {
     thunked: Vec<String>,
     /// the generic body r_<id> of a receiver-contract function (not f_<id>)
     rcon: bool,
+    /// the [[Call]] entry e_<id> is Forge's too (`entry`)
+    entry: bool,
     refs: FxHashSet<String>,
     words: FxHashSet<u64>,
 }
@@ -239,7 +243,7 @@ impl<'a> Lower<'a> {
         // generic body r_<id> the entry calls after a failed check
         let name = if f.rcon.is_some() { format!("r_{:016x}", f.id.0) } else { fname(f.id) };
         let id = l.m.declare_func(&name, sig.clone(), Linkage::Hidden);
-        let mut func = Function::new(name, sig);
+        let mut func = Function::new(name, sig.clone());
         let nargs = f.blocks.iter().flat_map(|b| &b.insts).map(|i| arg_count(&i.op)).max().unwrap_or(0);
         let ncells = f.blocks.iter().flat_map(|b| &b.insts).map(|i| if let LOp::MakeClosure(_, c) = &i.op { c.len() } else { 0 }).max().unwrap_or(0);
         if nargs > 0 {
@@ -333,6 +337,7 @@ impl<'a> Lower<'a> {
             return no(format!("sig:{n}"));
         }
         l.m.define_func(id, func);
+        let entry = f.rcon.is_none() && entry_on() && l.entry(id, &sig)?;
         l.m.decls.debug = Some(Box::new(forge_ir::DebugInfo {
             producer: "tsn".into(),
             name: format!("{}.forge", fname(f.id)),
@@ -341,9 +346,58 @@ impl<'a> Lower<'a> {
             funcs: vec![forge_ir::DebugFunc { func: id, name: f.name.clone(), linkage_name: fname(f.id), file: 0, line: 1 }],
         }));
         forge_ir::verify::verify_module(&l.m).map_err(|e| format!("verify: {e}"))?;
-        Ok(Lowered { module: l.m, thunks: l.thunks, thunked: l.thunked, rcon: f.rcon.is_some(), refs: l.refs, words: l.words })
+        Ok(Lowered { module: l.m, thunks: l.thunks, thunked: l.thunked, rcon: f.rcon.is_some(), entry, refs: l.refs, words: l.words })
     }
 
+    /// The [[Call]] entry e_<id> (emit_c.rs `entry`, the plain case: every parameter a TsnV, no rest parameter, not a class):
+    /// missing arguments undefined, extra ones dropped, the result boxed. Its C one is a function of its own in the glue
+    /// per used function (a fifth to a quarter of the glue's gcc time). Others keep their C entry (false).
+    fn entry(&mut self, fid: FuncId, sig: &Signature) -> R<bool> {
+        use super::super::hir::FnKind;
+        let f = self.f;
+        if f.rest || matches!(f.kind, FnKind::ClassBase | FnKind::ClassDerived | FnKind::ClassDerivedDefault) || f.ptys.iter().any(|t| *t != LTy::V) {
+            return Ok(false);
+        }
+        let name = format!("e_{:016x}", f.id.0);
+        let esig = Signature::new(&[Type::I64, Type::I64, Type::I32, Type::I64], &[Type::I64]);
+        let eid = self.m.declare_func(&name, esig.clone(), Linkage::Hidden);
+        let mut func = Function::new(name, esig);
+        let mut ssa = SsaState::default();
+        {
+            let mut b = FunctionBuilder::new(&mut func, &mut ssa);
+            let entry = b.create_block();
+            b.switch_to_block(entry);
+            let (sf, this, argc, argv) = (b.append_block_param(entry, Type::I64), b.append_block_param(entry, Type::I64), b.append_block_param(entry, Type::I32), b.append_block_param(entry, Type::I64));
+            // env = self ? self->env : NULL (TsnFn2's env is its trailing array)
+            let z = b.iconst(Type::I64, 0);
+            let nz = b.icmp_imm(IntCC::Ne, sf, 0);
+            let e = b.iadd_imm(sf, FN_ENV as i64);
+            let env = b.select(nz, e, z);
+            let mut args = vec![env, this, self.undef(&mut b)];
+            // argument i: argc > i ? argv[i] : undefined (argv is not read past argc)
+            for i in 0..f.nparams {
+                let (ld, join) = (b.create_block(), b.create_block());
+                let a = b.append_block_param(join, Type::I64);
+                let u = self.undef(&mut b);
+                let more = b.icmp_imm(IntCC::Sgt, argc, i as i64);
+                b.brif(more, ld, &[], join, &[u]);
+                b.switch_to_block(ld);
+                let x = b.load(Type::I64, MemFlags::trusted(), argv, 8 * i as i32);
+                b.jump(join, &[x]);
+                b.switch_to_block(join);
+                args.push(a);
+            }
+            let rt: Vec<Type> = sig.returns.iter().map(|r| r.ty).collect();
+            let call = b.call(fid, &args, &rt);
+            let r = b.func.first_result(call);
+            let r = self.box_as(&mut b, f.rty, r)?;
+            b.ret(&[r]);
+            b.seal_all_blocks();
+            b.finalize();
+        }
+        self.m.define_func(eid, func);
+        Ok(true)
+    }
     fn fn_sig(&self, ptys: &[LTy], rty: LTy) -> Signature {
         let mut ps = vec![Type::I64, Type::I64, Type::I64];
         ps.extend(ptys.iter().map(|t| ir_ty(*t)));
@@ -2471,6 +2525,11 @@ __attribute__((destructor)) static void fxprof_dump(void) {{ static int ix[{n}];
 }
 
 /// Inline templates of the hot runtime fast paths (TSN_FORGE_INLINE=0: the runtime's calls instead)
+/// [[Call]] entries in Forge (`Lower::entry`; TSN_FORGE_ENTRY=0: all C)
+fn entry_on() -> bool {
+    std::env::var("TSN_FORGE_ENTRY").map_or(true, |v| v != "0")
+}
+
 fn inline_on() -> bool {
     static M: OnceLock<bool> = OnceLock::new();
     *M.get_or_init(|| std::env::var("TSN_FORGE_INLINE").map_or(true, |v| v != "0"))
@@ -2529,6 +2588,7 @@ pub fn glue(c: &str, p: &mut Program) -> String {
     p.fns.retain(|(id, _)| defined.contains(id));
     p.done = p.fns.iter().filter(|(_, l)| !l.rcon).map(|(id, _)| *id).collect();
     p.rdone = p.fns.iter().filter(|(_, l)| l.rcon).map(|(id, _)| *id).collect();
+    p.edone = p.fns.iter().filter(|(_, l)| l.entry).map(|(id, _)| *id).collect();
     p.refs = p.fns.iter().flat_map(|(_, l)| l.refs.iter().cloned()).collect();
     p.words = p.fns.iter().flat_map(|(_, l)| l.words.iter().copied()).collect();
     let mut o = String::with_capacity(c.len() + 4096);
@@ -2568,6 +2628,20 @@ pub fn glue(c: &str, p: &mut Program) -> String {
             o.push_str(rest);
             continue;
         }
+        // a [[Call]] entry Forge compiled: its prototype extern (hidden), its (one-line) definition dropped
+        if let Some(rest) = line.strip_prefix("TSN2_UFN ")
+            && let Some(at) = rest.find("TsnV e_")
+            && let Ok(id) = u64::from_str_radix(&rest[at + 7..(at + 23).min(rest.len())], 16)
+            && p.edone.contains(&id)
+            && rest[at + 23..].starts_with("(TsnFn2 *self")
+        {
+            if !rest.split("//").next().unwrap_or(rest).trim_end().ends_with(';') {
+                continue;
+            }
+            o.push_str("extern __attribute__((visibility(\"hidden\"))) ");
+            o.push_str(rest);
+            continue;
+        }
         if let Some(rest) = line.strip_prefix("TSN2_UFN ")
             && let Some(at) = rest.find(" f_")
             && let Ok(id) = u64::from_str_radix(&rest[at + 3..(at + 19).min(rest.len())], 16)
@@ -2600,6 +2674,11 @@ pub fn glue(c: &str, p: &mut Program) -> String {
             && p.done.contains(&id)
         {
             continue; // Forge's own: `ldscript`
+        }
+        if let Some(id) = r.strip_prefix("e_").and_then(|h| u64::from_str_radix(h, 16).ok())
+            && p.edone.contains(&id)
+        {
+            continue;
         }
         if let Some((base, j)) = elems.get(r.as_str()) {
             if bases.insert(*base) {
@@ -2634,6 +2713,9 @@ pub fn ldscript(p: &Program) -> String {
     let mut ids: Vec<u64> = p.refs.iter().filter_map(|r| r.strip_prefix("f_").and_then(|h| u64::from_str_radix(h, 16).ok())).filter(|id| p.done.contains(id)).collect();
     ids.sort();
     let mut o: String = ids.iter().map(|id| format!("fx_f_{id:016x} = f_{id:016x};\n")).collect();
+    let mut eids: Vec<u64> = p.refs.iter().filter_map(|r| r.strip_prefix("e_").and_then(|h| u64::from_str_radix(h, 16).ok())).filter(|id| p.edone.contains(id)).collect();
+    eids.sort();
+    o.extend(eids.iter().map(|id| format!("fx_e_{id:016x} = e_{id:016x};\n")));
     o.push_str(&p.ld_extra);
     o
 }
@@ -2657,7 +2739,9 @@ pub fn object(p: &mut Program) -> Result<Vec<u8>, String> {
         })
         .collect();
     let m = forge_ir::try_merge_modules(mods)?;
-    let opts = forge::CompileOptions { triple: "x86_64-unknown-linux-gnu".into(), opt_level: forge::OptLevel::O2, verify: true, ..Default::default() };
+    // (no identical code folding: a function's entry address is its identity, e.g. Function.prototype.toString's source
+    // lookup by code pointer, rt/tsn2_fnsrc.h)
+    let opts = forge::CompileOptions { triple: "x86_64-unknown-linux-gnu".into(), opt_level: forge::OptLevel::O2, verify: true, fold_identical: false, ..Default::default() };
     forge::compile_module(m, &opts).map_err(|e| format!("forge: {}", e.0))
 }
 
