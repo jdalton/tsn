@@ -100,10 +100,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ steps.ver.outputs.tag }}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/tsn-*.tar.gz dist/SHA256SUMS.txt --clobber
+          REPO="${{ github.repository }}"
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/tsn-*.tar.gz dist/SHA256SUMS.txt --repo "$REPO" --clobber
           else
             gh release create "$TAG" dist/tsn-*.tar.gz dist/SHA256SUMS.txt \
+              --repo "$REPO" \
               --title "tsn ${TAG}" \
               --generate-notes
           fi
