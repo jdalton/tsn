@@ -10,6 +10,7 @@
   <a href="#quick-start">Quick Start</a> ·
   <a href="#use-with-ai-coding-agents-skill">Agent Skill</a> ·
   <a href="#design-philosophy">Design Philosophy</a> ·
+  <a href="#roadmap">Roadmap</a> ·
   <a href="docs/guide/README.md">Docs</a>
 </p>
 
@@ -153,6 +154,27 @@ Four engineering principles follow from this thesis:
 2. **Closed world.** The compiler sees the entire program and every npm dependency at build time. That enables whole-program analysis, devirtualization, dead-code elimination, and sealed built-in prototypes and globals — while keeping explicit, documented escape hatches where real libraries need them. See [Language & Semantics](docs/language/README.md).
 3. **One object model, unboxed on hot paths.** Every heap object starts with a hidden-class pointer (`rt/tsn2_obj.h`). Static types and whole-program facts erase dynamic checks, specialize generics, and unbox numbers/structs on hot paths, with entry contracts guarding dynamic boundaries. See [docs/design-v2-ir.md](docs/design-v2-ir.md) §1 and §11.
 4. **A small, pay-as-you-go runtime.** Every executable links only a small C runtime with a precise-heap / conservative-stack generational mark-region garbage collector ([docs/design-v2-ir.md](docs/design-v2-ir.md) §8). Heavier subsystems (`Intl` via `icu/`, TLS/HTTP/SQLite via `net/`) are linked only when your program actually imports them.
+
+---
+
+## Roadmap
+
+`tsn` is under active development. Where we are taking the compiler, runtime, and ecosystem next:
+
+### Compiler & Runtime
+- **Agent-Guided Optimization (AGO):** Expand external optimization hints ([docs/ago-v2.md](docs/ago-v2.md)) so AI coding agents can profile real applications and guide specialization without modifying upstream libraries.
+- **Self-hosting (bootstrapping):** Begin compiling parts of the `tsn` toolchain with `tsn` itself, dogfooding the compiler on a real, complex codebase.
+- **Dedicated native backend:** Move beyond C codegen via `gcc` to a purpose-built native backend for faster compile times, tighter GC stack-map/safepoint control, and leaner machine code.
+- **Lightweight de-dynamicizing JIT:** Add a small, targeted JIT layer specifically to specialize residual dynamic sites at runtime — keeping AOT as the core without pulling in a full JS VM.
+- **Automated build pipeline:** Streamline incremental builds, dependency packaging, and cross-platform prebuilt releases.
+
+### Compatibility, Ecosystem & Production
+- **Broader TypeScript & Node compatibility:** Continue closing gaps across TypeScript features and Node built-ins wherever it fits cleanly within the static-first, closed-world philosophy.
+- **Production dogfooding:** Run and ship `tsn` inside real production services and developer tools, letting real workloads dictate what gets fixed and optimized next.
+- **Performance guide for JS/npm library authors:** Publish a practical guide showing how to write idiomatic TypeScript libraries that compile to maximum native speed under `tsn` while staying 100% compatible with Node and Bun.
+
+### Long-Term Horizon
+- **A `tsn` superset language:** Much like Hack evolved alongside PHP — preserving compatibility while introducing stronger static guarantees and systems-level constructs — explore a future superset of `tsn` under Type Noon that goes beyond what JavaScript's dynamic heritage allows.
 
 ---
 
