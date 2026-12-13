@@ -9,9 +9,12 @@
 TSN=$(cd "$(dirname "$0")/.." && pwd)
 OS=$(uname -s)
 A=()
+# a cross build (tools/forge: TSN_FORGE_TRIPLE=aarch64-unknown-linux-gnu): the Rust libraries of that target
+# (cd icu && cargo build --release --target <triple>; the same for net/)
+R=release; [ -n "${TSN_FORGE_TRIPLE:-}" ] && R=$TSN_FORGE_TRIPLE/release
 #   icuseg: Intl.Segmenter (rt/tsn2_icuseg.h) — the same library; the program also references its word dictionaries.
 if grep -qE '^// tsn2-link: icu(seg)?$' "$1"; then
-  L=$TSN/icu/target/release/libtsn_icu.a
+  L=$TSN/icu/target/$R/libtsn_icu.a
   [[ -f $L ]] || { echo "tsn: missing $L (tools/remote-build.sh --all, or cd icu && cargo build --release)" >&2; exit 1; }
   if [ "$OS" = Darwin ]; then
     A+=("$L" -Wl,-dead_strip)
@@ -23,7 +26,7 @@ fi
 #        rustls; the same library v1 links for fetch / tls, tools/rt-libs.sh).
 #   sqlite: node:sqlite (rt/tsn2_sqlite.h) — the SQLite in the same library.
 if grep -qE '^// tsn2-link: (net|sqlite)$' "$1"; then
-  L=$TSN/net/target/release/libtsn_net.a
+  L=$TSN/net/target/$R/libtsn_net.a
   [[ -f $L ]] || { echo "tsn: missing $L (tools/remote-build.sh --all, or cd net && cargo build --release)" >&2; exit 1; }
   A+=("$L" -lpthread -ldl)
   # both Rust static libraries carry the same std objects (one toolchain): let the first definition win (tools/rt-libs.sh)

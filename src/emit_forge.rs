@@ -3038,8 +3038,14 @@ pub fn object(p: &mut Program) -> Result<Vec<u8>, String> {
     let m = forge_ir::try_merge_modules(mods)?;
     // (no identical code folding: a function's entry address is its identity, e.g. Function.prototype.toString's source
     // lookup by code pointer, rt/tsn2_fnsrc.h)
-    let opts = forge::CompileOptions { triple: "x86_64-unknown-linux-gnu".into(), opt_level: forge::OptLevel::O2, verify: true, fold_identical: false, ..Default::default() };
+    let opts = forge::CompileOptions { triple: triple(), opt_level: forge::OptLevel::O2, verify: true, fold_identical: false, ..Default::default() };
     forge::compile_module(m, &opts).map_err(|e| format!("forge: {}", e.0))
+}
+
+/// The target: the host's (Linux x86_64 or arm64), or $TSN_FORGE_TRIPLE (cross builds: tools/forge/forge-cc.sh with
+/// TSN_FORGE_CC=aarch64-linux-gnu-gcc).
+fn triple() -> String {
+    std::env::var("TSN_FORGE_TRIPLE").unwrap_or_else(|_| if cfg!(target_arch = "aarch64") { "aarch64-unknown-linux-gnu" } else { "x86_64-unknown-linux-gnu" }.into())
 }
 
 /// Coverage report ($TSN_FORGE_STATS).
