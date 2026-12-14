@@ -1290,8 +1290,10 @@ fn field_tails(p: &mut Plan, l: &Loop, fr: &emit_gc::Frame, arrs: &[Arr], sh: &F
             let root = Root::ThisField { slot: *slot, key: *k };
             let Some(n) = arrs.iter().position(|a| a.root == root && a.ta == Ta::Kind(*ek)) else { break };
             let hoist = Hoist { id: format!("{g}_{n}"), num: true, mark: false, ta: Ta::Kind(*ek) };
-            // Only reuse an exact integer checked at entry, never a loop phi.
-            let int = (sh.contains(x) && !l.defs.contains_key(x) && !l.params.contains(x)).then(|| format!("J{g}_{x}"));
+            // Edge copies can rebind an outer loop's parameter after the
+            // inner loop checked its old value. Read that destination anew.
+            let int = (sh.contains(x) && !l.defs.contains_key(x) && !l.params.contains(x)
+                && !f.blocks[t as usize].params.contains(x)).then(|| format!("J{g}_{x}"));
             // Restore ordinary SSA destinations and resume at this TaSet on
             // a bounds or number miss. Earlier stores must never be replayed.
             let at = j + 2;

@@ -75,3 +75,32 @@ function resume(base: number) {
 for (const base of [1, 0, -1, 0.5, 2 ** 51 - 1, 2 ** 53]) {
   Reflect.apply(resume, undefined, [base]);
 }
+
+// An exception in the outer loop must not weaken the bound on re-entry.
+// The sign bit on the first delta must survive conversion to the wider index.
+function nested(bases: number[]) {
+  const values = new Uint16Array([3, 5, 7, 11]);
+  const deltas = [-2147483648, -2147483647, 1, 2147483647];
+  const visits = new Uint32Array(4);
+  const last = new Float64Array(4);
+  let sum = 0;
+  let caught = 0;
+  for (let j = 0; j < bases.length; ++j) {
+    try {
+      if (j === 1) throw new Error("skip");
+      const base = bases[j];
+      for (let i = 0; i < 4; ++i) {
+        const index = base + deltas[i];
+        visits[i] += 1;
+        last[i] = index;
+        if (values[index]) sum += values[index];
+      }
+    } catch {
+      ++caught;
+      continue;
+    }
+  }
+  console.log(sum, caught, visits.join(), last.join());
+}
+nested([2147483648, 0, 2147483649, -2147483647, 0.5, 0]);
+nested([NaN, 0, -Infinity, 2 ** 51 - 1, 2 ** 53]);

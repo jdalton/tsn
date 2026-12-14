@@ -121,3 +121,83 @@ p.write(0, {valueOf() {
 console.log("grown", p.left.length, p.right[0]);
 p.write(0, 92, 93);
 console.log("detached", p.left.length, p.right[0]);
+
+// The inner loop can exit directly to the outer header. After edge
+// copies, the store must use the new x (22), even for a boxed value.
+function pos(n: number) { return n | 0; }
+class Probe {
+  buf = new Uint32Array([11, 22, 33, 44]);
+  outerAlias(slot: number) {
+    const idx = pos(slot) >>> 0;
+    let x = this.buf[0];
+    let count = 0;
+    const again = slot > 0;
+    do {
+      this.buf[idx] = x;
+      console.log("alias", this.buf[idx], x);
+      if (++count === 2) return;
+      const old = x;
+      x = this.buf[1];
+      for (let i = 0; i < 2; i++) {
+        if (this.buf[i] > old) return;
+        if (again) break;
+      }
+    } while (again);
+  }
+  outerAfter(slot: number) {
+    const idx = slot >>> 0;
+    let x = this.buf[0];
+    let count = 0;
+    const again = slot > 0;
+    do {
+      this.buf[idx] = x;
+      console.log("after", this.buf[idx], x);
+      if (++count === 2) return;
+      const next = this.buf[1];
+      for (let i = 0; i < 2; i++) {
+        if (this.buf[i] > x) return;
+        if (again) break;
+      }
+      x = next;
+    } while (again);
+  }
+  outerInline(slot: number) {
+    const idx = pos(slot) >>> 0;
+    let x = this.buf[0];
+    let count = 0;
+    const again = slot > 0;
+    do {
+      this.buf[idx] = x;
+      console.log("inline", this.buf[idx], x);
+      if (++count === 2) return;
+      const next = this.buf[1];
+      for (let i = 0; i < 2; i++) {
+        if (this.buf[i] > x) return;
+        if (again) break;
+      }
+      x = next;
+    } while (again);
+  }
+  outerNum(slot: number) {
+    const idx = pos(slot) >>> 0;
+    let x = 11;
+    let count = 0;
+    const again = slot > 0;
+    do {
+      this.buf[idx] = x;
+      console.log("num", this.buf[idx], x);
+      if (++count === 2) return;
+      const next = x + 11;
+      for (let i = 0; i < 2; i++) {
+        if (this.buf[i] > x) return;
+        if (again) break;
+      }
+      x = next;
+    } while (again);
+  }
+}
+const probe = new Probe();
+probe.outerAlias(3);
+probe.outerAfter(3);
+probe.outerInline(3);
+probe.outerNum(3);
