@@ -448,7 +448,7 @@ pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -> 
     let esm = mods.iter().find(|m| m.path == entry.file_name()).is_some_and(|m| m.esm);
     // TSN_V2_SPLIT=<dir>: the program as one C file per module in <dir> + its Makefile (emit_c_split.rs); the
     // returned text (TSN_OUT) is its main.c
-    emit_c::DYN_GLOBAL.store(all.iter().any(|f| dyn_global(f.text())), std::sync::atomic::Ordering::Relaxed);
+    emit_c::DYN_GLOBAL.store(all.iter().copied().any(dyn_global), std::sync::atomic::Ordering::Relaxed);
     let scan = crate::strip_scan::scan(c, &all);
     emit_c::DYN_MEMBER.store(scan.dynamic, std::sync::atomic::Ordering::Relaxed);
     *emit_c::METHOD_NAMES.lock().unwrap() = Some(scan.names);
@@ -473,7 +473,8 @@ pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -> 
 /// installed then): `globalThis` / `global` as a value (`g[k]`, `Object.keys(globalThis)`, `const g = globalThis`) other
 /// than `X.name`, `(X as any).name`, `typeof X` and `Object.defineProperty(X, …)`; `eval(…)`; `Function(…)`. A scan of
 /// the text (comments and quoted strings skipped): it errs on the side of installing.
-fn dyn_global(t: &str) -> bool {
+fn dyn_global(file: P<SourceFile>) -> bool {
+    let t = file.text();
     let b = t.as_bytes();
     let ident = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c == b'$';
     let skip_ws = |mut i: usize| {
@@ -536,12 +537,51 @@ fn dyn_global(t: &str) -> bool {
                         continue;
                     }
                 }
+                // Only skip the name token of an actual top-level `declare global`.
+                // A textual `declare` could end a separate statement before this use.
+                if w == "global" && file.as_node().statements().iter().any(|&stmt| {
+                    tsrs_ast::is_global_scope_augmentation(stmt)
+                        && tsrs_ast::has_syntactic_modifier(stmt, tsrs_ast::ModifierFlags::Ambient)
+                        && stmt.name().and_then(|name| name.end().source_offset()).is_some_and(|end| end as usize == i)
+                }) {
+                    continue;
+                }
                 return true;
             }
             _ => {}
         }
     }
     false
+}
+
+#[cfg(test)]
+mod dynamic_global_tests {
+    fn scan(text: &str) -> bool {
+        let opts = tsrs_ast::SourceFileParseOptions {
+            file_name: "/test.ts".into(),
+            path: tsrs_core::tspath::Path::new("/test.ts"),
+            external_module_indicator_options: Default::default(),
+        };
+        super::dyn_global(tsrs_parser::parse_source_file(opts, text, tsrs_core::ScriptKind::TS))
+    }
+
+    #[test]
+    fn ambient_global_name_is_erased() {
+        assert!(!scan("export {}; declare global { interface Example {} }"));
+        assert!(!scan("/* 😀 */ declare /* comment */ global { interface Example {} } globalThis.Math;"));
+        assert!(!scan("declare global {} declare global {} // global[k]"));
+    }
+
+    #[test]
+    fn dynamic_reads_around_augmentations_still_keep_builtins() {
+        for expr in ["global[key]", "globalThis[key]", "const g = global", "eval(code)", "new Function(code)"] {
+            assert!(scan(&format!("{expr}; declare global {{}}")), "{expr}");
+            assert!(scan(&format!("declare global {{}} {expr};")), "{expr}");
+        }
+        assert!(scan("const declare = 1; declare\nglobal[key]"));
+        assert!(scan("declare /*\n*/ global[key]"));
+        assert!(scan("global\n{ x(); }"));
+    }
 }
 
 /// --backend=forge: the Forge object ($TSN_FORGE_OBJ); returns the glue C.
