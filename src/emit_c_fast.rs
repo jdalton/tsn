@@ -42,10 +42,13 @@ impl Plan {
     pub fn lab(&self, t: u32) -> String {
         if self.headers.contains(&t) { format!("p{t}") } else { format!("b{t}") }
     }
-    pub fn side(&self, o: &mut String, b: usize, i: usize) {
-        if self.side.contains(&(b as u32, i)) {
+    /// Return whether this instruction is also a fallback from a fast copy.
+    pub fn side(&self, o: &mut String, b: usize, i: usize) -> bool {
+        let fallback = self.side.contains(&(b as u32, i));
+        if fallback {
             let _ = writeln!(o, "s{b}_{i}:;");
         }
+        fallback
     }
 }
 

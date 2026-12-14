@@ -824,12 +824,22 @@ fn func_text(o: &mut String, f: &LFunc, strs: &Strings) {
     }
     // fast copies of the innermost loops (emit_c_fast.rs; not in resumable bodies)
     let sw = switch::Switches::new(f);
-    let fl = if m.is_none() && !super::acccount::on() && !super::acccount::guard_on() && !super::esccount::on() { fast::plan(f, &fr, strs, &sw) } else { Default::default() };
+    let fast = m.is_none() && !super::acccount::on() && !super::acccount::guard_on() && !super::esccount::on();
+    let fl = if fast { fast::plan(f, &fr, strs, &sw) } else { Default::default() };
     o.push_str(&fl.decls);
     for (bi, b) in f.blocks.iter().enumerate() {
         let _ = writeln!(o, "b{bi}:;");
+        let mut tested = None;
         for (j, i) in b.insts.iter().enumerate() {
-            fl.side(o, bi, j);
+            // Fast loops already specialize these reads. Avoid growing their slow path.
+            let fallback = fl.side(o, bi, j);
+            if fast && !fallback && cold.hot(bi)
+                && let LOp::Opt(super::lir_opt::OOp::TaGet(a, k, ek @ 0..=6, 0)) = i.op
+                && let Some(next) = b.insts.get(j + 1)
+                && matches!(next.op, LOp::TruthyV(x) if x == i.dst)
+            {
+                tested = ta_test(o, f.tys[k as usize], &fr, (a, k, ek), i.dst, next.dst);
+            }
             if exc::type_chk(o, f, &fr, i) {
                 continue;
             }
@@ -843,6 +853,10 @@ fn func_text(o: &mut String, f: &LFunc, strs: &Strings) {
             exc::check(o, f, &fr, i, &|k| sites.records(&e.op, k, cold.hot(bi), strs));
             o.push_str(&super::acccount::tag(f, strs, i, &|v| fr.v(v).to_string()));
             o.push_str(&super::esccount::after(f, i, &|v| fr.v(v).to_string()));
+            if tested == Some(i.dst) {
+                let _ = writeln!(o, "tt{}:;", i.dst);
+                tested = None;
+            }
         }
         fl.side(o, bi, b.insts.len());
         match &b.term {
@@ -881,6 +895,23 @@ fn func_text(o: &mut String, f: &LFunc, strs: &Strings) {
     if let Some(m) = &m {
         m.entry(o, f);
     }
+}
+
+/// An in-bounds integer TypedArray element is truthy iff nonzero. Keep both SSA
+/// results (the C compiler drops an unused box), and leave both original
+/// instructions in place for failed guards, exceptions and fast-loop exits.
+fn ta_test(o: &mut String, ty: LTy, fr: &emit_gc::Frame, (a, k, ek): (LVal, LVal, u32), elem: LVal, test: LVal) -> Option<LVal> {
+    let key = fr.v(k);
+    let guard = match ty {
+        LTy::I32 | LTy::I64 => format!("(j_ = {key}, 1)"),
+        LTy::F64 => format!("tsn2p_index_of({key}, &j_)"),
+        LTy::V => format!("tsn2_isnum({key}) && tsn2p_index_of(tsn2_d({key}), &j_)"),
+        _ => return None,
+    };
+    let obj = fr.v(a);
+    let _ = writeln!(o, "  {{ int64_t j_; if (__builtin_expect(!tsn2_pend && {guard} && tsn2p_is_ta({obj}, {ek}) && (uint64_t)j_ < tsn2_ta({obj})->len, 1)) {{");
+    let _ = writeln!(o, "    int64_t n_ = tsn2p_tali(tsn2_ta_ptr(tsn2_ta({obj})), j_, {ek}); {} = tsn2_numr((double)n_); {} = n_ != 0; goto tt{test}; }} }}", fr.v(elem), fr.v(test));
+    Some(test)
 }
 
 /// One instruction's C statement (without its pending-exception check).
