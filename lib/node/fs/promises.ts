@@ -6,7 +6,7 @@ import {
   unlinkSync, __rmImpl, renameSync, copyFileSync, cpSync, accessSync, chmodSync, chownSync, lchownSync, symlinkSync, linkSync,
   readlinkSync, __realpathNative, utimesSync, lutimesSync, truncateSync, __setPromises, constants, openSync, closeSync, readSync,
   writeSync, fstatSync, ftruncateSync, fsyncSync, fdatasyncSync, fchmodSync, fchownSync, futimesSync, statfsSync, opendirSync,
-  createReadStream,
+  createReadStream, __globAsync,
 } from "../fs.ts";
 import { EventEmitter } from "../events.ts";
 import { Buffer } from "../buffer.ts";
@@ -337,8 +337,8 @@ export class FileHandle extends EventEmitter {
 export function open(path: string, flags?: string | number, mode?: string | number): Promise<FileHandle> {
   return settle(() => new FileHandle(openSync(path, flags, mode)));
 }
-export function glob(pattern: unknown, options?: unknown): never {
-  __tsn2_unsupported("fs.promises.glob");
+export function glob(pattern: unknown, options?: unknown): AsyncGenerator<any> {
+  return __globAsync(pattern, options);
 }
 
 export function statfs(path: string, options?: unknown): Promise<any> {

@@ -27,6 +27,7 @@
  * Source: Node's lib/path.js (win32 object).
  */
 import { validateString, validateObject } from "./validators.ts";
+import { matchGlobPattern } from "./glob.ts";
 import process from "../process.ts";
 
 const isWindows = false;
@@ -1181,6 +1182,10 @@ export const win32 = {
       ret.dir = ret.root;
 
     return ret;
+  },
+
+  matchesGlob(path: string, pattern: string): boolean {
+    return matchGlobPattern(path, pattern, true);
   },
 
   sep: "\\",

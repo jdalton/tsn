@@ -2,11 +2,12 @@
 // API, options and overloads decided from the values. Logic ported from v1's lib/node/fs.ts (checked against Node 24);
 // system calls are rt/tsn2_node.h natives that throw Node's errors themselves (code / errno / syscall / path / dest).
 import { invalidArgType, invalidArgValue, codedError, codedTypeError, describeReceived, outOfRange } from "./internal/errors.ts";
-import { validateString } from "./internal/validators.ts";
+import { validateString, validateObject } from "./internal/validators.ts";
 import { pathFromFileURL } from "./internal/file_url.ts";
 import { Buffer, normalizeEncoding } from "./buffer.ts";
 import { ArrayBuffer } from "./internal/bytes.ts";
-import { resolve as pathResolve, dirname as pathDirname } from "./path.ts";
+import { resolve as pathResolve, dirname as pathDirname, join as pathJoin, basename as pathBasename, isAbsolute as pathIsAbsolute } from "./path.ts";
+import { Minimatch, GLOBSTAR } from "./internal/glob.ts";
 
 declare function __tsn2_fs_read_all(fd: number): ArrayBuffer;
 declare function __tsn2_fs_read_into(fd: number, view: unknown, offset: number, length: number, position: number): number;
@@ -56,6 +57,8 @@ export function __setPromises(api: typeof promisesApi): void {
 
 declare function __tsn2_uname(): string[];
 const isDarwin = __tsn2_uname()[0] === "Darwin";
+// tsn runs on POSIX hosts only (the win32 half of path is a reimplementation, not a native Windows runtime)
+const isWindows = false;
 
 // (fs.F_OK / R_OK / W_OK / X_OK are gone in Node 24: fs.constants only)
 export const constants = {
@@ -564,6 +567,11 @@ export class Dirent {
   isSocket(): boolean {
     return this.#type === 5;
   }
+}
+// A Dirent from a stat result (Node's internal DirentFromStats): the directory-entry type derived from the mode.
+export function direntFromStats(name: string, st: Stats, parentPath: string): Dirent {
+  const t = fileType(st.mode);
+  return new Dirent(name, t === 32768 ? 1 : t === 16384 ? 2 : t === 40960 ? 3 : t === 4096 ? 4 : t === 49152 ? 5 : t === 8192 ? 6 : t === 24576 ? 7 : 0, parentPath);
 }
 
 function readdirOne(dir: string, withTypes: boolean, out: unknown[], prefix: string, recursive: boolean, base: string): void {
@@ -1263,11 +1271,728 @@ export function watch(filename: unknown, options?: unknown, listener?: unknown):
   if (l) watcher.addListener("change", l as (...a: any[]) => void);
   return watcher;
 }
-export function globSync(pattern: unknown, options?: unknown): string[] {
-  __tsn2_unsupported("fs.globSync");
+// ---- fs.glob (Node's lib/internal/fs/glob.js v24.22.2, ported; the matcher is internal/glob.ts) ----
+function validateStringArray(value: unknown, name: string): void {
+  if (!Array.isArray(value)) throw invalidArgType(name, "string[]", value);
+  for (let i = 0; i < value.length; i++) validateString(value[i], `${name}[${i}]`);
 }
-export function glob(pattern: unknown, options?: unknown, callback?: unknown): void {
-  __tsn2_unsupported("fs.glob");
+function validateStringArrayOrFunction(value: unknown, name: string): void {
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      if (typeof value[i] !== "string") throw invalidArgType(`${name}[${i}]`, "string", value[i]);
+    }
+    return;
+  }
+  if (typeof value !== "function") throw invalidArgType(name, "string[] or function", value);
+}
+// toPathIfFileURL (internal/url.js): a file: URL becomes its path, anything else passes through
+function toPathIfFileURL(p: unknown): unknown {
+  if (p !== null && typeof p === "object" && typeof (p as { href?: unknown }).href === "string") {
+    return pathFromFileURL(p as { protocol: string; hostname: string; pathname: string });
+  }
+  return p;
+}
+function getDirentSync(path: string): Dirent | null {
+  let stat: Stats;
+  try {
+    stat = lstatSync(path) as Stats;
+  } catch {
+    return null;
+  }
+  return direntFromStats(pathBasename(path), stat, pathDirname(path));
+}
+async function getDirent(path: string): Promise<Dirent | null> {
+  let stat: Stats;
+  try {
+    stat = lstatSync(path) as Stats;
+  } catch {
+    return null;
+  }
+  return direntFromStats(pathBasename(path), stat, pathDirname(path));
+}
+function createGlobMatcher(pattern: string, options: Record<string, unknown> = {}): Minimatch {
+  const opts: Record<string, unknown> = {
+    nocase: isDarwin,
+    windowsPathsNoEscape: true,
+    nonegate: true,
+    nocomment: true,
+    optimizationLevel: 2,
+    platform: "posix",
+    nocaseMagicOnly: true,
+  };
+  for (const k of Object.keys(options)) opts[k] = options[k];
+  return new Minimatch(pattern, opts);
+}
+function cloneSet(values: Set<number>): Set<number> {
+  const cloned = new Set<number>();
+  for (const value of values) cloned.add(value);
+  return cloned;
+}
+type GlobPart = string | RegExp | typeof GLOBSTAR | false;
+type GlobStat = Dirent | null;
+class GlobCache {
+  #cache = new Map<string, Set<string>>();
+  #statsCache = new Map<string, Promise<GlobStat> | GlobStat>();
+  #followStatsCache = new Map<string, Promise<Stats | null> | Stats | null>();
+  #readdirCache = new Map<string, Promise<Dirent[]> | Dirent[]>();
+  #realpathCache = new Map<string, Promise<string | null> | string | null>();
+  stat(path: string): Promise<GlobStat> | GlobStat {
+    const cached = this.#statsCache.get(path);
+    if (cached) return cached;
+    const promise = getDirent(path);
+    this.#statsCache.set(path, promise);
+    return promise;
+  }
+  statSync(path: string): GlobStat {
+    const cached = this.#statsCache.get(path);
+    if (cached && !(cached instanceof Promise)) return cached;
+    const val = getDirentSync(path);
+    this.#statsCache.set(path, val);
+    return val;
+  }
+  followStat(path: string): Promise<Stats | null> | Stats | null {
+    const cached = this.#followStatsCache.get(path);
+    if (cached) return cached;
+    const promise = Promise.resolve().then((): Stats | null => {
+      try {
+        return statSync(path) as Stats;
+      } catch {
+        return null;
+      }
+    });
+    this.#followStatsCache.set(path, promise);
+    return promise;
+  }
+  followStatSync(path: string): Stats | null {
+    const cached = this.#followStatsCache.get(path);
+    if (cached && !(cached instanceof Promise)) return cached;
+    let val: Stats | null;
+    try {
+      val = statSync(path) as Stats;
+    } catch {
+      val = null;
+    }
+    this.#followStatsCache.set(path, val);
+    return val;
+  }
+  realpath(path: string): Promise<string | null> | string | null {
+    const cached = this.#realpathCache.get(path);
+    if (cached) return cached;
+    const promise = Promise.resolve().then((): string | null => {
+      try {
+        return realpathSync(path);
+      } catch {
+        return null;
+      }
+    });
+    this.#realpathCache.set(path, promise);
+    return promise;
+  }
+  realpathSync(path: string): string | null {
+    const cached = this.#realpathCache.get(path);
+    if (cached && !(cached instanceof Promise)) return cached;
+    let val: string | null;
+    try {
+      val = realpathSync(path);
+    } catch {
+      val = null;
+    }
+    this.#realpathCache.set(path, val);
+    return val;
+  }
+  addToStatCache(path: string, val: Dirent): void {
+    this.#statsCache.set(path, val);
+  }
+  async readdir(path: string): Promise<Dirent[]> {
+    const cached = this.#readdirCache.get(path);
+    if (cached !== undefined) return await cached;
+    const promise = Promise.resolve().then((): Dirent[] => {
+      try {
+        return readdirSync(path, { withFileTypes: true }) as Dirent[];
+      } catch {
+        return [];
+      }
+    });
+    this.#readdirCache.set(path, promise);
+    return promise;
+  }
+  readdirSync(path: string): Dirent[] {
+    const cached = this.#readdirCache.get(path);
+    if (cached !== undefined) return cached as Dirent[];
+    let val: Dirent[];
+    try {
+      val = readdirSync(path, { withFileTypes: true }) as Dirent[];
+    } catch {
+      val = [];
+    }
+    this.#readdirCache.set(path, val);
+    return val;
+  }
+  add(path: string, pattern: GlobPattern): boolean {
+    let cache = this.#cache.get(path);
+    if (!cache) {
+      cache = new Set<string>();
+      this.#cache.set(path, cache);
+    }
+    const originalSize = cache.size;
+    for (const index of pattern.indexes) cache.add(pattern.cacheKey(index));
+    return cache.size !== originalSize + pattern.indexes.size;
+  }
+  seen(path: string, pattern: GlobPattern, index: number): boolean {
+    const c = this.#cache.get(path);
+    return c !== undefined && c.has(pattern.cacheKey(index));
+  }
+}
+class GlobPattern {
+  #pattern: GlobPart[];
+  #globStrings: string[];
+  indexes: Set<number>;
+  symlinks: Set<number>;
+  realpaths: Set<number>;
+  last: number;
+  constructor(pattern: GlobPart[], globStrings: string[], indexes: Set<number>, symlinks: Set<number>, realpaths: Set<number> = new Set<number>()) {
+    this.#pattern = pattern;
+    this.#globStrings = globStrings;
+    this.indexes = indexes;
+    this.symlinks = symlinks;
+    this.realpaths = realpaths;
+    this.last = pattern.length - 1;
+  }
+  isLast(isDirectory: boolean): boolean {
+    return this.indexes.has(this.last) ||
+      (this.at(-1) === "" && isDirectory && this.indexes.has(this.last - 1) && this.at(-2) === GLOBSTAR);
+  }
+  isFirst(): boolean {
+    return this.indexes.has(0);
+  }
+  get hasSeenSymlinks(): boolean {
+    for (const i of Array.from(this.indexes)) if (!this.symlinks.has(i)) return true;
+    return false;
+  }
+  at(index: number): GlobPart {
+    // Array.prototype.at: a negative index counts back from the end
+    return index < 0 ? this.#pattern[this.#pattern.length + index] : this.#pattern[index];
+  }
+  child(indexes: Set<number>, symlinks: Set<number> = new Set<number>(), realpaths: Set<number> = this.realpaths): GlobPattern {
+    return new GlobPattern(this.#pattern, this.#globStrings, indexes, symlinks, realpaths);
+  }
+  test(index: number, path: string): boolean {
+    if (index > this.#pattern.length) return false;
+    const pattern = this.#pattern[index];
+    if (pattern === GLOBSTAR) return true;
+    if (typeof pattern === "string") return pattern === path;
+    if (typeof pattern === "object" && typeof (pattern as RegExp).test === "function") return (pattern as RegExp).test(path);
+    return false;
+  }
+  cacheKey(index: number): string {
+    let key = "";
+    for (let i = index; i < this.#globStrings.length; i++) {
+      key += this.#globStrings[i];
+      if (i !== this.#globStrings.length - 1) key += "/";
+    }
+    return key;
+  }
+}
+class GlobResultSet extends Set<string> {
+  #root = ".";
+  #isExcluded = (): boolean => false;
+  setup(root: string, isExcludedFn: (value: string) => boolean): void {
+    this.#root = root;
+    this.#isExcluded = isExcludedFn;
+  }
+  add(value: string): boolean {
+    if (this.#isExcluded(pathResolve(this.#root, value))) return false;
+    return super.add(value);
+  }
+}
+class Glob {
+  #root: string;
+  #exclude: ((entry: unknown) => boolean) | undefined;
+  #cache = new GlobCache();
+  #results = new GlobResultSet();
+  #queue: { path: string; patterns: GlobPattern[] }[] = [];
+  #subpatterns = new Map<string, GlobPattern[]>();
+  #patterns: GlobPattern[];
+  #withFileTypes: boolean;
+  #followSymlinks = false;
+  #isExcluded = (): boolean => false;
+  matchers: Minimatch[];
+  constructor(pattern: unknown, options: Record<string, unknown> = {}) {
+    validateObject(options, "options");
+    const exclude = options.exclude;
+    const cwd = options.cwd;
+    const followSymlinks = options.followSymlinks;
+    this.#root = (toPathIfFileURL(cwd) ?? ".") as string;
+    if (followSymlinks != null) {
+      if (typeof followSymlinks !== "boolean") throw invalidArgType("options.followSymlinks", "boolean", followSymlinks);
+      this.#followSymlinks = followSymlinks;
+    }
+    this.#withFileTypes = !!options.withFileTypes;
+    if (exclude != null) {
+      validateStringArrayOrFunction(exclude, "options.exclude");
+      if (Array.isArray(exclude)) {
+        const matchers = (exclude as string[])
+          .map((p) => pathResolve(this.#root, p))
+          .map((p) => createGlobMatcher(p, { nocaseMagicOnly: false }));
+        this.#isExcluded = (value: string) => matchers.some((matcher) => matcher.match(value));
+        this.#results.setup(this.#root, this.#isExcluded);
+      } else {
+        this.#exclude = exclude as (entry: unknown) => boolean;
+      }
+    }
+    let patterns: string[];
+    if (typeof pattern === "object" && pattern !== null) {
+      validateStringArray(pattern, "patterns");
+      patterns = pattern as unknown as string[];
+    } else {
+      validateString(pattern, "patterns");
+      patterns = [pattern as string];
+    }
+    this.matchers = patterns.map((p) => createGlobMatcher(p));
+    this.#patterns = this.matchers.flatMap((matcher) =>
+      matcher.set.map((parts, i) => new GlobPattern(parts, matcher.globParts[i], new Set<number>([0]), new Set<number>())));
+  }
+  globSync(): (string | Dirent)[] {
+    this.#queue.push({ path: ".", patterns: this.#patterns });
+    while (this.#queue.length > 0) {
+      const item = this.#queue.pop() as { path: string; patterns: GlobPattern[] };
+      for (let i = 0; i < item.patterns.length; i++) {
+        this.#addSubpatterns(item.path, item.patterns[i]);
+      }
+      this.#subpatterns.forEach((patterns, path) => this.#queue.push({ path, patterns }));
+      this.#subpatterns.clear();
+    }
+    return this.#withFileTypes
+      ? Array.from(this.#results, (path) => this.#cache.statSync(pathIsAbsolute(path) ? path : pathJoin(this.#root, path))) as (string | Dirent)[]
+      : Array.from(this.#results);
+  }
+  #isDirectorySync(path: string, stat: GlobStat, pattern: GlobPattern): boolean {
+    if (stat !== null && stat.isDirectory()) return true;
+    if (stat === null || !stat.isSymbolicLink()) return false;
+    if (this.#followSymlinks) {
+      const st = this.#cache.followStatSync(path);
+      return st !== null && st.isDirectory();
+    }
+    return pattern.hasSeenSymlinks;
+  }
+  async #isDirectory(path: string, stat: GlobStat, pattern: GlobPattern): Promise<boolean> {
+    if (stat !== null && stat.isDirectory()) return true;
+    if (stat === null || !stat.isSymbolicLink()) return false;
+    if (this.#followSymlinks) {
+      const st = await this.#cache.followStat(path);
+      return st !== null && st.isDirectory();
+    }
+    return pattern.hasSeenSymlinks;
+  }
+  #nextRealpathsSync(path: string, isDirectory: boolean, pattern: GlobPattern): Set<number> {
+    if (!this.#followSymlinks || !isDirectory) return pattern.realpaths;
+    const real = this.#cache.realpathSync(path);
+    if (real === null) return pattern.realpaths;
+    const realpaths = cloneSet(pattern.realpaths);
+    realpaths.add(real);
+    return realpaths;
+  }
+  async #nextRealpaths(path: string, isDirectory: boolean, pattern: GlobPattern): Promise<Set<number>> {
+    if (!this.#followSymlinks || !isDirectory) return pattern.realpaths;
+    const real = await this.#cache.realpath(path);
+    if (real === null) return pattern.realpaths;
+    const realpaths = cloneSet(pattern.realpaths);
+    realpaths.add(real);
+    return realpaths;
+  }
+  async #isCyclic(path: string, isDirectory: boolean, pattern: GlobPattern): Promise<boolean> {
+    if (!this.#followSymlinks || !isDirectory) return false;
+    const real = await this.#cache.realpath(path);
+    return real !== null && pattern.realpaths.has(real);
+  }
+  #isCyclicSync(path: string, isDirectory: boolean, pattern: GlobPattern): boolean {
+    if (!this.#followSymlinks || !isDirectory) return false;
+    const real = this.#cache.realpathSync(path);
+    return real !== null && pattern.realpaths.has(real);
+  }
+  #addSubpattern(path: string, pattern: GlobPattern): void {
+    if (this.#isExcluded(path)) return;
+    const fullpath = pathResolve(this.#root, path);
+    if (this.#isExcluded(`${fullpath}/`) && (this.#cache.statSync(fullpath) as Dirent).isDirectory()) {
+      return;
+    }
+    if (this.#exclude) {
+      if (this.#withFileTypes) {
+        const stat = this.#cache.statSync(path);
+        if (stat !== null) {
+          if (this.#exclude(stat)) return;
+        }
+      } else if (this.#exclude(path)) {
+        return;
+      }
+    }
+    if (!this.#subpatterns.has(path)) {
+      this.#subpatterns.set(path, [pattern]);
+    } else {
+      (this.#subpatterns.get(path) as GlobPattern[]).push(pattern);
+    }
+  }
+  #addSubpatterns(path: string, pattern: GlobPattern): void {
+    const seen = this.#cache.add(path, pattern);
+    if (seen) return;
+    const fullpath = pathResolve(this.#root, path);
+    const stat = this.#cache.statSync(fullpath);
+    const last = pattern.last;
+    const isDirectory = this.#isDirectorySync(fullpath, stat, pattern);
+    const isLast = pattern.isLast(isDirectory);
+    const isFirst = pattern.isFirst();
+    if (this.#isExcluded(fullpath)) return;
+    if (isFirst && isWindows && typeof pattern.at(0) === "string" && (pattern.at(0) as string).endsWith(":")) {
+      this.#addSubpattern(`${pattern.at(0)}\\`, pattern.child(new Set<number>([1])));
+      return;
+    }
+    if (isFirst && pattern.at(0) === "") {
+      this.#addSubpattern("/", pattern.child(new Set<number>([1])));
+      return;
+    }
+    if (isFirst && pattern.at(0) === "..") {
+      this.#addSubpattern("../", pattern.child(new Set<number>([1])));
+      return;
+    }
+    if (isFirst && pattern.at(0) === ".") {
+      this.#addSubpattern(".", pattern.child(new Set<number>([1])));
+      return;
+    }
+    if (isLast && typeof pattern.at(-1) === "string") {
+      const p = pattern.at(-1) as string;
+      const st = this.#cache.statSync(pathJoin(fullpath, p));
+      if (st !== null && (p || isDirectory)) {
+        this.#results.add(pathJoin(path, p));
+      }
+      if (pattern.indexes.size === 1 && pattern.indexes.has(last)) return;
+    } else if (isLast && pattern.at(-1) === GLOBSTAR &&
+      (path !== "." || pattern.at(0) === "." || (last === 0 && stat !== null))) {
+      this.#results.add(path);
+    }
+    if (!isDirectory || this.#isCyclicSync(fullpath, isDirectory, pattern)) return;
+    const nextRealpaths = this.#nextRealpathsSync(fullpath, isDirectory, pattern);
+    let children: Dirent[];
+    const firstPattern = pattern.indexes.size === 1 ? pattern.at(pattern.indexes.values().next().value as number) : undefined;
+    if (typeof firstPattern === "string") {
+      const st = this.#cache.statSync(pathJoin(fullpath, firstPattern));
+      if (st !== null) {
+        st.name = firstPattern;
+        children = [st];
+      } else {
+        return;
+      }
+    } else {
+      children = this.#cache.readdirSync(fullpath);
+    }
+    for (let i = 0; i < children.length; i++) {
+      const entry = children[i];
+      const entryPath = pathJoin(path, entry.name);
+      const entryFullpath = pathJoin(fullpath, entry.name);
+      this.#cache.addToStatCache(entryFullpath, entry);
+      let entryIsDirectory = entry.isDirectory();
+      if (!entryIsDirectory && this.#followSymlinks && entry.isSymbolicLink()) {
+        const st = this.#cache.followStatSync(entryFullpath);
+        entryIsDirectory = st !== null && st.isDirectory();
+      }
+      const subPatterns = new Set<number>();
+      const nSymlinks = new Set<number>();
+      for (const index of Array.from(pattern.indexes)) {
+        const current = pattern.at(index);
+        const nextIndex = index + 1;
+        const next = pattern.at(nextIndex);
+        const fromSymlink = !this.#followSymlinks && pattern.symlinks.has(index);
+        if (current === GLOBSTAR) {
+          const isDot = entry.name[0] === ".";
+          const nextMatches = pattern.test(nextIndex, entry.name);
+          let nextNonGlobIndex = nextIndex;
+          while (pattern.at(nextNonGlobIndex) === GLOBSTAR) {
+            nextNonGlobIndex++;
+          }
+          const matchesDot = isDot && pattern.test(nextNonGlobIndex, entry.name);
+          if ((isDot && !matchesDot) ||
+            (this.#exclude && this.#exclude(this.#withFileTypes ? entry : entry.name))) {
+            continue;
+          }
+          if (!fromSymlink && entryIsDirectory) {
+            subPatterns.add(index);
+          } else if (!fromSymlink && index === last) {
+            this.#results.add(entryPath);
+          }
+          if (nextMatches && nextIndex === last && !isLast) {
+            this.#results.add(entryPath);
+          } else if (nextMatches && entryIsDirectory) {
+            subPatterns.add(index + 2);
+          }
+          if ((nextMatches || pattern.at(0) === ".") &&
+            entryIsDirectory && !fromSymlink) {
+            subPatterns.add(nextIndex);
+          }
+          if (!this.#followSymlinks && entry.isSymbolicLink()) {
+            nSymlinks.add(index);
+          }
+          if (next === ".." && entryIsDirectory) {
+            const parent = pathJoin(path, "..");
+            if (nextIndex < last) {
+              if (!this.#subpatterns.has(path) && !this.#cache.seen(path, pattern, nextIndex + 1)) {
+                this.#subpatterns.set(path, [pattern.child(new Set<number>([nextIndex + 1]))]);
+              }
+              if (!this.#subpatterns.has(parent) && !this.#cache.seen(parent, pattern, nextIndex + 1)) {
+                this.#subpatterns.set(parent, [pattern.child(new Set<number>([nextIndex + 1]))]);
+              }
+            } else {
+              if (!this.#cache.seen(path, pattern, nextIndex)) {
+                this.#cache.add(path, pattern.child(new Set<number>([nextIndex])));
+                this.#results.add(path);
+              }
+              if (!this.#cache.seen(path, pattern, nextIndex) || !this.#cache.seen(parent, pattern, nextIndex)) {
+                this.#cache.add(parent, pattern.child(new Set<number>([nextIndex])));
+                this.#results.add(parent);
+              }
+            }
+          }
+        }
+        if (typeof current === "string") {
+          if (pattern.test(index, entry.name) && index !== last) {
+            subPatterns.add(nextIndex);
+          } else if (current === "." && pattern.test(nextIndex, entry.name)) {
+            if (nextIndex === last) {
+              this.#results.add(entryPath);
+            } else {
+              subPatterns.add(nextIndex + 1);
+            }
+          }
+        }
+        if (typeof current === "object" && current !== null && pattern.test(index, entry.name)) {
+          if (index === last) {
+            this.#results.add(entryPath);
+          } else if (entryIsDirectory) {
+            subPatterns.add(nextIndex);
+          }
+        }
+      }
+      if (subPatterns.size > 0) {
+        this.#addSubpattern(entryPath, pattern.child(subPatterns, nSymlinks, nextRealpaths));
+      }
+    }
+  }
+  async *glob(): AsyncGenerator<string | Dirent> {
+    this.#queue.push({ path: ".", patterns: this.#patterns });
+    while (this.#queue.length > 0) {
+      const item = this.#queue.pop() as { path: string; patterns: GlobPattern[] };
+      for (let i = 0; i < item.patterns.length; i++) {
+        yield* this.#iterateSubpatterns(item.path, item.patterns[i]);
+      }
+      this.#subpatterns.forEach((patterns, path) => this.#queue.push({ path, patterns }));
+      this.#subpatterns.clear();
+    }
+  }
+  async *#iterateSubpatterns(path: string, pattern: GlobPattern): AsyncGenerator<string | Dirent> {
+    const seen = this.#cache.add(path, pattern);
+    if (seen) return;
+    const fullpath = pathResolve(this.#root, path);
+    const stat = await this.#cache.stat(fullpath);
+    const last = pattern.last;
+    const isDirectory = await this.#isDirectory(fullpath, stat, pattern);
+    const isLast = pattern.isLast(isDirectory);
+    const isFirst = pattern.isFirst();
+    if (this.#isExcluded(fullpath)) return;
+    if (isFirst && isWindows && typeof pattern.at(0) === "string" && (pattern.at(0) as string).endsWith(":")) {
+      this.#addSubpattern(`${pattern.at(0)}\\`, pattern.child(new Set<number>([1])));
+      return;
+    }
+    if (isFirst && pattern.at(0) === "") {
+      this.#addSubpattern("/", pattern.child(new Set<number>([1])));
+      return;
+    }
+    if (isFirst && pattern.at(0) === "..") {
+      this.#addSubpattern("../", pattern.child(new Set<number>([1])));
+      return;
+    }
+    if (isFirst && pattern.at(0) === ".") {
+      this.#addSubpattern(".", pattern.child(new Set<number>([1])));
+      return;
+    }
+    if (isLast && typeof pattern.at(-1) === "string") {
+      const p = pattern.at(-1) as string;
+      const st = await this.#cache.stat(pathJoin(fullpath, p));
+      if (st !== null && (p || isDirectory)) {
+        const result = pathJoin(path, p);
+        if (!this.#results.has(result)) {
+          if (this.#results.add(result)) {
+            yield this.#withFileTypes ? st : result;
+          }
+        }
+      }
+      if (pattern.indexes.size === 1 && pattern.indexes.has(last)) return;
+    } else if (isLast && pattern.at(-1) === GLOBSTAR &&
+      (path !== "." || pattern.at(0) === "." || (last === 0 && stat !== null))) {
+      if (!this.#results.has(path)) {
+        if (this.#results.add(path)) {
+          yield this.#withFileTypes ? stat : path;
+        }
+      }
+    }
+    if (!isDirectory || await this.#isCyclic(fullpath, isDirectory, pattern)) return;
+    const nextRealpaths = await this.#nextRealpaths(fullpath, isDirectory, pattern);
+    let children: Dirent[];
+    const firstPattern = pattern.indexes.size === 1 ? pattern.at(pattern.indexes.values().next().value as number) : undefined;
+    if (typeof firstPattern === "string") {
+      const st = await this.#cache.stat(pathJoin(fullpath, firstPattern));
+      if (st !== null) {
+        st.name = firstPattern;
+        children = [st];
+      } else {
+        return;
+      }
+    } else {
+      children = await this.#cache.readdir(fullpath);
+    }
+    for (let i = 0; i < children.length; i++) {
+      const entry = children[i];
+      const entryPath = pathJoin(path, entry.name);
+      const entryFullpath = pathJoin(fullpath, entry.name);
+      this.#cache.addToStatCache(entryFullpath, entry);
+      let entryIsDirectory = entry.isDirectory();
+      if (!entryIsDirectory && this.#followSymlinks && entry.isSymbolicLink()) {
+        const st = await this.#cache.followStat(entryFullpath);
+        entryIsDirectory = st !== null && st.isDirectory();
+      }
+      const subPatterns = new Set<number>();
+      const nSymlinks = new Set<number>();
+      for (const index of Array.from(pattern.indexes)) {
+        const current = pattern.at(index);
+        const nextIndex = index + 1;
+        const next = pattern.at(nextIndex);
+        const fromSymlink = !this.#followSymlinks && pattern.symlinks.has(index);
+        if (current === GLOBSTAR) {
+          const isDot = entry.name[0] === ".";
+          const nextMatches = pattern.test(nextIndex, entry.name);
+          let nextNonGlobIndex = nextIndex;
+          while (pattern.at(nextNonGlobIndex) === GLOBSTAR) {
+            nextNonGlobIndex++;
+          }
+          const matchesDot = isDot && pattern.test(nextNonGlobIndex, entry.name);
+          if ((isDot && !matchesDot) ||
+            (this.#exclude && this.#exclude(this.#withFileTypes ? entry : entry.name))) {
+            continue;
+          }
+          if (!fromSymlink && entryIsDirectory) {
+            subPatterns.add(index);
+          } else if (!fromSymlink && index === last) {
+            if (!this.#results.has(entryPath)) {
+              if (this.#results.add(entryPath)) {
+                yield this.#withFileTypes ? entry : entryPath;
+              }
+            }
+          }
+          if (nextMatches && nextIndex === last && !isLast) {
+            if (!this.#results.has(entryPath)) {
+              if (this.#results.add(entryPath)) {
+                yield this.#withFileTypes ? entry : entryPath;
+              }
+            }
+          } else if (nextMatches && entryIsDirectory) {
+            subPatterns.add(index + 2);
+          }
+          if ((nextMatches || pattern.at(0) === ".") &&
+            entryIsDirectory && !fromSymlink) {
+            subPatterns.add(nextIndex);
+          }
+          if (!this.#followSymlinks && entry.isSymbolicLink()) {
+            nSymlinks.add(index);
+          }
+          if (next === ".." && entryIsDirectory) {
+            const parent = pathJoin(path, "..");
+            if (nextIndex < last) {
+              if (!this.#subpatterns.has(path) && !this.#cache.seen(path, pattern, nextIndex + 1)) {
+                this.#subpatterns.set(path, [pattern.child(new Set<number>([nextIndex + 1]))]);
+              }
+              if (!this.#subpatterns.has(parent) && !this.#cache.seen(parent, pattern, nextIndex + 1)) {
+                this.#subpatterns.set(parent, [pattern.child(new Set<number>([nextIndex + 1]))]);
+              }
+            } else {
+              if (!this.#cache.seen(path, pattern, nextIndex)) {
+                this.#cache.add(path, pattern.child(new Set<number>([nextIndex])));
+                if (!this.#results.has(path)) {
+                  if (this.#results.add(path)) {
+                    yield this.#withFileTypes ? this.#cache.statSync(fullpath) : path;
+                  }
+                }
+              }
+              if (!this.#cache.seen(path, pattern, nextIndex) || !this.#cache.seen(parent, pattern, nextIndex)) {
+                this.#cache.add(parent, pattern.child(new Set<number>([nextIndex])));
+                if (!this.#results.has(parent)) {
+                  if (this.#results.add(parent)) {
+                    yield this.#withFileTypes ? this.#cache.statSync(pathJoin(this.#root, parent)) : parent;
+                  }
+                }
+              }
+            }
+          }
+        }
+        if (typeof current === "string") {
+          if (pattern.test(index, entry.name) && index !== last) {
+            subPatterns.add(nextIndex);
+          } else if (current === "." && pattern.test(nextIndex, entry.name)) {
+            if (nextIndex === last) {
+              if (!this.#results.has(entryPath)) {
+                if (this.#results.add(entryPath)) {
+                  yield this.#withFileTypes ? entry : entryPath;
+                }
+              }
+            } else {
+              subPatterns.add(nextIndex + 1);
+            }
+          }
+        }
+        if (typeof current === "object" && current !== null && pattern.test(index, entry.name)) {
+          if (index === last) {
+            if (!this.#results.has(entryPath)) {
+              if (this.#results.add(entryPath)) {
+                yield this.#withFileTypes ? entry : entryPath;
+              }
+            }
+          } else if (entryIsDirectory) {
+            subPatterns.add(nextIndex);
+          }
+        }
+      }
+      if (subPatterns.size > 0) {
+        this.#addSubpattern(entryPath, pattern.child(subPatterns, nSymlinks, nextRealpaths));
+      }
+    }
+  }
+}
+export function globSync(pattern: unknown, options?: unknown): (string | Dirent)[] {
+  return new Glob(pattern, (options ?? {}) as Record<string, unknown>).globSync();
+}
+// the shared synchronous walk; fs.glob's callback form and fs.promises.glob both run it (its result order and dedup match
+// Node's async walk)
+export function __globImpl(pattern: unknown, options?: unknown): (string | Dirent)[] {
+  return new Glob(pattern, (options ?? {}) as Record<string, unknown>).globSync();
+}
+// fs.promises.glob: Node returns the Glob's own async generator (lazy, yields in walk order)
+export function __globAsync(pattern: unknown, options?: unknown): AsyncGenerator<string | Dirent> {
+  return new Glob(pattern, (options ?? {}) as Record<string, unknown>).glob();
+}
+export function glob(pattern: unknown, options: unknown, callback: unknown): void {
+  if (typeof options === "function") {
+    callback = options;
+    options = undefined;
+  }
+  const cb = maybeCallback(callback);
+  // validate options and patterns synchronously, like Node's `new Glob(...)` before the async walk starts
+  const g = new Glob(pattern, (options ?? {}) as Record<string, unknown>);
+  setImmediate(() => {
+    let result: (string | Dirent)[];
+    try {
+      result = g.globSync();
+    } catch (e) {
+      cb(e);
+      return;
+    }
+    cb(null, result);
+  });
 }
 
 // ---- the callback forms (lib/fs.js): each runs its synchronous twin above, then calls back on a later turn of the loop

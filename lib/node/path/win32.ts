@@ -8,6 +8,7 @@ export const isAbsolute = win32.isAbsolute;
 export const join = win32.join;
 export const relative = win32.relative;
 export const toNamespacedPath = win32.toNamespacedPath;
+export const matchesGlob = win32.matchesGlob;
 export const dirname = win32.dirname;
 export const basename = win32.basename;
 export const extname = win32.extname;

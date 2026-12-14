@@ -306,10 +306,10 @@ After:  `for (const r of rows) console.log(r)`
 
 ## TSN2042 — workers and concurrency
 **What:** a `worker_threads`, `Atomics`, `SharedArrayBuffer` or `MessageChannel` form tsn does not implement yet.
-**Why:** workers run as native threads with copied messages; shared memory forms are limited.
-**Rewrite:** pass messages (structured data) instead of sharing memory.
+**Why:** tsn's runtime is a single heap, so `worker_threads.Worker` is not supported yet; shared-memory forms are limited.
+**Rewrite:** do the work in-process with async I/O, or run a separate program with `child_process.spawn` / `spawnSync`.
 Before: `new Worker(code, { eval: true })`
-After:  `new Worker(new URL("./worker.ts", import.meta.url))`
+After:  `spawn(process.execPath, ["helper.ts"])  // in-process: for await (const x of fs.promises.glob(...)) { ... }`
 
 ## TSN2060 — third-party package not compiled
 **What:** an npm package tsn has neither compiled from source nor stubbed (lib/npm), or a member of it tsn cannot use.

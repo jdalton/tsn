@@ -29,6 +29,7 @@
  */
 import { validateString, validateObject } from "./internal/validators.ts";
 import { win32 as win32Impl } from "./internal/path_win32.ts";
+import { matchGlobPattern } from "./internal/glob.ts";
 
 declare function __tsn2_cwd(): string | undefined;
 
@@ -226,6 +227,10 @@ export function toNamespacedPath(path: string): string {
   return path; // unchanged on POSIX
 }
 
+export function matchesGlob(path: string, pattern: string): boolean {
+  return matchGlobPattern(path, pattern, false);
+}
+
 export function dirname(path: string): string {
   validateString(path, "path");
   if (path.length === 0) return ".";
@@ -414,6 +419,7 @@ export const posix = {
   join: join,
   relative: relative,
   toNamespacedPath: toNamespacedPath,
+  matchesGlob: matchesGlob,
   dirname: dirname,
   basename: basename,
   extname: extname,
