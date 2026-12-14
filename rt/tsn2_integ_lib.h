@@ -8,12 +8,13 @@
 // ---- proxy internal methods ----
 TSN2_FN bool tsn2_proxy_isext(TsnObj2 *o) {
   TsnProxy2 *p = (TsnProxy2 *)o;
+  TsnV target = p->target, handler = p->handler;
   TsnV trap = tsn2_proxy_trap(p, "isExtensible");
   if (tsn2_pend) return false;
-  if (trap == TSN2_UNDEF) return tsn2_is_extensible_v(p->target);
-  TsnV rv = tsn2_call(trap, p->handler, 1, &p->target);
+  if (trap == TSN2_UNDEF) return tsn2_is_extensible_v(target);
+  TsnV rv = tsn2_call(trap, handler, 1, &target);
   if (tsn2_pend) return false;
-  bool r = tsn2_truthy(rv), t = tsn2_is_extensible_v(p->target);
+  bool r = tsn2_truthy(rv), t = tsn2_is_extensible_v(target);
   if (tsn2_pend) return false;
   if (r != t) tsn2_throw_type_r("'isExtensible' on proxy: trap result does not reflect extensibility of proxy target (which is '%s')", t ? "true" : "false");
   return r;

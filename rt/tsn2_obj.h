@@ -366,6 +366,15 @@ TSN2_FN void tsn2_throw_type_r(const char *fmt, const char *a) {
   char m[512]; snprintf(m, sizeof m, fmt, a);
   tsn2_raise(1, m);
 }
+TSN2_FN TsnStr2 *tsn2_sym_text(TsnStr2 *k);   // tsn2_sym.h
+TSN2_FN TSN2_RCOLD char *tsn2_key_text(TsnStr2 *k) {
+  return tsn2_str_cstr(tsn2_key_symbol(k) ? tsn2_sym_text(k) : k);
+}
+TSN2_FN TSN2_RCOLD void tsn2_key_error(TsnStr2 *k, const char *message) {
+  char *key = tsn2_key_text(k);
+  tsn2_throw_type_r(message, key);
+  free(key);
+}
 TSN2_FN void tsn2_throw_type2(const char *fmt, const char *a, const char *b) {
   size_t n = strlen(fmt) + strlen(a) + strlen(b) + 1; char *m = (char *)malloc(n);
   snprintf(m, n, fmt, a, b); tsn2_raise(1, m); free(m);
@@ -850,6 +859,11 @@ TSN2_FN TsnStr2 *tsn2_key(TsnV k) {
     double d = tsn2_d(k);
     if (d >= 0 && d <= 4294967295.0 && d == (uint32_t)d) return tsn2_index_str((uint32_t)d);
     if (d >= (double)TSN2_SKEY_MIN && d <= (double)TSN2_SKEY_MAX && d == (int64_t)d) return tsn2_skey((int64_t)d);   // (a negative integer: -0 takes 0's key above)
+  }
+  // ToPropertyKey preserves a Symbol returned by ToPrimitive with the string hint.
+  if (tsn2_isobj(k)) {
+    k = tsn2_toprim(k, 2);
+    if (tsn2_issym(k)) return tsn2_sym(k);
   }
   return tsn2_intern_str(tsn2_s(tsn2_tostr(k)));
 }

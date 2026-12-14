@@ -235,12 +235,12 @@ TSN2_FN TSN2_RCOLD const char *tsn2_obj_desc(TsnObj2 *o, char *buf, size_t n) {
 TSN2_FN void tsn2_gwatch(TsnObj2 *o, TsnStr2 *k); TSN2_FN void tsn2_gwatch_stop(TsnObj2 *o, TsnStr2 *k);   // tsn2_gwatch.h
 TSN2_FN TSN2_RCOLD void tsn2_throw_ro_o(TsnStr2 *k, TsnObj2 *o) {
   tsn2_gwatch(o, k);
-  char b[256], m[512];
-  snprintf(m, sizeof m, "Cannot assign to read only property '%s' of object '%s'", tsn2_str_cstr(k), tsn2_obj_desc(o, b, sizeof b));
-  tsn2_throw_type_r("%s", m);
+  char b[256], *key = tsn2_key_text(k);
+  tsn2_throw_type2("Cannot assign to read only property '%s' of object '%s'", key, tsn2_obj_desc(o, b, sizeof b));
+  free(key);
 }
 TSN2_FN TSN2_RCOLD void tsn2_throw_noext(TsnStr2 *k, bool define) {
-  tsn2_throw_type_r(define ? "Cannot define property %s, object is not extensible" : "Cannot add property %s, object is not extensible", tsn2_str_cstr(k));
+  tsn2_key_error(k, define ? "Cannot define property %s, object is not extensible" : "Cannot add property %s, object is not extensible");
 }
 TSN2_FN TSN2_RCOLD void tsn2_throw_nodelete(TsnStr2 *k, TsnObj2 *o) {
   char b[256], m[512];
@@ -462,6 +462,10 @@ TSN2_FN TSN2_RCOLD void tsn2_set_failed(TsnV recv, TsnStr2 *k) {
   int j = tsn2_hc_find(r->hc, k);
   if (j < 0 && (r->hc->oflags & TSN2_HC_NOEXT)) { tsn2_throw_noext(k, false); return; }
   if (j >= 0 && (tsn2_hc_attr(r->hc, (uint32_t)j) & TSN2_A_ACC)) { tsn2_throw_getter_only(k, recv); return; }
+  if (r->hc->kind == TSN2_K_FUNC) {
+    tsn2_key_error(k, "Cannot assign to read only property '%s' of function");
+    return;
+  }
   tsn2_throw_ro_o(k, r);
 }
 

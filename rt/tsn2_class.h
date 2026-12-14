@@ -263,7 +263,7 @@ TSN2_FN void tsn2_throw_getter_only(TsnStr2 *k, TsnV recv) {
     if (!(tsn2_hc_attr(q->hc, (uint32_t)j) & TSN2_A_ACC) && tsn2_isfn(cv) && ((TsnFn2 *)tsn2_o(cv))->name && *((TsnFn2 *)tsn2_o(cv))->name) c = ((TsnFn2 *)tsn2_o(cv))->name;
     break;
   }
-  char *ks = tsn2_str_cstr(k);
+  char *ks = tsn2_key_text(k);
   char m[512];
   if (c) snprintf(m, sizeof m, "Cannot set property %s of #<%s> which has only a getter", ks, c);
   else snprintf(m, sizeof m, "Cannot set property %s of [object Object] which has only a getter", ks);

@@ -7,11 +7,9 @@
 // proxy are never cached (the slow paths only fill an IC for an own data property of an ordinary receiver).
 // Revocation sets target and handler to null.
 //
-// Internal methods implemented: [[Get]], [[Set]], [[HasProperty]], [[OwnPropertyKeys]], [[GetOwnProperty]] (as far as
-// enumerability), [[GetPrototypeOf]], [[IsExtensible]], [[Call]], [[Construct]]. [[DefineOwnProperty]], [[Delete]],
-// [[SetPrototypeOf]], [[PreventExtensions]] and [[IsExtensible]] are in tsn2_integ_lib.h (with the ordinary versions);
-// [[DefineOwnProperty]] and [[Delete]] traps exit as unsupported. Trap invariant violations (which V8 reports
-// as TypeErrors) also exit as unsupported.
+// [[GetOwnProperty]] and [[DefineOwnProperty]] share descriptor conversion and invariant checks in tsn2_lib2.h.
+// [[SetPrototypeOf]], [[PreventExtensions]] and [[IsExtensible]] are in tsn2_integ_lib.h. Some other traps
+// still exit as unsupported on invariant violations.
 #ifndef TSN2_PROXY_H
 #define TSN2_PROXY_H
 
@@ -35,7 +33,12 @@ TSN2_FN TsnV tsn2_proxy_trap(TsnProxy2 *p, const char *name) {
   TsnV t = tsn2_getk(p->handler, tsn2_iname(name));
   if (tsn2_pend) return TSN2_UNDEF;
   if (t == TSN2_UNDEF || t == TSN2_NULL) return TSN2_UNDEF;
-  if (!tsn2_iscallable(t)) return tsn2_unsup("a Proxy trap that is not callable");
+  if (!tsn2_iscallable(t)) {
+    char tail[160];
+    snprintf(tail, sizeof tail, "' returned for property '%s' of object '#<Object>' is not a function", name);
+    tsn2_raise_type_v("'", t, tail, false);
+    return TSN2_UNDEF;
+  }
   return t;
 }
 TSN2_FN TsnV tsn2_keyv(TsnStr2 *k) { return tsn2_key_symbol(k) ? tsn2_symv(k) : tsn2_sv(k); }   // (a symbol key reaches a trap as the symbol)
@@ -58,13 +61,15 @@ TSN2_FN int tsn2_own_data(TsnObj2 *o, TsnStr2 *k) {
 TSN2_FN TsnV tsn2_get_recv(TsnObj2 *q, TsnStr2 *k, TsnV recv);
 TSN2_FN TsnV tsn2_proxy_get(TsnObj2 *o, TsnStr2 *k, TsnV recv) {
   TsnProxy2 *p = (TsnProxy2 *)o;
+  TsnV target = p->target, handler = p->handler;
   TsnV trap = tsn2_proxy_trap(p, "get");
   if (tsn2_pend) return TSN2_UNDEF;   // (every caller of tsn2_proxy_trap: a revoked proxy or a throwing handler getter)
-  if (trap == TSN2_UNDEF) return tsn2_get_recv(tsn2_o(p->target), k, recv);
-  TsnV r = tsn2_call(trap, p->handler, 3, (TsnV[]){p->target, tsn2_keyv(k), recv});
-  int j = tsn2_own_data(tsn2_o(p->target), k);
+  if (trap == TSN2_UNDEF) return tsn2_get_recv(tsn2_o(target), k, recv);
+  TsnV r = tsn2_call(trap, handler, 3, (TsnV[]){target, tsn2_keyv(k), recv});
+  if (tsn2_pend) return TSN2_UNDEF;
+  int j = tsn2_own_data(tsn2_o(target), k);
   if (j >= 0) {
-    TsnObj2 *t = tsn2_o(p->target);
+    TsnObj2 *t = tsn2_o(target);
     uint8_t at = tsn2_hc_attr(t->hc, (uint32_t)j);
     if ((at & TSN2_A_RO) && (at & TSN2_A_NOCONF) && !tsn2_samevalue(r, *tsn2_slot(t, (uint32_t)j)))
       return tsn2_unsup("a Proxy 'get' trap invariant violation (TypeError)");
@@ -86,32 +91,35 @@ TSN2_FN TsnV tsn2_get_recv(TsnObj2 *q, TsnStr2 *k, TsnV recv) {
 }
 
 // ---- [[Set]] ----
-TSN2_FN bool tsn2_oset(TsnObj2 *q, TsnStr2 *k, TsnV v, TsnV recv);
-TSN2_FN bool tsn2_proxy_set(TsnObj2 *o, TsnStr2 *k, TsnV v, TsnV recv) {
+TSN2_FN bool tsn2_proxy_check_set(TsnV target, TsnStr2 *k, TsnV v);   // tsn2_lib2.h
+TSN2_FN bool tsn2_oset(TsnObj2 *q, TsnStr2 *k, TsnV v, TsnV recv, bool thr);
+TSN2_FN bool tsn2_proxy_set_x(TsnObj2 *o, TsnStr2 *k, TsnV v, TsnV recv, bool thr) {
   TsnProxy2 *p = (TsnProxy2 *)o;
+  TsnV target = p->target, handler = p->handler;
   TsnV trap = tsn2_proxy_trap(p, "set");
-  if (tsn2_pend) return true;   // (true: the strict caller adds no TypeError of its own)
-  if (trap == TSN2_UNDEF) return tsn2_oset(tsn2_o(p->target), k, v, recv);
-  if (!tsn2_truthy(tsn2_call(trap, p->handler, 4, (TsnV[]){p->target, tsn2_keyv(k), v, recv}))) return false;
-  int j = tsn2_own_data(tsn2_o(p->target), k);
-  if (j >= 0) {
-    TsnObj2 *t = tsn2_o(p->target);
-    uint8_t at = tsn2_hc_attr(t->hc, (uint32_t)j);
-    if ((at & TSN2_A_RO) && (at & TSN2_A_NOCONF) && !tsn2_samevalue(v, *tsn2_slot(t, (uint32_t)j)))
-      tsn2_unsupported("a Proxy 'set' trap invariant violation (TypeError)");
+  if (tsn2_pend) return false;
+  if (trap == TSN2_UNDEF) {
+    bool ok = tsn2_oset(tsn2_o(target), k, v, recv, thr);
+    if (thr && !ok && !tsn2_pend) tsn2_set_failed(tsn2_isproxy(recv) ? target : recv, k);
+    return ok;
   }
-  return true;
+  TsnV result = tsn2_call(trap, handler, 4, (TsnV[]){target, tsn2_keyv(k), v, recv});
+  if (tsn2_pend) return false;
+  if (!tsn2_truthy(result)) {
+    if (thr) tsn2_key_error(k, "'set' on proxy: trap returned falsish for property '%s'");
+    return false;
+  }
+  return tsn2_proxy_check_set(target, k, v);
 }
 // the Receiver step of OrdinarySet: CreateDataProperty / update on the receiver
-TSN2_FN bool tsn2_put_on_receiver(TsnV recv, TsnStr2 *k, TsnV v) {
+TSN2_FN bool tsn2_proxy_put_on_receiver(TsnV recv, TsnStr2 *k, TsnV v, bool thr);
+TSN2_FN bool tsn2_put_on_receiver(TsnV recv, TsnStr2 *k, TsnV v, bool thr) {
   if (!tsn2_isobj(recv)) return false;
   TsnObj2 *r = tsn2_o(recv);
-  if (r->hc->kind == TSN2_K_PROXY) {
-    TsnProxy2 *p = (TsnProxy2 *)r;
-    if (tsn2_proxy_trap(p, "getOwnPropertyDescriptor") != TSN2_UNDEF || (!tsn2_pend && tsn2_proxy_trap(p, "defineProperty") != TSN2_UNDEF))
-      tsn2_unsupported("a Proxy receiver with 'getOwnPropertyDescriptor' / 'defineProperty' traps");
-    if (tsn2_pend) return true;
-    return tsn2_put_on_receiver(p->target, k, v);
+  if (r->hc->kind == TSN2_K_PROXY) return tsn2_proxy_put_on_receiver(recv, k, v, thr);
+  if (r->hc->kind == TSN2_K_BYTES) {
+    int index = tsn2_bytes_has(r, k);
+    if (index >= 0) return index && tsn2_bytes_set(recv, tsn2_index_key(k), v) && !tsn2_pend;
   }
   if (r->hc->kind == TSN2_K_ARRAY) {
     TsnArr2 *a = (TsnArr2 *)r;
@@ -133,16 +141,44 @@ TSN2_FN bool tsn2_put_on_receiver(TsnV recv, TsnStr2 *k, TsnV v) {
   return true;
 }
 // OrdinarySet(q, k, v, receiver) with proxies on the chain; false where strict mode throws
-TSN2_FN bool tsn2_oset(TsnObj2 *q, TsnStr2 *k, TsnV v, TsnV recv) {
+TSN2_FN bool tsn2_oset(TsnObj2 *q, TsnStr2 *k, TsnV v, TsnV recv, bool thr) {
   for (; q; q = q->hc->proto) {
-    if (q->hc->kind == TSN2_K_PROXY) return tsn2_pxh.set(q, k, v, recv);
+    if (q->hc->kind == TSN2_K_PROXY) {
+      if (!thr) return tsn2_pxh.set(q, k, v, recv);
+      tsn2_pxh.set_strict(q, k, v, recv);
+      return !tsn2_pend;
+    }
+    if (q->hc->kind == TSN2_K_BYTES) {
+      // TypedArray [[Set]] (10.4.5.6). Only valid indices reach a different receiver.
+      int index = tsn2_bytes_has(q, k);
+      if (index >= 0) {
+        if (recv == tsn2_ov(q)) {
+          // Even an invalid index converts the value. Use an out-of-range index for that case.
+          tsn2_bytes_set(recv, index ? tsn2_index_key(k) : INT64_MAX, v);
+          return !tsn2_pend;
+        }
+        if (!index) return true;
+        break;
+      }
+    }
     if (q->hc->kind == TSN2_K_ARRAY) {
       TsnArr2 *a = (TsnArr2 *)q;
       int64_t i = tsn2_index_key(k);
-      if ((i >= 0 && i < a->len && tsn2_arr_get(a, i) != TSN2_HOLE) || k == tsn2_k_length) break;
+      // A read-only target property stops OrdinarySet before *any* receiver trap.
+      if (i >= 0 && i < a->len && tsn2_arr_get(a, i) != TSN2_HOLE) {
+        if (tsn2_arr_eattr(a, (uint32_t)i) & TSN2_A_RO) return false;
+        break;
+      }
+      if (k == tsn2_k_length) {
+        if ((q->hc->oflags & TSN2_HC_FROZEN) || tsn2_arr_lenro(a)) return false;
+        break;
+      }
     } else if (q->hc->kind == TSN2_K_FUNC && k == tsn2_k_prototype) tsn2_fn_lazy(tsn2_ov(q));
     int j = tsn2_hc_find(q->hc, k);
-    if (j < 0) continue;
+    if (j < 0) {
+      if (q->hc->kind == TSN2_K_FUNC && (k == tsn2_k_name || k == tsn2_k_length || tsn2_fn_sloppy_key(q, k))) return false;
+      continue;
+    }
     uint8_t at = tsn2_hc_attr(q->hc, (uint32_t)j);
     if (at & TSN2_A_ACC) {
       TsnAcc2 *ac = tsn2_acc(*tsn2_slot(q, (uint32_t)j));
@@ -156,26 +192,27 @@ TSN2_FN bool tsn2_oset(TsnObj2 *q, TsnStr2 *k, TsnV v, TsnV recv) {
     }
     break;
   }
-  return tsn2_put_on_receiver(recv, k, v);
+  return tsn2_put_on_receiver(recv, k, v, thr);
 }
-// a proxy met by the ordinary [[Set]] (as the receiver or on its chain): strict mode throws on false
+// Pass the throw mode down to the failing operation. Looking up "set" again can run a handler getter twice.
+TSN2_FN bool tsn2_proxy_set(TsnObj2 *o, TsnStr2 *k, TsnV v, TsnV recv) {
+  return tsn2_proxy_set_x(o, k, v, recv, false);
+}
 TSN2_FN void tsn2_proxy_set_strict(TsnObj2 *o, TsnStr2 *k, TsnV v, TsnV recv) {
-  if (tsn2_proxy_set(o, k, v, recv) || tsn2_pend) return;
-  bool trap = tsn2_proxy_trap((TsnProxy2 *)o, "set") != TSN2_UNDEF;
-  if (tsn2_pend) return;
-  if (trap) { tsn2_throw_type_r("'set' on proxy: trap returned falsish for property '%s'", tsn2_str_cstr(k)); return; }
-  tsn2_set_failed(recv, k);
+  tsn2_proxy_set_x(o, k, v, recv, true);
 }
 
 // ---- [[HasProperty]] ----
 TSN2_FN bool tsn2_proxy_has(TsnObj2 *o, TsnStr2 *k) {
   TsnProxy2 *p = (TsnProxy2 *)o;
+  TsnV target = p->target, handler = p->handler;
   TsnV trap = tsn2_proxy_trap(p, "has");
   if (tsn2_pend) return false;
-  if (trap == TSN2_UNDEF) return tsn2_has(p->target, tsn2_keyv(k));
-  bool r = tsn2_truthy(tsn2_call(trap, p->handler, 2, (TsnV[]){p->target, tsn2_keyv(k)}));
+  if (trap == TSN2_UNDEF) return tsn2_has(target, tsn2_keyv(k));
+  bool r = tsn2_truthy(tsn2_call(trap, handler, 2, (TsnV[]){target, tsn2_keyv(k)}));
+  if (tsn2_pend) return false;
   if (!r) {
-    TsnObj2 *t = tsn2_o(p->target);
+    TsnObj2 *t = tsn2_o(target);
     int j = t->hc->kind == TSN2_K_PROXY ? -1 : tsn2_hc_find(t->hc, k);
     if (j >= 0 && (tsn2_hc_attr(t->hc, (uint32_t)j) & TSN2_A_NOCONF)) tsn2_unsupported("a Proxy 'has' trap invariant violation (TypeError)");
   }
@@ -231,14 +268,24 @@ TSN2_FN TsnV tsn2_ord_own_keys(TsnObj2 *o) {
   return r;
 }
 TSN2_FN TsnV tsn2_own_keys(TsnV v);
+// Keep symbol keys in the same list when processing property descriptors or spreading a proxy.
+TSN2_FN TsnV tsn2_all_own_keys(TsnV v) {
+  TsnObj2 *o = tsn2_o(v);
+  if (o->hc->kind == TSN2_K_PROXY) return tsn2_pxh.own_keys_x(o, true);
+  TsnV r = tsn2_own_keys(v);
+  for (uint32_t i = 0; i < o->hc->nkeys; i++)
+    if (tsn2_key_symbol(o->hc->keys[i])) tsn2_arr_push1(r, tsn2_symv(o->hc->keys[i]));
+  return r;
+}
 // The ownKeys trap's list: strings and symbols (the usual trap is `ownKeys(t) { return Reflect.ownKeys(t) }`: vue, mobx,
 // immer). syms: with the symbols (Reflect.ownKeys, spread); else the string keys only.
 TSN2_FN TsnV tsn2_proxy_own_keys_x(TsnObj2 *o, bool syms) {
   TsnProxy2 *p = (TsnProxy2 *)o;
+  TsnV target = p->target, handler = p->handler;
   TsnV trap = tsn2_proxy_trap(p, "ownKeys");
   if (tsn2_pend) return tsn2_new_arr(0, NULL);
-  if (trap == TSN2_UNDEF) return tsn2_own_keys(p->target);
-  TsnV r = tsn2_call(trap, p->handler, 1, &p->target);
+  if (trap == TSN2_UNDEF) return syms ? tsn2_all_own_keys(target) : tsn2_own_keys(target);
+  TsnV r = tsn2_call(trap, handler, 1, &target);
   if (tsn2_pend) return tsn2_new_arr(0, NULL);
   if (!tsn2_isobj(r)) { tsn2_throw_type_r("%s", "CreateListFromArrayLike called on non-object"); return tsn2_new_arr(0, NULL); }
   if (!tsn2_isarr(r)) return tsn2_unsup("a Proxy 'ownKeys' trap returning a non-array"), tsn2_new_arr(0, NULL);
@@ -252,7 +299,7 @@ TSN2_FN TsnV tsn2_proxy_own_keys_x(TsnObj2 *o, bool syms) {
     }
   }
   // invariants: every non-configurable own key of the target must be listed (V8 TypeError otherwise)
-  TsnObj2 *t = tsn2_o(p->target);
+  TsnObj2 *t = tsn2_o(target);
   if (t->hc->kind != TSN2_K_PROXY)
     for (uint32_t i = 0; i < t->hc->nkeys; i++) {
       if (!(tsn2_hc_attr(t->hc, i) & TSN2_A_NOCONF) || tsn2_key_private(t->hc->keys[i])) continue;
@@ -274,37 +321,16 @@ TSN2_FN TsnV tsn2_own_keys(TsnV v) {
   if (o->hc->kind == TSN2_K_MODNS) return tsn2_modns_own_keys(o);
   return o->hc->kind == TSN2_K_PROXY ? tsn2_pxh.own_keys_x(o, false) : tsn2_ord_own_keys(o);
 }
-// A proxy's [[GetOwnProperty]] through its getOwnPropertyDescriptor trap (ECMA-262 10.5.5): undefined, or the trap's
-// descriptor completed (ToPropertyDescriptor, CompletePropertyDescriptor) as a new object. The invariants against the
-// target (steps 9-17: a handler that reports a non-configurable property the target does not have, or hides one it has)
-// are not checked: such a handler gets no TypeError here.
-TSN2_FN TsnV tsn2_proxy_trap_desc(TsnProxy2 *p, TsnV trap, TsnStr2 *k) {
-  static TsnStr2 *n[6];
-  if (!n[0]) { n[0] = tsn2_iname("value"); n[1] = tsn2_iname("writable"); n[2] = tsn2_iname("get"); n[3] = tsn2_iname("set"); n[4] = tsn2_iname("enumerable"); n[5] = tsn2_iname("configurable"); }
-  TsnV d = tsn2_call(trap, p->handler, 2, (TsnV[]){p->target, tsn2_keyv(k)});
-  if (tsn2_pend || d == TSN2_UNDEF) return TSN2_UNDEF;
-  if (!tsn2_isobj(d)) { tsn2_throw_type_r("'getOwnPropertyDescriptor' on proxy: trap returned neither object nor undefined for property '%s'", tsn2_str_cstr(k)); return TSN2_UNDEF; }
-  TsnV x[6]; bool has[6];
-  for (int i = 0; i < 6; i++) {
-    has[i] = tsn2_has(d, tsn2_sv(n[i])); if (tsn2_pend) return TSN2_UNDEF;
-    x[i] = has[i] ? tsn2_getk(d, n[i]) : TSN2_UNDEF; if (tsn2_pend) return TSN2_UNDEF;
-  }
-  if ((has[2] || has[3]) && (has[0] || has[1])) { tsn2_throw_type_r("%s", "Invalid property descriptor. Cannot both specify accessors and a value or writable attribute"); return TSN2_UNDEF; }
-  TsnObj2 *r = tsn2_new_plain(4);
-  if (has[2] || has[3]) { tsn2_obj_addkey_p(r, n[2], x[2]); tsn2_obj_addkey_p(r, n[3], x[3]); }
-  else { tsn2_obj_addkey_p(r, n[0], x[0]); tsn2_obj_addkey_p(r, n[1], tsn2_bool(tsn2_truthy(x[1]))); }
-  tsn2_obj_addkey_p(r, n[4], tsn2_bool(tsn2_truthy(x[4])));
-  tsn2_obj_addkey_p(r, n[5], tsn2_bool(tsn2_truthy(x[5])));
-  return tsn2_ov(r);
-}
+TSN2_FN TsnV tsn2_proxy_trap_desc(TsnV target, TsnV handler, TsnV trap, TsnStr2 *k);
 // [[GetOwnProperty]] reduced to what the callers need: 0 absent, 1 present non-enumerable, 2 present enumerable
 TSN2_FN int tsn2_own_prop_enum(TsnV v, TsnStr2 *k);
 TSN2_FN int tsn2_proxy_own_prop_enum(TsnObj2 *o, TsnStr2 *k) {
   TsnProxy2 *p = (TsnProxy2 *)o;
+  TsnV target = p->target, handler = p->handler;
   TsnV trap = tsn2_proxy_trap(p, "getOwnPropertyDescriptor");
   if (tsn2_pend) return 0;
-  if (trap == TSN2_UNDEF) return tsn2_own_prop_enum(p->target, k);
-  TsnV d = tsn2_proxy_trap_desc(p, trap, k);
+  if (trap == TSN2_UNDEF) return tsn2_own_prop_enum(target, k);
+  TsnV d = tsn2_proxy_trap_desc(target, handler, trap, k);
   if (tsn2_pend || !tsn2_isobj(d)) return 0;
   return tsn2_truthy(tsn2_getc(d, "enumerable")) ? 2 : 1;
 }
@@ -328,9 +354,12 @@ TSN2_FN TsnV tsn2_proxy_enum_own(TsnV v, int kind) {
   TsnArr2 *ka = (TsnArr2 *)tsn2_o(keys);
   for (uint32_t i = 0; i < ka->len; i++) {
     TsnStr2 *k = tsn2_intern_str(tsn2_s(tsn2_arr_get(ka, i)));
-    if (tsn2_own_prop_enum(v, k) != 2) continue;
+    int e = tsn2_own_prop_enum(v, k);
+    if (tsn2_pend) return TSN2_UNDEF;
+    if (e != 2) continue;
     if (kind == 0) { tsn2_arr_push1(r, tsn2_sv(k)); continue; }
     TsnV x = tsn2_proxy_get(tsn2_o(v), k, v);
+    if (tsn2_pend) return TSN2_UNDEF;
     tsn2_arr_push1(r, kind == 1 ? x : tsn2_new_arr(2, (TsnV[]){tsn2_sv(k), x}));
   }
   return r;
@@ -448,7 +477,8 @@ TSN2_NATIVE(tsn2_reflect_get) {
 }
 TSN2_NATIVE(tsn2_reflect_set) {
   TSN2_UNUSED; TsnObj2 *o = tsn2_reflect_target(TSN2_ARG(0), "set"); if (!o) return TSN2_UNDEF;
-  return tsn2_bool(tsn2_oset(o, tsn2_key(TSN2_ARG(1)), TSN2_ARG(2), argc > 3 ? argv[3] : tsn2_ov(o)));
+  TsnStr2 *k = tsn2_key(TSN2_ARG(1)); if (tsn2_pend) return TSN2_UNDEF;
+  return tsn2_bool(tsn2_oset(o, k, TSN2_ARG(2), argc > 3 ? argv[3] : tsn2_ov(o), false));
 }
 TSN2_NATIVE(tsn2_reflect_has) {
   TSN2_UNUSED; TsnObj2 *o = tsn2_reflect_target(TSN2_ARG(0), "has"); if (!o) return TSN2_UNDEF;
@@ -457,15 +487,8 @@ TSN2_NATIVE(tsn2_reflect_has) {
 TSN2_NATIVE(tsn2_reflect_ownkeys) {
   TSN2_UNUSED; TsnObj2 *o = tsn2_reflect_target(TSN2_ARG(0), "ownKeys");
   if (!o) return TSN2_UNDEF;
-  for (; o->hc->kind == TSN2_K_PROXY; o = tsn2_o(((TsnProxy2 *)o)->target)) {   // the first ownKeys trap gives the list, symbols too
-    bool trap = tsn2_proxy_trap((TsnProxy2 *)o, "ownKeys") != TSN2_UNDEF;
-    if (tsn2_pend) return TSN2_UNDEF;
-    if (trap) return tsn2_proxy_own_keys_x(o, true);
-  }
-  TsnV r = tsn2_own_keys(tsn2_ov(o));
   if (o->hc->kind == TSN2_K_MODNS) return tsn2_unsup("Reflect.ownKeys of a module namespace object (Symbol.toStringTag)");
-  for (uint32_t i = 0; i < o->hc->nkeys; i++) if (tsn2_key_symbol(o->hc->keys[i])) tsn2_arr_push1(r, tsn2_symv(o->hc->keys[i]));
-  return r;
+  return tsn2_all_own_keys(tsn2_ov(o));
 }
 TSN2_NATIVE(tsn2_reflect_getproto) {
   TSN2_UNUSED; TsnObj2 *o = tsn2_reflect_target(TSN2_ARG(0), "getPrototypeOf"); if (!o) return TSN2_UNDEF;
@@ -515,10 +538,11 @@ TSN2_FNS TsnV tsn2_own_desc(TsnV v, TsnStr2 *k) {
   if (!kv) { kv = tsn2_iname("value"); kw = tsn2_iname("writable"); ke = tsn2_iname("enumerable"); kc = tsn2_iname("configurable"); kg = tsn2_iname("get"); ks = tsn2_iname("set"); }
   if (o->hc->kind == TSN2_K_PROXY) {
     TsnProxy2 *p = (TsnProxy2 *)o;
+    TsnV target = p->target, handler = p->handler;
     TsnV trap = tsn2_proxy_trap(p, "getOwnPropertyDescriptor");
     if (tsn2_pend) return TSN2_UNDEF;
-    if (trap != TSN2_UNDEF) return tsn2_proxy_trap_desc(p, trap, k);
-    return tsn2_own_desc(p->target, k);
+    if (trap != TSN2_UNDEF) return tsn2_proxy_trap_desc(target, handler, trap, k);
+    return tsn2_own_desc(target, k);
   }
   if (tsn2_key_private(k)) return TSN2_UNDEF;
   TsnObj2 *d = tsn2_new_plain(4);
@@ -567,11 +591,13 @@ TSN2_NATIVE(tsn2_object_gopd) {
   TSN2_UNUSED; TsnV v = TSN2_ARG(0);
   if (tsn2_nullish(v)) { tsn2_throw_type_r("%s", "Cannot convert undefined or null to object"); return TSN2_UNDEF; }
   if (!tsn2_isobj(v)) return tsn2_unsup("Object.getOwnPropertyDescriptor of a primitive");
-  return tsn2_own_desc(v, tsn2_key(TSN2_ARG(1)));
+  TsnStr2 *k = tsn2_key(TSN2_ARG(1)); if (tsn2_pend) return TSN2_UNDEF;
+  return tsn2_own_desc(v, k);
 }
 TSN2_NATIVE(tsn2_reflect_gopd) {
   TSN2_UNUSED; TsnObj2 *o = tsn2_reflect_target(TSN2_ARG(0), "getOwnPropertyDescriptor"); if (!o) return TSN2_UNDEF;
-  return tsn2_own_desc(tsn2_ov(o), tsn2_key(TSN2_ARG(1)));
+  TsnStr2 *k = tsn2_key(TSN2_ARG(1)); if (tsn2_pend) return TSN2_UNDEF;
+  return tsn2_own_desc(tsn2_ov(o), k);
 }
 TSN2_NATIVE(tsn2_object_hasown) {
   TSN2_UNUSED;
