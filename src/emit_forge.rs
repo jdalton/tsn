@@ -2504,6 +2504,7 @@ impl<'a> Lower<'a> {
                 self.refs.insert(name.clone());
                 self.call(b, &name, sig, &av).unwrap()
             }
+            OOp::ConstI32(k) => b.iconst(Type::I32, *k as i64),
             // a runtime variable read (`tsn2_gp_<name>`: a pinned global, pins.rs)
             OOp::Raw(t, xs, _) if xs.is_empty() && t.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_') && rtsyms().ext.contains(t.as_str()) => {
                 let a = self.import_data_b(b, t);
@@ -3307,13 +3308,7 @@ impl<'a> Lower<'a> {
             let k = b.iconst(Type::I32, 32);
             return Ok(Some(b.select(z, k, c)));
         }
-        // integer constants and the integer forms of Math.abs / min / max (lir_opt.rs)
-        if let Some(c) = t.strip_prefix("INT32_C(").and_then(|x| x.strip_suffix(')')).and_then(|x| x.parse::<i32>().ok())
-            && xs.is_empty()
-            && dty == LTy::I32
-        {
-            return Ok(Some(b.iconst(Type::I32, c as i64)));
-        }
+        // the integer forms of Math.abs / min / max (lir_opt.rs)
         if matches!(t, "($0 < 0 ? -$0 : $0)" | "($0 < $1 ? $0 : $1)" | "($0 > $1 ? $0 : $1)")
             && xs.len() == if t.contains("$1") { 2 } else { 1 }
             && xs.iter().all(|&x| self.ty(x) == dty)

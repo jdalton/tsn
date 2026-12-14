@@ -463,6 +463,7 @@ impl Ck<'_> {
                 self.want("StrictEqNum number", *x, F64);
                 res(self, "StrictEqNum", Bool)
             }
+            OOp::ConstI32(_) => res(self, "ConstI32", I32),
             OOp::Trap(..) | OOp::Raw(..) => {}
             OOp::TyDebug(v, _) => {
                 self.want("TyDebug", *v, V);

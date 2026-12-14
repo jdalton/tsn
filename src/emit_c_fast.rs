@@ -196,6 +196,7 @@ enum Root {
     Mod(DeclId),
     Local(u32),
     This,
+    ThisField { slot: u32, key: u32 },
     /// what a cell holds: one captured (its place in the environment), one made before the loop
     Env(u32),
     Cell(LVal),
@@ -223,6 +224,8 @@ struct Loop<'a> {
     locals_stored: FxHashSet<u32>,
     pushes: bool,
     stores_cells: bool,
+    /// Only the integer copy of a complete innermost loop (see `can_hoist_fields`).
+    hoist_fields: bool,
     /// what the copy stores into arrays: (array, value)
     stores: Vec<(LVal, LVal)>,
     /// reads of `length` (GetM) → the array they read, in the order of `arrays()`: its length local
@@ -370,6 +373,11 @@ fn find<'a>(f: &'a LFunc, strs: &Strings) -> Vec<Loop<'a>> {
             nests.push(l);
         }
     }
+    // Keep speculative field roots out of nest selection. A path excluded from
+    // a partial copy could replace the field, run user code, or detach a buffer.
+    for l in &mut loops {
+        l.hoist_fields = bodies[&l.h].len() == l.set.len() && l.can_hoist_fields();
+    }
     loops.extend(nests.into_iter().rev());
     loops
 }
@@ -413,7 +421,7 @@ impl<'a> Loop<'a> {
             return None;
         }
         let inner = set.iter().copied().filter(|b| *b != h && headers.contains(b)).collect();
-        let mut l = Loop { f, h, tag: h.to_string(), inner, always: FxHashSet::default(), defs: insts.iter().map(|i| (i.dst, &i.op)).collect(), params: set.iter().flat_map(|&b| f.blocks[b as usize].params.iter().copied()).collect(), set, alias: Default::default(), inv: Default::default(), mods_stored: Default::default(), locals_stored: Default::default(), pushes: false, stores_cells: false, stores: Vec::new(), lens: Default::default() };
+        let mut l = Loop { f, h, tag: h.to_string(), inner, always: FxHashSet::default(), defs: insts.iter().map(|i| (i.dst, &i.op)).collect(), params: set.iter().flat_map(|&b| f.blocks[b as usize].params.iter().copied()).collect(), set, alias: Default::default(), inv: Default::default(), mods_stored: Default::default(), locals_stored: Default::default(), pushes: false, stores_cells: false, hoist_fields: false, stores: Vec::new(), lens: Default::default() };
         for i in insts {
             match &i.op {
                 LOp::StoreMod(d, _) => {
@@ -452,6 +460,51 @@ impl<'a> Loop<'a> {
         }
         l.aliases();
         Some(l)
+    }
+
+    /// Only direct `this.key` loads whose slot and element kind agree at every
+    /// use. Neither an invariant parameter nor a propagated alias proves this.
+    /// No calls (including raw templates), allocation or named writes. Tagged
+    /// numeric conversions and comparisons must have number-only fast paths
+    /// that exit *before* coercion. Element stores may alias any other view:
+    /// we cache only the view metadata and keep all loads/stores in LIR order.
+    fn can_hoist_fields(&self) -> bool {
+        if !self.defs.values().any(|op| matches!(op, LOp::Opt(OOp::InstGet { proven: true, .. }))) {
+            return false;
+        }
+        let f = self.f;
+        if f.blocks[self.h as usize].params.iter().any(|&v| matches!(f.tys[v as usize], LTy::V | LTy::Cell)) {
+            return false;
+        }
+        let mut kinds = FxHashMap::default();
+        let mut used = FxHashSet::default();
+        let mut loads = 0;
+        for i in self.set.iter().flat_map(|&b| &f.blocks[b as usize].insts) {
+            if matches!(i.exc, LExc::To(..)) {
+                return false;
+            }
+            match &i.op {
+                LOp::This | LOp::ConstF64(_) | LOp::F64Cmp(..) | LOp::F64Bin(BinOp::Add | BinOp::Sub, ..)
+                | LOp::BoxF64(_) | LOp::ToNumV(_) | LOp::ToNumMixV(_)
+                | LOp::VCmp(BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge, ..)
+                | LOp::Opt(OOp::ConstI32(_) | OOp::Conv(..) | OOp::Unbox(LTy::F64, _)
+                    | OOp::IntBin(..) | OOp::IntCmp(..) | OOp::BitBin(..)
+                    | OOp::ToI32(LTy::I32 | LTy::I64 | LTy::F64, _) | OOp::ToNumPrim(_)) => {}
+                LOp::Opt(OOp::InstGet { proven: true, o, k, .. })
+                    if *k != u32::MAX && matches!(self.defs.get(o), Some(LOp::This)) => loads += 1,
+                // Exclude TaI32 (2): a Uint32 element after ToInt32 can be negative.
+                LOp::Opt(OOp::TaGet(a, index, ek, 0 | 1 | 3) | OOp::TaSet(a, index, _, ek))
+                    if *ek <= 6 && f.tys[*index as usize] == LTy::I64 => {
+                    let Some(LOp::Opt(OOp::InstGet { slot, k, .. })) = self.defs.get(a) else { return false };
+                    if kinds.insert(*slot, (*k, *ek)).is_some_and(|prev| prev != (*k, *ek)) {
+                        return false;
+                    }
+                    used.insert(*a);
+                }
+                _ => return false,
+            }
+        }
+        loads > 0 && loads == used.len()
     }
 
     /// a tagged value that is a number (boxed from a double)
@@ -523,6 +576,9 @@ impl<'a> Loop<'a> {
         matches!(self.defs.get(&v), Some(LOp::LoadMod(_) | LOp::LoadCell(_) | LOp::Opt(OOp::LocalGet(_)))) && self.root(v).is_some()
     }
     fn root(&self, v: LVal) -> Option<Root> {
+        if self.hoist_fields && let Some(LOp::Opt(OOp::InstGet { slot, k, .. })) = self.defs.get(&v) {
+            return Some(Root::ThisField { slot: *slot, key: *k });
+        }
         let v = self.canon(v);
         if self.inv.contains(&v) {
             return Some(Root::Val(v));
@@ -1115,6 +1171,9 @@ pub fn plan(f: &LFunc, fr: &emit_gc::Frame, strs: &Strings, sw: &switch::Switche
     let mut loops = find(f, strs);
     p.headers = loops.iter().map(|l| l.h).collect();
     for l in &mut loops {
+        if l.hoist_fields && l.set.iter().any(|&b| sw.has(b)) {
+            l.hoist_fields = false; // only the block edges analyzed by the loop
+        }
         let ints = l.ints();
         if let Some(r) = &ints {
             let ninsts: usize = l.set.iter().map(|&b| f.blocks[b as usize].insts.len()).sum();
@@ -1125,6 +1184,7 @@ pub fn plan(f: &LFunc, fr: &emit_gc::Frame, strs: &Strings, sw: &switch::Switche
             }
             emit(&mut p, l, fr, strs, sw, Some(r), CopyMode::Ints, has_any);
         }
+        l.hoist_fields = false; // on an entry miss use the original fast and ordinary paths
         emit(&mut p, l, fr, strs, sw, None, CopyMode::Gen, ints.is_some());
     }
     p
@@ -1156,6 +1216,7 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
         Root::Mod(d) => gname(*d),
         Root::Local(n) => fr.local(*n).to_string(),
         Root::This => "this_".into(),
+        Root::ThisField { slot, .. } => format!("F{g}_{slot}"),
         Root::Env(n) => format!("(*{})", fr.env(*n)),
         Root::Cell(c) => format!("(*{})", fr.v(*c)),
     };
@@ -1319,7 +1380,9 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
         }
     }
     // ---- one induction variable's range
-    let range = l.range(&arrs);
+    // Field specialization only hoists metadata. Keep every element bound
+    // check and its precise side exit, including a miss after an earlier store.
+    let range = if l.hoist_fields { None } else { l.range(&arrs) };
     // a 32-bit induction variable is counted in 64 bits (`I<h>`): gcc sees that the index does not wrap, and can vectorize
     let wide = range.as_ref().map(|r| r.0).filter(|v| f.tys[*v as usize] == LTy::I32);
     let ivar = |v: LVal| if wide == Some(v) { format!("I{g}") } else { format!("(int64_t){}", fr.v(v)) };
@@ -1349,6 +1412,19 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
     // ---- the entry
     let o = &mut String::new();
     let _ = writeln!(o, "{entry}:;");
+    if l.hoist_fields {
+        // Even on a zero-trip loop, only inspect own inline data slots.
+        let _ = writeln!(o, "  if (!tsn2_isobj(this_)) goto {miss};");
+        let _ = writeln!(o, "  {{ const TsnHC2 *h_ = tsn2_o(this_)->hc; if (h_->kind != TSN2_K_PLAIN || (h_->oflags & (TSN2_HC_DICT | TSN2_HC_PROTO)) || h_->nkeys > h_->cap) goto {miss};");
+        for a in &arrs {
+            let Root::ThisField { slot, key } = a.root else { unreachable!() };
+            let name = kname(&strs.list[key as usize]);
+            let x = rx(&a.root);
+            let _ = writeln!(p.decls, "  TsnV {x};");
+            let _ = writeln!(o, "    if (h_->nkeys <= {slot} || h_->keys[{slot}] != {name} || (tsn2_hc_attr(h_, {slot}) & (TSN2_A_ACC | TSN2_A_WATCH))) goto {miss}; {x} = tsn2_o(this_)->s[{slot}];");
+        }
+        let _ = writeln!(o, "  }}");
+    }
     for (k, a) in arrs.iter().enumerate() {
         let _ = writeln!(p.decls, "  TsnV *E{g}_{k}; uint32_t N{g}_{k};");
         let x = rx(&a.root);
@@ -1357,7 +1433,15 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
         let arr = format!("{{ TsnArr2 *A_ = (TsnArr2 *)tsn2_o({x}); if (__builtin_expect(!tsn2_arr_tagged(A_){num}, 0)) goto {miss};{mark} E{g}_{k} = tsn2_arr_buf(A_); N{g}_{k} = A_->len; }}");
         let len: String = len_sites.iter().filter(|s| s.0 == k).map(|(_, n)| format!(" || !tsn2p_talen_hit({x}, pic{})", site(f, *n))).collect();
         let blen: String = blen_sites.iter().filter(|s| s.0 == k).map(|(_, n)| format!(" || !tsn2p_blen_hit({x}, pic{})", site(f, *n))).collect();
-        let ta = format!("TsnTA2 *T_ = tsn2_ta({x}); if (__builtin_expect(T_->len > UINT32_MAX{len}{blen}, 0)) goto {miss}; P{g}_{k} = tsn2_ta_ptr(T_); N{g}_{k} = (uint32_t)T_->len;");
+        // The kind check precedes this code. Validate the entire view before
+        // forming its pointer, even for an empty or detached buffer.
+        let buffer = if l.hoist_fields {
+            format!("if (!tsn2_is_abuf(T_->ab)) goto {miss}; const TsnAB2 *B_ = tsn2_abuf(T_->ab); \
+                     if (B_->shared || B_->detached || !B_->p || T_->off > B_->len || T_->len > (B_->len - T_->off) / tsn2_ek_size[T_->ek]) goto {miss}; ")
+        } else {
+            String::new()
+        };
+        let ta = format!("TsnTA2 *T_ = tsn2_ta({x}); {buffer}if (__builtin_expect(T_->len > UINT32_MAX{len}{blen}, 0)) goto {miss}; P{g}_{k} = tsn2_ta_ptr(T_); N{g}_{k} = (uint32_t)T_->len;");
         match a.ta {
             Ta::No => {
                 let _ = writeln!(o, "  if (__builtin_expect(!tsn2_isarr({x}), 0)) goto {miss};\n  {arr}");
@@ -1644,6 +1728,11 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
             {
                 let t: String = [a, b].iter().filter(|v| !known(***v)).map(|v| format!("tsn2_isnum({}) && ", fr.v(**v))).collect();
                 let _ = writeln!(o, "  {} = {}({t}tsn2_d({}) == tsn2_d({}));", fr.v(i.dst), if *op == BinOp::StrictNe { "!" } else { "" }, fr.v(*a), fr.v(*b));
+                continue;
+            }
+            if l.hoist_fields && let LOp::Opt(OOp::InstGet { .. }) = &i.op {
+                // Preserve the SSA value for the ordinary operation on a side exit.
+                let _ = writeln!(o, "  {} = {};", fr.v(i.dst), rx(&l.root(i.dst).unwrap()));
                 continue;
             }
             if cls(i, strs) == Cls::Plain {
@@ -2161,5 +2250,81 @@ fn other(f: &LFunc, fr: &emit_gc::Frame, strs: &Strings, i: &LInst, lab: &str, k
             format!("{{ TsnStr2 *s_ = {}({}); int64_t j_; unsigned c_; {} {d} = (double)c_; }}", s1v(), v(s), cc_read(Some(&v(k)), &lab))
         }
         _ => unreachable!(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lir::LBlock;
+
+    fn field(o: LVal, k: u32) -> LOp {
+        LOp::Opt(OOp::InstGet { site: 0, o, k, d: DeclId(7), slot: 0, proven: true, kind: 0 })
+    }
+
+    // One entry argument v0 is a non-receiver. v1 is the loop index, v2 is
+    // this, v3 its field, and v4 an integer typed-array load. Test the LIR
+    // decision directly, independently of class prediction in the frontend.
+    fn eligible(extra: Vec<LOp>, carry: bool) -> bool {
+        let ops = [LOp::This, field(2, 0), LOp::Opt(OOp::TaGet(3, 1, 6, 0))];
+        let insts: Vec<_> = ops.into_iter().chain(extra).enumerate()
+            .map(|(i, op)| LInst { dst: i as u32 + 2, op, exc: LExc::None, src: 0 }).collect();
+        let mut tys = vec![LTy::V; insts.len() + 2];
+        tys[1] = LTy::I64;
+        for i in &insts {
+            if matches!(i.op, LOp::Opt(OOp::ConstI32(_) | OOp::Raw(..))) {
+                tys[i.dst as usize] = LTy::I32;
+            }
+        }
+        let mut params = vec![1];
+        let mut args = vec![1];
+        let mut entry = vec![tys.len() as LVal];
+        tys.push(LTy::I64);
+        if carry {
+            let p = tys.len() as LVal;
+            tys.push(LTy::V);
+            params.push(p);
+            args.push(3);
+            entry.push(0);
+        }
+        let init = vec![
+            LInst { dst: 0, op: LOp::Param(0), exc: LExc::None, src: 0 },
+            LInst { dst: entry[0], op: LOp::Param(1), exc: LExc::None, src: 0 },
+        ];
+        let f = LFunc {
+            blocks: vec![
+                LBlock { params: vec![], insts: init, term: LTerm::Jump(1, entry) },
+                LBlock { params, insts, term: LTerm::Jump(1, args) },
+            ],
+            tys, nsites: 1, ncaptures: 0, id: DeclId(1), name: String::new(), nparams: 2,
+            is_init: false, once: false, loop_callee: true, kind: FnKind::Method, rest: false,
+            rest_local: false, inst_hint: 0, length: 2, ptys: vec![LTy::V, LTy::I64], rty: LTy::V,
+            locals: vec![], shapes: vec![], mods: vec![], hint: None, rcon: None, gk: Default::default(), locs: vec![],
+        };
+        find(&f, &Strings::default()).iter().any(|l| l.hoist_fields)
+    }
+
+    #[test]
+    fn typed_array_fields_require_the_same_receiver_key_and_kind() {
+        let read = LOp::Opt(OOp::TaGet(5, 1, 6, 0));
+        assert!(eligible(vec![field(2, 0), read.clone()], false));
+        for other in [field(0, 0), field(2, 1), field(2, u32::MAX)] {
+            assert!(!eligible(vec![other, read.clone()], false));
+        }
+        assert!(!eligible(vec![LOp::Opt(OOp::TaSet(3, 1, 4, 5))], false));
+        assert!(!eligible(vec![LOp::Opt(OOp::TaGet(0, 1, 6, 0))], false));
+        assert!(!eligible(vec![], true));
+    }
+
+    #[test]
+    fn typed_array_fields_reject_opaque_effects() {
+        assert!(eligible(vec![LOp::Opt(OOp::ConstI32(1))], false));
+        for op in [
+            LOp::Opt(OOp::Raw("INT32_C(1)".into(), vec![], true)),
+            LOp::Opt(OOp::InstSet { site: 0, o: 2, k: 0, d: DeclId(7), slot: 0, v: 0, proven: true, kind: 0 }),
+            LOp::Call(0, 2, vec![]),
+        ] {
+            assert!(!eligible(vec![op], false));
+        }
     }
 }

@@ -26,6 +26,7 @@ pub enum LoadMK {
 /// Specialized LIR operations.
 #[derive(Clone, Debug)]
 pub enum OOp {
+    ConstI32(i32),
     /// a V proven to hold this representation's kind of value (number / boolean): no check (TSN2_VERIFY checks)
     Unbox(LTy, LVal),
     /// representation change between numbers and booleans (exact by the range proof)
@@ -2117,7 +2118,7 @@ fn to_i32(s: &mut Sp, v: mir::ValId) -> LVal {
             }
             Some(LOp::ConstF64(x)) if x.is_finite() && x.abs() < 4503599627370496.0 => {
                 let k = (x.trunc() as i64) as i32;
-                return push(s, LTy::I32, OOp::Raw(format!("INT32_C({k})"), vec![], true));
+                return push(s, LTy::I32, OOp::ConstI32(k));
             }
             _ => {}
         }
@@ -2264,7 +2265,7 @@ pub(super) fn cannot_throw(op: &LOp) -> bool {
         LOp::Opt(OOp::StrFn("tsn2p_slice" | "tsn2p_substring" | "tsn2p_charat", ..)) => true,
         LOp::Opt(o) => matches!(
             o,
-            OOp::Unbox(..) | OOp::Conv(..) | OOp::IntBin(..) | OOp::BitBin(..) | OOp::IntNeg(_) | OOp::IntCmp(..) | OOp::ToNumPrim(_) | OOp::StrCharCode(..) | OOp::MathFn(..) | OOp::MathFn2(..)
+            OOp::ConstI32(_) | OOp::Unbox(..) | OOp::Conv(..) | OOp::IntBin(..) | OOp::BitBin(..) | OOp::IntNeg(_) | OOp::IntCmp(..) | OOp::ToNumPrim(_) | OOp::StrCharCode(..) | OOp::MathFn(..) | OOp::MathFn2(..)
                 | OOp::ToI32(LTy::F64 | LTy::I32 | LTy::I64 | LTy::Bool, _) | OOp::StrictEqNum(..) | OOp::TypeofIs(..)
                 | OOp::LoadSlot(..) | OOp::StoreSlot(..) | OOp::ArrLen(_) | OOp::TaLen(_) | OOp::StrLen(_) | OOp::LocalGet(_) | OOp::LocalSet(..)
                 | OOp::InstGet { proven: true, .. } | OOp::InstSet { proven: true, .. } | OOp::InstDef { proven: true, named: false, .. } | OOp::MethodChk(..) | OOp::Trap(..) | OOp::Raw(_, _, true)
@@ -2314,7 +2315,7 @@ pub fn operands(op: &OOp) -> Vec<LVal> {
         OOp::TypeofIs(_, _, v) | OOp::IterHere(_, _, v) | OOp::IterHereKV(_, v, _) | OOp::CatPart(_, v) => vec![*v],
         OOp::Cat(vs) => vs.clone(),
         OOp::MethodChk(o, _, _) | OOp::MethodChkN(o, _, _) => vec![*o],
-        OOp::Trap(..) | OOp::LitTree(_) => vec![],
+        OOp::ConstI32(_) | OOp::Trap(..) | OOp::LitTree(_) => vec![],
         OOp::StrFn(_, _, o, args) => std::iter::once(*o).chain(args.iter().map(|a| a.1)).collect(),
         OOp::TyDebug(v, _) | OOp::TyChk(_, v, _) => vec![*v],
         OOp::CallM(_, o, _, args) | OOp::CallNative(_, o, args) | OOp::CallNativeS(_, _, o, _, args) => std::iter::once(*o).chain(args.iter().copied()).collect(),
@@ -2435,6 +2436,7 @@ pub fn emit(op: &OOp, val: &dyn Fn(LVal) -> String, local: &dyn Fn(u32) -> Strin
         OOp::ArrLen(o) => format!("(int64_t)TSN2_PARR({})->len", val(*o)),
         OOp::TaLen(o) => format!("(int64_t)tsn2_ta({})->len", val(*o)),
         OOp::StrLen(o) => format!("TSN2_PSTRLEN({})", val(*o)),
+        OOp::ConstI32(k) => format!("INT32_C({k})"),
         OOp::Raw(t, xs, _) => super::acccount::raw_text(t, val, xs),
         OOp::ArrGet(o, k, c) => format!("tsn2p_arr_geti{}({}, {})", if *c { "c" } else { "" }, val(*o), val(*k)),
         OOp::ArrSet(o, k, v, c) => return (format!("tsn2p_arr_seti{}({}, {}, {})", if *c { "c" } else { "" }, val(*o), val(*k), val(*v)), true),
@@ -3014,10 +3016,6 @@ pub fn native_prim(f: &str) -> bool {
 
 const FV_MAX_SAFE_I128: i128 = 9_007_199_254_740_991;
 
-fn parse_int32_c(text: &str) -> Option<i32> {
-    text.strip_prefix("INT32_C(")?.strip_suffix(')')?.parse::<i32>().ok()
-}
-
 fn lval_range_of(s: &Sp, l: LVal) -> super::predict::Range {
     s.opt.lval_range.get(l as usize).copied().unwrap_or(super::predict::Range::ANY)
 }
@@ -3037,9 +3035,7 @@ pub(super) fn note_push(s: &mut Sp, d: LVal, bi: usize, ii: usize, op: &LOp) {
     use super::predict::{range_bin, Range};
     let r = match op {
         LOp::ConstF64(c) => Range::exact(*c),
-        LOp::Opt(OOp::Raw(text, xs, true)) if xs.is_empty() => {
-            parse_int32_c(text).map_or(Range::ANY, |k| Range::exact(k as f64))
-        }
+        LOp::Opt(OOp::ConstI32(k)) => Range::exact(*k as f64),
         LOp::Opt(OOp::Conv(LTy::I32, LTy::F64 | LTy::I64, a)) => {
             let ar = lval_range_of(s, *a);
             if ar.is_i32() { ar } else { Range::I32 }
@@ -3107,7 +3103,7 @@ impl super::lir_opt_verified::RewriteCtx for SpRewriteCtx<'_, '_> {
     }
     fn const_i32(&self, v: LVal) -> Option<i32> {
         match self.def(v) {
-            Some(LOp::Opt(OOp::Raw(text, xs, true))) if xs.is_empty() => parse_int32_c(text),
+            Some(LOp::Opt(OOp::ConstI32(k))) => Some(*k),
             Some(LOp::Opt(OOp::Conv(LTy::F64, LTy::I32, f))) => {
                 let bits = self.const_f64_bits(*f)?;
                 let c = f64::from_bits(bits);
@@ -3216,7 +3212,7 @@ impl super::lir_opt_verified::RewriteCtx for SpRewriteCtx<'_, '_> {
         self.0.push_raw(ty, op)
     }
     fn emit_const_i32(&mut self, val: i32) -> LVal {
-        self.0.push_raw(LTy::I32, LOp::Opt(OOp::Raw(format!("INT32_C({val})"), vec![], true)))
+        self.0.push_raw(LTy::I32, LOp::Opt(OOp::ConstI32(val)))
     }
 }
 
@@ -3243,7 +3239,7 @@ mod verified_tests {
     use super::super::lir::{LOp, LTy, LVal};
     use super::super::lir_opt_verified::{self, RewriteCtx};
     use super::super::predict::Range;
-    use super::{parse_int32_c, OOp, FV_MAX_SAFE_I128};
+    use super::{OOp, FV_MAX_SAFE_I128};
 
     #[derive(Default)]
     struct MockCtx {
@@ -3266,7 +3262,7 @@ mod verified_tests {
         fn i32_const(&mut self, k: i32) -> LVal {
             self.add_val(
                 LTy::I32,
-                Some(LOp::Opt(OOp::Raw(format!("INT32_C({k})"), vec![], true))),
+                Some(LOp::Opt(OOp::ConstI32(k))),
                 Range::exact(k as f64),
             )
         }
@@ -3284,7 +3280,7 @@ mod verified_tests {
         }
         fn const_i32(&self, v: LVal) -> Option<i32> {
             match self.def(v) {
-                Some(LOp::Opt(OOp::Raw(s, xs, true))) if xs.is_empty() => parse_int32_c(s),
+                Some(LOp::Opt(OOp::ConstI32(k))) => Some(*k),
                 _ => None,
             }
         }
