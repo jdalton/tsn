@@ -24,3 +24,14 @@ t.addEventListener("tick", (e: any) => { n += e.detail; });
 for (let i = 0; i < 5000; i++) t.dispatchEvent(new CustomEvent("tick", { detail: i }));
 console.log(seen.join(" | "));
 console.log(n);
+// Independent flags, cancellation, and redispatch on a different target.
+for (let mask = 0; mask < 8; mask++) {
+  const e = new Event("flags", { bubbles: !!(mask & 1), cancelable: !!(mask & 2), composed: !!(mask & 4) });
+  const a = new EventTarget(), b = new EventTarget();
+  a.addEventListener("flags", () => { e.preventDefault(); e.stopPropagation(); });
+  b.addEventListener("flags", () => {
+    console.log("during", e.target === b, e.currentTarget === b, e.eventPhase, e.composedPath()[0] === b);
+  });
+  console.log(mask, a.dispatchEvent(e), b.dispatchEvent(e), e.bubbles, e.cancelable, e.composed,
+    e.returnValue, e.defaultPrevented, e.currentTarget, e.target === b, e.eventPhase, e.composedPath().length);
+}

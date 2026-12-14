@@ -62,18 +62,18 @@ export class DOMException extends Error {
 
 // ---- Event ----
 
+// Node dispatches on one target. During a dispatch currentTarget is target and
+// eventPhase is AT_TARGET. Outside it they are null and NONE, even on redispatch.
+// Keep the independent flags in one slot of the private state object.
+const Bubbles = 1, Cancelable = 2, Composed = 4;
+const DefaultPrevented = 8, Stop = 16, StopImmediate = 32;
+const Canceled = Cancelable | DefaultPrevented;
+
 interface EvState {
   type: string;
-  bubbles: boolean;
-  cancelable: boolean;
-  composed: boolean;
-  defaultPrevented: boolean;
+  flags: number;
   timeStamp: number;
   target: any;
-  currentTarget: any;
-  phase: number;
-  stop: boolean;
-  stopImmediate: boolean;
   dispatching: boolean;
 }
 let evState: (e: unknown) => EvState | undefined;
@@ -98,29 +98,29 @@ export class Event {
     if (options !== undefined && options !== null && typeof options !== "object") throw invalidArgType("options", "object", options);
     const o = options === undefined || options === null ? noOptions : options;
     this.#s = {
-      type: String(type), bubbles: !!o.bubbles, cancelable: !!o.cancelable, composed: !!o.composed,
-      defaultPrevented: false, timeStamp: Date.now() - startTime, target: null, currentTarget: null, phase: 0,
-      stop: false, stopImmediate: false, dispatching: false,
+      type: String(type),
+      flags: (o.bubbles ? Bubbles : 0) | (o.cancelable ? Cancelable : 0) | (o.composed ? Composed : 0),
+      timeStamp: Date.now() - startTime, target: null, dispatching: false,
     };
   }
   get type(): string { return ev(this).type; }
-  get bubbles(): boolean { return ev(this).bubbles; }
-  get cancelable(): boolean { return ev(this).cancelable; }
-  get composed(): boolean { return ev(this).composed; }
-  get defaultPrevented(): boolean { const s = ev(this); return s.cancelable && s.defaultPrevented; }
+  get bubbles(): boolean { return (ev(this).flags & Bubbles) !== 0; }
+  get cancelable(): boolean { return (ev(this).flags & Cancelable) !== 0; }
+  get composed(): boolean { return (ev(this).flags & Composed) !== 0; }
+  get defaultPrevented(): boolean { return (ev(this).flags & Canceled) === Canceled; }
   get timeStamp(): number { return ev(this).timeStamp; }
   get isTrusted(): boolean { return false; }
   get target(): any { return ev(this).target; }
-  get currentTarget(): any { return ev(this).currentTarget; }
+  get currentTarget(): any { const s = ev(this); return s.dispatching ? s.target : null; }
   get srcElement(): any { return ev(this).target; }
-  get eventPhase(): number { return ev(this).phase; }
-  get returnValue(): boolean { const s = ev(this); return !(s.cancelable && s.defaultPrevented); }
-  get cancelBubble(): boolean { return ev(this).stop; }
-  set cancelBubble(v: boolean) { if (v) ev(this).stop = true; }
-  preventDefault(): void { ev(this).defaultPrevented = true; }
-  stopPropagation(): void { ev(this).stop = true; }
-  stopImmediatePropagation(): void { const s = ev(this); s.stop = true; s.stopImmediate = true; }
-  composedPath(): any[] { const s = ev(this); return s.dispatching ? [s.currentTarget] : []; }
+  get eventPhase(): number { return ev(this).dispatching ? 2 : 0; }
+  get returnValue(): boolean { return (ev(this).flags & Canceled) !== Canceled; }
+  get cancelBubble(): boolean { return (ev(this).flags & Stop) !== 0; }
+  set cancelBubble(v: boolean) { if (v) ev(this).flags |= Stop; }
+  preventDefault(): void { ev(this).flags |= DefaultPrevented; }
+  stopPropagation(): void { ev(this).flags |= Stop; }
+  stopImmediatePropagation(): void { ev(this).flags |= Stop | StopImmediate; }
+  composedPath(): any[] { const s = ev(this); return s.dispatching ? [s.target] : []; }
   static readonly NONE = 0;
   static readonly CAPTURING_PHASE = 1;
   static readonly AT_TARGET = 2;
@@ -268,14 +268,12 @@ export class EventTarget {
     if (s.dispatching) throw codedError("ERR_EVENT_RECURSION", `The event "${s.type}" is already being dispatched`);
     s.dispatching = true;
     s.target = this;
-    s.currentTarget = this;
-    s.phase = 2;
     const list = listenersOf(this).get(s.type);
     if (list !== undefined) {
       let next: Listener | undefined;
       for (let l = list.next; l !== undefined; l = next) {
         next = l.next;
-        if (l.removed || (s.stopImmediate && !l.resist)) continue;
+        if (l.removed || ((s.flags & StopImmediate) !== 0 && !l.resist)) continue;
         if (l.once) unlink(this, s.type, l);
         try {
           const fn = l.fn;
@@ -286,10 +284,8 @@ export class EventTarget {
         }
       }
     }
-    s.currentTarget = null;
-    s.phase = 0;
     s.dispatching = false;
-    return !(s.cancelable && s.defaultPrevented);
+    return (s.flags & Canceled) !== Canceled;
   }
 }
 
