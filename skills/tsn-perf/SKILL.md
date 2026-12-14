@@ -125,9 +125,28 @@ grep "(hinted)" /tmp/out.c | grep "^TSN2_UFN.*{" | sed 's/.*\/\/ //' | sort   # 
 
 Apply **one hypothesis at a time**, re-running `tsn audit`, parity checks, and interleaved A/B after each change.
 
-### 1. Narrow Dynamic Types & Fix Monomorphic Shapes (Unlocks Native Unboxing)
-- Eliminate `any`, `unknown`, and unnecessary `number | undefined` unions before entering hot loops.
-- Initialize **every class/object field unconditionally in the constructor in a fixed order** (`undefined`/`null`/`0` instead of omitting optional properties or attaching them lazily). Never use `delete obj.prop` on hot objects (use `undefined` or a `Map`).
+### Optional review for long-lived callbacks and imprecise types
+
+Follow a hot value from creation to its last consumer. `tsn audit` can flag an allocation but cannot tell you which listener, cache or pending promise keeps the value alive. Look for an owner that outlives the work.
+
+- **Capture only what the callback needs.** If the contract calls for a snapshot of a plain string, the callback can keep just that string.
+
+  ```ts
+  function makeLabel(hit: { title: string, document: Uint8Array }) {
+    const { title } = hit
+    return () => title
+  }
+  ```
+
+  Replacing `() => hit.title` moves the read earlier. Keep the live read if updates must be visible or a getter or proxy makes timing observable. Test a mutation between registration and invocation. A captured view can still retain its entire backing buffer.
+- **Express which data belongs to each state.** If only pending requests need a buffer, consider `{ kind: "pending", buffer: Uint8Array } | { kind: "done", count: number }`. Check aliases before replacing an object. Narrowing its type alone leaves every reference intact.
+- **Prove invariants at writes.** If a tree walk returns on a missing node before every path insertion, the search result can be optional while path entries are `[Node, string]`. Check all producers, including caller-supplied paths, before removing `undefined` and downstream non-null assertions. Preserve public input types.
+
+To test retention, keep the same number of callbacks registered through normal exit in both runs. Compare live bytes by kind after major GC with `TSN2_HEAP_CENSUS=1` (§2.3). Repeat after unregistering them as a control. If the gap persists, check other owners and references in collection storage before attributing it to the callbacks. Allocation totals and peak RSS alone cannot establish what stayed reachable. Report type-only improvements separately when runtime measurements are flat.
+
+### 1. Narrow Dynamic Types & Keep Shapes Predictable
+- Narrow uncertain inputs at a validated boundary. Avoid casts that hide valid cases.
+- Initialize shared fields in a consistent order within each variant. Preserve absent properties when callers can observe them through `in`, enumeration or spread.
 - Replace runtime `export enum Foo { A = 0, B = 1 }` in hot internal code with **`const enum`** or literal numeric constants (`const enum` lowers `switch (state)` to a C jump table and eliminates `tsn2p_getm` on every reference, while keeping public `export enum` at API boundaries if needed).
 
 ### 2. Narrow Container Types & Integer Ranges (Unlocks TypedArray & `int64` Loops)
@@ -145,7 +164,7 @@ Apply **one hypothesis at a time**, re-running `tsn audit`, parity checks, and i
 
 ### 5. Zero-Allocation String Scanning & Hoisting
 - Replace `str[i]`, `str.slice(i, i + 1)`, and single-character `RegExp.test` in hot loops with **`str.charCodeAt(i)`** on a typed `string` and hoisted `Uint8Array` lookup tables.
-- Hoist all `RegExp` literals, `Set`/`Map` tables, and constant arrays to module scope.
+- Share immutable lookup tables when reuse justifies their lifetime. Keep request data and stateful regular expressions local.
 - Replace `JSON.parse(JSON.stringify(x))` deep-clone/equality patterns and heavy `structuredClone` on plain JSON objects with clean recursive plain-JSON helpers (preserving `__proto__` via `Object.defineProperty` and `toJSON` semantics!).
 - Avoid inner-loop `.map()` / `.filter()` / `.flatMap()` / `.reduce()` closure allocations.
 
@@ -194,7 +213,7 @@ print(f"Speedup:  {statistics.median(a_ms)/statistics.median(b_ms):.2f}x wall (p
 ```
 
 ### Final Checklist Before Keeping Any Patch
-- [ ] `tsn audit` confirms targeted deopts (`boxed-arith`, `float-in-int-loop`, `generic-prop`, `dynamic-elem`, `loop-alloc`) dropped cleanly.
+- [ ] Verify the proposed mechanism. Check targeted deopts with `tsn audit` for specialization changes or compare live heap at equivalent lifecycle points for retention changes.
 - [ ] **100% byte-identical output** vs unmodified Node.js + **full upstream test suite & `tsc --noEmit` green** (including edge cases like `__proto__`, `toJSON`, abort ordering).
 - [ ] **Zero Node.js regression** (interleaved A/B on `node` as well as `tsn --release`).
 - [ ] Every diff line improves TypeScript clarity and would pass upstream code review on its own merits.
