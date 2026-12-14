@@ -594,6 +594,10 @@ impl<'a> Lower<'a> {
             let (sf, this, argc, argv) = (b.append_block_param(entry, Type::I64), b.append_block_param(entry, Type::I64), b.append_block_param(entry, Type::I32), b.append_block_param(entry, Type::I64));
             let r = if class {
                 self.rt(&mut b, "tsn2_e_class", "p", 'v', &[sf])?
+            } else if super::entry_shared::eligible(f) {
+                // Keep the unique e_ address (Function.prototype.toString) and share the argument unpacking.
+                let direct = b.symbol_addr(Symbol::Func(fid), 0);
+                self.rt(&mut b, &format!("tsn2_e{}", f.nparams), "pvipp", 'v', &[sf, this, argc, argv, direct])?
             } else {
                 // env = self ? self->env : NULL (TsnFn2's env is its trailing array)
                 let z = b.iconst(Type::I64, 0);

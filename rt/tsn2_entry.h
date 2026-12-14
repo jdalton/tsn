@@ -12,19 +12,19 @@ TSN2_FN TsnV tsn2_e0(TsnFn2 *self, TsnV this_, int argc, const TsnV *argv, void 
 TSN2_FN TsnV tsn2_e1(TsnFn2 *self, TsnV this_, int argc, const TsnV *argv, void *f) {
   return ((TsnV (*)(TsnV *, TsnV, TsnV, TsnV))f)(TSN2_EENV, this_, TSN2_UNDEF, TSN2_EA(0));
 }
-TSN2_FN TsnV tsn2_e2(TsnFn2 *self, TsnV this_, int argc, const TsnV *argv, void *f) {
+TSN2_FN __attribute__((noinline)) TsnV tsn2_e2(TsnFn2 *self, TsnV this_, int argc, const TsnV *argv, void *f) {
   return ((TsnV (*)(TsnV *, TsnV, TsnV, TsnV, TsnV))f)(TSN2_EENV, this_, TSN2_UNDEF, TSN2_EA(0), TSN2_EA(1));
 }
-TSN2_FN TsnV tsn2_e3(TsnFn2 *self, TsnV this_, int argc, const TsnV *argv, void *f) {
+TSN2_FN __attribute__((noinline)) TsnV tsn2_e3(TsnFn2 *self, TsnV this_, int argc, const TsnV *argv, void *f) {
   return ((TsnV (*)(TsnV *, TsnV, TsnV, TsnV, TsnV, TsnV))f)(TSN2_EENV, this_, TSN2_UNDEF, TSN2_EA(0), TSN2_EA(1), TSN2_EA(2));
 }
-TSN2_FN TsnV tsn2_e4(TsnFn2 *self, TsnV this_, int argc, const TsnV *argv, void *f) {
+TSN2_FN __attribute__((noinline)) TsnV tsn2_e4(TsnFn2 *self, TsnV this_, int argc, const TsnV *argv, void *f) {
   return ((TsnV (*)(TsnV *, TsnV, TsnV, TsnV, TsnV, TsnV, TsnV))f)(TSN2_EENV, this_, TSN2_UNDEF, TSN2_EA(0), TSN2_EA(1), TSN2_EA(2), TSN2_EA(3));
 }
-TSN2_FN TsnV tsn2_e5(TsnFn2 *self, TsnV this_, int argc, const TsnV *argv, void *f) {
+TSN2_FN __attribute__((noinline)) TsnV tsn2_e5(TsnFn2 *self, TsnV this_, int argc, const TsnV *argv, void *f) {
   return ((TsnV (*)(TsnV *, TsnV, TsnV, TsnV, TsnV, TsnV, TsnV, TsnV))f)(TSN2_EENV, this_, TSN2_UNDEF, TSN2_EA(0), TSN2_EA(1), TSN2_EA(2), TSN2_EA(3), TSN2_EA(4));
 }
-TSN2_FN TsnV tsn2_e6(TsnFn2 *self, TsnV this_, int argc, const TsnV *argv, void *f) {
+TSN2_FN __attribute__((noinline)) TsnV tsn2_e6(TsnFn2 *self, TsnV this_, int argc, const TsnV *argv, void *f) {
   return ((TsnV (*)(TsnV *, TsnV, TsnV, TsnV, TsnV, TsnV, TsnV, TsnV, TsnV))f)(TSN2_EENV, this_, TSN2_UNDEF, TSN2_EA(0), TSN2_EA(1), TSN2_EA(2), TSN2_EA(3), TSN2_EA(4), TSN2_EA(5));
 }
 // shared [[Call]] body for class constructors invoked without `new` (keeps each class's unique e_<id> address for toString)

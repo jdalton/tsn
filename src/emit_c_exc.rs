@@ -450,7 +450,7 @@ impl Machine {
             for i in 0..f.nparams {
                 let _ = write!(o, ", a{i}");
             }
-            o.push_str(");\n  if (tsn2_pend) tsn2_reject(p_, tsn2_catch()); else tsn2_resolve(p_, r_);\n  return p_;\n}\n");
+            o.push_str(");\n  return tsn2_async_finish(p_, r_);\n}\n");
             return;
         }
         let args = if f.nparams == 0 { "NULL".to_string() } else { format!("(TsnV[]){{{}}}", (0..f.nparams).map(|i| format!("a{i}")).collect::<Vec<_>>().join(", ")) };

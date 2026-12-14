@@ -548,6 +548,11 @@ TSN2_FN void tsn2_resolving_fns(TsnV p, TsnV *res, TsnV *rej) {
 }
 
 // ======================= async functions (27.7) and async generators (27.6) =======================
+// Shared completion of non-suspending async calls (emit_c_exc.rs, Machine::entry).
+TSN2_FN __attribute__((noinline)) TsnV tsn2_async_finish(TsnV p, TsnV r) {
+  if (tsn2_pend) tsn2_reject(p, tsn2_catch()); else tsn2_resolve(p, r);
+  return p;
+}
 TSN2_FN void tsn2_await(TsnGFrame2 *fr, int frkind, TsnV v);
 TSN2_FN void tsn2_agen_step(TsnGFrame2 *fr, int kind, TsnV v);
 TSN2_FN void tsn2_async_step(TsnGFrame2 *fr, int kind, TsnV v) {
