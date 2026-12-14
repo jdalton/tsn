@@ -77,16 +77,18 @@ def ranges():
         lengths, entry, i == start - 1, i < limit, z.Not(valid)), mutant=True)
 
     # bounded(d): a completed indexed turn and a small step, or a fresh
-    # independently small initializer. An arbitrary initializer cannot
-    # borrow the bound of a previous inner iteration.
+    # independently small initializer. A direct outer header shadow is
+    # already bounded. Its transfer need not follow any indexed turn.
     step, off, init = z.Ints("step off init")
     indexed = z.And(0 <= i + off, i + off < 2**32, -(2**40) <= off, off <= 2**40)
-    next_i = z.If(z.Bool("reset"), init, i + step)
+    reset = z.Bool("reset")
+    next_i = z.If(reset, init, i + step)
+    valid_step = z.And(indexed, -1024 <= step, step <= 1024)
     check("inner header after indexed step or reset", z.And(
-        indexed, -1024 <= step, step <= 1024, -(2**51) <= init, init <= 2**51,
+        z.If(reset, z.Abs(init) <= 2**51, valid_step),
         z.Abs(next_i) > 2**51))
     check("mutant unchecked reset", z.And(
-        indexed, -1024 <= step, step <= 1024, z.Abs(next_i) > 2**51), mutant=True)
+        valid_step, z.Abs(next_i) > 2**51), mutant=True)
 
 
 def nested():

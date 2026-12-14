@@ -1522,6 +1522,13 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
                 if inv_small(a) {
                     return true;
                 }
+                // A direct copy of an outer header shadow is a bounded reset:
+                // entry (including slow re-entry) and each visit to h already
+                // check or prove its range. Do not follow arithmetic here. An
+                // inner step still needs the checked index on every backedge.
+                if d != h && indexed.contains(&v) && sh.contains(&a) && hb.params.contains(&a) {
+                    return true;
+                }
                 let (r, off) = l.jlin(a);
                 lo = lo.min(off);
                 hi = hi.max(off);
