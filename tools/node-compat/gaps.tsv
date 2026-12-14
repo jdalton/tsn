@@ -406,6 +406,7 @@ guard	internal/x509.ts	__tsn2_unsupported("crypto.X509Certificate of a certifica
 guard	internal/x509.ts	__tsn2_unsupported("inspecting an X509Certificate")
 guard	module.ts	__tsn2_unsupported("module.registerHooks")
 guard	module.ts	__tsn2_unsupported("require(" + JSON.stringify(id) + ") from createRequire (loading JavaScript at run time)")
+guard	module.ts	__tsn2_unsupported("require.cache of a createRequire function")
 guard	module.ts	__tsn2_unsupported("require.resolve with options")
 guard	os.ts	new Error("v2: os.networkInterfaces not supported yet")
 guard	perf_hooks.ts	__tsn2_unsupported("perf_hooks.PerformanceObserver")
