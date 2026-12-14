@@ -32,6 +32,8 @@ pub struct Plan {
     headers: FxHashSet<u32>,
     /// the points of the ordinary copy that the fast one jumps to: (block, instruction)
     side: FxHashSet<(u32, usize)>,
+    /// On an ordinary back edge, test the updated counter before re-entering.
+    last: FxHashMap<u32, String>,
     /// C declarations (function scope) and the copies' text
     pub decls: String,
     pub entry: String,
@@ -42,6 +44,11 @@ impl Plan {
     /// the C label of block `t` as a jump target
     pub fn lab(&self, t: u32) -> String {
         if self.headers.contains(&t) { format!("p{t}") } else { format!("b{t}") }
+    }
+    /// After parallel copies. A true comparison merely routes to the
+    /// ordinary header, keeping its instructions and both edges intact.
+    pub fn backedge(&self, b: u32) -> &str {
+        self.last.get(&b).map_or("", String::as_str)
     }
     /// Return whether this instruction is also a fallback from a fast copy.
     pub fn side(&self, o: &mut String, b: usize, i: usize) -> bool {
@@ -1423,6 +1430,24 @@ fn field_tails(p: &mut Plan, l: &Loop, fr: &emit_gc::Frame, arrs: &[Arr], sh: &F
     tails
 }
 
+/// Recognize a signed counter comparison without looking through alias
+/// parameters, narrowing casts, arithmetic, or a potentially mutable bound.
+fn counter_limit(l: &Loop, defs: &FxHashMap<LVal, &LOp>) -> Option<(LVal, i32)> {
+    let head = &l.f.blocks[l.h as usize];
+    if !head.insts.iter().all(|i| matches!(i.op,
+        LOp::ConstF64(_) | LOp::Opt(OOp::ConstI32(_) | OOp::Conv(..) | OOp::IntCmp(..)))) {
+        return None;
+    }
+    let LTerm::Branch(c, t, _, e, _) = &head.term else { return None };
+    let LOp::Opt(OOp::IntCmp(BinOp::Lt, x, y)) = defs.get(c)? else { return None };
+    let iv = match defs.get(x) {
+        Some(LOp::Opt(OOp::Conv(LTy::I32, LTy::I64, p))) => *p,
+        _ => *x,
+    };
+    (head.params.contains(&iv) && l.f.tys[iv as usize] == LTy::I32 && l.set.contains(t) && !l.set.contains(e))
+        .then_some((iv, i32_constant(defs, *y, 10)?))
+}
+
 /// Carry a materialized uint32 index through consecutive integer stores and
 /// pure arithmetic on the same index. Only the integer copy, without switches.
 /// The ordinary SSA values (including any fractional quotient) remain available.
@@ -2006,6 +2031,17 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
     } else {
         FxHashSet::default()
     };
+    // A guarded index tail returns to ordinary code, often for a call.
+    // Avoid rebuilding all the view and shadow guards for an empty turn.
+    // No old shadow or view is trusted on this edge, even if several
+    // different tails and side exits share the same latch.
+    if !indexed.is_empty() && let Some((iv, n)) = counter_limit(l, &all_defs) {
+        for &b in &l.set {
+            if matches!(f.blocks[b as usize].term, LTerm::Jump(t, _) if t == h) {
+                p.last.insert(b, format!("if ({} >= {n}) goto b{h}; ", fr.v(iv)));
+            }
+        }
+    }
     let mut texts: Vec<(u32, String)> = Vec::new();
     for &b in &l.set {
         let bl = &f.blocks[b as usize];
@@ -2652,6 +2688,43 @@ mod tests {
             rest_local: false, inst_hint: 0, length: 2, ptys: vec![LTy::V, LTy::I64], rty: LTy::V,
             locals: vec![], shapes: vec![], mods: vec![], hint: None, rcon: None, gk: Default::default(), locs: vec![],
         }
+    }
+
+    #[test]
+    fn last_test_uses_the_updated_signed_counter() {
+        let mut f = field_loop(vec![], false);
+        f.tys[1] = LTy::I32;
+        f.tys[5] = LTy::I32;
+        f.ptys[1] = LTy::I32;
+        let mut header = vec![];
+        let mut push = |ty, op| {
+            let dst = f.tys.len() as LVal;
+            f.tys.push(ty);
+            header.push(LInst { dst, op, exc: LExc::None, src: 0 });
+            dst
+        };
+        let wide = push(LTy::I64, LOp::Opt(OOp::Conv(LTy::I32, LTy::I64, 1)));
+        let limit = push(LTy::F64, LOp::ConstF64(i32::MAX as f64));
+        let bound = push(LTy::I64, LOp::Opt(OOp::Conv(LTy::F64, LTy::I64, limit)));
+        let cond = push(LTy::Bool, LOp::Opt(OOp::IntCmp(BinOp::Lt, wide, bound)));
+        let body = std::mem::replace(&mut f.blocks[1], LBlock {
+            params: vec![1], insts: header, term: LTerm::Branch(cond, 2, vec![], 3, vec![]),
+        });
+        f.blocks.push(LBlock { params: vec![], insts: body.insts, term: LTerm::Jump(1, vec![1]) });
+        f.blocks.push(LBlock { params: vec![], insts: vec![], term: LTerm::Return(0) });
+        let check = |f: &LFunc| {
+            let defs = f.blocks.iter().flat_map(|b| &b.insts).map(|i| (i.dst, &i.op)).collect();
+            counter_limit(&find(f, &Strings::default())[0], &defs)
+        };
+        assert_eq!(check(&f), Some((1, i32::MAX)));
+        for x in [i32::MAX as f64 + 1.0, -0.0, 0.5, f64::NAN] {
+            f.blocks[1].insts[1].op = LOp::ConstF64(x);
+            assert_eq!(check(&f), None);
+        }
+        f.blocks[1].insts[1].op = LOp::ConstF64(i32::MIN as f64);
+        assert_eq!(check(&f), Some((1, i32::MIN)));
+        f.blocks[1].insts[3].op = LOp::Opt(OOp::IntCmp(BinOp::Le, wide, bound));
+        assert_eq!(check(&f), None);
     }
 
     fn eligible(extra: Vec<LOp>, carry: bool) -> bool {

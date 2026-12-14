@@ -862,7 +862,7 @@ fn func_text(o: &mut String, f: &LFunc, strs: &Strings) {
         fl.side(o, bi, b.insts.len());
         match &b.term {
             LTerm::Jump(t, args) => {
-                let _ = writeln!(o, "  {}goto {};", copies(f, &fr, *t, args), fl.lab(*t));
+                let _ = writeln!(o, "  {}{}goto {};", copies(f, &fr, *t, args), fl.backedge(bi as u32), fl.lab(*t));
             }
             LTerm::Branch(..) if sw.has(bi as u32) => {
                 let _ = writeln!(o, "  {}", sw.term(f, &fr, bi as u32, &|t, a| format!("{}goto {};", copies(f, &fr, t, a), fl.lab(t))));
