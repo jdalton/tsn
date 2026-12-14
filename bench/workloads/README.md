@@ -2,35 +2,41 @@
 
 These eight workloads exercise application code around unchanged TypeScript libraries. Inputs are deterministic and synthetic. They include both input construction and result verification. The streaming case replays bytes in memory, so the timings exclude network latency.
 
-On Linux x86-64 (AMD EPYC, GCC 14.2.0), [tsn at 47d93918](https://github.com/typenoon/tsn/commit/47d93918) took less time than Node on **seven of eight** workloads in a fresh process and **four of eight** after warm-up. On document edits, a 54.6 ms fresh-process lead turned into a 29.55 ms deficit after warm-up. Warehouse routing was slower in both modes. Small differences, such as the warm line diff, warrant repeat measurements.
+With a fresh process for each batch, tsn had a lower median than both Node and Bun on **7 of 8** workloads. After warm-up, tsn took less time than Node on **6 of 8** workloads and less than Bun on **4 of 8**. The warm telemetry result was close. The tsn/Node ratio rounds to 1.00 because the medians differed by just 0.20 ms. Warehouse routing took longer on tsn than on either engine in both modes.
 
-These are separate from the [41-program library comparison](../../README.md#library-timings). No builds are timed. The columns show median milliseconds for a complete batch. Smaller is better. A ratio over one means tsn took longer.
+We built the compiler from the [v0.4.1 tag](https://github.com/typenoon/tsn/commit/aaf80ee49b7b2c6f49507eaafaf01186fba131f2) (`aaf80ee4`) and ran the benchmarks on Linux x86-64 (AMD EPYC, GCC 14.2.0). The tables show median milliseconds for one batch, excluding compilation. Lower is better. Counts use unrounded medians. These workloads are separate from the [41-program library comparison](../../README.md#library-timings).
 
 ### Fresh (ms)
 
 | Workload | tsn | Node | Bun | tsn/Node | tsn/Bun |
 |---|---:|---:|---:|---:|---:|
-| [base-batch](base-batch/case.ts) | 67.37 | 134.64 | 133.66 | 0.50 | 0.50 |
-| [defu-routes](defu-routes/case.ts) | 52.25 | 134.35 | 98.89 | 0.39 | 0.53 |
-| [edit-buffer](edit-buffer/case.ts) | 63.58 | 118.21 | 108.36 | 0.54 | 0.59 |
-| [gps-tracks](gps-tracks/case.ts) | 61.92 | 149.51 | 197.44 | 0.41 | 0.31 |
-| [line-diff](line-diff/case.ts) | 72.37 | 139.28 | 147.23 | 0.52 | 0.49 |
-| [sse-chat](sse-chat/case.ts) | 44.11 | 182.85 | 105.19 | 0.24 | 0.42 |
-| [tailwind-buttons](tailwind-buttons/case.ts) | 58.49 | 152.42 | 149.46 | 0.38 | 0.39 |
-| [warehouse-routing](warehouse-routing/case.ts) | 198.70 | 158.33 | 173.49 | 1.25 | 1.15 |
+| [base-batch](base-batch/case.ts) | 67.21 | 135.54 | 137.38 | 0.50 | 0.49 |
+| [defu-routes](defu-routes/case.ts) | 52.13 | 147.38 | 121.37 | 0.35 | 0.43 |
+| [edit-buffer](edit-buffer/case.ts) | 31.69 | 117.38 | 103.41 | 0.27 | 0.31 |
+| [gps-tracks](gps-tracks/case.ts) | 63.02 | 148.89 | 181.84 | 0.42 | 0.35 |
+| [line-diff](line-diff/case.ts) | 71.71 | 139.81 | 149.50 | 0.51 | 0.48 |
+| [sse-chat](sse-chat/case.ts) | 44.29 | 186.26 | 101.24 | 0.24 | 0.44 |
+| [tailwind-buttons](tailwind-buttons/case.ts) | 61.85 | 157.77 | 158.36 | 0.39 | 0.39 |
+| [warehouse-routing](warehouse-routing/case.ts) | 179.03 | 154.92 | 175.95 | 1.16 | 1.02 |
 
 ### Warm (ms)
 
 | Workload | tsn | Node | Bun | tsn/Node | tsn/Bun |
 |---|---:|---:|---:|---:|---:|
-| [base-batch](base-batch/case.ts) | 61.95 | 58.52 | 78.01 | 1.06 | 0.79 |
-| [defu-routes](defu-routes/case.ts) | 48.48 | 65.78 | 37.37 | 0.74 | 1.30 |
-| [edit-buffer](edit-buffer/case.ts) | 61.54 | 31.99 | 22.14 | 1.92 | 2.78 |
-| [gps-tracks](gps-tracks/case.ts) | 58.41 | 79.58 | 114.62 | 0.73 | 0.51 |
-| [line-diff](line-diff/case.ts) | 67.73 | 65.09 | 51.37 | 1.04 | 1.32 |
-| [sse-chat](sse-chat/case.ts) | 39.02 | 73.98 | 48.13 | 0.53 | 0.81 |
-| [tailwind-buttons](tailwind-buttons/case.ts) | 53.71 | 66.48 | 92.22 | 0.81 | 0.58 |
-| [warehouse-routing](warehouse-routing/case.ts) | 195.08 | 80.34 | 106.54 | 2.43 | 1.83 |
+| [base-batch](base-batch/case.ts) | 61.96 | 62.16 | 80.35 | 1.00 | 0.77 |
+| [defu-routes](defu-routes/case.ts) | 46.89 | 64.05 | 39.60 | 0.73 | 1.18 |
+| [edit-buffer](edit-buffer/case.ts) | 28.77 | 32.04 | 22.69 | 0.90 | 1.27 |
+| [gps-tracks](gps-tracks/case.ts) | 60.46 | 79.22 | 170.82 | 0.76 | 0.35 |
+| [line-diff](line-diff/case.ts) | 67.31 | 64.75 | 51.25 | 1.04 | 1.31 |
+| [sse-chat](sse-chat/case.ts) | 39.22 | 73.80 | 46.82 | 0.53 | 0.84 |
+| [tailwind-buttons](tailwind-buttons/case.ts) | 56.02 | 66.56 | 93.46 | 0.84 | 0.60 |
+| [warehouse-routing](warehouse-routing/case.ts) | 175.34 | 79.33 | 93.16 | 2.21 | 1.88 |
+
+## Comparing runs
+
+The [earlier run at 47d93918](../results/workloads-2026-12-14.txt) used the same inputs. For 2,880 document edits after warm-up, tsn went from 61.54 to 28.77 ms, Node from 31.99 to 32.04 ms and Bun from 22.14 to 22.69 ms. These were independent runs. For warm telemetry, tsn stayed nearly flat (61.95 and 61.96 ms) while Node went from 58.52 to 62.16 ms. Bun's warm GPS median rose from 114.62 to 170.82 ms. Compare engines within the same run.
+
+The [release notes](https://github.com/typenoon/tsn/releases/tag/v0.4.1) compare the official v0.3.0 and v0.4.1 packages in a separate experiment.
 
 ## Inputs and upstream code
 
@@ -55,7 +61,9 @@ python3 bench/workloads/run.py --offline --jobs 4 > run.txt
 python3 bench/workloads/report.py run.txt
 ```
 
-For a subset, pass names to the runner, for example `python3 bench/workloads/run.py sse-chat edit-buffer`. The report checks a full run. Without arguments it verifies the [recorded samples](../results/workloads-2026-12-14.txt). Use `--cache DIR` to choose a download cache. Network failures, source changes, build failures, process errors and incorrect outputs return a nonzero exit status.
+For a subset, pass names to the runner, for example `python3 bench/workloads/run.py sse-chat edit-buffer`. Use `--cache DIR` to choose a download cache. The report checks a full run. Without arguments it verifies the [v0.4.1 samples](../results/workloads-2026-12-14-v041.txt). To check the historical run, pass `bench/results/workloads-2026-12-14.txt` to the report. Network failures, source changes, build failures, process errors and incorrect outputs return a nonzero exit status.
+
+The first `tsn 0.4.0` line in the log identifies the support package before setup. We installed the compiler built from the v0.4.1 tag and replaced `rt/`, `lib/` and `tools/` with the files from that tag. The runner recorded `VERSION tsn tsn 0.4.1`. The two `ref/bin/tsn` SHA-256 digests in the log identify the compiler before and after stripping. The benchmark used the stripped compiler (`7d50fa6023278c579fc146af86befe50165060ec935c1141d8c2284d04cf971f`).
 
 - The measured run used Node 24.22.2 and Bun 1.4.4 on the same ESM bundle made with `bun build --target=node`. tsn compiled the TypeScript entry directly with `--release`, the C backend and `V2_RTPGO=0`. tsn's default strict function variance rejects an upstream callback. Its [driver config](gps-tracks/tsconfig.json) follows [the upstream setting](https://github.com/googlemaps/js-polyline-codec/blob/d0b4f42f6409d7e4d68f317578cf23c61c5ed939/tsconfig.json) for this flag and keeps the remaining strict checks enabled.
 - All builds finish before measurement. On Linux the runner pins itself and each child to the same available logical CPU. Each engine runs an untimed check first. Every measured batch must return the same expected counts and digest. A digest samples program behavior and cannot prove full library equivalence.

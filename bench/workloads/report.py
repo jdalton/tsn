@@ -68,7 +68,7 @@ def read(path):
 
 
 if __name__ == "__main__":
-    path = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT.parent / "results/workloads-2026-12-14.txt"
+    path = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT.parent / "results/workloads-2026-12-14-v041.txt"
     rows = read(path)
     for mode in ("fresh", "warm"):
         print(f"### {mode.capitalize()} (ms)\n")

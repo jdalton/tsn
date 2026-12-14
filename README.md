@@ -80,7 +80,9 @@ We compared `498ec1ef` and `98742a82` on one Linux x86-64 host. The benchmark us
 
 The full suite also includes `strbench` and 12 variants. It measured **0.67× Node time** (39 faster, one tie, one slower) and **0.84× Bun time** (32 faster, one tie, eight slower). Three variants (`valibot-ago`, `ufo-ago`, `path-to-regexp-ago`) repeated their original inputs because hint files were absent. We use the 28 library trees verified by `tools/libs-pristine.py check` for the headline. All counts and geometric means use the original milliseconds.
 
-**[Eight application workloads](bench/workloads/)** measure startup and sustained execution separately. At `47d93918`, tsn beat Node on 7 of 8 with startup and 4 of 8 after warm-up. On the VS Code document model, 2,880 edits took 61.54 ms after warm-up versus 31.99 ms on Node. Replay the [raw samples](bench/results/workloads-2026-12-14.txt) with `python3 bench/workloads/report.py`.
+**[Eight application workloads](bench/workloads/)** use a compiler built from the v0.4.1 tag (`aaf80ee4`). Including startup, tsn had a lower median than both Node and Bun on 7 of 8 workloads. After warm-up, tsn took less time than Node on 6 of 8 workloads and less than Bun on 4 of 8. The warm telemetry result was close (61.96 ms for tsn and 62.16 ms for Node). For 2,880 document edits, the warm medians were 28.77 ms for tsn, 32.04 ms for Node and 22.69 ms for Bun.
+
+Recompute the medians from the [raw timings](bench/results/workloads-2026-12-14-v041.txt) with `python3 bench/workloads/report.py`. The [v0.4.1 release notes](https://github.com/typenoon/tsn/releases/tag/v0.4.1) separately compare the official v0.3.0 and v0.4.1 packages.
 
 ### 4. Real-world HTTP JSON + SQLite + Valibot API ([realworld-http-2026-12-13.txt](bench/results/realworld-http-2026-12-13.txt))
 
