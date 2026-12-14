@@ -29,6 +29,7 @@ const STR_TAG: i64 = (0xFFFBu64 << 48) as i64;
 /// offsetof(TsnArr2, len), offsetof(TsnObj2, s), offsetof(TsnFn2, env) (rt/tsn2_obj.h): asserted by the glue
 const ARR_LEN: i32 = 16;
 const OBJ_S: i32 = 8;
+const FN_CODE: i32 = 16;
 const FN_ENV: i32 = 64;
 /// sizeof(TsnIter2) (rt/tsn2_syn.h): asserted by the glue
 const ITER_SIZE: u32 = 40;
@@ -839,6 +840,51 @@ impl<'a> Lower<'a> {
             }
         })
     }
+    /// On x86-64 reuse the rotated tag word to extract the pointer without
+    /// materializing a 48-bit mask. Only dereference it on the matching edge.
+    /// See 0xtlt/forge#1338.
+    fn rotated_obj(b: &mut FunctionBuilder, v: Value) -> (Value, Value) {
+        let n = b.iconst(Type::I64, 16);
+        let r = b.binary(BinaryOp::Rotl, v, n);
+        let tag = b.unary(UnaryOp::Trunc, Type::I16, r);
+        (b.icmp_imm(IntCC::Eq, tag, 0xFFFCu16 as i16 as i64), b.ushr(r, n))
+    }
+    /// Return the object test and an already untagged value when available.
+    fn object_test(b: &mut FunctionBuilder, v: Value) -> (Value, Option<Value>) {
+        if rotate_obj_on() {
+            let (ok, p) = Self::rotated_obj(b, v);
+            (ok, Some(p))
+        } else {
+            let n = b.iconst(Type::I64, 48);
+            let tag = b.ushr(v, n);
+            (b.icmp_imm(IntCC::Eq, tag, 0xFFFC), None)
+        }
+    }
+    /// Match tsn2p_isfnc without calling the C shim. Check both the tag and the
+    /// hidden class before reading TsnFn2.code: even callable proxies take the
+    /// existing indirect path. Function objects retain their kind across transitions.
+    fn isfnc(&mut self, b: &mut FunctionBuilder, fv: Value, entry: Value) -> R<(Value, Option<Value>)> {
+        if !inline_on() || !rotate_obj_on() {
+            let ok = self.rt(b, "tsn2p_isfnc", "vp", 'b', &[fv, entry])?;
+            return Ok((ok, None));
+        }
+        let (obj, function, join) = (b.create_block(), b.create_block(), b.create_block());
+        let matched = b.append_block_param(join, Type::I8);
+        let no = b.iconst(Type::I8, 0);
+        let (tagged, p) = Self::rotated_obj(b, fv);
+        b.brif(tagged, obj, &[], join, &[no]);
+        b.switch_to_block(obj);
+        let hc = b.load(Type::I64, MemFlags::trusted(), p, 0);
+        let kind = b.load(Type::I16, MemFlags::trusted(), hc, HC_KIND);
+        let callable = b.icmp_imm(IntCC::Eq, kind, 1);
+        b.brif(callable, function, &[], join, &[no]);
+        b.switch_to_block(function);
+        let code = b.load(Type::I64, MemFlags::trusted(), p, FN_CODE);
+        let same = b.icmp(IntCC::Eq, code, entry);
+        b.jump(join, &[same]);
+        b.switch_to_block(join);
+        Ok((matched, Some(p)))
+    }
     /// the runtime's one-value predicates (rt/tsn2.h), inline
     fn pred_inline(&mut self, b: &mut FunctionBuilder, name: &str, v: Value) -> R<Option<Value>> {
         let top = |b: &mut FunctionBuilder| {
@@ -901,12 +947,11 @@ impl<'a> Lower<'a> {
                 let join = b.create_block();
                 let r = b.append_block_param(join, Type::I8);
                 let (isobj, slow) = (b.create_block(), b.create_block());
-                let t = top(b);
-                let o = b.icmp_imm(IntCC::Eq, t, 0xFFFC);
+                let (o, p) = Self::object_test(b, v);
                 let no = if name == "tsn2p_tyobj" { b.icmp_imm(IntCC::Eq, v, NULL) } else { b.iconst(Type::I8, 0) };
                 b.brif(o, isobj, &[], join, &[no]);
                 b.switch_to_block(isobj);
-                let p = self.obj(b, v);
+                let p = p.unwrap_or_else(|| self.obj(b, v));
                 let hc = b.load(Type::I64, MemFlags::trusted(), p, 0);
                 let k = b.load(Type::I16, MemFlags::trusted(), hc, HC_KIND);
                 let px = b.icmp_imm(IntCC::Eq, k, 8);
@@ -1480,7 +1525,7 @@ impl<'a> Lower<'a> {
                     // tsn2_bool(tsn2p_isfnc(f, e_<id>) [&& …]): the guards of inline.rs / mir_yieldstar.rs
                     let fv = self.v(args[0])?;
                     let e = self.glue_addr(b, &format!("e_{id}"), 0);
-                    let mut t = self.rt(b, "tsn2p_isfnc", "vp", 'b', &[fv, e])?;
+                    let (mut t, _) = self.isfnc(b, fv, e)?;
                     if name.starts_with(crate::inline::FNIS) && args.len() == 2 {
                         let a1 = self.v(args[1])?;
                         let u = self.rt(b, "tsn2_arr_species_plain_c", "v", 'b', &[a1])?;
@@ -1817,12 +1862,12 @@ impl<'a> Lower<'a> {
     #[allow(clippy::too_many_arguments)]
     fn method_direct(&mut self, b: &mut FunctionBuilder, fv: Value, ov: Value, kp: Value, d: super::super::hir::DeclId, args: &[LVal], va: &[LVal], ret: LTy) -> R<Value> {
         let e = self.glue_addr(b, &format!("e_{:016x}", d.0), 0);
-        let is = self.rt(b, "tsn2p_isfnc", "vp", 'b', &[fv, e])?;
+        let (is, p) = self.isfnc(b, fv, e)?;
         let (yes, nob, join) = (b.create_block(), b.create_block(), b.create_block());
         let r = b.append_block_param(join, Type::I64);
         b.brif(is, yes, &[], nob, &[]);
         b.switch_to_block(yes);
-        let p = self.obj(b, fv);
+        let p = p.unwrap_or_else(|| self.obj(b, fv));
         let env = b.iadd_imm(p, FN_ENV as i64);
         let mut av = vec![env, ov, b.iconst(Type::I64, UNDEF)];
         for a in args {
@@ -3549,15 +3594,13 @@ impl<'a> Lower<'a> {
         let r = b.append_block_param(join, Type::I64);
         let slow = b.create_block();
         let c = b.load(Type::I64, MemFlags::trusted(), pic, 0);
-        let sh = b.iconst(Type::I64, 48);
-        let top = b.ushr(ov, sh);
-        let isobj = b.icmp_imm(IntCC::Eq, top, 0xFFFC);
+        let (isobj, p) = Self::object_test(b, ov);
         let nz = b.icmp_imm(IntCC::Ne, c, 0);
         let ok = b.band(isobj, nz);
         let t1 = b.create_block();
         b.brif(ok, t1, &[], slow, &[]);
         b.switch_to_block(t1);
-        let p = self.obj(b, ov);
+        let p = p.unwrap_or_else(|| self.obj(b, ov));
         let hc = b.load(Type::I64, MemFlags::trusted(), p, 0);
         let e0 = b.load(Type::I64, MemFlags::trusted(), c, 0);
         let same = b.icmp(IntCC::Eq, hc, e0);
@@ -4023,6 +4066,10 @@ fn inline_on() -> bool {
     static M: OnceLock<bool> = OnceLock::new();
     *M.get_or_init(|| std::env::var("TSN_FORGE_INLINE").map_or(true, |v| v != "0"))
 }
+fn rotate_obj_on() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| triple().starts_with("x86_64"))
+}
 /// rt/tsn2_opt.h TSN2_GETM_PROTO as lir_opt.rs `prelude` sets it
 fn getm_proto() -> bool {
     std::env::var_os("TSN_V2_SPLIT").is_none_or(|d| d.is_empty()) && std::env::var("TSN_V2_GETMP").map_or(true, |v| v != "0")
@@ -4219,7 +4266,7 @@ pub fn glue(c: &str, p: &mut Program) -> String {
     if glue_cold(&o) && p.fns.iter().all(|(_, l)| l.thunks.is_empty()) {
         o.push_str("// tsn-forge-glue: cold\n");
     }
-    o.push_str("_Static_assert(offsetof(TsnPT2, d) == 32, \"emit_forge.rs PT_D\");\n_Static_assert(sizeof(TsnIter2) == 40, \"emit_forge.rs ITER_SIZE\");\n_Static_assert(offsetof(TsnArr2, len) == 16, \"emit_forge.rs ARR_LEN\");\n_Static_assert(offsetof(TsnObj2, s) == 8, \"emit_forge.rs OBJ_S\");\n_Static_assert(offsetof(TsnFn2, env) == 64, \"emit_forge.rs FN_ENV\");\n_Static_assert(offsetof(TsnStr2, len) == 0 && offsetof(TsnStr2, interned) == 5 && offsetof(TsnHC2, kind) == 8 && TSN2_K_FUNC == 1 && TSN2_K_PROXY == 8, \"emit_forge.rs stricteq / tyobj\");\n_Static_assert(offsetof(TsnGFrame2, env) == 8 && offsetof(TsnGFrame2, this_) == 16 && offsetof(TsnGFrame2, state) == 24 && offsetof(TsnGFrame2, why) == 28 && offsetof(TsnGFrame2, s) == 40 && sizeof(TsnSlot2) == 8, \"emit_forge.rs GF_*\");\n_Static_assert(offsetof(TsnArr2, el) == 24 && offsetof(TsnPICE2, p) == 8 && offsetof(TsnPICE2, ep) == 16 && offsetof(TsnPICE2, off) == 24 && offsetof(TsnHC2, kind) == 8 && TSN2_K_ARRAY == 2, \"emit_forge.rs PICE / ARR_EL / HC_KIND\");\n#ifdef TSN2_EK\n#error \"emit_forge.rs arr_geti_inline: no elements kinds\"\n#endif\n#ifdef TSN2_BIGT\n_Static_assert(TSN2_BIGT == 17, \"emit_forge.rs bigint buf\");\n#endif\n#ifdef TSN2_EK_DV\n_Static_assert(offsetof(TsnTA2, ab) == 16 && offsetof(TsnTA2, off) == 24 && offsetof(TsnTA2, len) == 32 && offsetof(TsnTA2, ek) == 40 && offsetof(TsnAB2, p) == 16 && TSN2_K_BYTES == 21 && TSN2_EK_U8C == 2 && TSN2_EK_U32 == 6 && TSN2_EK_F64 == 8, \"emit_forge.rs TA_*\");\n#endif\n");
+    o.push_str("_Static_assert(offsetof(TsnPT2, d) == 32, \"emit_forge.rs PT_D\");\n_Static_assert(sizeof(TsnIter2) == 40, \"emit_forge.rs ITER_SIZE\");\n_Static_assert(offsetof(TsnArr2, len) == 16, \"emit_forge.rs ARR_LEN\");\n_Static_assert(offsetof(TsnObj2, s) == 8, \"emit_forge.rs OBJ_S\");\n_Static_assert(offsetof(TsnFn2, code) == 16 && offsetof(TsnFn2, env) == 64, \"emit_forge.rs FN_CODE / FN_ENV\");\n_Static_assert(offsetof(TsnStr2, len) == 0 && offsetof(TsnStr2, interned) == 5 && offsetof(TsnHC2, kind) == 8 && TSN2_K_FUNC == 1 && TSN2_K_PROXY == 8, \"emit_forge.rs stricteq / tyobj\");\n_Static_assert(offsetof(TsnGFrame2, env) == 8 && offsetof(TsnGFrame2, this_) == 16 && offsetof(TsnGFrame2, state) == 24 && offsetof(TsnGFrame2, why) == 28 && offsetof(TsnGFrame2, s) == 40 && sizeof(TsnSlot2) == 8, \"emit_forge.rs GF_*\");\n_Static_assert(offsetof(TsnArr2, el) == 24 && offsetof(TsnPICE2, p) == 8 && offsetof(TsnPICE2, ep) == 16 && offsetof(TsnPICE2, off) == 24 && offsetof(TsnHC2, kind) == 8 && TSN2_K_ARRAY == 2, \"emit_forge.rs PICE / ARR_EL / HC_KIND\");\n#ifdef TSN2_EK\n#error \"emit_forge.rs arr_geti_inline: no elements kinds\"\n#endif\n#ifdef TSN2_BIGT\n_Static_assert(TSN2_BIGT == 17, \"emit_forge.rs bigint buf\");\n#endif\n#ifdef TSN2_EK_DV\n_Static_assert(offsetof(TsnTA2, ab) == 16 && offsetof(TsnTA2, off) == 24 && offsetof(TsnTA2, len) == 32 && offsetof(TsnTA2, ek) == 40 && offsetof(TsnAB2, p) == 16 && TSN2_K_BYTES == 21 && TSN2_EK_U8C == 2 && TSN2_EK_U32 == 6 && TSN2_EK_F64 == 8, \"emit_forge.rs TA_*\");\n#endif\n");
     let mut bases: Vec<&str> = elems.values().map(|(base, _)| *base).filter(|b| need.contains(b)).collect();
     bases.sort();
     bases.dedup();
