@@ -1053,7 +1053,7 @@ impl<'a> Loop<'a> {
                     && (self.always.contains(&b) || !checked(&i.op) || also.contains(&root) || matches!(i.op, LOp::Opt(OOp::DvGet { .. })))
                     && !arrs.iter().any(|x| x.root == root)
                 {
-                    arrs.push(Arr { root, num: false, mark: false, frozen: false, ta: Ta::No });
+                    arrs.push(Arr { root, table: None, num: false, mark: false, frozen: false, ta: Ta::No });
                 }
             }
         }
@@ -1120,8 +1120,79 @@ impl<'a> Loop<'a> {
     }
 }
 
+/// A constant integer table read at a bounded counter. Prove this for the
+/// whole function, including ordinary and exceptional paths. An out-of-range
+/// read could leak an otherwise private literal to a prototype getter.
+fn integer_table(f: &LFunc, h: u32, a: LVal, defs: &FxHashMap<LVal, &LOp>) -> Option<Vec<i32>> {
+    let LOp::NewArr(xs) = defs.get(&a)? else { return None };
+    if xs.is_empty() || xs.len() > 32 {
+        return None;
+    }
+    // Require every intermediate to fit, so all casts are identities. No -0.
+    fn constant(defs: &FxHashMap<LVal, &LOp>, v: LVal, depth: u8) -> Option<i32> {
+        let next = depth.checked_sub(1)?;
+        match defs.get(&v)? {
+            LOp::ConstF64(x) if *x == (*x as i32) as f64 && (*x != 0.0 || x.is_sign_positive()) => Some(*x as i32),
+            LOp::Opt(OOp::ConstI32(x)) => Some(*x),
+            LOp::BoxF64(x) | LOp::Opt(OOp::Conv(LTy::I32 | LTy::I64 | LTy::F64, LTy::I32 | LTy::I64 | LTy::F64, x)) => constant(defs, *x, next),
+            LOp::Opt(OOp::IntNeg(x)) => constant(defs, *x, next)?.checked_neg(),
+            _ => None,
+        }
+    }
+    let int = |x| constant(defs, x, 10);
+    let head = &f.blocks[h as usize];
+    let LTerm::Branch(c, t, _, e, _) = &head.term else { return None };
+    let LOp::Opt(OOp::IntCmp(BinOp::Lt, x, y)) = defs.get(c)? else { return None };
+    let strip = |v| match defs.get(&v) {
+        Some(LOp::Opt(OOp::Conv(LTy::I32, LTy::I64, p))) => *p,
+        _ => v,
+    };
+    let iv = strip(*x);
+    let pos = head.params.iter().position(|v| *v == iv)?;
+    if !(1..=xs.len() as i32).contains(&int(*y)?) || f.tys[iv as usize] != LTy::I32 {
+        return None;
+    }
+    if !f.blocks[*t as usize].insts.iter().any(|i| matches!(i.op, LOp::Opt(OOp::ArrGetIN(r, k, _)) if r == a && strip(k) == iv))
+        || exc::reads(f).into_iter().filter(|v| *v == a).count() != 1
+        || head.insts.iter().any(|i| matches!(i.exc, LExc::To(..)))
+    {
+        return None;
+    }
+    // Delete the true edge. Every remaining path from entry or the
+    // header must miss both the read and every increment back edge.
+    let mut unguarded = FxHashSet::default();
+    let mut work = vec![0, h];
+    while let Some(b) = work.pop() {
+        if unguarded.insert(b) {
+            if b == h {
+                work.push(*e);
+            } else {
+                work.extend(exc::succs(&f.blocks[b as usize]).into_iter().map(|x| x.0));
+            }
+        }
+    }
+    if unguarded.contains(t) {
+        return None;
+    }
+    for (b, block) in f.blocks.iter().enumerate() {
+        for (_, args) in exc::succs(block).into_iter().filter(|x| x.0 == h) {
+            let v = *args.get(pos)?;
+            if int(v).is_some_and(|x| x >= 0) {
+                continue;
+            }
+            let LOp::Opt(OOp::Conv(LTy::I64, LTy::I32, sum)) = defs.get(&v)? else { return None };
+            let LOp::Opt(OOp::IntBin(BinOp::Add, i, step)) = defs.get(sum)? else { return None };
+            if unguarded.contains(&(b as u32)) || strip(*i) != iv || int(*step) != Some(1) {
+                return None;
+            }
+        }
+    }
+    xs.iter().copied().map(int).collect()
+}
+
 /// An array kept in locals over the copy: `E<h>_<k>` (elements), `N<h>_<k>` (length).
 struct Arr {
+    table: Option<Vec<i32>>,
     root: Root,
     /// read as numbers: the entry checks that every element is one
     num: bool,
@@ -1345,6 +1416,14 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
             break tagged;
         }
     };
+    let all_defs: FxHashMap<LVal, &LOp> = f.blocks.iter().flat_map(|b| b.insts.iter()).map(|i| (i.dst, &i.op)).collect();
+    if ints {
+        for a in &mut arrs {
+            if let Root::Val(r) = a.root && a.ta == Ta::No && a.num {
+                a.table = integer_table(f, h, r, &all_defs);
+            }
+        }
+    }
     let mut sh = l.shadows(&arrs, &tagged);
     let (sh_bits, sh_small) = l.bit_shadows(&arrs, &tagged, &sh, ints);
     sh.extend(sh_bits.iter().copied());
@@ -1430,6 +1509,11 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
     }
     for (k, a) in arrs.iter().enumerate() {
         let _ = writeln!(p.decls, "  TsnV *E{g}_{k}; uint32_t N{g}_{k};");
+        if let Some(xs) = &a.table {
+            let list = xs.iter().map(i32::to_string).collect::<Vec<_>>().join(", ");
+            let _ = writeln!(o, "  static const int32_t table{g}_{k}[] = {{ {list} }}; N{g}_{k} = {};", xs.len());
+            continue;
+        }
         let x = rx(&a.root);
         let mark = if a.mark { " tsn2_arr_mark_nn(A_);" } else { "" };
         let num = format!("{}{}", if a.frozen { " || (A_->hc->oflags & TSN2_HC_INTEG)" } else { "" }, if a.num { " || !tsn2_arr_allnum(A_)" } else { "" });
@@ -1477,7 +1561,6 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
         let _ = writeln!(o, "  if (__builtin_expect(!tsn2_isnum({}), 0)) goto {miss};", fr.v(*v));
     }
     // integer shadows (`shadows`)
-    let all_defs: FxHashMap<LVal, &LOp> = f.blocks.iter().flat_map(|b| b.insts.iter()).map(|i| (i.dst, &i.op)).collect();
     fn small_init_val(f: &LFunc, defs: &FxHashMap<LVal, &LOp>, x: LVal, depth: u8) -> bool {
         if depth > 4 {
             return false;
@@ -1776,6 +1859,16 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
             let x = match access(&i.op) {
                 Some((a, k)) => {
                     let n = arr_of(&arrs, a);
+                    if let Some(n) = n.filter(|n| arrs[*n].table.is_some()) {
+                        let x = format!("table{g}_{n}[{}]", fr.v(k));
+                        if sh.contains(&i.dst) {
+                            let _ = writeln!(o, "  J{g}_{} = {x};", i.dst);
+                        }
+                        if !sunk.contains(&i.dst) {
+                            let _ = writeln!(o, "  {} = (double){x};", fr.v(i.dst));
+                        }
+                        continue;
+                    }
                     let free = n.is_some_and(|n| range.as_ref().is_some_and(|(iv, acc)| matches!(f.tys[k as usize], LTy::I32 | LTy::I64) && l.lin(k).0 == *iv && l.always.contains(&b) && acc.contains(&(n, l.lin(k).1))));
                     let hoist = n.map(|n| Hoist { id: format!("{g}_{n}"), num: arrs[n].num, mark: arrs[n].mark, ta: arrs[n].ta });
                     let idx = match l.lin(k) {

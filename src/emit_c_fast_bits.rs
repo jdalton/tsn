@@ -70,6 +70,9 @@ impl Loop<'_> {
         if stored(op).is_some() {
             return None;
         }
+        if let LOp::Opt(OOp::ArrGetIN(r, ..)) = op && arrs.iter().any(|a| a.root == Root::Val(*r) && a.table.is_some()) {
+            return Some(1 << 31);
+        }
         match (op, self.root(access(op)?.0).and_then(|r| arrs.iter().find(|a| a.root == r)).map(|a| a.ta)) {
             (LOp::Opt(OOp::TaGet(_, _, ek, _)), _) => (*ek <= 6).then_some(1 << 32),
             (LOp::Opt(OOp::DvGet { ek, .. }), _) => (*ek <= 6).then_some(1 << 32),
