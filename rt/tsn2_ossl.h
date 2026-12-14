@@ -44,7 +44,8 @@ typedef int (*TsnOsslPw)(char *, int, int, void *);
   F(int, EVP_PKEY_get_octet_string_param, (const void *, const char *, uint8_t *, size_t, size_t *)) F(int, BN_num_bits, (const void *)) \
   F(int, EC_curve_nist2nid, (const char *)) F(int, OBJ_sn2nid, (const char *)) F(void *, EC_KEY_new_by_curve_name, (int)) F(void, EC_KEY_free, (void *)) \
   F(int, EC_KEY_set_public_key_affine_coordinates, (void *, const void *, const void *)) F(int, EC_KEY_set_private_key, (void *, const void *)) \
-  F(int, EC_KEY_check_key, (const void *)) F(int, EVP_PKEY_set1_EC_KEY, (void *, void *))
+  F(int, EC_KEY_check_key, (const void *)) F(int, EVP_PKEY_set1_EC_KEY, (void *, void *)) \
+  F(void, ERR_new, (void)) F(void, ERR_set_debug, (const char *, int, const char *)) F(void, ERR_set_error, (int, int, const char *, ...))
 #define TSN2_OSSL_PTR(ret, name, args) ret (*name) args;
 typedef struct { int state; TSN2_OSSL_FNS(TSN2_OSSL_PTR) } TsnOssl2;   // state: 0 not tried, 1 loaded, -1 missing
 #undef TSN2_OSSL_PTR
@@ -308,12 +309,23 @@ TSN2_FN bool tsn2_ossl_sig_init(void *m, void *k, bool sign, TsnV digest, TsnV p
   return salt == TSN2_UNDEF || o->EVP_PKEY_CTX_set_rsa_pss_saltlen(px, tsn2_node_int(salt)) == 1;
 }
 static inline bool tsn2_ossl_is_ec(void *k) { const char *t = tsn2_ossl.EVP_PKEY_get0_type_name(k); return t && !strcmp(t, "EC"); }
+// an Ed25519 / Ed448 key with no private half: OpenSSL 3.0.2 signs with a null private key (a crash); 3.5 refuses it with
+// PROV_R_NOT_A_PRIVATE_KEY, which is queued here instead (Node 24: ERR_OSSL_NOT_A_PRIVATE_KEY)
+static inline bool tsn2_ossl_ecx_public_only(void *k) {
+  TsnOssl2 *o = &tsn2_ossl; const char *t = o->EVP_PKEY_get0_type_name(k); size_t n = 0;
+  if (!t || (strcmp(t, "ED25519") && strcmp(t, "ED448"))) return false;
+  if (o->EVP_PKEY_get_octet_string_param(k, "priv", NULL, 0, &n) == 1 && n) return false;
+  o->ERR_clear_error(); o->ERR_new(); o->ERR_set_debug(__FILE__, __LINE__, "tsn2_ossl_sign");
+  o->ERR_set_error(57 /* ERR_LIB_PROV */, 221 /* PROV_R_NOT_A_PRIVATE_KEY */, NULL);
+  return true;
+}
 TSN2_FN TsnV __tsn2_ossl_sign(TsnV der, TsnV digest, TsnV data, TsnV padding, TsnV salt, TsnV p1363) {
   if (!tsn2_ossl_load()) return TSN2_UNDEF;
   TsnOssl2 *o = &tsn2_ossl; const uint8_t *p; size_t n, sn = 0; TsnV r = TSN2_NULL; tsn2_ossl_in(data, &p, &n);
   void *k = tsn2_ossl_key_of(der, true); if (!k) return TSN2_NULL;
   void *m = o->EVP_MD_CTX_new();
-  if (tsn2_ossl_sig_init(m, k, true, digest, padding, salt) && o->EVP_DigestSign(m, NULL, &sn, p, n) == 1) {
+  // (after the init: a wrong digest is the error first, as in Node 24)
+  if (tsn2_ossl_sig_init(m, k, true, digest, padding, salt) && !tsn2_ossl_ecx_public_only(k) && o->EVP_DigestSign(m, NULL, &sn, p, n) == 1) {
     uint8_t *s = (uint8_t *)malloc(sn + 1);
     if (o->EVP_DigestSign(m, s, &sn, p, n) == 1) {
       if (tsn2_truthy(p1363) && tsn2_ossl_is_ec(k)) {
