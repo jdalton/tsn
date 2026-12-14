@@ -1,6 +1,7 @@
 // node:sqlite (v2 built-in module): DatabaseSync and StatementSync over SQLite (rt/tsn2_sqlite.h). Not yet: user
-// functions and aggregates, sessions and changesets, extensions, authorizers, backup, serialize, tag stores, limits (each
-// says not supported when used).
+// functions and aggregates, sessions and changesets, loading an extension (the allowExtension option and
+// enableLoadExtension only keep track of whether loading would be allowed), authorizers, backup, serialize, tag stores,
+// limits (each says not supported when used).
 import { codedError, codedTypeError } from "./internal/errors.ts";
 import { pathFromFileURL } from "./internal/file_url.ts";
 
@@ -29,6 +30,8 @@ interface DbState {
   readOnly: boolean;
   foreignKeys: boolean;
   doubleQuoted: boolean;
+  allowExtension: boolean;   // the constructor's: whether enableLoadExtension(true) may be called
+  loadExtensions: boolean;   // the current state: whether loadExtension may load
   timeout: number;
   bigInts: boolean;
   arrays: boolean;
@@ -141,13 +144,14 @@ export class DatabaseSync {
     const options: any = args[1] === undefined ? {} : args[1];
     if (typeof options !== "object" || options === null) throw argType('The "options" argument must be an object.');
     const open = booleanOption(options, "open", true);
+    const allowExtension = booleanOption(options, "allowExtension", false);
     const s: DbState = {
       h: 0, path: path, readOnly: booleanOption(options, "readOnly", false),
       foreignKeys: booleanOption(options, "enableForeignKeyConstraints", true),
       doubleQuoted: booleanOption(options, "enableDoubleQuotedStringLiterals", false),
+      allowExtension: allowExtension, loadExtensions: allowExtension,
       timeout: 0, bigInts: false, arrays: false, bare: true, unknownNames: false, statements: new Set<StmtState>(),
     };
-    if (booleanOption(options, "allowExtension", false)) __tsn2_unsupported("sqlite.DatabaseSync with the option allowExtension");
     if (options.timeout !== undefined) {
       if (typeof options.timeout !== "number" || (options.timeout | 0) !== options.timeout) throw argType('The "options.timeout" argument must be an integer.');
       s.timeout = options.timeout;
@@ -228,13 +232,21 @@ export class DatabaseSync {
   applyChangeset(...args: any[]): void {
     __tsn2_unsupported("sqlite.DatabaseSync.applyChangeset");
   }
+  // (Node: the database must be open, then the argument's type, then the constructor's allowExtension; the state it sets is
+  // what loadExtension checks. Extension loading itself is not here, so loadExtension says so when it comes to it)
   enableLoadExtension(...args: any[]): void {
-    __tsn2_unsupported("sqlite.DatabaseSync.enableLoadExtension");
+    const s = openState(this);
+    const allow = setFlag(args[0], "allow");
+    if (allow && !s.allowExtension) throw invalidState("Cannot enable extension loading because it was disabled at database creation.");
+    s.loadExtensions = allow;
   }
   enableDefensive(...args: any[]): void {
     __tsn2_unsupported("sqlite.DatabaseSync.enableDefensive");
   }
   loadExtension(...args: any[]): void {
+    const s = openState(this);
+    if (typeof args[0] !== "string") throw argType('The "path" argument must be a string.');
+    if (!s.loadExtensions) throw invalidState("extension loading is not allowed");
     __tsn2_unsupported("sqlite.DatabaseSync.loadExtension");
   }
   serialize(...args: any[]): void {

@@ -1,7 +1,8 @@
-// node:module for v2: builtinModules, isBuiltin, createRequire. The require it returns resolves (require.resolve follows
-// Node's CommonJS rules: built-ins, relative / absolute files with .js / .json / .node, directories with package.json
-// "main" or index, packages up the node_modules chain with package.json "exports" under the node / require / default
-// conditions) and loads built-in modules and JSON files; loading JavaScript at run time is what a compiled program cannot do, so it says
+// node:module for v2: builtinModules, isBuiltin, createRequire, registerHooks (not supported: it hooks module loading). The
+// require it returns resolves (require.resolve follows Node's CommonJS rules: built-ins, relative / absolute files with
+// .js / .json / .node, directories with package.json "main" or index, packages up the node_modules chain with package.json
+// "exports" under the node / require / default conditions) and loads built-in modules and JSON files; loading JavaScript at
+// run time is what a compiled program cannot do, so it says
 // `v2: … not supported yet`. Ported from v1 (lib/classes/module.ts, lib/node/module.ts).
 import { statSync, readFileSync, realpathSync } from "./fs.ts";
 import { fileURLToPath, pathToFileURL, URL } from "./url.ts";
@@ -298,4 +299,10 @@ export function createRequire(filename: string | URL): NodeJS.Require {
   return Object.assign(require, { resolve: resolve, cache: __tsn2_null_object(), main: undefined, extensions: __tsn2_null_object() }) as unknown as NodeJS.Require;
 }
 
-export default { builtinModules: builtinModules, isBuiltin: isBuiltin, createRequire: createRequire };
+// registerHooks({ resolve?, load? }): Node 24's synchronous in-thread module hooks, returning { deregister() }. What the
+// hooks do is load modules at run time, which a compiled program cannot do (createRequire's require says so too).
+export function registerHooks(...args: unknown[]): never {
+  __tsn2_unsupported("module.registerHooks");
+}
+
+export default { builtinModules: builtinModules, isBuiltin: isBuiltin, createRequire: createRequire, registerHooks: registerHooks };

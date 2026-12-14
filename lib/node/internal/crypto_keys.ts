@@ -653,3 +653,14 @@ export function createCipheriv(cipher: any, key: any, iv: any, options?: any): C
 export function createDecipheriv(cipher: any, key: any, iv: any, options?: any): Decipheriv {
   return new Decipheriv(cipher, key, iv, options);
 }
+
+// getCiphers(): the ciphers Cipheriv / Decipheriv can take here (kind 0, 1, 2: the modes above), by every name OpenSSL has
+// for them (its aliases too, as in Node), lower case and sorted. OpenSSL's list is sorted too; the native's '\n'-separated
+// text keeps the duplicates an alias chain gives
+declare function __tsn2_ossl_cipher_names(): string;
+export function ciphers(): string[] {
+  const names = __tsn2_ossl_cipher_names().split("\n");
+  const out: string[] = [];
+  for (let i = 0; i < names.length; i++) if (names[i] !== "" && out.indexOf(names[i]) === -1) out.push(names[i]);
+  return out.sort();
+}

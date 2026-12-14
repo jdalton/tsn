@@ -1,18 +1,20 @@
 // node:crypto for v2: createHash / createHmac / hash (md5, sha1, sha224, sha256, sha384, sha512), randomBytes, randomFillSync,
-// randomInt, randomUUID, getRandomValues, timingSafeEqual, getHashes. The digests run natively (rt/tsn2_hash.h); the hash
+// randomInt, randomUUID, getRandomValues, timingSafeEqual, getHashes, getCiphers (the names of the ciphers
+// internal/crypto_keys.ts's Cipheriv / Decipheriv handle), and argon2 / argon2Sync / createECDH (functions, as in Node, that
+// say they are not here when called). The digests run natively (rt/tsn2_hash.h); the hash
 // state lives in a Uint8Array this module holds. Strings are hashed as their bytes in the given encoding (default utf8, a lone
 // surrogate as U+FFFD, as Node does), through Buffer.from.
 //
 // Not here yet (reported as not supported, never computed differently): the callback forms of randomBytes / randomFill /
-// randomInt (they need the event loop), key derivation other than PBKDF2 and HKDF, and the digests Node has through
-// OpenSSL that this file does not implement (sha3, shake, sm3, blake2, ripemd160, md4, md5-sha1, sha512-224/256).
+// randomInt (they need the event loop), key derivation other than PBKDF2 and HKDF (Argon2), createECDH, and the digests Node
+// has through OpenSSL that this file does not implement (sha3, shake, sm3, blake2, ripemd160, md4, md5-sha1, sha512-224/256).
 import { Buffer } from "./buffer.ts";
 import { Uint8Array, ArrayBuffer } from "./internal/bytes.ts";
 import { DOMException } from "./internal/event_target.ts";
 import { defineGlobal, defineGlobalGetter } from "./internal/globals.ts";
 import {
   KeyObject, Sign, Verify, Cipheriv, Decipheriv, createPrivateKey, createPublicKey, createSecretKey, createSign, createVerify, sign, verify,
-  generateKeyPairSync, generateKeyPair, createCipheriv, createDecipheriv, constants, secretBytes, diffieHellman,
+  generateKeyPairSync, generateKeyPair, createCipheriv, createDecipheriv, constants, secretBytes, diffieHellman, ciphers,
 } from "./internal/crypto_keys.ts";
 import { X509Base } from "./internal/x509.ts";
 import { invalidArgType, codedError, codedTypeError, codedRangeError, outOfRange, describeReceived } from "./internal/errors.ts";
@@ -306,6 +308,28 @@ export function getHashes(): string[] {
   return ["md5", "sha1", "sha224", "sha256", "sha384", "sha512"];
 }
 
+export function getCiphers(): string[] {
+  return ciphers();
+}
+
+// ---- Argon2 (Node 24.7+): argon2(algorithm, parameters, callback) and argon2Sync(algorithm, parameters) ----
+// Key derivation without a password-hashing primitive is not here (PBKDF2 and HKDF above are): these are functions, as in
+// Node (a feature test looking for them finds them), and a program that derives with them gets the error rather than a
+// key derived differently.
+export function argon2(...args: unknown[]): never {
+  __tsn2_unsupported("crypto.argon2 (Argon2 key derivation)");
+}
+export function argon2Sync(...args: unknown[]): never {
+  __tsn2_unsupported("crypto.argon2Sync (Argon2 key derivation)");
+}
+
+// createECDH(curveName): Node's crypto.ECDH class. Its setPrivateKey has to derive the public key from a private scalar, which
+// no primitive here does yet; the call says so (the import compiles, and a program that needs it fails loudly rather than with
+// a key derived differently).
+export function createECDH(...args: unknown[]): never {
+  __tsn2_unsupported("crypto.createECDH");
+}
+
 // ---- randomness ----
 
 function noCallback(name: string, callback: unknown): void {
@@ -533,7 +557,7 @@ export class X509Certificate extends X509Base {
 }
 
 export default {
-  createHash: createHash, createHmac: createHmac, pbkdf2Sync: pbkdf2Sync, pbkdf2: pbkdf2, hkdfSync: hkdfSync, hkdf: hkdf, diffieHellman, hash: hash, Hash: Hash, Hmac: Hmac, getHashes: getHashes, randomBytes: randomBytes, pseudoRandomBytes: pseudoRandomBytes, randomFillSync: randomFillSync, randomFill: randomFill,
+  createHash: createHash, createHmac: createHmac, pbkdf2Sync: pbkdf2Sync, pbkdf2: pbkdf2, hkdfSync: hkdfSync, hkdf: hkdf, diffieHellman, hash: hash, Hash: Hash, Hmac: Hmac, getHashes: getHashes, getCiphers: getCiphers, argon2: argon2, argon2Sync: argon2Sync, createECDH: createECDH, randomBytes: randomBytes, pseudoRandomBytes: pseudoRandomBytes, randomFillSync: randomFillSync, randomFill: randomFill,
   getRandomValues: getRandomValues, randomInt: randomInt, randomUUID: randomUUID, timingSafeEqual: timingSafeEqual, webcrypto: webcrypto, subtle: subtle,
   KeyObject, createPrivateKey, createPublicKey, createSecretKey, Sign, Verify, createSign, createVerify, sign, verify,
   generateKeyPairSync, generateKeyPair, X509Certificate, Cipheriv, Decipheriv, createCipheriv, createDecipheriv, constants,

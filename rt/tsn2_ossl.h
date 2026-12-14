@@ -12,6 +12,8 @@ typedef int (*TsnOsslPw)(char *, int, int, void *);
   F(const char *, ERR_lib_error_string, (unsigned long)) F(const char *, ERR_reason_error_string, (unsigned long)) \
   F(const void *, EVP_get_cipherbyname, (const char *)) F(const void *, EVP_get_digestbyname, (const char *)) \
   F(int, EVP_CIPHER_get_iv_length, (const void *)) F(int, EVP_CIPHER_get_mode, (const void *)) F(int, EVP_CIPHER_get_nid, (const void *)) \
+  F(void *, EVP_CIPHER_fetch, (void *, const char *, const char *)) F(void, EVP_CIPHER_free, (void *)) F(int, EVP_CIPHER_get_flags, (const void *)) \
+  F(void, EVP_CIPHER_do_all_sorted, (void (*)(const void *, const char *, const char *, void *), void *)) \
   F(void *, EVP_CIPHER_CTX_new, (void)) F(void, EVP_CIPHER_CTX_free, (void *)) \
   F(int, EVP_CipherInit_ex, (void *, const void *, void *, const uint8_t *, const uint8_t *, int)) \
   F(int, EVP_CIPHER_CTX_ctrl, (void *, int, int, void *)) F(int, EVP_CIPHER_CTX_set_padding, (void *, int)) \
@@ -102,15 +104,49 @@ TSN2_FN TsnV __tsn2_ossl_error(void) {
 }
 
 // ---- ciphers ----
-enum { TSN2_EVP_GCM = 6, TSN2_EVP_NID_CHACHA = 1018, TSN2_EVP_SET_IVLEN = 9, TSN2_EVP_GET_TAG = 0x10, TSN2_EVP_SET_TAG = 0x11 };
-// a cipher's kind by name: -1 unknown, 0 plain, 1 GCM, 2 ChaCha20-Poly1305, 3 one this file does not do (CCM, OCB, XTS, SIV, key wrap)
+enum {
+  TSN2_EVP_GCM = 6, TSN2_EVP_NID_CHACHA = 1018, TSN2_EVP_SET_IVLEN = 9, TSN2_EVP_GET_TAG = 0x10, TSN2_EVP_SET_TAG = 0x11,
+  TSN2_EVP_TLS_MULTIBLOCK = 0x400000,   // EVP_CIPH_FLAG_TLS1_1_MULTIBLOCK: a TLS record cipher, no Cipheriv use
+};
+// a cipher's kind: 0 plain, 1 GCM, 2 ChaCha20-Poly1305, 3 one this file does not do (CCM, OCB, XTS, SIV, key wrap)
+TSN2_FN int tsn2_ossl_kind(const void *c) {
+  int m = tsn2_ossl.EVP_CIPHER_get_mode(c);
+  if (tsn2_ossl.EVP_CIPHER_get_nid(c) == TSN2_EVP_NID_CHACHA) return 2;
+  return m == TSN2_EVP_GCM ? 1 : m >= 0 && m <= 5 ? 0 : 3;
+}
+// a cipher's kind by name: -1 unknown, else as tsn2_ossl_kind
 TSN2_FN TsnV __tsn2_ossl_cipher_kind(TsnV name) {
   if (!tsn2_ossl_load()) return TSN2_UNDEF;
   char *s = tsn2_str_cstr(tsn2_s(name)); const void *c = tsn2_ossl.EVP_get_cipherbyname(s); free(s);
-  if (!c) return tsn2_num(-1);
-  int m = tsn2_ossl.EVP_CIPHER_get_mode(c);
-  if (tsn2_ossl.EVP_CIPHER_get_nid(c) == TSN2_EVP_NID_CHACHA) return tsn2_num(2);
-  return tsn2_num(m == TSN2_EVP_GCM ? 1 : m >= 1 && m <= 5 ? 0 : m == 0 ? 0 : 3);
+  return c ? tsn2_num(tsn2_ossl_kind(c)) : tsn2_num(-1);
+}
+// One cipher of EVP_CIPHER_do_all_sorted: its names (from, to: the aliases of the cipher), lower case, when this file's
+// Cipheriv / Decipheriv can do the cipher — the table it walks is the built-in methods' (a provider's implementation has to
+// be fetchable by the name: without the legacy provider, bf-* / rc4 / des-* are in the table but their first call fails, as
+// in Node, so they are no ciphers to offer), mode 0-5 or GCM / ChaCha20-Poly1305, and no TLS record cipher. The names go
+// into the TsnSB2, a '\n' before each but the first (duplicates stay: the caller drops them).
+TSN2_FN void tsn2_ossl_cipher_name_each(const void *c, const char *from, const char *to, void *arg) {
+  TsnSB2 *b = (TsnSB2 *)arg;
+  if (!c || tsn2_ossl_kind(c) == 3 || (tsn2_ossl.EVP_CIPHER_get_flags(c) & TSN2_EVP_TLS_MULTIBLOCK)) return;
+  const char *names[2] = {from, to};
+  for (int i = 0; i < 2; i++) {
+    const char *s = names[i];
+    if (!s || !*s) continue;
+    void *f = tsn2_ossl.EVP_CIPHER_fetch(NULL, s, NULL);
+    if (!f) continue;
+    tsn2_ossl.EVP_CIPHER_free(f);
+    if (b->n) tsn2_sb_unit(b, '\n');
+    for (; *s; s++) tsn2_sb_unit(b, *s >= 'A' && *s <= 'Z' ? (uint8_t)(*s + 32) : (uint8_t)*s);
+  }
+}
+// the names of the ciphers this file can do, lower case, '\n' between: getCiphers' set, aliases included as in Node; its
+// order is OpenSSL's
+TSN2_FN TsnV __tsn2_ossl_cipher_names(void) {
+  if (!tsn2_ossl_load()) return TSN2_UNDEF;
+  TsnSB2 b = {0};
+  tsn2_ossl.EVP_CIPHER_do_all_sorted(tsn2_ossl_cipher_name_each, &b);
+  tsn2_ossl.ERR_clear_error();   // (the fetches of the ciphers no provider has)
+  return tsn2_sv(tsn2_sb_done(&b));
 }
 // a context (its address): -1 a bad iv, -2 a bad key length, null an OpenSSL error. iv: null for none
 TSN2_FN TsnV __tsn2_ossl_cipher_new(TsnV encrypt, TsnV name, TsnV kind, TsnV key, TsnV iv) {
