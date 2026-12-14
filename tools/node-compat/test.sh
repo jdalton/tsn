@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Compare observable output with Node. The caller may point TSN at an installed compiler.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+export TSN_NO_TELEMETRY=1 TSN_LIB="$PWD/lib" NODE_NO_DEPRECATION=1
+compiler=${TSN:-"$PWD/target/release/tsn"}
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+cases=(v2_node_fs_vectors v2_node_fs_watch_signal v2_node_stream_util_predicates)
+if (( $# )); then cases=("$@"); fi
+for name in "${cases[@]}"; do
+  file="tests/v2/$name.ts"
+  timeout 30 node --no-deprecation "$file" > "$dir/node"
+  test -s "$dir/node"
+  timeout 180 "$compiler" run "$file" > "$dir/forge"
+  diff -u "$dir/node" "$dir/forge"
+  echo "Forge PASS $name"
+  if [[ ${CHECK_RELEASE:-1} == 1 ]]; then
+    timeout 300 "$compiler" build --release "$file" -o "$dir/program"
+    timeout 30 "$dir/program" > "$dir/c"
+    diff -u "$dir/node" "$dir/c"
+    echo "Release PASS $name"
+  fi
+done

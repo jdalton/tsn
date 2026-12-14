@@ -225,6 +225,7 @@ Four engineering principles — plus one cultural one — follow from this thesi
 |---|---|
 | **[User Guide](docs/guide/README.md)** | Building, CLI (`run`, `build`, `check`, `audit`, `explain`), `tsconfig.json`, debugging, AGO hints |
 | **[Language & Semantics](docs/language/README.md)** | Closed-world rules, Node parity, and intentional deviations |
+| **[Node compatibility](docs/node-compat.md)** | Inventory of missing modules, exports and runtime limitations, plus the workflow for porting upstream tests |
 | **[Diagnostic Codes](docs/unsupported.md)** | Every `TSNxxxx` code with before/after rewrites (same text as `tsn explain`) |
 | **[Architecture Overview](docs/architecture/README.md)** | Map of the HIR → MIR → LIR → Forge/C pipeline, object model, and GC |
 | **[Agent Skills](skills/) & [llms.txt](docs/llms.txt)** | Machine-friendly reference and performance workflow for AI coding agents |

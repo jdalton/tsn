@@ -5,7 +5,7 @@ import {
   readFileSync, writeFileSync, appendFileSync, statSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmdirSync, rmSync,
   unlinkSync, __rmImpl, renameSync, copyFileSync, cpSync, accessSync, chmodSync, chownSync, lchownSync, symlinkSync, linkSync,
   readlinkSync, __realpathNative, utimesSync, lutimesSync, truncateSync, __setPromises, constants, openSync, closeSync, readSync,
-  writeSync, fstatSync, ftruncateSync, fsyncSync, fdatasyncSync, fchmodSync, fchownSync, futimesSync, statfsSync, opendirSync,
+  readvSync, writevSync, writeSync, fstatSync, ftruncateSync, fsyncSync, fdatasyncSync, fchmodSync, fchownSync, futimesSync, statfsSync, opendirSync,
   createReadStream, __globAsync,
 } from "../fs.ts";
 import { EventEmitter } from "../events.ts";
@@ -293,11 +293,23 @@ export class FileHandle extends EventEmitter {
       writeFileSync(fd, data, options);
     });
   }
-  readv(buffers: unknown, position?: unknown): Promise<never> {
-    __tsn2_unsupported("FileHandle.readv");
+  // Node v24.22.2 lib/internal/fs/promises.js: return the original views,
+  // including for an empty vector, in a null-prototype result.
+  readv(buffers: unknown, position?: unknown): Promise<any> {
+    return this.call("readv", (fd: number) => {
+      const result = __tsn2_null_object();
+      result.bytesRead = readvSync(fd, buffers, position);
+      result.buffers = buffers;
+      return result;
+    });
   }
-  writev(buffers: unknown, position?: unknown): Promise<never> {
-    __tsn2_unsupported("FileHandle.writev");
+  writev(buffers: unknown, position?: unknown): Promise<any> {
+    return this.call("writev", (fd: number) => {
+      const result = __tsn2_null_object();
+      result.bytesWritten = writevSync(fd, buffers, position);
+      result.buffers = buffers;
+      return result;
+    });
   }
   readLines(options?: unknown): never {
     __tsn2_unsupported("FileHandle.readLines");

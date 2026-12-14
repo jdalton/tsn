@@ -814,11 +814,13 @@ export function parseArgs(config?: ParseArgsConfig): ParseArgsResult {
 
 export { TextEncoder, TextDecoder, MIMEType, MIMEParams };
 export const types = typesNs;
+export const isArray = deprecate((value: unknown) => Array.isArray(value),
+  "The `util.isArray` API is deprecated. Please use `Array.isArray()` instead.", "DEP0044");
 
 export default {
   format: format, formatWithOptions: formatWithOptions, inspect: inspect, stripVTControlCharacters: stripVTControlCharacters,
   styleText: styleText, getSystemErrorName: getSystemErrorName, getSystemErrorMessage: getSystemErrorMessage, getSystemErrorMap: getSystemErrorMap,
   toUSVString: toUSVString, inherits: inherits, deprecate: deprecate, debuglog: debuglog, debug: debuglog, promisify: promisify, callbackify: callbackify,
   aborted: aborted, MIMEType: MIMEType, MIMEParams: MIMEParams,
-  isDeepStrictEqual: isDeepStrictEqual, parseArgs: parseArgs, TextEncoder: TextEncoder, TextDecoder: TextDecoder, types: types,
+  isArray: isArray, isDeepStrictEqual: isDeepStrictEqual, parseArgs: parseArgs, TextEncoder: TextEncoder, TextDecoder: TextDecoder, types: types,
 };

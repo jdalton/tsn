@@ -52,7 +52,13 @@ jobs:
       - name: Setup Node.js 24 (reference oracle & @types/node)
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: ${{ matrix.target == 'linux-x86_64' && '24.22.2' || '24' }}
+
+      - name: Check Node compatibility inventory
+        if: matrix.target == 'linux-x86_64'
+        run: |
+          npm ci --prefix tools/node-compat --ignore-scripts --no-audit --no-fund
+          node tools/node-compat/audit.mjs --check
 
       - name: Cache Cargo builds
         uses: Swatinem/rust-cache@v2
@@ -76,6 +82,10 @@ jobs:
           cargo build --release --features forge
           (cd icu && cargo build --release)
           (cd net && cargo build --release)
+
+      - name: Compare ported APIs with Node (Forge and C)
+        if: matrix.target == 'linux-x86_64'
+        run: bash tools/node-compat/test.sh
 
       - name: CLI & native smoke tests (default Forge + --release C)
         run: |

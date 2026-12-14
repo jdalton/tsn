@@ -2,7 +2,7 @@
 // pipeline items: streams, async generators, and (after the first) async generator functions; the last argument is the callback.
 import {
   Stream, Readable, Writable, Duplex, Transform, PassThrough, PipeItem, __pipelineImpl, __eos, __addAbortSignal,
-  __getDefaultHighWaterMark, __setDefaultHighWaterMark, __streamIsReadable, __isWritable, __streamIsErrored, __streamIsDisturbed,
+  isNodeStream, __isDestroyed, __getDefaultHighWaterMark, __setDefaultHighWaterMark, __streamIsReadable, __isWritable, __streamIsErrored, __streamIsDisturbed,
 } from "./internal/streams.ts";
 import type { FinishedOptions } from "./internal/streams.ts";
 import * as promisesNs from "./stream/promises.ts";
@@ -39,6 +39,10 @@ export function getDefaultHighWaterMark(objectMode: boolean): number {
 export function setDefaultHighWaterMark(objectMode: boolean, value: number): void {
   __setDefaultHighWaterMark(objectMode, value);
 }
+// Node lib/internal/streams/utils.js distinguishes a non-stream from a live stream.
+export function isDestroyed(stream: unknown): boolean | null {
+  return isNodeStream(stream) ? __isDestroyed(stream) : null;
+}
 export function isReadable(stream: unknown): boolean | null {
   return __streamIsReadable(stream);
 }
@@ -65,6 +69,7 @@ statics.pipeline = pipeline;
 statics.addAbortSignal = addAbortSignal;
 statics.getDefaultHighWaterMark = getDefaultHighWaterMark;
 statics.setDefaultHighWaterMark = setDefaultHighWaterMark;
+statics.isDestroyed = isDestroyed;
 statics.isReadable = isReadable;
 statics.isWritable = isWritable;
 statics.isErrored = isErrored;

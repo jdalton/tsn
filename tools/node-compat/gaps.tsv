@@ -1,0 +1,476 @@
+export	assert	Assert
+export	assert	CallTracker
+export	assert	partialDeepStrictEqual
+export	assert/strict	Assert
+export	assert/strict	CallTracker
+export	assert/strict	partialDeepStrictEqual
+export	buffer	transcode
+export	constants	defaultCipherList
+export	crypto	Certificate
+export	crypto	DiffieHellman
+export	crypto	DiffieHellmanGroup
+export	crypto	ECDH
+export	crypto	checkPrime
+export	crypto	checkPrimeSync
+export	crypto	createDiffieHellman
+export	crypto	createDiffieHellmanGroup
+export	crypto	createMac
+export	crypto	decapsulate
+export	crypto	encapsulate
+export	crypto	generateKey
+export	crypto	generateKeySync
+export	crypto	generatePrime
+export	crypto	generatePrimeSync
+export	crypto	getCipherInfo
+export	crypto	getCurves
+export	crypto	getDiffieHellman
+export	crypto	getFips
+export	crypto	getMacs
+export	crypto	parsePKCS12
+export	crypto	privateDecrypt
+export	crypto	privateEncrypt
+export	crypto	publicDecrypt
+export	crypto	publicEncrypt
+export	crypto	randomUUIDv7
+export	crypto	scrypt
+export	crypto	scryptSync
+export	crypto	secureHeapUsed
+export	crypto	setEngine
+export	crypto	setFips
+export	dns/promises	ADDRGETNETWORKPARAMS
+export	dns/promises	BADFAMILY
+export	dns/promises	BADFLAGS
+export	dns/promises	BADHINTS
+export	dns/promises	BADNAME
+export	dns/promises	BADQUERY
+export	dns/promises	BADRESP
+export	dns/promises	BADSTR
+export	dns/promises	CANCELLED
+export	dns/promises	CONNREFUSED
+export	dns/promises	DESTRUCTION
+export	dns/promises	EOF
+export	dns/promises	FILE
+export	dns/promises	FORMERR
+export	dns/promises	LOADIPHLPAPI
+export	dns/promises	NODATA
+export	dns/promises	NOMEM
+export	dns/promises	NONAME
+export	dns/promises	NOTFOUND
+export	dns/promises	NOTIMP
+export	dns/promises	NOTINITIALIZED
+export	dns/promises	REFUSED
+export	dns/promises	SERVFAIL
+export	dns/promises	TIMEOUT
+export	events	EventEmitterAsyncResource
+export	events	captureRejections
+export	events	init
+export	fs	FileReadStream
+export	fs	FileWriteStream
+export	fs	Utf8Stream
+export	fs	lchmod
+export	fs	lchmodSync
+export	fs	mkdtempDisposableSync
+export	fs	openAsBlob
+export	fs/promises	lchmod
+export	fs/promises	mkdtempDisposable
+export	fs/promises	watch
+export	http	CloseEvent
+export	http	MessageEvent
+export	http	WebSocket
+export	http	setGlobalProxyFromEnv
+export	module	Module
+export	module	SourceMap
+export	module	constants
+export	module	enableCompileCache
+export	module	findPackageJSON
+export	module	findSourceMap
+export	module	flushCompileCache
+export	module	getCompileCacheDir
+export	module	getSourceMapsSupport
+export	module	globalPaths
+export	module	register
+export	module	runMain
+export	module	setSourceMapsSupport
+export	module	stripTypeScriptTypes
+export	module	syncBuiltinESMExports
+export	net	BoundSocket
+export	perf_hooks	Performance
+export	perf_hooks	PerformanceEntry
+export	perf_hooks	PerformanceMark
+export	perf_hooks	PerformanceMeasure
+export	perf_hooks	PerformanceObserverEntryList
+export	perf_hooks	PerformanceResourceTiming
+export	perf_hooks	createSlidingWindowHistogram
+export	perf_hooks	eventLoopUtilization
+export	perf_hooks	importHistogram
+export	perf_hooks	timerify
+export	process	abort
+export	process	allowedNodeEnvironmentFlags
+export	process	binding
+export	process	config
+export	process	debugPort
+export	process	dlopen
+export	process	domain
+export	process	execve
+export	process	exitCode
+export	process	finalization
+export	process	getActiveResourcesInfo
+export	process	getgroups
+export	process	hasUncaughtExceptionCaptureCallback
+export	process	initgroups
+export	process	loadEnvFile
+export	process	moduleLoadList
+export	process	openStdin
+export	process	reallyExit
+export	process	ref
+export	process	setSourceMapsEnabled
+export	process	setUncaughtExceptionCaptureCallback
+export	process	setegid
+export	process	seteuid
+export	process	setgid
+export	process	setgroups
+export	process	setuid
+export	process	sourceMapsEnabled
+export	process	threadCpuUsage
+export	process	title
+export	process	unref
+export	stream	compose
+export	stream	destroy
+export	stream	duplexPair
+export	stream/consumers	bytes
+export	stream/web	ReadableStreamTee
+export	url	URLPattern
+export	url	domainToASCII
+export	url	domainToUnicode
+export	url	fileURLToPathBuffer
+export	util	convertProcessSignalToExitCode
+export	util	debounce
+export	util	diff
+export	util	getCallSites
+export	util	markPromiseAsHandled
+export	util	parseEnv
+export	util	setTraceSigInt
+export	util	throttle
+export	util	transferableAbortController
+export	util	transferableAbortSignal
+export	util/types	isFloat16Array
+guard	assert.ts	__tsn2_unsupported("assert." + (operator === "==" ? "ok" : operator) + "'s generated message (Node quotes the source line)")
+guard	assert.ts	__tsn2_unsupported("assert." + operator + "'s generated message for objects")
+guard	assert.ts	__tsn2_unsupported("assert.deepEqual's failure message for objects (Node prints their keys sorted)")
+guard	async_hooks.ts	__tsn2_unsupported("AsyncLocalStorage.withScope")
+guard	async_hooks.ts	__tsn2_unsupported("AsyncResource.asyncId")
+guard	async_hooks.ts	__tsn2_unsupported("AsyncResource.triggerAsyncId")
+guard	async_hooks.ts	__tsn2_unsupported("async_hooks.createHook")
+guard	async_hooks.ts	__tsn2_unsupported("async_hooks.executionAsyncId")
+guard	async_hooks.ts	__tsn2_unsupported("async_hooks.executionAsyncResource")
+guard	async_hooks.ts	__tsn2_unsupported("async_hooks.triggerAsyncId")
+guard	child_process.ts	notSupported("ChildProcess.disconnect (IPC)")
+guard	child_process.ts	notSupported("ChildProcess.send (IPC)")
+guard	child_process.ts	notSupported("child_process spawnSync stdio beyond fd 2")
+guard	child_process.ts	notSupported("child_process uid / gid options")
+guard	child_process.ts	notSupported("child_process.fork (IPC)")
+guard	child_process.ts	notSupported(`child_process stdio entry ${typeof v === "string" ? JSON.stringify(v) : typeof v}`)
+guard	console.ts	__tsn2_unsupported("console.Console (a console over other streams)")
+guard	console.ts	__tsn2_unsupported("console.context")
+guard	console.ts	__tsn2_unsupported("console.createTask")
+guard	crypto.ts	__tsn2_unsupported("crypto.argon2 (Argon2 key derivation)")
+guard	crypto.ts	__tsn2_unsupported("crypto.argon2Sync (Argon2 key derivation)")
+guard	crypto.ts	__tsn2_unsupported("crypto.createECDH")
+guard	crypto.ts	__tsn2_unsupported("crypto.createHash with options.outputLength")
+guard	crypto.ts	__tsn2_unsupported("crypto.getRandomValues over 65536 bytes (a QuotaExceededError DOMException)")
+guard	crypto.ts	__tsn2_unsupported("crypto.randomFill (callback form)")
+guard	crypto.ts	__tsn2_unsupported(`crypto.${name} with a callback`)
+guard	crypto.ts	notImplemented("createHash", algorithm)
+guard	crypto.ts	notImplemented("createHmac", algorithm)
+guard	crypto.ts	notImplemented("hkdf", digest)
+guard	crypto.ts	notImplemented("pbkdf2", digest)
+guard	crypto.ts	webNotSupported("decrypt")
+guard	crypto.ts	webNotSupported("deriveBits")
+guard	crypto.ts	webNotSupported("deriveKey")
+guard	crypto.ts	webNotSupported("digest(\"" + name + "\")")
+guard	crypto.ts	webNotSupported("encrypt")
+guard	crypto.ts	webNotSupported("exportKey")
+guard	crypto.ts	webNotSupported("generateKey")
+guard	crypto.ts	webNotSupported("importKey")
+guard	crypto.ts	webNotSupported("sign")
+guard	crypto.ts	webNotSupported("unwrapKey")
+guard	crypto.ts	webNotSupported("verify")
+guard	crypto.ts	webNotSupported("wrapKey")
+guard	dgram.ts	__tsn2_unsupported("dgram.Socket")
+guard	dgram.ts	__tsn2_unsupported("dgram.createSocket")
+guard	diagnostics_channel.ts	__tsn2_unsupported("diagnostics_channel Channel.bindStore (AsyncLocalStorage)")
+guard	dns.ts	__tsn2_unsupported("dns." + name)
+guard	dns.ts	__tsn2_unsupported("dns.Resolver")
+guard	dns/promises.ts	__tsn2_unsupported("dns.promises." + name)
+guard	dns/promises.ts	__tsn2_unsupported("dns.promises.Resolver")
+guard	domain.ts	__tsn2_unsupported("domain.Domain")
+guard	domain.ts	__tsn2_unsupported("domain.create")
+guard	fs.ts	__tsn2_unsupported("fs.ReadStream / fs.WriteStream reached without their names in the program")
+guard	fs.ts	__tsn2_unsupported("fs.createReadStream reached without the name createReadStream in the program")
+guard	fs.ts	__tsn2_unsupported("fs.createWriteStream reached without the name createWriteStream in the program")
+guard	fs.ts	__tsn2_unsupported("fs.opendirSync with recursive: true")
+guard	fs.ts	__tsn2_unsupported("fs.watch with recursive: true")
+guard	fs.ts	__tsn2_unsupported("fs.watchFile with bigint: true")
+guard	fs.ts	__tsn2_unsupported(`fs.opendirSync with encoding '${enc}'`)
+guard	fs.ts	new Error(`v2: fs.mkdtempSync with the encoding '${enc}' not supported yet`)
+guard	fs.ts	new Error(`v2: fs.readdirSync with the encoding '${enc}' not supported yet`)
+guard	fs.ts	noBytes("fs.readdirSync with encoding 'buffer'")
+guard	fs/promises.ts	__tsn2_unsupported("FileHandle.createWriteStream")
+guard	fs/promises.ts	__tsn2_unsupported("FileHandle.getAsyncId")
+guard	fs/promises.ts	__tsn2_unsupported("FileHandle.readLines")
+guard	fs/promises.ts	__tsn2_unsupported("FileHandle.readableWebStream")
+guard	http.ts	__tsn2_unsupported("http.setMaxIdleHTTPParsers validation")
+guard	http2.ts	__tsn2_unsupported("http2.Http2ServerRequest")
+guard	http2.ts	__tsn2_unsupported("http2.Http2ServerResponse")
+guard	http2.ts	__tsn2_unsupported("http2.connect")
+guard	http2.ts	__tsn2_unsupported("http2.createSecureServer")
+guard	http2.ts	__tsn2_unsupported("http2.createServer")
+guard	http2.ts	__tsn2_unsupported("http2.getDefaultSettings")
+guard	http2.ts	__tsn2_unsupported("http2.getPackedSettings")
+guard	http2.ts	__tsn2_unsupported("http2.getUnpackedSettings")
+guard	http2.ts	__tsn2_unsupported("http2.performServerHandshake")
+guard	https.ts	__tsn2_unsupported("https.Server")
+guard	https.ts	__tsn2_unsupported("https.createServer")
+guard	internal/atomics.ts	__tsn2_unsupported("Atomics.wait without a timeout on the only thread (it would block forever)")
+guard	internal/blob.ts	__tsn2_unsupported("Blob.prototype.stream reached without the name stream in the program")
+guard	internal/blocklist.ts	__tsn2_unsupported("net.SocketAddress.parse")
+guard	internal/crypto_jwk.ts	__tsn2_unsupported("a JWK RSA key with other primes (oth)")
+guard	internal/crypto_jwk.ts	__tsn2_unsupported("a JWK of type AKP")
+guard	internal/crypto_jwk.ts	__tsn2_unsupported("crypto.KeyObject.export as a JWK of an RSA key with more than two primes")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("a crypto key given as a URL")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("a crypto key given as a URL")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("a crypto signature with options.context")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("an encrypted crypto key in DER")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("crypto.Cipheriv / Decipheriv as a stream")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("crypto.Cipheriv / Decipheriv as a stream")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("crypto.Cipheriv / Decipheriv as a stream")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("crypto.Cipheriv / Decipheriv as a stream")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("crypto.Cipheriv / Decipheriv as a stream")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("crypto.KeyObject.export of an encrypted key")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("crypto.KeyObject.from")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("crypto.KeyObject.toCryptoKey")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("crypto.Sign / Verify as a stream")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("crypto.Sign / Verify as a stream")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("crypto.Sign / Verify as a stream")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("crypto.Sign / Verify as a stream")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("crypto.generateKeyPair with a paramEncoding")
+guard	internal/crypto_keys.ts	__tsn2_unsupported("crypto.generateKeyPair with a publicExponent")
+guard	internal/crypto_keys.ts	__tsn2_unsupported(`a crypto key given as ${f}`)
+guard	internal/crypto_keys.ts	__tsn2_unsupported(`crypto.KeyObject.asymmetricKeyDetails of a key of type ${type.toLowerCase()}`)
+guard	internal/crypto_keys.ts	__tsn2_unsupported(`crypto.KeyObject.export as ${o.format}`)
+guard	internal/crypto_keys.ts	__tsn2_unsupported(`crypto.generateKeyPair of type ${type}`)
+guard	internal/crypto_keys.ts	__tsn2_unsupported(`the cipher ${cipher}`)
+guard	internal/crypto_keys.ts	__tsn2_unsupported(what + " reached without the program naming \"jwk\"")
+guard	internal/datefmt.ts	__tsn2_unsupported("Intl.DateTimeFormat with dateStyle / timeStyle in the " + f.cal + " calendar")
+guard	internal/datefmt.ts	__tsn2_unsupported("Intl.DateTimeFormat with the dayPeriod option")
+guard	internal/datefmt.ts	__tsn2_unsupported("Intl.DateTimeFormat with the era option and this combination of date fields")
+guard	internal/datefmt.ts	__tsn2_unsupported("Intl.DateTimeFormat with this combination of options (" + key + ": not in the pattern tables)")
+guard	internal/datefmt.ts	__tsn2_unsupported("date formatting in a default language other than en-US (LC_ALL / LC_MESSAGES / LANG)")
+guard	internal/datefmt.ts	__tsn2_unsupported("date formatting in the local time zone (TZ / /etc/localtime is not in the verified time zone table)")
+guard	internal/datefmt.ts	__tsn2_unsupported("date formatting with a list of several locales")
+guard	internal/datefmt.ts	__tsn2_unsupported("date formatting with a locale that is not a string")
+guard	internal/datefmt.ts	__tsn2_unsupported("the daylight saving time name of the time zone " + info[0])
+guard	internal/datefmt.ts	__tsn2_unsupported("the name of the time zone " + info[0] + " at this instant (not verified against Node)")
+guard	internal/datefmt.ts	__tsn2_unsupported("the name of the time zone " + info[0] + " in en-GB (only UTC's)")
+guard	internal/datefmt.ts	__tsn2_unsupported('Intl.DateTimeFormat with calendar "' + String(cal) + '" (only gregory)')
+guard	internal/datefmt.ts	__tsn2_unsupported('Intl.DateTimeFormat with hourCycle "' + s + '" (only h12, h23)')
+guard	internal/datefmt.ts	__tsn2_unsupported('Intl.DateTimeFormat with numberingSystem "' + String(ns) + '" (only latn)')
+guard	internal/datefmt.ts	__tsn2_unsupported('Intl.DateTimeFormat with timeZoneName "' + s + '" (only short, long)')
+guard	internal/datefmt.ts	__tsn2_unsupported('date formatting for the locale "' + l + '" (only en / en-US)')
+guard	internal/datefmt.ts	__tsn2_unsupported('date formatting in the time zone "' + tz + '" (not in the verified time zone table)')
+guard	internal/datefmt_x.ts	__tsn2_unsupported("Intl.DateTimeFormat in the iso8601 calendar in en-GB")
+guard	internal/datefmt_x.ts	__tsn2_unsupported("Intl.DateTimeFormat in the iso8601 calendar with this combination of options (" + dk + era + ": only numeric dates)")
+guard	internal/datefmt_x.ts	__tsn2_unsupported("Intl.DateTimeFormat with the era option in en-GB")
+guard	internal/datefmt_x.ts	__tsn2_unsupported('Intl.DateTimeFormat with calendar "' + String(cal) + '" (only gregory, iso8601)')
+guard	internal/datefmt_x.ts	__tsn2_unsupported('date formatting for the locale "' + l + '" (of the -u- keywords only ca-gregory / ca-iso8601 and hc-h12 / hc-h23)')
+guard	internal/datefmt_x.ts	__tsn2_unsupported('date formatting for the locale "' + l + '" (only en / en-US / en-GB)')
+guard	internal/datefmt_x.ts	__tsn2_unsupported('date formatting for the locale "' + l + '" reached without the name en-GB in the program text (its tables come with ./datefmt_en_gb.ts)')
+guard	internal/dns.ts	__tsn2_unsupported("dns.lookup hints")
+guard	internal/fetch.ts	__tsn2_unsupported("fetch reached without naming it (the network transport is linked only into programs whose text names fetch)")
+guard	internal/fetch.ts	__tsn2_unsupported("fetch's dispatcher option")
+guard	internal/fetch.ts	__tsn2_unsupported(`fetch of a ${scheme}: URL`)
+guard	internal/fs_streams.ts	__tsn2_unsupported(`fs.${what} with the option ${k}`)
+guard	internal/intl.ts	__tsn2_unsupported("Intl." + name + '.supportedLocalesOf of the locale "' + t + '": only en data is shipped')
+guard	internal/intl.ts	__tsn2_unsupported("Intl.DateTimeFormat.prototype.formatRange")
+guard	internal/intl.ts	__tsn2_unsupported("Intl.DateTimeFormat.prototype.formatRangeToParts")
+guard	internal/intl.ts	__tsn2_unsupported("Intl.Locale: " + (op === 0 ? "canonicalizing" : op === 1 ? "maximize of" : "minimize of") + ' the tag "' + tag + '" (icu4x and ICU differ: -t- extension, -u-tz, und with script / region)')
+guard	internal/intl.ts	__tsn2_unsupported("new Intl.Locale with options")
+guard	internal/intl.ts	__tsn2_unsupported(CO + " with ignorePunctuation: true")
+guard	internal/intl.ts	__tsn2_unsupported(CO + ' with caseFirst "' + cf + '"')
+guard	internal/intl.ts	__tsn2_unsupported(CO + ' with collation "' + String(col) + '"')
+guard	internal/intl.ts	__tsn2_unsupported(CO + ' with sensitivity "case"')
+guard	internal/intl.ts	__tsn2_unsupported(CO + ' with usage "search"')
+guard	internal/intl.ts	__tsn2_unsupported(NF + " with roundingIncrement other than 1")
+guard	internal/intl.ts	__tsn2_unsupported(NF + ".prototype.format of a BigInt")
+guard	internal/intl.ts	__tsn2_unsupported(NF + ".prototype.format of a string (exact decimal)")
+guard	internal/intl.ts	__tsn2_unsupported(NF + ".prototype.formatToParts")
+guard	internal/intl.ts	__tsn2_unsupported(NF + ' with notation "' + notation + '" (only standard)')
+guard	internal/intl.ts	__tsn2_unsupported(NF + ' with numberingSystem "' + String(ns) + '" (only latn)')
+guard	internal/intl.ts	__tsn2_unsupported(NF + ' with roundingPriority "' + rp + '" (only auto)')
+guard	internal/intl.ts	__tsn2_unsupported(NF + ' with style "currency"')
+guard	internal/intl.ts	__tsn2_unsupported(NF + ' with style "unit"')
+guard	internal/intl.ts	__tsn2_unsupported(what + " in a default language other than en-US (LC_ALL / LC_MESSAGES / LANG): only en data is shipped")
+guard	internal/intl.ts	__tsn2_unsupported(what + " in a default language other than en-US (LC_ALL / LC_MESSAGES / LANG): only en data is shipped")
+guard	internal/intl.ts	__tsn2_unsupported(what + " with a list of several locales")
+guard	internal/intl.ts	__tsn2_unsupported(what + " with a locale that is not a string")
+guard	internal/intl.ts	__tsn2_unsupported(what + ' for the locale "' + l + '": only en data is shipped (en, en-US)')
+guard	internal/intl.ts	__tsn2_unsupported(what + ' for the locale "' + t + '": only en data is shipped')
+guard	internal/intl.ts	notYet("DisplayNames")
+guard	internal/intl.ts	notYet("DurationFormat")
+guard	internal/intl.ts	notYet("ListFormat")
+guard	internal/intl.ts	notYet("RelativeTimeFormat")
+guard	internal/intl.ts	notYet("Segmenter (reached without the name Segmenter in the program text)")
+guard	internal/intl.ts	notYet("supportedValuesOf")
+guard	internal/intl_numx.ts	__tsn2_unsupported("Intl." + name + '.supportedLocalesOf of the locale "' + t + '": only en data is shipped')
+guard	internal/intl_numx.ts	__tsn2_unsupported(NF + " with roundingIncrement other than 1")
+guard	internal/intl_numx.ts	__tsn2_unsupported(NF + ' with notation "' + notation + '" and ' + k)
+guard	internal/intl_numx.ts	__tsn2_unsupported(NF + ' with notation "' + notation + '" and style "' + style + '" / locale "' + nf.__locale + '" (only decimal, en / en-GB)')
+guard	internal/intl_numx.ts	__tsn2_unsupported(NF + ' with notation "compact" and ' + k)
+guard	internal/intl_numx.ts	__tsn2_unsupported(NF + ' with numberingSystem "' + String(ns) + '" (only latn)')
+guard	internal/intl_numx.ts	__tsn2_unsupported(NF + ' with roundingPriority "' + rp + '" (only auto)')
+guard	internal/intl_numx.ts	__tsn2_unsupported(NF + ' with style "' + style + '" for the locale "' + other + '": only en data is shipped')
+guard	internal/intl_rel.ts	__tsn2_unsupported(RT + ' with numberingSystem "' + String(ns) + '" (only latn)')
+guard	internal/intl_segmenter.ts	__tsn2_unsupported(SG + ": a dictionary engine for this text in word mode")
+guard	internal/intl_segmenter.ts	__tsn2_unsupported(SG + ' with granularity "sentence"')
+guard	internal/messaging.ts	__tsn2_unsupported("MessagePort.postMessage")
+guard	internal/messaging.ts	__tsn2_unsupported("WebSocket")
+guard	internal/navigator.ts	__tsn2_unsupported("navigator.locks (Web Locks API)")
+guard	internal/net.ts	__tsn2_unsupported("net.Socket's signal option")
+guard	internal/net.ts	__tsn2_unsupported("server.listen of a handle or fd")
+guard	internal/net.ts	__tsn2_unsupported("server.listen() options without port or path (ERR_INVALID_ARG_VALUE)")
+guard	internal/net.ts	__tsn2_unsupported("server.listen({ fd })")
+guard	internal/net.ts	__tsn2_unsupported("server.listen({ readableAll / writableAll })")
+guard	internal/process_binding.ts	__tsn2_unsupported('process.binding("' + String(name) + '") (only "tty_wrap")')
+guard	internal/streams.ts	__tsn2_unsupported("stream.Duplex.from")
+guard	internal/streams.ts	__tsn2_unsupported("stream.pipeline whose first item is not a readable stream (Duplex.from)")
+guard	internal/streams.ts	__tsn2_unsupported("stream.pipeline with a function as the first item")
+guard	internal/streams.ts	__tsn2_unsupported("stream.pipeline with this item (Duplex.from)")
+guard	internal/streams.ts	__tsn2_unsupported(what + " reached without the program naming it")
+guard	internal/structured_clone.ts	__tsn2_unsupported("structuredClone of a SharedArrayBuffer")
+guard	internal/structured_clone.ts	__tsn2_unsupported("structuredClone of a function (DataCloneError with the function's source text)")
+guard	internal/structured_clone.ts	__tsn2_unsupported("structuredClone of a platform object (Event / EventTarget / AbortSignal)")
+guard	internal/structured_clone.ts	__tsn2_unsupported("structuredClone of a proxy")
+guard	internal/structured_clone.ts	__tsn2_unsupported("structuredClone of a resizable ArrayBuffer")
+guard	internal/structured_clone.ts	__tsn2_unsupported("structuredClone of an object marked with worker_threads.markAsUncloneable")
+guard	internal/structured_clone.ts	__tsn2_unsupported("structuredClone with a transfer list")
+guard	internal/tls.ts	__tsn2_unsupported("tls.Server without key and cert")
+guard	internal/tls.ts	__tsn2_unsupported("tls.Server: ALPNCallback")
+guard	internal/tls.ts	__tsn2_unsupported("tls.Server: SNICallback")
+guard	internal/tls.ts	__tsn2_unsupported("tls.Server: pskCallback")
+guard	internal/tls.ts	__tsn2_unsupported("tls.Server: requestCert (client certificates)")
+guard	internal/tls.ts	__tsn2_unsupported("tls.Server: ticketKeys")
+guard	internal/tls.ts	__tsn2_unsupported("tls.checkServerIdentity with a non-ASCII host name")
+guard	internal/tls.ts	__tsn2_unsupported("tls: ALPNCallback")
+guard	internal/tls.ts	__tsn2_unsupported("tls: SNICallback")
+guard	internal/tls.ts	__tsn2_unsupported("tls: TLSSocket.getCipher() before the handshake or after close")
+guard	internal/tls.ts	__tsn2_unsupported("tls: TLSSocket.getPeerCertificate() without a peer certificate")
+guard	internal/tls.ts	__tsn2_unsupported("tls: client certificates (cert / key on a client)")
+guard	internal/tls.ts	__tsn2_unsupported("tls: encrypted private keys (passphrase)")
+guard	internal/tls.ts	__tsn2_unsupported("tls: exportKeyingMaterial")
+guard	internal/tls.ts	__tsn2_unsupported("tls: protocol versions below TLSv1.2")
+guard	internal/tls.ts	__tsn2_unsupported("tls: pskCallback")
+guard	internal/tls.ts	__tsn2_unsupported("tls: renegotiate")
+guard	internal/tls.ts	__tsn2_unsupported("tls: requestCert (client certificates)")
+guard	internal/tls.ts	__tsn2_unsupported("tls: requestOCSP")
+guard	internal/tls.ts	__tsn2_unsupported("tls: session resumption (setSession)")
+guard	internal/tls.ts	__tsn2_unsupported("tls: the crl option")
+guard	internal/tls.ts	__tsn2_unsupported("tls: the pfx option")
+guard	internal/tls.ts	__tsn2_unsupported("tls: wrapping a socket that has no handle (JSStreamSocket)")
+guard	internal/url.ts	unsupported("internationalized domain names in URL hosts (" + input + ")")
+guard	internal/webstreams.ts	__tsn2_unsupported("ReadableStream autoAllocateChunkSize (web streams)")
+guard	internal/webstreams.ts	__tsn2_unsupported("ReadableStreamBYOBReader (web streams)")
+guard	internal/webstreams.ts	__tsn2_unsupported("ReadableStreamBYOBReader (web streams)")
+guard	internal/webstreams.ts	__tsn2_unsupported("new CompressionStream (web streams)")
+guard	internal/webstreams.ts	__tsn2_unsupported("new DecompressionStream (web streams)")
+guard	internal/x509.ts	__tsn2_unsupported("X509Certificate.ca")
+guard	internal/x509.ts	__tsn2_unsupported("X509Certificate.checkEmail")
+guard	internal/x509.ts	__tsn2_unsupported("X509Certificate.checkHost")
+guard	internal/x509.ts	__tsn2_unsupported("X509Certificate.checkIP")
+guard	internal/x509.ts	__tsn2_unsupported("X509Certificate.checkIssued")
+guard	internal/x509.ts	__tsn2_unsupported("X509Certificate.checkPrivateKey")
+guard	internal/x509.ts	__tsn2_unsupported("X509Certificate.infoAccess")
+guard	internal/x509.ts	__tsn2_unsupported("X509Certificate.issuer")
+guard	internal/x509.ts	__tsn2_unsupported("X509Certificate.issuerCertificate")
+guard	internal/x509.ts	__tsn2_unsupported("X509Certificate.keyUsage")
+guard	internal/x509.ts	__tsn2_unsupported("X509Certificate.publicKey")
+guard	internal/x509.ts	__tsn2_unsupported("X509Certificate.signatureAlgorithm")
+guard	internal/x509.ts	__tsn2_unsupported("X509Certificate.signatureAlgorithmOid")
+guard	internal/x509.ts	__tsn2_unsupported("X509Certificate.subject")
+guard	internal/x509.ts	__tsn2_unsupported("X509Certificate.subjectAltName")
+guard	internal/x509.ts	__tsn2_unsupported("X509Certificate.toLegacyObject")
+guard	internal/x509.ts	__tsn2_unsupported("X509Certificate.verify")
+guard	internal/x509.ts	__tsn2_unsupported("crypto.X509Certificate of a certificate that does not read")
+guard	internal/x509.ts	__tsn2_unsupported("inspecting an X509Certificate")
+guard	module.ts	__tsn2_unsupported("module.registerHooks")
+guard	module.ts	__tsn2_unsupported("require(" + JSON.stringify(id) + ") from createRequire (loading JavaScript at run time)")
+guard	module.ts	__tsn2_unsupported("require.resolve with options")
+guard	os.ts	new Error("v2: os.networkInterfaces not supported yet")
+guard	perf_hooks.ts	__tsn2_unsupported("perf_hooks.PerformanceObserver")
+guard	perf_hooks.ts	__tsn2_unsupported("perf_hooks.createHistogram")
+guard	perf_hooks.ts	__tsn2_unsupported("perf_hooks.monitorEventLoopDelay")
+guard	process.ts	__tsn2_unsupported(`process.${fd === 1 ? "stdout" : "stderr"}.write with the encoding ${String(encoding)}`)
+guard	process.ts	notYet("report.getReport")
+guard	process.ts	notYet("report.writeReport")
+guard	process.ts	notYet("stdin reached without the name stdin in the program")
+guard	process.ts	notYet(`${what}(${typeof ev === "string" ? JSON.stringify(ev) : String(ev)})`)
+guard	process.ts	notYet(`getBuiltinModule("${id}") of a built-in module not compiled into the program`)
+guard	sqlite.ts	__tsn2_unsupported("sqlite.DatabaseSync with the option defensive")
+guard	sqlite.ts	__tsn2_unsupported("sqlite.DatabaseSync with the option limits")
+guard	sqlite.ts	__tsn2_unsupported("sqlite.DatabaseSync.aggregate")
+guard	sqlite.ts	__tsn2_unsupported("sqlite.DatabaseSync.applyChangeset")
+guard	sqlite.ts	__tsn2_unsupported("sqlite.DatabaseSync.createSession")
+guard	sqlite.ts	__tsn2_unsupported("sqlite.DatabaseSync.createTagStore")
+guard	sqlite.ts	__tsn2_unsupported("sqlite.DatabaseSync.deserialize")
+guard	sqlite.ts	__tsn2_unsupported("sqlite.DatabaseSync.enableDefensive")
+guard	sqlite.ts	__tsn2_unsupported("sqlite.DatabaseSync.function")
+guard	sqlite.ts	__tsn2_unsupported("sqlite.DatabaseSync.limits")
+guard	sqlite.ts	__tsn2_unsupported("sqlite.DatabaseSync.loadExtension")
+guard	sqlite.ts	__tsn2_unsupported("sqlite.DatabaseSync.serialize")
+guard	sqlite.ts	__tsn2_unsupported("sqlite.DatabaseSync.setAuthorizer")
+guard	sqlite.ts	__tsn2_unsupported("sqlite.backup")
+guard	stream/promises.ts	__tsn2_unsupported("stream.pipeline with a web stream")
+guard	tls.ts	__tsn2_unsupported("tls.convertALPNProtocols")
+guard	tls.ts	__tsn2_unsupported("tls.getCertificateCompressionAlgorithms")
+guard	url.ts	__tsn2_unsupported("internationalized domain names in url.parse hosts (" + hostname + ")")
+guard	url.ts	__tsn2_unsupported("url.format with unicode: true of a punycode host")
+guard	url.ts	new Error("v2: fileURLToPath with windows: true not supported yet")
+guard	url.ts	new Error("v2: pathToFileURL with windows: true not supported yet")
+guard	util/types.ts	notYet("isAsyncFunction")
+guard	util/types.ts	notYet("isBigIntObject")
+guard	util/types.ts	notYet("isBooleanObject")
+guard	util/types.ts	notYet("isBoxedPrimitive")
+guard	util/types.ts	notYet("isGeneratorFunction")
+guard	util/types.ts	notYet("isMapIterator")
+guard	util/types.ts	notYet("isNumberObject")
+guard	util/types.ts	notYet("isSetIterator")
+guard	util/types.ts	notYet("isStringObject")
+guard	util/types.ts	notYet("isSymbolObject")
+guard	v8.ts	__tsn2_unsupported("v8." + name)
+guard	v8.ts	__tsn2_unsupported("v8.Deserializer")
+guard	v8.ts	__tsn2_unsupported("v8.GCProfiler")
+guard	v8.ts	__tsn2_unsupported("v8.Serializer")
+guard	vm.ts	__tsn2_unsupported("vm.Script (run-time JavaScript compilation)")
+guard	vm.ts	__tsn2_unsupported("vm.compileFunction (run-time JavaScript compilation)")
+guard	vm.ts	__tsn2_unsupported("vm.createContext")
+guard	vm.ts	__tsn2_unsupported("vm.measureMemory")
+guard	vm.ts	__tsn2_unsupported("vm.runInContext (run-time JavaScript compilation)")
+guard	vm.ts	__tsn2_unsupported("vm.runInNewContext (run-time JavaScript compilation)")
+guard	vm.ts	__tsn2_unsupported("vm.runInThisContext (run-time JavaScript compilation)")
+guard	worker_threads.ts	__tsn2_unsupported("worker_threads.BroadcastChannel")
+guard	worker_threads.ts	__tsn2_unsupported("worker_threads.Worker")
+guard	worker_threads.ts	__tsn2_unsupported("worker_threads.locks.query")
+guard	worker_threads.ts	__tsn2_unsupported("worker_threads.locks.request")
+guard	worker_threads.ts	__tsn2_unsupported("worker_threads.moveMessagePortToContext")
+guard	worker_threads.ts	__tsn2_unsupported("worker_threads.postMessageToThread")
+guard	worker_threads.ts	__tsn2_unsupported("worker_threads.receiveMessageOnPort")
+guard	zlib.ts	__tsn2_unsupported("zlib zstd with the option dictionary")
+module	cluster	missing implementation
+module	inspector	missing implementation
+module	inspector/promises	unregistered
+module	punycode	missing implementation
+module	repl	missing implementation
+module	sys	unregistered
+module	test	missing implementation
+module	test/reporters	unregistered
+module	trace_events	unregistered
+module	wasi	missing implementation

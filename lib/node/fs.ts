@@ -1,7 +1,7 @@
 // Node's fs module for v2: the synchronous API (the promise API is fs/promises.ts). Real Node signatures: one function per
 // API, options and overloads decided from the values. Logic ported from v1's lib/node/fs.ts (checked against Node 24);
 // system calls are rt/tsn2_node.h natives that throw Node's errors themselves (code / errno / syscall / path / dest).
-import { invalidArgType, invalidArgValue, codedError, codedTypeError, describeReceived, outOfRange } from "./internal/errors.ts";
+import { validateAbortSignal, invalidArgType, invalidArgValue, codedError, codedTypeError, describeReceived, outOfRange } from "./internal/errors.ts";
 import { validateString, validateObject } from "./internal/validators.ts";
 import { pathFromFileURL } from "./internal/file_url.ts";
 import { Buffer, normalizeEncoding } from "./buffer.ts";
@@ -13,7 +13,7 @@ declare function __tsn2_fs_read_all(fd: number): ArrayBuffer;
 declare function __tsn2_fs_read_into(fd: number, view: unknown, offset: number, length: number, position: number): number;
 declare function __tsn2_fs_write_from(fd: number, view: unknown, offset: number, length: number, position: number): number;
 import promisesApi from "./fs/promises.ts";
-import { EventEmitter } from "./events.ts";
+import { EventEmitter, addAbortListener } from "./events.ts";
 import { UnrefTimer } from "./internal/unref_timer.ts";
 
 declare function __tsn2_fs_open(path: string, flags: number, mode: number): number;
@@ -1265,10 +1265,20 @@ export function watch(filename: unknown, options?: unknown, listener?: unknown):
   const persistent = opts.persistent === undefined ? true : opts.persistent;
   const path = pathOf(filename, "filename");
   if (opts.recursive) __tsn2_unsupported("fs.watch with recursive: true");
-  if (opts.signal !== undefined) __tsn2_unsupported("fs.watch with a signal");
+  const signal = opts.signal as AbortSignal | undefined;
+  validateAbortSignal(signal, "options.signal");
   const watcher = new FSWatcher();
   watcher.__start(path, persistent, opts.encoding === undefined ? "utf8" : opts.encoding);
   if (l) watcher.addListener("change", l as (...a: any[]) => void);
+  // Node v24.22.2 lib/fs.js watch: let callers attach close handlers even
+  // when the signal was already aborted. Manual close detaches the listener.
+  if (signal !== undefined) {
+    if (signal.aborted) process.nextTick(() => watcher.close());
+    else {
+      const listener = addAbortListener(signal, () => watcher.close());
+      watcher.once("close", () => listener[Symbol.dispose]());
+    }
+  }
   return watcher;
 }
 // ---- fs.glob (Node's lib/internal/fs/glob.js v24.22.2, ported; the matcher is internal/glob.ts) ----
@@ -2154,6 +2164,33 @@ export function write(fd: number, data: unknown, ...rest: unknown[]): void {
   const [cb, a] = splitCb(rest);
   later(cb, () => [writeSync(fd, data, a[0], a[1], a[2]), data]);
 }
+// Node v24.22.2 lib/fs.js readv / readvSync. Use one read even on a pipe:
+// a second read after a short one could block waiting for the next message.
+export function readvSync(fd: number, buffers: unknown, position?: unknown): number {
+  checkBuffers(buffers);
+  checkInt(fd, "fd", 0, 2147483647);
+  if (buffers.length === 1) return readSync(fd, buffers[0], 0, buffers[0].byteLength, position);
+  let length = 0;
+  for (const view of buffers) length += view.byteLength;
+  if (!length) return 0;
+  const bytes = Buffer.allocUnsafe(length);
+  const n = readSync(fd, bytes, 0, length, position);
+  let offset = 0;
+  for (const view of buffers) {
+    if (offset >= n) break;
+    const count = Math.min(view.byteLength, n - offset);
+    dataBytes(view, null).set(bytes.subarray(offset, offset + count));
+    offset += count;
+  }
+  return n;
+}
+export function readv(fd: number, buffers: unknown, position: unknown, callback?: unknown): void {
+  checkInt(fd, "fd", 0, 2147483647);
+  checkBuffers(buffers);
+  const cb = maybeCallback(callback || position);
+  later((err: unknown, n?: unknown) => cb(err, n || 0, buffers), () => [readvSync(fd, buffers, position)]);
+}
+
 // writevSync(fd, buffers[, position]) / writev(fd, buffers[, position], cb): one write(2) of the buffers' bytes in order;
 // cb(err, bytesWritten, buffers)
 function checkBuffers(buffers: unknown): asserts buffers is ArrayBufferView[] {
