@@ -392,31 +392,42 @@ function isCondition(condition: string, kind: Kind): boolean {
 function resolveTarget(
   fs: Fs, root: string, target: Json, star: string | undefined, kind: Kind, imports: boolean,
 ): Resolution | undefined {
+  const selected = selectTarget(fs, root, target, star, kind, imports);
+  if (selected == null || (selected.ok && !fs.isFile(selected.path))) return undefined;
+  return selected;
+}
+
+// undefined means no condition matched. null blocks later conditions, but an
+// array may continue to another candidate. Only test existence after selection.
+function selectTarget(
+  fs: Fs, root: string, target: Json, star: string | undefined, kind: Kind, imports: boolean,
+): Resolution | null | undefined {
+  if (target === null) return null;
   if (typeof target === "string") {
     const spec = star === undefined ? target : target.split("*").join(star);
     if (imports && !spec.startsWith("./") && !spec.startsWith("../") && !spec.startsWith("/")) {
-      return packageResolve(fs, root, spec, kind);
+      return packageResolve(fs, root, spec, kind) ?? null;
     }
     if (spec.startsWith("./")) {
       const path = normalize(joinPath(root, spec));
-      if (withinRoot(path, root)) return fs.isFile(path) ? success(path) : undefined;
+      if (withinRoot(path, root)) return success(path);
     }
     return failure(`Invalid "exports" target "${spec}" in ${root}/package.json`);
   }
   if (Array.isArray(target)) {
-    let lastError: Resolution | undefined;
+    let last: Resolution | null | undefined = target.length === 0 ? null : undefined;
     for (const item of target) {
-      const result = resolveTarget(fs, root, item, star, kind, imports);
+      const result = selectTarget(fs, root, item, star, kind, imports);
       if (result?.ok) return result;
-      if (result !== undefined) lastError = result;
+      if (result !== undefined) last = result;
     }
-    return lastError;
+    return last;
   }
   const object = asObject(target);
-  if (object === undefined) return undefined;
+  if (object === undefined) return failure(`Invalid package target in ${root}/package.json`);
   for (const entry of object.entries) {
     if (!isCondition(entry.key, kind)) continue;
-    const result = resolveTarget(fs, root, entry.value, star, kind, imports);
+    const result = selectTarget(fs, root, entry.value, star, kind, imports);
     if (result !== undefined) return result;
   }
   return undefined;

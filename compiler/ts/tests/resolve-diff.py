@@ -99,6 +99,10 @@ def fixtures(root):
         "./fallback": ["bad", "./not-present.js", null, 2, true, {}, "./default.js"],
         "./last-error": ["bad", "./not-present.js", "./../outside.js", null],
         "./condition-error": {"node": "bad", "default": "./default.js"},
+        "./blocked": {"node":{"default":null},"default":"./default.js"},
+        "./empty-array": {"node":[],"default":"./default.js"},
+        "./array-ok": [null,"./default.js"],
+        "./unmatched": {"node":{"browser":"./browser.js"},"default":"./default.js"},
         "./condition-missing": {"node": "./missing.js", "default": "./default.js"},
         "./exact-no-probe": "./entry", "./directory": "./wide", "./out": "./../dual-extra/out.js",
         "./symlink": "./link.js", "./package.json": "./package.json",
@@ -202,8 +206,8 @@ def cases(builtins):
         ("exports-unicode-wildcard", "dual/unicode/é/file", "wide/é/file"),
         ("exports-duplicate-subpath", "dual/duplicate", "default.js"),
         ("exports-duplicate-condition", "dual/dupcond", "default.js"),
-        ("exports-array", "dual/fallback", "default.js"),
-        ("exports-condition-fallthrough", "dual/condition-missing", "default.js"),
+        ("exports-array", "dual/array-ok", "default.js"),
+        ("exports-condition-fallthrough", "dual/unmatched", "default.js"),
         ("exports-metadata", "dual/package.json", "package.json"),
         ("exports-proto-key", "dual/__proto__", "default.js"),
         ("imports-dep-pattern", "#dep/file.js", "suffix/file.js"),
@@ -214,7 +218,9 @@ def cases(builtins):
     resolution("symlink-target", "dual/symlink", SRC + "/index.js")
     for suffix in ("features/private/x", "features/", "exact-no-probe", "directory", "empty", "no-condition", "hidden"):
         rejected("exports-" + suffix, "dual/" + suffix, not_exported(suffix), kind="require")
-    for id, target in (("last-error", "./../outside.js"), ("condition-error", "bad"), ("out", "./../dual-extra/out.js")):
+    for suffix in ("blocked", "empty-array", "condition-missing", "fallback", "last-error"):
+        rejected("selected-" + suffix, "dual/" + suffix, not_exported(suffix))
+    for id, target in (("condition-error", "bad"), ("out", "./../dual-extra/out.js")):
         rejected(id, "dual/" + id, f'Invalid "exports" target "{target}" in {DUAL}/package.json')
 
     for id, spec, path in (

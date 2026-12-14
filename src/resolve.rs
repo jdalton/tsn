@@ -451,8 +451,24 @@ fn pattern_key_compare(a: &str, b: &str) -> std::cmp::Ordering {
     Equal
 }
 
-/// PACKAGE_TARGET_RESOLVE. Ok(None): no match (null target, no condition matched, or every array entry invalid).
+// A condition with no match lets the next key try. A null target stops condition
+// lookup. Arrays alone may try another target after null. Select a path before
+// checking the filesystem, so an absent file cannot redirect to a later branch.
+enum Target {
+    Unmatched,
+    Blocked,
+    Selected(PathBuf),
+}
+
 fn resolve_target(fs: &dyn Fs, root: &Path, t: &json::Value, star: Option<&str>, kind: Kind, imports: bool) -> Result<Option<PathBuf>, Error> {
+    Ok(match select_target(fs, root, t, star, kind, imports)? {
+        Target::Selected(path) if fs.is_file(&path) => Some(path),
+        _ => None,
+    })
+}
+
+fn select_target(fs: &dyn Fs, root: &Path, t: &json::Value, star: Option<&str>, kind: Kind, imports: bool) -> Result<Target, Error> {
+    use Target::*;
     match t {
         json::Value::Str(s) => {
             let s = match star {
@@ -462,7 +478,7 @@ fn resolve_target(fs: &dyn Fs, root: &Path, t: &json::Value, star: Option<&str>,
             if !s.starts_with("./") {
                 if imports && !s.starts_with("../") && !s.starts_with('/') {
                     // `imports` mapping to a package: resolved from the package root
-                    return package_resolve(fs, root, &s, kind);
+                    return Ok(package_resolve(fs, root, &s, kind)?.map_or(Blocked, Selected));
                 }
                 return Err(Error(format!("Invalid \"exports\" target \"{s}\" in {}/package.json", root.display())));
             }
@@ -470,34 +486,33 @@ fn resolve_target(fs: &dyn Fs, root: &Path, t: &json::Value, star: Option<&str>,
             if !p.starts_with(root) {
                 return Err(Error(format!("Invalid \"exports\" target \"{s}\" in {}/package.json", root.display())));
             }
-            Ok(fs.is_file(&p).then_some(p))
+            Ok(Selected(p))
         }
         json::Value::Arr(xs) => {
-            let mut last_err = None;
+            let mut last = Ok(if xs.is_empty() { Blocked } else { Unmatched });
             for x in xs {
-                match resolve_target(fs, root, x, star, kind, imports) {
-                    Ok(Some(p)) => return Ok(Some(p)),
-                    Ok(None) => {}
-                    Err(e) => last_err = Some(e),
+                match select_target(fs, root, x, star, kind, imports) {
+                    Ok(Unmatched) => continue,
+                    Ok(path @ Selected(_)) => return Ok(path),
+                    other => last = other,
                 }
             }
-            match last_err {
-                Some(e) => Err(e),
-                None => Ok(None),
-            }
+            last
         }
         json::Value::Obj(kv) => {
             let conds = conditions(kind);
             for (k, v) in kv {
                 if conds.contains(&k.as_str()) {
-                    if let Some(p) = resolve_target(fs, root, v, star, kind, imports)? {
-                        return Ok(Some(p));
+                    let result = select_target(fs, root, v, star, kind, imports)?;
+                    if !matches!(result, Unmatched) {
+                        return Ok(result);
                     }
                 }
             }
-            Ok(None)
+            Ok(Unmatched)
         }
-        _ => Ok(None),
+        json::Value::Null => Ok(Blocked),
+        _ => Err(Error(format!("Invalid package target in {}/package.json", root.display()))),
     }
 }
 
@@ -756,6 +771,28 @@ mod tests {
         assert!(r(&fs, "/n", "s/main.js", Kind::Import).is_err());
         let fs = Mem::new(&[("/n/node_modules/a/package.json", r#"{"exports":{".":[{"worker":"./w.js"},"./m.js"]}}"#), ("/n/node_modules/a/m.js", "")]);
         assert_eq!(r(&fs, "/n", "a", Kind::Import).unwrap(), "/n/node_modules/a/m.js");
+    }
+
+    #[test]
+    fn exports_stop_at_a_selected_condition() {
+        let fs = Mem::new(&[
+            ("/n/node_modules/p/package.json", r#"{"exports":{
+                "./blocked":{"node":{"default":null},"default":"./ok.js"},
+                "./absent":{"node":"./absent.js","default":"./ok.js"},
+                "./empty":{"node":[],"default":"./ok.js"},
+                "./unmatched":{"node":{"browser":"./browser.js"},"default":"./ok.js"},
+                "./array":[null,"./ok.js"],"./missing-first":["./absent.js","./ok.js"]
+            }}"#),
+            ("/n/node_modules/p/ok.js", ""),
+        ]);
+        for kind in [Kind::Import, Kind::Require] {
+            for name in ["blocked", "absent", "empty", "missing-first"] {
+                assert!(r(&fs, "/n", &format!("p/{name}"), kind).is_err());
+            }
+            for name in ["array", "unmatched"] {
+                assert_eq!(r(&fs, "/n", &format!("p/{name}"), kind).unwrap(), "/n/node_modules/p/ok.js");
+            }
+        }
     }
 
     #[test]
