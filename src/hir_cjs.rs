@@ -288,9 +288,21 @@ impl Lower<'_> {
             }
             Some(Err(_)) if spec.ends_with(".node") => Ok(Some(self.dlopen_failed(n, spec, spec))),
             Some(Err(e)) => self.err(n, &format!("require(\"{spec}\") ({})", e.0)),
-            None if nodelib::builtin_name(spec).is_some() => self.builtin_exports(n, spec).map(Some),
-            None => self.err(n, &format!("require(\"{spec}\")")),
+            None => match self.node.module(spec) {
+                Some(Ok(f)) => self.builtin_exports_of(n, f, spec).map(Some),
+                // Optional paths may require a known Node built-in we don't implement.
+                Some(Err(_)) => self.unsupported_cjs(n, &format!("require() of the built-in module \"{spec}\"")).map(Some),
+                None => self.err(n, &format!("require(\"{spec}\")")),
+            },
         }
+    }
+
+    /// Preserve the source diagnostic in `tsn check`, but throw only at the operation in a native build.
+    pub(super) fn unsupported_cjs(&mut self, n: P<Node>, what: &str) -> Res<EK> {
+        if self.npm.check_cjs {
+            return self.err(n, what);
+        }
+        Ok(EK::Call(Callee::Native("__tsn2_unsupported".into(), 1), vec![e(EK::Str(what.into()))]))
     }
 
     /// Package export errors have no requireStack. A missing selected file
@@ -528,5 +540,3 @@ impl Lower<'_> {
         Ok(vec![f(load_id(&file), "<CommonJS load>", load), f(esm_id(&file), "<CommonJS as ES module>", esm)])
     }
 }
-
-use crate::nodelib;

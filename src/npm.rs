@@ -644,8 +644,8 @@ pub struct Modules {
     pub require_cache: bool,
     /// Cache-visible files that may rebind the wrapper's module parameter.
     pub module_rebound: rustc_hash::FxHashSet<String>,
-    /// Report unsupported cache operations during check, even in uncalled functions.
-    pub check_cache: bool,
+    /// Report guarded CommonJS operations during check, even in uncalled functions.
+    pub check_cjs: bool,
     /// CommonJS wrappers that expose a first-class `require.resolve`.
     pub resolver_value: rustc_hash::FxHashSet<String>,
     /// the modules with an `import.meta` object (uses_meta_object)

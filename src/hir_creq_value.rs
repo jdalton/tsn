@@ -91,11 +91,7 @@ impl Lower<'_> {
     /// The cache object is never exposed. Keep the unsupported use visible
     /// to check, and throw at the access in a native build (including delete).
     pub(super) fn unsupported_cache(&mut self, n: P<Node>) -> Res<EK> {
-        let what = "this use of require.cache (only direct indexed reads without a first-class require are supported)";
-        if self.npm.check_cache {
-            return self.err(n, what);
-        }
-        Ok(EK::Call(Callee::Native("__tsn2_unsupported".into(), 1), vec![e(EK::Str(what.into()))]))
+        self.unsupported_cjs(n, "this use of require.cache (only direct indexed reads without a first-class require are supported)")
     }
 
     /// `RegExp.$1` … `RegExp.$9`, `RegExp.lastMatch`, `.leftContext`, `.rightContext`, `.lastParen`, `.input` / `.$_` (the

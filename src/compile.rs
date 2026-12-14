@@ -352,7 +352,7 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>], c
     lazy.dedup();
     emit_c::split::set_lazy_modules(lazy);
     crate::prof::mark("v2: dynamic/require closure");
-    npm.check_cache = check;
+    npm.check_cjs = check;
     npm.require_cache = all.iter().any(|&f| hir::cjs::uses_cache(c, &npm, f));
     if npm.require_cache {
         for &f in &all {

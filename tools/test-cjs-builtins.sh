@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Run with --backend forge or --release --backend c. Missing built-ins stay
+# visible to check, but optional code paths fail only when reached at runtime.
+set -euo pipefail
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+echo '{}' > package.json
+mkdir -p node_modules/optional node_modules/test
+echo "module.exports = 'package';" > node_modules/test/index.js
+cat > node_modules/optional/index.js <<'JS'
+exports.open = async () => {
+  await Promise.resolve().then(() => require('repl'));
+};
+JS
+cat > main.cjs <<'JS'
+const optional = require('optional');
+console.log('loaded');
+function local(require) { return require('repl'); }
+console.log(local(x => 'local:' + x), require('test'), require('path') === require('node:path'));
+console.log(require.resolve('repl'), require.resolve('node:repl'));
+try { require('./missing.cjs'); } catch (e) { console.log(e.code); }
+try { require('node:repl'); } catch (e) { console.log(e.code, e.message); }
+optional.open().catch(e => console.log('rejected', e.code, e.message));
+console.log('scheduled');
+JS
+# Only the imported, uncalled function contains an unsupported direct require.
+echo "const optional = require('optional'); console.log(typeof optional.open);" > unused.cjs
+status=0
+tsn check --format json unused.cjs > result.json || status=$?
+test "$status" = 1
+grep -q TSN2099 result.json
+grep -q 'built-in module.*repl' result.json
+echo 'check caught the uncalled require'
+# Static ESM imports still need an implementation.
+echo "import * as repl from 'node:repl'; console.log(repl.start);" > static.mjs
+status=0
+TSN_OUT="$work/static.c" tsn build static.mjs > static.log 2>&1 || status=$?
+test "$status" = 1
+grep -q 'node:repl' static.log
+echo 'static import refused'
+cat > expected <<'TXT'
+loaded
+local:repl package true
+repl node:repl
+MODULE_NOT_FOUND
+ERR_TSN_UNSUPPORTED v2: require() of the built-in module "node:repl" not supported yet
+scheduled
+rejected ERR_TSN_UNSUPPORTED v2: require() of the built-in module "repl" not supported yet
+TXT
+tsn build "$@" --cc-flag -ffp-contract=off main.cjs -o main
+./main > actual
+diff -u expected actual
+TSN2_GC_STRESS=1 ./main > actual
+diff -u expected actual
+echo 'PASS CommonJS deferred built-ins'

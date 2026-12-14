@@ -59,6 +59,8 @@ Multiple read buffers use a temporary byte buffer and one native read, so peak t
 
 In CommonJS, `const resolve = require.resolve` keeps the calling module's directory even after the function is passed to another file. Resolution returns a path or a builtin name. It does not execute JavaScript from disk. The [alias test](../tests/v2/v2_compat_77_resolver_binding/) covers reassignment through a second reference to the same loader. Modules that only call `require.resolve` directly with string literals keep compile-time resolution. Calls with options and `resolve.paths` remain outside this support.
 
+When a CommonJS package calls `require('repl')` or names another known Node built-in that tsn does not implement, `tsn check` reports the direct literal call even inside an unused function. Native builds [throw an error](../tools/test-cjs-builtins.sh) with code `ERR_TSN_UNSUPPORTED` only when that call runs. This lets a package load without invoking an optional feature. Static ES module imports still require an implementation.
+
 [Package export errors](../tests/v2/v2_npm_18_require_exports/) occur at the CommonJS call site. For example, a library can catch `ERR_PACKAGE_PATH_NOT_EXPORTED` when an optional entry is absent from the export map, then load another literal specifier. A null target blocks subsequent conditions. If a selected target names a missing file, the call throws `MODULE_NOT_FOUND`. [Feature probes](../tests/v2/v2_compat_78_loader_probe/) such as `typeof require.someExtension` inspect the wrapper function.
 
 ### Module cache
