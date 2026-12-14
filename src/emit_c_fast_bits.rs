@@ -421,6 +421,11 @@ pub fn reads(l: &Loop, sh: &FxHashSet<LVal>, op: &LOp) -> Vec<LVal> {
         _ => vec![],
     }
     .into_iter()
-    .filter(|x| l.jof(sh, *x).is_some() || (!matches!(op, LOp::TruthyV(_) | LOp::TruthyF64(_)) && l.div(*x).is_some_and(|x| l.jof(sh, x.0).is_some())))
+    // Only generic bit operators and ToI32 always use bit_c's int() for
+    // a quotient. Other consumers (e.g. fabs or Conv) may still read it.
+    .filter(|x| {
+        let truncates = is_bit(op) || matches!(op, LOp::Opt(OOp::ToI32(LTy::F64, _)));
+        l.jof(sh, *x).is_some() || (truncates && l.div(*x).is_some_and(|x| l.jof(sh, x.0).is_some()))
+    })
     .collect()
 }
