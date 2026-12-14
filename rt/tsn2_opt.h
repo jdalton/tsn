@@ -381,6 +381,35 @@ static inline TsnV tsn2p_getm_slow0(TsnV o, TsnStr2 *k, TsnPIC2 **cp) {
   return tsn2_getc_val(g, o);
 }
 TSN2_FN __attribute__((noinline)) TsnV tsn2p_getm_slow(TsnV o, TsnStr2 *k, TsnPIC2 **cp) { TsnV v = tsn2p_getm_slow0(o, k, cp); TSN2_RAISED_AT(cp); return v; }
+// The caller has already checked the tag, the cache and the first entries of the row.
+static inline __attribute__((always_inline)) TsnV tsn2p_getm_tail(TsnV o, TsnStr2 *k, TsnPIC2 **cp, int first) {
+  TsnPIC2 *c = *cp;
+  TsnObj2 *p = tsn2_o(o);
+  TsnHC2 *h = p->hc;
+  for (int n = first; n < TSN2_PIC_N; n++) {
+    TsnPICE2 *e = &c->e[n];
+    if (h == e->hc) {
+      int32_t off = e->off;
+      if (__builtin_expect(off > 0, 1)) return *(TsnV *)(void *)((char *)p + off);
+      if (off < 0) return ((TsnV *)(uintptr_t)p->s[-off - 1])[e->ep];
+      if (__builtin_expect(e->ep == tsn2_proto_epoch, 1)) return *e->p;
+      return tsn2p_getm_slow(o, k, cp);
+    }
+  }
+#if TSN2_PIC_XN > 0
+  if (c->x) {
+    TsnPICE2 *e = &c->x[tsn2p_pic_xi(h)];
+    if (h == e->hc) {
+      int32_t off = e->off;
+      if (off > 0) { if (c->xs < 64) c->xs += TSN2_PIC_XUP; return *(TsnV *)(void *)((char *)p + off); }
+      if (off < 0) { if (c->xs < 64) c->xs += TSN2_PIC_XUP; return ((TsnV *)(uintptr_t)p->s[-off - 1])[e->ep]; }
+      if (e->ep == tsn2_proto_epoch) { if (c->xs < 64) c->xs += TSN2_PIC_XUP; return *e->p; }
+    }
+    if (!--c->xs) { c->x = NULL; c->xs = TSN2_PIC_XDEAD; }
+  }
+#endif
+  return tsn2p_getm_slow(o, k, cp);
+}
 static inline __attribute__((always_inline)) TsnV tsn2p_getm_any(TsnV o, TsnStr2 *k, TsnPIC2 **cp) {
   TsnPIC2 *c = *cp;
   if (__builtin_expect(c && tsn2_isobj(o), 1)) {
@@ -393,31 +422,15 @@ static inline __attribute__((always_inline)) TsnV tsn2p_getm_any(TsnV o, TsnStr2
       if (__builtin_expect(c->e[0].ep == tsn2_proto_epoch, 1)) return *c->e[0].p;
       return tsn2p_getm_slow(o, k, cp);
     }
-    for (int n = 1; n < TSN2_PIC_N; n++) {
-      TsnPICE2 *e = &c->e[n];
-      if (h == e->hc) {
-        int32_t off = e->off;
-        if (__builtin_expect(off > 0, 1)) return *(TsnV *)(void *)((char *)p + off);
-        if (off < 0) return ((TsnV *)(uintptr_t)p->s[-off - 1])[e->ep];
-        if (__builtin_expect(e->ep == tsn2_proto_epoch, 1)) return *e->p;
-        return tsn2p_getm_slow(o, k, cp);
-      }
-    }
-#if TSN2_PIC_XN > 0
-    if (c->x) {
-      TsnPICE2 *e = &c->x[tsn2p_pic_xi(h)];
-      if (h == e->hc) {
-        int32_t off = e->off;
-        if (off > 0) { if (c->xs < 64) c->xs += TSN2_PIC_XUP; return *(TsnV *)(void *)((char *)p + off); }
-        if (off < 0) { if (c->xs < 64) c->xs += TSN2_PIC_XUP; return ((TsnV *)(uintptr_t)p->s[-off - 1])[e->ep]; }
-        if (e->ep == tsn2_proto_epoch) { if (c->xs < 64) c->xs += TSN2_PIC_XUP; return *e->p; }
-      }
-      if (!--c->xs) { c->x = NULL; c->xs = TSN2_PIC_XDEAD; }
-    }
-#endif
+    return tsn2p_getm_tail(o, k, cp, 1);
   }
   return tsn2p_getm_slow(o, k, cp);
 }
+#if defined(TSN2_GETM_PROTO) && !defined(TSN2_PIC_STATS)
+TSN2_FN __attribute__((noinline)) TsnV tsn2p_getm_rest(TsnV o, TsnStr2 *k, TsnPIC2 **cp) {
+  return tsn2p_getm_tail(o, k, cp, TSN2_PIC_N >= 4 ? 4 : 2);
+}
+#endif
 #ifdef TSN2_PIC_STATS
 // Measurement only (-DTSN2_PIC_STATS; notes/v2re/tools/picstat.sh): why a read site's inline test (tsn2p_getm / getmp) let the
 // read through to tsn2p_getm_o, per site (the PIC pointer's address; nm names it), dumped at exit to $TSN2_PIC_OUT:
@@ -452,9 +465,9 @@ TSN2_FN __attribute__((noinline)) TsnV tsn2p_getm_o(TsnV o, TsnStr2 *k, TsnPIC2 
 TSN2_FN __attribute__((noinline)) TsnV tsn2p_getm_o(TsnV o, TsnStr2 *k, TsnPIC2 **cp) { return tsn2p_getm_any(o, k, cp); }
 #endif
 #define tsn2p_getmp_o tsn2p_getm_o
-// TSN2_GETM_PROTO (one-file programs; lir_opt.rs prelude, TSN_V2_GETMP=0: off): handle the first two
-// entries inline, including overflow slots, prototypes and absent keys. A site alternating between two
-// classes can stay here on either hit. Select the entry first so both paths share the load and epoch check.
+// TSN2_GETM_PROTO (one-file programs; lir_opt.rs prelude, TSN_V2_GETMP=0: off): select among the
+// first four entries before the shared slot load and epoch check. On a miss continue with the
+// remaining entries and the second row. The measuring build keeps its usual out-of-line counters.
 static inline __attribute__((always_inline)) TsnV tsn2p_getm(TsnV o, TsnStr2 *k, TsnPIC2 **cp) {
   TsnPIC2 *c = *cp;
   if (__builtin_expect(c && tsn2_isobj(o), 1)) {
@@ -462,19 +475,34 @@ static inline __attribute__((always_inline)) TsnV tsn2p_getm(TsnV o, TsnStr2 *k,
 #ifdef TSN2_GETM_PROTO
     const TsnPICE2 *e = c->e;
 #if TSN2_PIC_N > 1
-    if (p->hc != e->hc) e++;
+    if (p->hc != e->hc) {
+      e++;
+#if TSN2_PIC_N >= 4
+      if (p->hc != e->hc) e += 1 + (p->hc != e[1].hc);   // entry 2 or 3, checked below
+#endif
+    }
 #endif
     if (__builtin_expect(p->hc == e->hc, 1)) {
       int32_t off = e->off;
       if (__builtin_expect(off > 0, 1)) return *(TsnV *)(void *)((char *)p + off);
       if (off < 0) return ((TsnV *)(uintptr_t)p->s[-off - 1])[e->ep];
       if (e->ep == tsn2_proto_epoch) return *e->p;
+#ifndef TSN2_PIC_STATS
+      return tsn2p_getm_slow(o, k, cp);   // stale prototype, no second-row probe
+#endif
     }
+#ifndef TSN2_PIC_STATS
+    return tsn2p_getm_rest(o, k, cp);
+#endif
 #else
     if (__builtin_expect(p->hc == c->e[0].hc && c->e[0].off > 0, 1)) return *(TsnV *)(void *)((char *)p + c->e[0].off);
 #endif
   }
+#if defined(TSN2_GETM_PROTO) && !defined(TSN2_PIC_STATS)
+  return tsn2p_getm_slow(o, k, cp);
+#else
   return tsn2p_getm_o(o, k, cp);
+#endif
 }
 static inline __attribute__((always_inline)) TsnV tsn2p_getmp(TsnV o, TsnStr2 *k, TsnPIC2 **cp) {
   TsnPIC2 *c = *cp;

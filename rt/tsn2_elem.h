@@ -28,6 +28,17 @@ static inline __attribute__((always_inline)) TsnV tsn2p_get_elema(TsnV o, TsnV k
 static inline __attribute__((always_inline)) TsnV tsn2p_get_elemv(TsnV o, TsnV k) {
   TsnV v;
   if (__builtin_expect(tsn2_isnum(k) && tsn2p_get_elem_at(o, tsn2_d(k), &v), 1)) return v;
+#if !defined(TSN2_MULTI) && !defined(TSN2_ACC)
+  // Reuse the slot from a for-in step or an in check, as in tsn2_get_elem. Compare both
+  // identities since either the key or the receiver's class can change between the two.
+  if (tsn2_isstr(k) && tsn2_isobj(o)) {
+    TsnObj2 *p = tsn2_o(o);
+    if (tsn2_s(k) == tsn2_forin_last.k && p->hc == tsn2_forin_last.h && tsn2_forin_last.off)
+      return *(TsnV *)(void *)((char *)p + tsn2_forin_last.off);
+    if (tsn2_s(k) == tsn2_has_last.k && p->hc == tsn2_has_last.h && tsn2_has_last.off)
+      return *(TsnV *)(void *)((char *)p + tsn2_has_last.off);
+  }
+#endif
   return tsn2_get_elem(o, k);
 }
 // The same two with a string receiver inline as well (`s[i]` where the solve does not know s: yaml's lexer reads

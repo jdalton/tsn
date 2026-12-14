@@ -49,3 +49,20 @@ for (let i = 0; i < 10; i++) {
   if (i === 8) Object.defineProperty(holder, "target", { get() { return 66; } });
   console.log(pair.map(readTarget).join(","));
 }
+
+// The first two receivers move to entries 3 and 2 as the row fills. Keep one
+// inherited key and one overflow slot there, then invalidate the prototype.
+const parent4: any = { target: 71 };
+const four: any[] = [Object.create(parent4), wide(31, 72), { target: 73 }, { pad: 0, target: 74 }];
+function readFour(items: any[]) {
+  let text = "";
+  for (const item of items) text += (item.target ?? "-") + ",";
+  return text;
+}
+for (let i = 0; i < 6; i++) {
+  if (i === 1) four[1].target = 75;
+  if (i === 2) delete parent4.target;
+  if (i === 3) Object.defineProperty(parent4, "target", { get() { return 76; } });
+  if (i === 4) four.push({ pad: 0, extra: 0, target: 77 });
+  console.log(readFour(four));
+}

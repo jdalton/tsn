@@ -351,11 +351,21 @@ TSN2_FN TsnV tsn2_get_iterator(TsnV v) {
   tsn2_throw_type_r("%s is not iterable (cannot read property Symbol(Symbol.iterator))", tsn2_str_cstr(tsn2_s(tsn2_tostr(v))));
   return TSN2_UNDEF;
 }
-TSN2_HOT TsnV tsn2_get_iterator_at(TsnIter2 *it, TsnV v) {
+// Inline creation and stepping of a stack iterator together in one-file programs. For short
+// arrays the calls would otherwise cost as much as visiting the elements. Keep generator
+// resumption out of the expanded loop body and use the existing general step there.
+#ifdef TSN2_MULTI
+TSN2_HOT TsnV tsn2_get_iterator_at(TsnIter2 *it, TsnV v)
+#else
+TSN2_FN __attribute__((noinline)) TsnV tsn2_get_iterator_other(TsnIter2 *it, TsnV v)
+#endif
+{
   if (tsn2_isobj(v)) {
     TsnHC2 *h = tsn2_o(v)->hc;
     if (h == tsn2_gen_hc && tsn2_gen_iter_plain()) { TsnV r = tsn2_iter_init(it, v, TSN2_IT_GEN); it->stk = 1; return r; }
+#ifdef TSN2_MULTI
     if (h == tsn2_arr_root || h->kind == TSN2_K_ARRAY) { TsnV r = tsn2_iter_init(it, v, TSN2_IT_ARRAY); it->stk = 1; return r; }
+#endif
     TsnV ci = tsn2_coll_iterable(v);
     if (ci != TSN2_UNDEF) { TsnV r = tsn2_iter_init(it, ci, TSN2_IT_COLL); it->stk = 1; return r; }
     return tsn2_iter_generic_in(it, v);
@@ -363,11 +373,20 @@ TSN2_HOT TsnV tsn2_get_iterator_at(TsnIter2 *it, TsnV v) {
   if (tsn2_isstr(v)) { TsnV r = tsn2_iter_init(it, v, TSN2_IT_STRING); it->stk = 1; return r; }
   return tsn2_get_iterator(v);
 }
-static inline __attribute__((always_inline)) bool tsn2_iter_step_in(TsnV itv) {
+#ifndef TSN2_MULTI
+static inline __attribute__((always_inline)) TsnV tsn2_get_iterator_at(TsnIter2 *it, TsnV v) {
+  if (tsn2_isobj(v)) {
+    TsnHC2 *h = tsn2_o(v)->hc;
+    if (h == tsn2_arr_root || h->kind == TSN2_K_ARRAY) { TsnV r = tsn2_iter_init(it, v, TSN2_IT_ARRAY); it->stk = 1; return r; }
+  }
+  return tsn2_get_iterator_other(it, v);
+}
+#endif
+static inline __attribute__((always_inline)) bool tsn2_iter_step_in(TsnV itv, bool inline_gen) {
   TsnIter2 *it = TSN2_IT(itv);
   if (__builtin_expect(!it->done, 1)) {
     uint8_t k = it->kind;
-    if (k == TSN2_IT_GEN) {
+    if (inline_gen && k == TSN2_IT_GEN) {
       TsnGFrame2 *fr = (TsnGFrame2 *)(uintptr_t)tsn2_o(it->src)->s[2];
       if (__builtin_expect(fr->gstate >= 2, 0)) {
         if (fr->gstate == 2) tsn2_raise(TSN2_E_TYPE, "Generator is already running");
@@ -400,8 +419,12 @@ static inline __attribute__((always_inline)) bool tsn2_iter_step_in(TsnV itv) {
   }
   return tsn2_iter_step_any(itv);
 }
-TSN2_HOT bool tsn2_iter_step_c(TsnV itv) { return tsn2_iter_step_in(itv); }
-TSN2_HOT TsnV tsn2_iter_step(TsnV it) { return tsn2_bool(tsn2_iter_step_in(it)); }
+TSN2_HOT bool tsn2_iter_step_c(TsnV itv) { return tsn2_iter_step_in(itv, true); }
+#ifdef TSN2_MULTI
+TSN2_HOT TsnV tsn2_iter_step(TsnV it) { return tsn2_bool(tsn2_iter_step_in(it, true)); }
+#else
+static inline __attribute__((always_inline)) TsnV tsn2_iter_step(TsnV it) { return tsn2_bool(tsn2_iter_step_in(it, false)); }
+#endif
 
 // ======================= promises (27.2) =======================
 typedef struct TsnThen2 {
