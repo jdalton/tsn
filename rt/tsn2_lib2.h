@@ -35,6 +35,13 @@ static inline bool tsn2_desc_proto_clean(void) {
     return tsn2_desc_pok;
   return tsn2_desc_proto_check();
 }
+// Invalid descriptors must never run user code to format the TypeError.
+TSN2_FN TSN2_RCOLD void tsn2_bad_accessor(TsnV v, bool getter) {
+  const char *head = getter ? "Getter must be a function: " : "Setter must be a function: ";
+  if (tsn2_isobj(v) && tsn2_hc_find(tsn2_o(v)->hc, tsn2_iname("toString")) >= 0)
+    tsn2_throw_type2("%s%s", head, "[object Object]");
+  else tsn2_raise_type_v(head, v, "", false);
+}
 TSN2_FN __attribute__((noinline, cold)) TsnDesc2 tsn2_to_desc_slow(TsnV d) {
   TsnDesc2 r = {0};
   r.value = r.get = r.set = TSN2_UNDEF;
@@ -51,14 +58,14 @@ TSN2_FN __attribute__((noinline, cold)) TsnDesc2 tsn2_to_desc_slow(TsnV d) {
     if (tsn2_pend) return r;
     r.has |= TSN2_D_GET; r.get = tsn2_getk(d, tsn2_dk_get);
     if (tsn2_pend) return r;
-    if (r.get != TSN2_UNDEF && !tsn2_iscallable(r.get)) { tsn2_throw_type_r("Getter must be a function: %s", tsn2_str_cstr(tsn2_tostr_s(r.get))); return r; }
+    if (r.get != TSN2_UNDEF && !tsn2_iscallable(r.get)) { tsn2_bad_accessor(r.get, true); return r; }
   }
   if (tsn2_pend) return r;
   if (tsn2_has(d, tsn2_sv(tsn2_dk_set))) {
     if (tsn2_pend) return r;
     r.has |= TSN2_D_SET; r.set = tsn2_getk(d, tsn2_dk_set);
     if (tsn2_pend) return r;
-    if (r.set != TSN2_UNDEF && !tsn2_iscallable(r.set)) { tsn2_throw_type_r("Setter must be a function: %s", tsn2_str_cstr(tsn2_tostr_s(r.set))); return r; }
+    if (r.set != TSN2_UNDEF && !tsn2_iscallable(r.set)) { tsn2_bad_accessor(r.set, false); return r; }
   }
   if (tsn2_pend) return r;
   if ((r.has & (TSN2_D_GET | TSN2_D_SET)) && (r.has & (TSN2_D_VAL | TSN2_D_W)))
@@ -100,8 +107,8 @@ TSN2_FN TsnDesc2 tsn2_to_desc(TsnV d) {
     }
   }
   if (__builtin_expect((r.has & (TSN2_D_GET | TSN2_D_SET)) != 0, 0)) {
-    if ((r.has & TSN2_D_GET) && r.get != TSN2_UNDEF && !tsn2_iscallable(r.get)) { tsn2_throw_type_r("Getter must be a function: %s", tsn2_str_cstr(tsn2_tostr_s(r.get))); return r; }
-    if ((r.has & TSN2_D_SET) && r.set != TSN2_UNDEF && !tsn2_iscallable(r.set)) { tsn2_throw_type_r("Setter must be a function: %s", tsn2_str_cstr(tsn2_tostr_s(r.set))); return r; }
+    if ((r.has & TSN2_D_GET) && r.get != TSN2_UNDEF && !tsn2_iscallable(r.get)) { tsn2_bad_accessor(r.get, true); return r; }
+    if ((r.has & TSN2_D_SET) && r.set != TSN2_UNDEF && !tsn2_iscallable(r.set)) { tsn2_bad_accessor(r.set, false); return r; }
     if (r.has & (TSN2_D_VAL | TSN2_D_W))
       tsn2_throw_type_r("%s", "Invalid property descriptor. Cannot both specify accessors and a value or writable attribute, #<Object>");
   }
@@ -119,8 +126,24 @@ TSN2_FN TsnV tsn2_from_desc(const TsnDesc2 *d) {
   return tsn2_ov(r);
 }
 
-TSN2_FN TSN2_RCOLD void tsn2_proxy_desc_error(TsnStr2 *k, const char *message) {
-  tsn2_throw_type_r(message, tsn2_str_cstr(tsn2_key_symbol(k) ? tsn2_sym_text(k) : k));
+// tsn2_own_desc returns a complete descriptor. An accessor has no own writable field,
+// even when Object.prototype supplies one.
+TSN2_FN TsnV tsn2_desc_writable(TsnV cur) {
+  int j = tsn2_own_data(tsn2_o(cur), tsn2_dk_writable);
+  return j < 0 ? TSN2_UNDEF : *tsn2_slot(tsn2_o(cur), (uint32_t)j);
+}
+
+// Proxy [[Set]] must consult the target after a truthy trap. It may itself be a proxy.
+TSN2_FN bool tsn2_proxy_check_set(TsnV target, TsnStr2 *k, TsnV v) {
+  TsnV cur = tsn2_own_desc(target, k);
+  if (tsn2_pend) return false;
+  if (cur == TSN2_UNDEF || tsn2_getk(cur, tsn2_dk_configurable) == TSN2_TRUE) return true;
+  TsnV w = tsn2_desc_writable(cur);
+  if (w == TSN2_FALSE && !tsn2_samevalue(v, tsn2_getk(cur, tsn2_dk_value)))
+    tsn2_key_error(k, "'set' on proxy: trap returned truish for property '%s' which exists in the proxy target as a non-configurable and non-writable data property with a different value");
+  else if (w == TSN2_UNDEF && tsn2_getk(cur, tsn2_dk_set) == TSN2_UNDEF)
+    tsn2_key_error(k, "'set' on proxy: trap returned truish for property '%s' which exists in the proxy target as a non-configurable and non-writable accessor property without a setter");
+  return !tsn2_pend;
 }
 
 // Proxy [[GetOwnProperty]] and [[DefineOwnProperty]] check the target *after* the trap. cur is the
@@ -138,13 +161,13 @@ TSN2_FN bool tsn2_proxy_check_desc(TsnStr2 *k, TsnV cur, bool ext, const TsnDesc
   } else {
     bool bad = ((d->has & TSN2_D_C) && d->c) ||
                ((d->has & TSN2_D_E) && tsn2_bool(d->e) != tsn2_getk(cur, tsn2_dk_enumerable));
-    int w = tsn2_own_data(tsn2_o(cur), tsn2_dk_writable);
-    if (w < 0) {
+    TsnV w = tsn2_desc_writable(cur);
+    if (w == TSN2_UNDEF) {
       bad |= (d->has & (TSN2_D_VAL | TSN2_D_W)) ||
              ((d->has & TSN2_D_GET) && d->get != tsn2_getk(cur, tsn2_dk_get)) ||
              ((d->has & TSN2_D_SET) && d->set != tsn2_getk(cur, tsn2_dk_set));
     } else {
-      bool writable = *tsn2_slot(tsn2_o(cur), (uint32_t)w) == TSN2_TRUE;
+      bool writable = w == TSN2_TRUE;
       if (d->has & (TSN2_D_GET | TSN2_D_SET)) bad = true;
       if (!writable)
         bad |= ((d->has & TSN2_D_W) && d->w) ||
@@ -157,7 +180,7 @@ TSN2_FN bool tsn2_proxy_check_desc(TsnStr2 *k, TsnV cur, bool ext, const TsnDesc
       err = define ? "'defineProperty' on proxy: trap returned truish for adding property '%s'  that is incompatible with the existing property in the proxy target"
                    : incompatible;
   }
-  if (err) tsn2_proxy_desc_error(k, err);
+  if (err) tsn2_key_error(k, err);
   return !err;
 }
 
@@ -165,7 +188,7 @@ TSN2_FN TsnV tsn2_proxy_trap_desc(TsnV target, TsnV handler, TsnV trap, TsnStr2 
   TsnV result = tsn2_call(trap, handler, 2, (TsnV[]){target, tsn2_keyv(k)});
   if (tsn2_pend) return TSN2_UNDEF;
   if (result != TSN2_UNDEF && !tsn2_isobj(result)) {
-    tsn2_proxy_desc_error(k, "'getOwnPropertyDescriptor' on proxy: trap returned neither object nor undefined for property '%s'");
+    tsn2_key_error(k, "'getOwnPropertyDescriptor' on proxy: trap returned neither object nor undefined for property '%s'");
     return TSN2_UNDEF;
   }
   TsnV cur = tsn2_own_desc(target, k);
@@ -173,9 +196,9 @@ TSN2_FN TsnV tsn2_proxy_trap_desc(TsnV target, TsnV handler, TsnV trap, TsnStr2 
   if (result == TSN2_UNDEF) {
     if (cur == TSN2_UNDEF) return TSN2_UNDEF;
     if (tsn2_getk(cur, tsn2_dk_configurable) == TSN2_FALSE)
-      tsn2_proxy_desc_error(k, "'getOwnPropertyDescriptor' on proxy: trap returned undefined for property '%s' which is non-configurable in the proxy target");
+      tsn2_key_error(k, "'getOwnPropertyDescriptor' on proxy: trap returned undefined for property '%s' which is non-configurable in the proxy target");
     else if (!tsn2_is_extensible_v(target) && !tsn2_pend)
-      tsn2_proxy_desc_error(k, "'getOwnPropertyDescriptor' on proxy: trap returned undefined for property '%s' which exists in the non-extensible proxy target");
+      tsn2_key_error(k, "'getOwnPropertyDescriptor' on proxy: trap returned undefined for property '%s' which exists in the non-extensible proxy target");
     return TSN2_UNDEF;
   }
   bool ext = tsn2_is_extensible_v(target);
@@ -188,7 +211,7 @@ TSN2_FN TsnV tsn2_proxy_trap_desc(TsnV target, TsnV handler, TsnV trap, TsnStr2 
   return tsn2_proxy_check_desc(k, cur, ext, &d, false) ? tsn2_from_desc(&d) : TSN2_UNDEF;
 }
 
-TSN2_FN void tsn2_redefine_fail(TsnStr2 *k) { tsn2_throw_type_r("Cannot redefine property: %s", tsn2_str_cstr(tsn2_key_symbol(k) ? tsn2_sym_text(k) : k)); }
+TSN2_FN void tsn2_redefine_fail(TsnStr2 *k) { tsn2_key_error(k, "Cannot redefine property: %s"); }
 // [[DefineOwnProperty]] of an ordinary object (throws on failure: every caller is DefinePropertyOrThrow or reports false
 // itself after this returns false — `thr` false makes failures return false instead)
 TSN2_FN TSN2_RCOLD bool tsn2_arr_define_len(TsnV ov, TsnStr2 *k, const TsnDesc2 *d, bool acc_desc, bool thr) {
@@ -221,7 +244,7 @@ TSN2_FN bool tsn2_define_own(TsnV ov, TsnStr2 *k, const TsnDesc2 *d, bool thr) {
     TsnV result = tsn2_call(trap, handler, 3, (TsnV[]){target, tsn2_keyv(k), tsn2_from_desc(d)});
     if (tsn2_pend) return false;
     if (!tsn2_truthy(result)) {
-      if (thr) tsn2_proxy_desc_error(k, "'defineProperty' on proxy: trap returned falsish for property '%s'");
+      if (thr) tsn2_key_error(k, "'defineProperty' on proxy: trap returned falsish for property '%s'");
       return false;
     }
     TsnV cur = tsn2_own_desc(target, k);
@@ -286,7 +309,7 @@ TSN2_FN bool tsn2_define_own(TsnV ov, TsnStr2 *k, const TsnDesc2 *d, bool thr) {
   } else if (j < 0) {
     if (!tsn2_is_extensible(ov)) {
       if (!thr) return false;
-      tsn2_throw_type_r("Cannot define property %s, object is not extensible", tsn2_str_cstr(tsn2_key_symbol(k) ? tsn2_sym_text(k) : k));
+      tsn2_throw_noext(k, true);
       return false;
     }
     uint8_t a = 0; TsnV v;
@@ -341,12 +364,9 @@ TSN2_FN bool tsn2_proxy_put_on_receiver(TsnV recv, TsnStr2 *k, TsnV v, bool thr)
   if (cur == TSN2_UNDEF) {
     d.has |= TSN2_D_W | TSN2_D_E | TSN2_D_C;
     d.w = d.e = d.c = true;
-  } else {
-    int w = tsn2_own_data(tsn2_o(cur), tsn2_dk_writable);
-    if (w < 0 || *tsn2_slot(tsn2_o(cur), (uint32_t)w) != TSN2_TRUE) {
-      if (thr) tsn2_redefine_fail(k);
-      return false;
-    }
+  } else if (tsn2_desc_writable(cur) != TSN2_TRUE) {
+    if (thr) tsn2_redefine_fail(k);
+    return false;
   }
   return tsn2_define_own(recv, k, &d, thr);
 }
