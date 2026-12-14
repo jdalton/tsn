@@ -228,11 +228,20 @@ export class TypedArray {
     return -1;
   }
   join(sep?: string): string {
-    const s = sep === undefined ? "," : String(sep);
+    if (!__tsn2_is_view(this) || __tsn2_ta_ek(this) === 11) {
+      throw new TypeError("Method %TypedArray%.prototype.join called on incompatible receiver");
+    }
+    if (__tsn2_ab_detached(__tsn2_ta_buffer(this))) {
+      throw new TypeError("Cannot perform %TypedArray%.prototype.join on a detached ArrayBuffer");
+    }
+    // Snapshot the internal length before ToString can mutate or detach the view.
+    const len = __tsn2_ta_len(this);
+    const s = sep === undefined ? "," : `${sep}`;
     let out = "";
-    for (let i = 0; i < this.length; i++) {
+    for (let i = 0; i < len; i++) {
       if (i > 0) out += s;
-      out += String(this[i]);
+      const value = this[i];
+      if (value !== undefined) out += String(value);
     }
     return out;
   }
