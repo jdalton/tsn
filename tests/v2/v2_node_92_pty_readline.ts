@@ -85,12 +85,13 @@ async function main(): Promise<void> {
   console.log("closed", process.stdin.isRaw);
   try { rl.prompt(); } catch (e: any) { console.log(e.code, e.message); }
 
-  process.stdout.write("token: ");
   const muted = new Writable({ write(_c: any, _e: any, cb: () => void) { cb(); } });
   const hidden = readline.createInterface({ input: process.stdin, output: muted, terminal: true });
   const token = await new Promise<string>((resolve) => {
     hidden.once("line", (l: string) => { resolve(l.trim()); hidden.close(); });
     hidden.once("close", () => resolve(""));
+    // The PTY driver may type as soon as the prompt appears. Enable raw mode and subscribe first.
+    process.stdout.write("token: ");
   });
   console.log("\nread", token.length, token.endsWith("eT"));
 
