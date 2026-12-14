@@ -67,6 +67,12 @@ fn walk(c: &mut Checker, n: P<Node>, js: bool, s: &mut Scan) {
             let b = n.as_binary_expression();
             b.left.kind() != Kind::PrivateIdentifier && dyn_key(c, b.left, js, s) && recv_may_be_builtin(c, b.right.get(), js)
         }
+        // an own-property query by a computed key: `Object.getOwnPropertyDescriptor(o, k)`, `Object.hasOwn(o, k)`,
+        // `o.hasOwnProperty(k)`, `o.propertyIsEnumerable(k)`, `….hasOwnProperty.call(o, k)`
+        Kind::CallExpression => match own_query(n) {
+            Some((o, k)) => dyn_key(c, k, js, s) && recv_may_be_builtin(c, o, js),
+            None => false,
+        },
         // `const { [k]: v } = o` (the value is not at hand here: any such key counts)
         Kind::ComputedPropertyName if n.parent().is_some_and(|p| p.kind() == Kind::BindingElement) => dyn_key(c, n.expression().unwrap(), js, s),
         _ => false,
@@ -88,6 +94,28 @@ fn walk(c: &mut Checker, n: P<Node>, js: bool, s: &mut Scan) {
         walk(c, ch, js, s);
         s.dynamic
     });
+}
+
+/// the object and key of an own-property query (see `walk`)
+fn own_query(n: P<Node>) -> Option<(P<Node>, P<Node>)> {
+    let call = n.as_call_expression();
+    let args = call.arguments.nodes();
+    let callee = call.expression.get();
+    if callee.kind() != Kind::PropertyAccessExpression {
+        return None;
+    }
+    let pa = callee.as_property_access_expression();
+    let name = pa.name.text();
+    match name {
+        "getOwnPropertyDescriptor" | "hasOwn" if args.len() >= 2 => Some((args[0], args[1])),
+        "hasOwnProperty" | "propertyIsEnumerable" if !args.is_empty() => Some((pa.expression, args[0])),
+        "call" if args.len() >= 2 => {
+            let f = pa.expression.get();
+            (f.kind() == Kind::PropertyAccessExpression && matches!(f.as_property_access_expression().name.text(), "hasOwnProperty" | "propertyIsEnumerable"))
+                .then(|| (args[0], args[1]))
+        }
+        _ => None,
+    }
 }
 
 /// a key not known to be a number, a symbol or one of some strings (those strings go into the names)
