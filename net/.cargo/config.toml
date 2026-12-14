@@ -1,0 +1,5 @@
+# GNU as >= 2.45 emits R_X86_64_GOTPCRELX for `push sym@GOTPCREL(%rip)` (SQLite's sqlite3_overload_function), which
+# GNU ld (2.38, 2.44) relaxes into a call: sqlite3_open_v2 crashes. net's C (SQLite, ring) is assembled without
+# relaxable GOT relocations, so a program's link keeps relaxation on (tools/v2-libs.sh).
+[env]
+CFLAGS_x86_64_unknown_linux_gnu = "-Wa,-mrelax-relocations=no"
