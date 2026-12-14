@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "strict": true, "noEmit": true, "target": "ESNext", "module": "ESNext",
+    "moduleResolution": "Bundler", "allowImportingTsExtensions": true,
+    "allowJs": true, "checkJs": false, "types": []
+  },
+  "files": ["main.ts", "broken.ts", "loader.cjs"]
+}

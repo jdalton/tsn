@@ -1,0 +1,11 @@
+import type { Label } from "./dep.ts";
+export type { Label } from "./dep.ts";
+import { answer } from "./dep.ts";
+export { answer } from "./dep.ts";
+import "./data.json" with { type: "json" };
+import "./note.txt" with { type: "text" };
+const name: Label = "こんにちは 🌍";
+const wrong: number = name;
+export const result = answer + answer;
+export const later = import(("./dep.ts" as const));
+import "./bad" with { type: false };
