@@ -131,7 +131,7 @@ impl Snapshot {
 
 // Malformed attributes can have arbitrary expression values. Node::text() panics
 // on most such nodes, and the snapshot must still include their diagnostics.
-fn attributes(decl: P<Node>) -> u32 {
+pub(crate) fn attributes(decl: P<Node>) -> u32 {
     let list = match decl.kind() {
         Kind::ImportDeclaration => decl.as_import_declaration().attributes(),
         Kind::ExportDeclaration => decl.as_export_declaration().attributes(),

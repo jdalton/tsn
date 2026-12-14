@@ -1,10 +1,37 @@
 //! Normalized literal edges from the compiler's live module tables.
-use crate::{compile, diag::json_str, nodelib, npm, resolve, snapshot};
-use std::io::{BufWriter, Result, Write};
+use crate::{compile, nodelib, npm, resolve, snapshot};
+use std::io::{BufRead, BufReader, BufWriter, Error, Read, Result, Write};
 use std::path::Path;
+use std::process::{Command, Stdio};
 use tsrs_ast::SourceFile;
 use tsrs_checker::Checker;
 use tsrs_core::P;
+
+pub const CHECK: &str = "TSN_MODULE_GRAPH_CHECK";
+const KINDS: [&str; 4] = ["import", "export", "dynamic", "require"];
+
+// JSON.stringify uses short escapes for backspace and form feed. Keep the
+// canonical wire encoding local to this protocol, independent of diag output.
+fn quote(s: &str) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\x08' => out.push_str("\\b"),
+            '\x0c' => out.push_str("\\f"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
+            c if c < ' ' => write!(out, "\\u{:04x}", c as u32).unwrap(),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
 
 fn npm_target(target: &npm::Target) -> (&'static str, Option<&str>) {
     match target {
@@ -23,12 +50,33 @@ pub fn write_reference(
     lib: &nodelib::Lib,
     npm: &npm::Modules,
 ) -> Result<()> {
-    use compile::ImportTarget;
     let mut out = BufWriter::new(std::fs::File::create(dir.join("rust.ndjson"))?);
+    reference(checker, &sources(files), lib, npm, |_, fields| {
+        for (_, value) in fields {
+            out.write_all(value.as_bytes())?;
+        }
+        Ok(())
+    })?;
+    out.flush()
+}
+
+fn sources(files: &[P<SourceFile>]) -> Vec<P<SourceFile>> {
     let mut sources: Vec<_> = files.iter().copied().filter(|f| !f.is_declaration_file()).collect();
     sources.sort_by(|a, b| a.file_name().cmp(b.file_name()));
-    for file in sources {
-        let from = json_str(file.file_name());
+    sources
+}
+
+// Keep the exporter and the live gate on the exact same reference path.
+fn reference(
+    checker: &mut Checker,
+    sources: &[P<SourceFile>],
+    lib: &nodelib::Lib,
+    npm: &npm::Modules,
+    mut emit: impl FnMut(&str, &[(&str, String)]) -> Result<()>,
+) -> Result<()> {
+    use compile::ImportTarget;
+    for &file in sources {
+        let from = quote(file.file_name());
         for (spec, loader, kind) in snapshot::literal_sites(file) {
             let text = spec.text();
             let required;
@@ -62,13 +110,149 @@ pub fn write_reference(
                     _ => ("unresolved", None),
                 }
             };
-            let kind = ["import", "export", "dynamic", "require"][kind as usize];
+            let kind = KINDS[kind as usize];
             let start = spec.loc().source_pos().unwrap_or(u32::MAX);
             let end = spec.loc().source_end().unwrap_or(u32::MAX);
-            let text = json_str(text);
-            let target = target.map_or_else(|| "null".to_string(), json_str);
-            writeln!(out, "[{from},{start},{end},\"{kind}\",{text},\"{label}\",{target}]")?;
+            let target = target.map_or_else(|| "null".to_string(), quote);
+            let location = format!("{from}:{start}..{end} ({kind}, Rust {label})");
+            emit(&location, &[
+                ("importer", format!("[{from},")),
+                ("start", format!("{start},")),
+                ("end", format!("{end},")),
+                ("site kind", format!("\"{kind}\",")),
+                ("specifier", format!("{},", quote(text))),
+                ("target kind", format!("\"{label}\",")),
+                ("destination", format!("{target}]\n")),
+            ])?;
         }
     }
-    out.flush()
+    Ok(())
+}
+
+// The general TSNS snapshot includes entire source files, diagnostics and type
+// strings. Send only the syntax facts and checker fallback needed by graph.ts.
+// In particular, do not send the live npm table or any Rust runtime answers.
+fn request(checker: &mut Checker, sources: &[P<SourceFile>]) -> Result<Vec<u8>> {
+    let ids: rustc_hash::FxHashMap<_, _> =
+        sources.iter().enumerate().map(|(i, f)| (f.file_name(), i)).collect();
+    let mut out = vec![b'['];
+    for (i, &file) in sources.iter().enumerate() {
+        if i != 0 {
+            out.push(b',');
+        }
+        let path = quote(file.file_name());
+        let esm = npm::has_esm_syntax(file);
+        write!(out, r#"{{"path":{path},"esmSyntax":{esm},"sites":["#)?;
+        for (j, (spec, loader, kind)) in snapshot::literal_sites(file).enumerate() {
+            if j != 0 {
+                out.push(b',');
+            }
+            let target = snapshot::checker_source(checker, spec)
+                .flatten()
+                .and_then(|f| ids.get(f.file_name()).copied())
+                .unwrap_or(u32::MAX as usize);
+            let flags = spec.parent().map_or(0, snapshot::attributes);
+            let start = spec.loc().source_pos().unwrap_or(u32::MAX);
+            let end = spec.loc().source_end().unwrap_or(u32::MAX);
+            let kind = KINDS[kind as usize];
+            let loader = if loader == resolve::Kind::Require { "require" } else { "import" };
+            let text = quote(spec.text());
+            write!(out, r#"{{"start":{start},"end":{end},"kind":"{kind}","loader":"{loader}","#)?;
+            write!(out, r#""text":{text},"target":{target},"json":{},"textAttribute":{}}}"#,
+                flags & 1 != 0, flags & 2 != 0)?;
+        }
+        out.extend_from_slice(b"]}");
+    }
+    out.push(b']');
+    Ok(out)
+}
+
+// Bound each read by the expected row. Never copy helper output into diagnostics.
+fn expect_row(reader: &mut impl BufRead, fields: &[(&str, String)], location: &str) -> Result<()> {
+    let size: usize = fields.iter().map(|(_, value)| value.len()).sum();
+    let mut row = Vec::new();
+    reader.take(size as u64).read_until(b'\n', &mut row)?;
+    if row.is_empty() {
+        return Err(Error::other(format!("missing {location}")));
+    }
+    let mut rest = row.as_slice();
+    for (name, value) in fields {
+        rest = rest.strip_prefix(value.as_bytes())
+            .ok_or_else(|| Error::other(format!("mismatch at {location}, field {name}")))?;
+    }
+    Ok(())
+}
+
+pub fn cross_check(
+    helper: &Path,
+    checker: &mut Checker,
+    files: &[P<SourceFile>],
+    lib: &nodelib::Lib,
+    npm: &npm::Modules,
+) -> Result<()> {
+    let sources = sources(files);
+    let input = request(checker, &sources)?;
+    // Always use a prebuilt executable, never invoke a nested build. Clear
+    // inherited compiler controls (including CHECK) even for a wrapper.
+    let helper = helper.canonicalize().map_err(|e| Error::other(format!("cannot locate helper: {e}")))?;
+    let mut child = Command::new(helper)
+        .arg("--check-v1")
+        .arg(nodelib::lib_dir())
+        .env_clear()
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn().map_err(|e| Error::other(format!("cannot start helper: {e}")))?;
+    let mut stdin = child.stdin.take().unwrap();
+    let mut reader = BufReader::new(child.stdout.take().unwrap());
+    // Drain both pipes concurrently even if a wrong helper writes before reading.
+    let writer = std::thread::spawn(move || stdin.write_all(&input));
+    let mut count = 0;
+    let checked = reference(checker, &sources, lib, npm, |location, fields| {
+        count += 1;
+        expect_row(&mut reader, fields, &format!("edge {count} in {location}"))
+    }).and_then(|()| {
+        // Require an explicit trailer even for a program with no edges.
+        let trailer = [("count", format!("TSN-GRAPH/1 {count}\n"))];
+        expect_row(&mut reader, &trailer, &format!("trailer after edge {count}"))?;
+        if !reader.fill_buf()?.is_empty() {
+            return Err(Error::other(format!("unexpected output after {count} edges")));
+        }
+        Ok(())
+    });
+    if checked.is_err() {
+        let _ = child.kill();
+    }
+    let status = child.wait()?;
+    let sent = writer.join().map_err(|_| Error::other("input writer failed"))?;
+    checked?;
+    if !status.success() {
+        return Err(Error::other(format!("helper failed ({status})")));
+    }
+    sent?;
+    eprintln!("tsn: module graph cross-check passed (files={}, edges={count})", sources.len());
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wire_strings_match_json_stringify() {
+        assert_eq!(quote("é\"\\\x08\x0c\n\r\t\x00"), r#""é\"\\\b\f\n\r\t\u0000""#);
+        assert_eq!(quote(r"\u0008"), r#""\\u0008""#);
+    }
+
+    #[test]
+    fn bounded_row_comparison_rejects_bad_framing_and_names_the_field() {
+        let fields = [("site", "[1,".into()), ("target", "2]\n".into())];
+        let mut valid = &b"[1,2]\nnext"[..];
+        expect_row(&mut valid, &fields, "edge").unwrap();
+        assert_eq!(valid, b"next");
+        for bad in ["[1,2]", "[1,2]x\n", "[1,20]\n", "[1,\n", "[1,\x00]\n"] {
+            let error = expect_row(&mut bad.as_bytes(), &fields, "edge").unwrap_err();
+            assert_eq!(error.to_string(), "mismatch at edge, field target");
+        }
+    }
 }

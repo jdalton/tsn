@@ -1,6 +1,6 @@
 import { builtinName, isJsName, isTextName, isTsName } from "./npm.ts";
 import { Cached, format, joinPath, type Fs } from "./resolve.ts";
-import { runtimeTarget } from "./resolve-snapshot.ts";
+import { resolveSite } from "./resolve-snapshot.ts";
 import { NONE, type Snapshot, type Specifier } from "./snapshot.ts";
 
 type TargetKind = "builtin" | "checker" | "esm" | "cjs" | "json" | "text" | "native-addon" | "unresolved" | "unknown-builtin";
@@ -33,13 +33,36 @@ function hasEsmSyntax(snapshot: Snapshot, file: number): boolean {
 
 /** Select explicit literal edges in the program the compiler loaded. */
 export function moduleEdges(snapshot: Snapshot, fs: Fs, nodeLib: string): ModuleEdge[] {
+  const files: GraphFile[] = [];
+  for (let file = 0; file < snapshot.fileCount; file++) {
+    const path = snapshot.string(snapshot.file(file).path);
+    const sites: GraphSite[] = [];
+    for (const site of snapshot.specifiers(file)) {
+      const node = snapshot.node(site.node);
+      sites.push({ ...site, start: node.start, end: node.end });
+    }
+    files.push({ path, sites, esmSyntax: hasEsmSyntax(snapshot, file) });
+  }
+  return resolveEdges(files, fs, nodeLib);
+}
+
+// The build-time protocol uses only this projection of the frontend program.
+// target is the checker file index (or NONE), never the runtime resolution.
+type GraphSite = Omit<Specifier, "node"> & { start: number; end: number };
+export interface GraphFile {
+  path: string;
+  sites: GraphSite[];
+  esmSyntax: boolean;
+}
+
+export function resolveEdges(files: GraphFile[], fs: Fs, nodeLib: string): ModuleEdge[] {
   const resolver = new Cached(fs);
   const paths: string[] = [];
   const byPath = new Map<string, number>();
   const byRealPath = new Map<string, number>();
   const edges: ModuleEdge[] = [];
-  for (let file = 0; file < snapshot.fileCount; file++) {
-    const path = snapshot.string(snapshot.file(file).path);
+  for (let file = 0; file < files.length; file++) {
+    const path = files[file].path;
     paths.push(path);
     byPath.set(path, file);
     const real = fs.real(path);
@@ -48,8 +71,8 @@ export function moduleEdges(snapshot: Snapshot, fs: Fs, nodeLib: string): Module
 
   for (let file = 0; file < paths.length; file++) {
     const from = paths[file];
-    const sites = snapshot.specifiers(file);
-    const cjs = isJsName(from) && format(fs, from, () => hasEsmSyntax(snapshot, file)) === "cjs";
+    const sites = files[file].sites;
+    const cjs = isJsName(from) && format(fs, from, () => files[file].esmSyntax) === "cjs";
     const imports = new Map<string, Target>();
     const requires = new Map<string, Target>();
 
@@ -58,7 +81,7 @@ export function moduleEdges(snapshot: Snapshot, fs: Fs, nodeLib: string): Module
     for (const site of sites) {
       const targets = site.loader === "require" ? requires : imports;
       if (targets.has(site.text)) continue;
-      const resolution = runtimeTarget(snapshot, resolver, site);
+      const resolution = resolveSite(resolver, from, site, paths[site.target]);
       if (resolution === undefined) continue;
       targets.set(site.text, resolution.ok ? npmTarget(site, resolution.path) : unresolved);
     }
@@ -81,13 +104,12 @@ export function moduleEdges(snapshot: Snapshot, fs: Fs, nodeLib: string): Module
       } else if (site.loader === "import" && site.target !== NONE) {
         target = ["checker", paths[site.target]];
       }
-      const node = snapshot.node(site.node);
-      edges.push([from, node.start, node.end, site.kind, site.text, target[0], target[1]]);
+      edges.push([from, site.start, site.end, site.kind, site.text, target[0], target[1]]);
     }
   }
   return edges;
 
-  function npmTarget(site: Specifier, path: string): Target {
+  function npmTarget(site: GraphSite, path: string): Target {
     const imports = site.loader === "import";
     if (imports && site.textAttribute) return ["text", path];
     if (path.endsWith(".json")) return imports && !site.json ? unresolved : ["json", path];
@@ -96,7 +118,7 @@ export function moduleEdges(snapshot: Snapshot, fs: Fs, nodeLib: string): Module
     const file = byPath.get(path) ?? byRealPath.get(path);
     if (file === undefined) return unresolved;
     if (isTsName(path)) return ["esm", paths[file]];
-    const kind = format(fs, path, () => hasEsmSyntax(snapshot, file));
+    const kind = format(fs, path, () => files[file].esmSyntax);
     return kind === "esm" || kind === "cjs" ? [kind, paths[file]] : unresolved;
   }
 }

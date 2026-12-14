@@ -77,3 +77,22 @@ Each line is a JSON array with the importer, literal start and end byte offsets,
 Run `tools/test-module-graph.sh` with a current Rust compiler build, the matching runtime, Node 24, `tsc`, and Python 3. It checks strict TypeScript and compares the complete ordered edge lists from Rust, Node, and the tsn-built executable on the same filesystem. The gate covers local TypeScript, declaration-level type erasure, re-exports, npm and nested dependencies, conditional package imports, CommonJS, built-ins, JSON, text, native addon targets and unresolved dynamic sites. Additional project paths can be passed as arguments.
 
 This phase covers explicit literal resolution across the loaded program on POSIX. Rust still discovers and loads the source set and performs module evaluation ordering, implicit global and bootstrap dependencies, reachability, and computed imports. The graph records candidate edges before those steps and before runtime failure handling. Keep the snapshot and filesystem together during comparison. The compiler continues to lower using Rust resolution with the opt-in flag unset.
+
+### Check a live build with the native TypeScript resolver
+
+Build the helper once with a matching tsn installation, then set `TSN_MODULE_GRAPH_CHECK` to its executable path for the build being checked.
+
+```sh
+mkdir -p target
+unset TSN_MODULE_GRAPH_CHECK TSN_MODULE_GRAPH_DIR
+tsn build compiler/ts/graph.ts -o target/tsn-graph
+TSN_MODULE_GRAPH_CHECK="$PWD/target/tsn-graph" tsn build tests/cases-multi/cjs_m01_nested_dep/main.ts -o target/app
+```
+
+The check runs after the final program and live Rust module tables exist, before module ordering and HIR lowering. It also runs for direct C emission and other commands that prepare HIR. A requested check disables executable cache lookup and storage in the build/run driver. With the variable unset, builds keep normal caching and skip the protocol. Set the variable only for commands you want to check. An empty value is an invalid helper path.
+
+Use a trusted executable. The compiler launches it directly with a cleared environment, without invoking a nested build or a shell. The helper has the caller's filesystem permissions. Its arguments are `--check-v1` and the built-in module directory. The private stdin pipe carries a JSON array of files in the same order as the reference. Each record contains a path, the presence of top-level ES module syntax, and literal sites with byte spans, kind, loader, specifier, attribute flags and checker fallback index. Paths and specifiers can be sensitive. The check sends no file bodies, type strings, diagnostics or Rust runtime answers. It writes no graph files. The separate `TSN_MODULE_GRAPH_DIR` export still contains full source text if explicitly enabled.
+
+The native helper uses the same TypeScript resolution code as the snapshot command against the live filesystem. Its stdout must contain the ordered, compact JSON edge arrays above and a final `TSN-GRAPH/1 <count>` line, each terminated by LF. The compiler compares every field, including duplicate sites. A missing helper, nonzero exit, missing or extra output, incorrect count or first differing field fails the build before emission. A mismatch identifies the edge ordinal, importer, byte range, site kind, Rust target kind and differing field. Helper output and stderr are excluded from diagnostics. The check verifies the loaded program's literal runtime edges only. The frontend still supplies syntax and checker fallback facts, and Rust remains responsible for lowering.
+
+`tools/test-module-graph.sh` exercises both protocols, linked builds with a warm executable cache, incorrect native answers, missing and failed helpers, and empty graphs.
