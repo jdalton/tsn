@@ -104,10 +104,26 @@ TSN2_FN void tsn2_throw_type(const char *fmt, const char *a);
 // ---- output ----
 TSN2_VAR char tsn2_obuf[1 << 16];
 TSN2_VAR size_t tsn2_on;
-TSN2_FN void tsn2_flush(void) { fwrite(tsn2_obuf, 1, tsn2_on, stdout); tsn2_on = 0; fflush(stdout); }
+// Only the JS thread appends. Publish the completed prefix for a terminating
+// signal on any thread. Draining and reusing that prefix needs exclusive ownership.
+TSN2_VAR bool tsn2_stdout_busy;
+static inline bool tsn2_stdout_claim(void) { return !__atomic_test_and_set(&tsn2_stdout_busy, __ATOMIC_ACQUIRE); }
+TSN2_FN bool tsn2_stdout_drain(const char *direct, size_t n) {
+  if (!tsn2_stdout_claim()) return false;
+  if (tsn2_on) fwrite(tsn2_obuf, 1, tsn2_on, stdout);
+  if (n) fwrite(direct, 1, n, stdout);
+  fflush(stdout);
+  __atomic_store_n(&tsn2_on, 0, __ATOMIC_RELEASE);
+  __atomic_clear(&tsn2_stdout_busy, __ATOMIC_RELEASE);
+  return true;
+}
+TSN2_FN void tsn2_flush(void) { tsn2_stdout_drain(NULL, 0); }
 TSN2_FN void tsn2_out(const char *p, size_t n) {
-  if (tsn2_on + n > sizeof tsn2_obuf) { tsn2_flush(); if (n > sizeof tsn2_obuf) { fwrite(p, 1, n, stdout); return; } }
-  memcpy(tsn2_obuf + tsn2_on, p, n); tsn2_on += n;
+  if (n > sizeof tsn2_obuf) { tsn2_stdout_drain(p, n); return; }
+  if (n > sizeof tsn2_obuf - tsn2_on && !tsn2_stdout_drain(NULL, 0)) return;
+  size_t used = tsn2_on;
+  memcpy(tsn2_obuf + used, p, n);
+  __atomic_store_n(&tsn2_on, used + n, __ATOMIC_RELEASE);
 }
 TSN2_FN void tsn2_init_protos(void);
 TSN2_FN void tsn2_init_exc(void);

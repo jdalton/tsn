@@ -6,8 +6,10 @@
 // GC roots); the watcher's ud is the slot number. Slots are freed when the watcher is removed (io) or has fired (child).
 #ifndef TSN2_FDIO_H
 #define TSN2_FDIO_H
+#include <poll.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 
 typedef struct { TsnV fn; int h; bool live, child; } TsnFdCb2;
 TSN2_VAR TsnFdCb2 *tsn2_fdcb; TSN2_VAR int tsn2_nfdcb; TSN2_VAR int tsn2_fdcbcap; TSN2_VAR bool tsn2_fdcb_traced;
@@ -167,12 +169,32 @@ TSN2_FN void tsn2_sig_cb(void *ud, int fd, int ev) {
 // Dying by a signal keeps what the program printed, as in Node (its handler exits through libuv, which drains the pending
 // writes): SIGINT / SIGTERM / SIGHUP / SIGQUIT get a handler that flushes the runtime's buffered standard output, then
 // re-raises with the default action (v1: rt/tsn_node.h tsn_node_die_flush). For `process.kill(process.pid, sig)` the
-// handler runs when kill returns, at a safe point; a signal from outside could arrive in the middle of a buffered write
-// (the flush then writes what the buffer holds at that moment).
+// handler normally sees the complete pending prefix. An external signal can interrupt
+// fwrite after the kernel accepted the bytes but before either buffer was cleared.
 static const int tsn2_die_sigs[] = { SIGINT, SIGTERM, SIGHUP, SIGQUIT };
 TSN2_VAR void (*tsn2_die_hook)(void);   // terminal settings to put back (rt/tsn2_tty.h)
 TSN2_FN void tsn2_die_flush(int sig) {
-  tsn2_flush(); fflush(stdout); fflush(stderr);
+  // Never wait on an interrupted writer or re-enter stdio. A write in flight
+  // may be partial. If idle, take the published prefix once, until termination.
+  if (tsn2_stdout_claim()) {
+    size_t n = __atomic_load_n(&tsn2_on, __ATOMIC_ACQUIRE), i = 0;
+    struct stat st;
+    bool pipe = n && fstat(STDOUT_FILENO, &st) == 0 && (S_ISFIFO(st.st_mode) || S_ISSOCK(st.st_mode));
+    if (pipe) signal(SIGPIPE, SIG_IGN);  // a closed reader must not replace the terminating signal
+    while (i < n) {
+      size_t count = n - i;
+      if (pipe) {
+        // Best effort under backpressure. Changing O_NONBLOCK here would
+        // also change a descriptor shared with the parent.
+        struct pollfd fd = { STDOUT_FILENO, POLLOUT, 0 };
+        if (poll(&fd, 1, 0) != 1 || !(fd.revents & POLLOUT)) break;
+        if (count > PIPE_BUF) count = PIPE_BUF;
+      }
+      ssize_t wrote = write(STDOUT_FILENO, tsn2_obuf + i, count);
+      if (wrote > 0) i += (size_t)wrote;
+      else if (wrote >= 0 || errno != EINTR) break;
+    }
+  }
   tsn2_exit_reports_from(true);   // TSN2_GC_STATS / TSN_V2_FN_COUNT (not async-signal-safe: diagnostics only)
   if (tsn2_die_hook) tsn2_die_hook();
   signal(sig, SIG_DFL);
