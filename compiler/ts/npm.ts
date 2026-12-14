@@ -1,0 +1,81 @@
+// Filesystem and filename rules from src/npm.rs. AST discovery and module graph
+// construction consume these rules once the checker snapshot is available.
+import { esmMissingFile, esmMissingPackage, isPathSpec, joinPath, normalize, parentPath } from "./resolve.ts";
+import type { Fs } from "./resolve.ts";
+
+// The compiler's built-in catalog in src/nodelib.rs determines which specifiers
+// bypass npm resolution, independent of the host Node version.
+const builtins = new Set([
+  "assert", "assert/strict", "async_hooks", "buffer", "child_process", "cluster", "console", "constants", "crypto",
+  "dgram", "diagnostics_channel", "dns", "dns/promises", "domain", "events", "fs", "fs/promises", "http", "http2",
+  "https", "inspector", "module", "net", "os", "path", "path/posix", "path/win32", "perf_hooks", "process", "punycode",
+  "querystring", "readline", "readline/promises", "repl", "sea", "sqlite", "stream", "stream/consumers",
+  "stream/promises", "stream/web", "string_decoder", "test", "timers", "timers/promises", "tls", "tty", "url",
+  "util", "util/types", "v8", "vm", "wasi", "worker_threads", "zlib",
+]);
+
+export function builtinName(spec: string): string | undefined {
+  const prefixed = spec.startsWith("node:");
+  const name = prefixed ? spec.slice(5) : spec;
+  if (!prefixed && (name === "test" || name === "sea" || name === "sqlite")) return undefined;
+  return builtins.has(name) ? name : undefined;
+}
+
+export function isJsName(name: string): boolean {
+  return name.endsWith(".js") || name.endsWith(".mjs") || name.endsWith(".cjs");
+}
+
+export function isTsName(name: string): boolean {
+  return !name.endsWith(".d.ts") && !name.endsWith(".d.mts") && !name.endsWith(".d.cts")
+    && (name.endsWith(".ts") || name.endsWith(".mts") || name.endsWith(".cts") || name.endsWith(".tsx"));
+}
+
+export function isTextName(name: string): boolean {
+  return name.endsWith(".txt") || name.endsWith(".md");
+}
+
+export function scriptKindOf(name: string): "tsx" | "ts" | "js" {
+  return name.endsWith(".tsx") ? "tsx" : isTsName(name) ? "ts" : "js";
+}
+
+/** Whether the runtime resolver decides what a specifier loads. */
+export function handles(fs: Fs, from: string, spec: string): boolean {
+  return builtinName(spec) === undefined
+    && (isJsName(from) || !isPathSpec(spec) || spec.endsWith(".json") || isTextName(spec)
+      || (isJsName(spec) && fs.isFile(joinPath(parentPath(from) ?? "/", spec))));
+}
+
+export type DynamicNotFound = { kind: "file" | "package"; name: string };
+
+/** Classify the missing-file and missing-package cases for a dynamic import. */
+export function dynNotFound(fs: Fs, from: string, spec: string): DynamicNotFound | undefined {
+  if (builtinName(spec) !== undefined || spec.startsWith("node:")) return undefined;
+  const dir = parentPath(from) ?? "/";
+  const file = esmMissingFile(fs, dir, spec);
+  if (file !== undefined) return { kind: "file", name: file };
+  const pkg = esmMissingPackage(fs, dir, spec);
+  return pkg === undefined ? undefined : { kind: "package", name: pkg };
+}
+
+/** The key for require of an ES module in the dynamic module table. */
+export function requireKey(spec: string): string {
+  return "\0require\0" + spec;
+}
+
+/** Follow a relative TS dependency from a module discovered through package imports. */
+export function resolveTsRelative(fs: Fs, dir: string, spec: string): string | undefined {
+  const base = normalize(joinPath(dir, spec));
+  if (isTsName(base)) return fs.isFile(base) ? fs.real(base) : undefined;
+  const stem = isJsName(base) ? base.slice(0, base.lastIndexOf(".")) : base;
+  for (const ext of [".ts", ".tsx", ".mts", ".cts"]) {
+    const candidate = stem + ext;
+    if (fs.isFile(candidate)) return fs.real(candidate);
+  }
+  if (stem === base) {
+    for (const ext of ["/index.ts", "/index.tsx"]) {
+      const candidate = base + ext;
+      if (fs.isFile(candidate)) return fs.real(candidate);
+    }
+  }
+  return undefined;
+}
