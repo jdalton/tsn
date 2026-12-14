@@ -323,9 +323,9 @@ TSN2_FN TsnV __tsn2_ossl_sign(TsnV der, TsnV digest, TsnV data, TsnV padding, Ts
   if (!tsn2_ossl_load()) return TSN2_UNDEF;
   TsnOssl2 *o = &tsn2_ossl; const uint8_t *p; size_t n, sn = 0; TsnV r = TSN2_NULL; tsn2_ossl_in(data, &p, &n);
   void *k = tsn2_ossl_key_of(der, true); if (!k) return TSN2_NULL;
-  if (tsn2_ossl_ecx_public_only(k)) { o->EVP_PKEY_free(k); return TSN2_NULL; }
   void *m = o->EVP_MD_CTX_new();
-  if (tsn2_ossl_sig_init(m, k, true, digest, padding, salt) && o->EVP_DigestSign(m, NULL, &sn, p, n) == 1) {
+  // (after the init: a wrong digest is the error first, as in Node 24)
+  if (tsn2_ossl_sig_init(m, k, true, digest, padding, salt) && !tsn2_ossl_ecx_public_only(k) && o->EVP_DigestSign(m, NULL, &sn, p, n) == 1) {
     uint8_t *s = (uint8_t *)malloc(sn + 1);
     if (o->EVP_DigestSign(m, s, &sn, p, n) == 1) {
       if (tsn2_truthy(p1363) && tsn2_ossl_is_ec(k)) {

@@ -22,6 +22,8 @@ for (const k of [ed25519, ed448]) {
   const pub = crypto.createPublicKey({ key: pubJwk, format: "jwk" });
   t(`${k.crv} sign public jwk`, () => crypto.sign(null, data, { key: pubJwk, format: "jwk" }));
   t(`${k.crv} sign public jwk again`, () => crypto.sign(null, data, { key: pubJwk, format: "jwk" }));
+  t(`${k.crv} sign public jwk sha256`, () => crypto.sign("sha256", data, { key: pubJwk, format: "jwk" }));
+  t(`${k.crv} sign private jwk sha256`, () => crypto.sign("sha256", data, { key: k, format: "jwk" }));
   const sig = crypto.sign(null, data, { key: k, format: "jwk" });
   t(`${k.crv} sign private jwk`, () => sig);
   t(`${k.crv} verify public jwk`, () => crypto.verify(null, data, { key: pubJwk, format: "jwk" }, sig));
