@@ -48,11 +48,39 @@ cat > app/src/bad.js <<'JS'
 /** @type {number} */ const value = "bad";
 console.log(value, require("./value.cjs"));
 JS
-status=0
-"${driver[@]}" check --format json app/src/bad.js > result.json || status=$?
-if [[ $status != 1 ]] || ! grep -q TS2322 result.json || ! grep -q bad.js result.json; then
-    cat result.json >&2
-    echo "Expected TS2322 from the JavaScript entry, got status $status" >&2
-    exit 1
-fi
-echo "PASS inherited checkJs with a relative dependency"
+expect_type_error() {
+    local entry=$1 code=$2 file=$3 status=0
+    "${driver[@]}" check --format json "$entry" > result.json || status=$?
+    if [[ $status != 1 ]] || ! grep -Fq "$code" result.json || ! grep -Fq "$file" result.json; then
+        cat result.json >&2
+        echo "Expected $code from $file, got status $status" >&2
+        exit 1
+    fi
+    echo "PASS $entry -> $code in $file"
+}
+expect_type_error app/src/bad.js TS2322 bad.js
+
+# checkJs follows the project graph. Loading a package implementation for codegen
+# must not opt the project into checking JS behind declarations or beyond its depth.
+mkdir -p app/node_modules/pkg
+echo '{"type":"module","main":"index.js"}' > app/node_modules/pkg/package.json
+cat > app/node_modules/pkg/index.js <<'JS'
+/** @type {number} */ const hidden = "bad";
+export const value = 42;
+JS
+echo 'export declare const value: number;' > app/node_modules/pkg/index.d.ts
+echo 'import {value} from "pkg"; console.log(value)' > app/src/use.js
+cp app/src/use.js app/src/use.ts
+echo '{"compilerOptions":{"checkJs":true,"allowJs":true,"strict":true,"module":"esnext","moduleResolution":"bundler"}}' > app/tsconfig.json
+expect 42 "${driver[@]}" run app/src/use.js
+expect 42 "${driver[@]}" run app/src/use.ts
+cp app/node_modules/pkg/index.js app/src/local.js
+echo 'import {value} from "./local.js"; console.log(value)' > app/src/importer.js
+expect_type_error app/src/importer.js TS2322 local.js
+
+rm app/node_modules/pkg/index.d.ts
+expect_type_error app/src/use.js TS7016 use.js
+echo '{"compilerOptions":{"checkJs":true,"allowJs":true,"noImplicitAny":false,"module":"esnext","moduleResolution":"bundler"}}' > app/tsconfig.json
+expect 42 "${driver[@]}" run app/src/use.js
+echo '{"compilerOptions":{"checkJs":true,"allowJs":true,"noImplicitAny":false,"module":"esnext","moduleResolution":"bundler","maxNodeModuleJsDepth":1}}' > app/tsconfig.json
+expect_type_error app/src/use.js TS2322 index.js

@@ -293,7 +293,7 @@ fn main_inner() {
         r.finish(&dopts);
         std::process::exit(if check || audit_opts.is_some() { 2 } else { 1 });
     }
-    let mut config = with_package_js(config.unwrap());
+    let mut config = config.unwrap();
     // tsconfig "noCheck": true is TSN_NO_TYPECHECK=1 written in the project: the program is built even when the checker reports
     // errors (a library written for an older TypeScript), and the compiler takes no type facts from the files that have errors.
     // The option itself is taken off, so the checker still says which files those are.
@@ -312,8 +312,16 @@ fn main_inner() {
         new_program(opts)
     };
     let roots = config.file_names().to_vec();
-    let config0 = config.with_file_names(roots.clone());
-    let mut program = load(config);
+    let check_js = config.compiler_options().is_some_and(|o| o.check_js.is_true());
+    let config0 = with_package_js(config.with_file_names(roots.clone()));
+    // With checkJs, TypeScript checks the files selected by the user's project. The
+    // implementation JS added for code generation can be hidden behind declarations
+    // or beyond maxNodeModuleJsDepth. Keep the original program for those diagnostics.
+    let mut program = load(if check_js { config } else { config0.with_file_names(roots.clone()) });
+    let js_check = check_js.then(|| {
+        let files = program.source_files().iter().map(|f| (f.file_name().to_owned(), *f)).collect::<rustc_hash::FxHashMap<_, _>>();
+        (program, files)
+    });
     prof::mark("program loaded (parse + bind)");
 
     let mut all_names = roots.clone();
@@ -387,7 +395,14 @@ fn main_inner() {
                 continue;
             }
             let mut diags = program.get_syntactic_diagnostics(&Context::default(), Some(f));
-            diags.extend(program.get_semantic_diagnostics(&Context::default(), Some(f)));
+            // Check syntax for every implementation we compile, even when tsc sees only its .d.ts.
+            if let Some((original, files)) = &js_check {
+                if let Some(&source) = files.get(f.file_name()) {
+                    diags.extend(original.get_semantic_diagnostics(&Context::default(), Some(source)));
+                }
+            } else {
+                diags.extend(program.get_semantic_diagnostics(&Context::default(), Some(f)));
+            }
             for d in diags {
                 if d.category() != tsrs_diagnostics::Category::Error {
                     continue;
