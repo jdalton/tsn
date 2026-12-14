@@ -5,6 +5,7 @@ use tsrs_core::{CompilerOptions, P, Tristate, tspath};
 use tsrs_tsoptions::{ParseConfigHost, get_parsed_command_line_of_config_file};
 use tsrs_vfs::{FS, bundled::embed as bundled, osvfs};
 
+#[path = "../../src/snapshot.rs"]
 mod bridge;
 #[path = "../../src/nodelib.rs"]
 pub mod nodelib;
@@ -54,7 +55,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         new_cached_fs_compiler_host(&host.cwd, host.fs, &bundled::lib_path(), None, None, None);
     let mut options = ProgramOptions::new(P::new(config.ok_or("missing config")?), compiler_host);
     options.single_threaded = Tristate::True;
-    let snapshot = bridge::collect(new_program(options))?;
+    let program = new_program(options);
+    let mut checker = program.get_type_checker(&tsrs_compiler::Context::default());
+    let snapshot = bridge::collect(program, &mut checker)?;
     fs::write(&args[2], snapshot.encode()?)?;
     if args.len() == 4 {
         snapshot.dump();

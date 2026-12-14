@@ -1,7 +1,8 @@
 use rustc_hash::FxHashMap;
 use std::io::{Error, Result};
 use std::rc::Rc;
-use tsrs_ast::{Kind, Node};
+use tsrs_ast::{Kind, Node, SourceFile};
+use tsrs_checker::Checker;
 use tsrs_compiler::{Context, Program};
 use tsrs_core::P;
 
@@ -16,6 +17,10 @@ const _: () = {
     assert!(Kind::StringLiteral as u32 == 10);
     assert!(Kind::NoSubstitutionTemplateLiteral as u32 == 14);
     assert!(Kind::Identifier as u32 == 79);
+    assert!(Kind::ExportKeyword as u32 == 94);
+    assert!(Kind::ImportDeclaration as u32 == 274);
+    assert!(Kind::ExportAssignment as u32 == 279);
+    assert!(Kind::ExportDeclaration as u32 == 280);
     assert!(Kind::SourceFile as u32 == 308);
     assert!(Kind::Count as u32 == 352);
 };
@@ -100,6 +105,7 @@ impl Snapshot {
     }
 
     // Test oracle from the original in-memory rows, independent of the wire layout.
+    #[allow(dead_code)] // Used by examples/snapshot.
     pub fn dump(&self) {
         println!("symbols {}", self.symbols);
         for f in &self.files {
@@ -150,7 +156,28 @@ fn attributes(decl: P<Node>) -> u32 {
     flags
 }
 
-pub fn collect(program: &'static Program) -> Result<Snapshot> {
+pub fn checker_source(checker: &mut Checker, spec: P<Node>) -> Option<Option<P<SourceFile>>> {
+    let symbol = checker.resolve_external_module_name_exported(spec, None)?;
+    Some(symbol.declarations().iter().copied().find(|d| d.kind() == Kind::SourceFile).map(|d| d.as_source_file_p()))
+}
+
+pub fn literal_sites(f: P<SourceFile>) -> impl Iterator<Item = (P<Node>, resolve::Kind, u32)> {
+    npm::specifiers(f).into_iter().filter_map(|(spec, loader)| {
+        // Parser recovery can yield a missing or non-literal module expression.
+        if !matches!(spec.kind(), Kind::StringLiteral | Kind::NoSubstitutionTemplateLiteral) {
+            return None;
+        }
+        let kind = match (loader, spec.parent().map(|p| p.kind())) {
+            (resolve::Kind::Require, _) => 3,
+            (_, Some(Kind::ImportDeclaration)) => 0,
+            (_, Some(Kind::ExportDeclaration)) => 1,
+            _ => 2,
+        };
+        Some((spec, loader, kind))
+    })
+}
+
+pub fn collect(program: &'static Program, checker: &mut Checker) -> Result<Snapshot> {
     let mut out = Snapshot::default();
     let ctx = Context::default();
     let mut files: Vec<_> = program
@@ -165,7 +192,6 @@ pub fn collect(program: &'static Program) -> Result<Snapshot> {
         by_name.insert(f.file_name(), index(i)?);
     }
 
-    let mut checker = program.get_type_checker(&ctx);
     let mut types = FxHashMap::default();
     let mut symbols = FxHashMap::default();
     for &f in &files {
@@ -173,7 +199,7 @@ pub fn collect(program: &'static Program) -> Result<Snapshot> {
         let path = out.intern(f.file_name())?;
         let source = out.intern(f.text())?;
         let mut diagnostics = program.get_syntactic_diagnostics(&ctx, Some(f));
-        diagnostics.extend(program.get_semantic_diagnostics_with_checker(&ctx, &mut checker, f));
+        diagnostics.extend(program.get_semantic_diagnostics_with_checker(&ctx, checker, f));
         for d in diagnostics {
             let at = d
                 .file()
@@ -253,25 +279,11 @@ pub fn collect(program: &'static Program) -> Result<Snapshot> {
         }
 
         let start = index(out.specs.len())?;
-        for (spec, loader) in npm::specifiers(f) {
-            // Parser recovery can yield a missing or non-literal module expression.
-            if !matches!(
-                spec.kind(),
-                Kind::StringLiteral | Kind::NoSubstitutionTemplateLiteral
-            ) {
-                continue;
-            }
-            let parent = spec.parent();
-            let kind = match (loader, parent.map(|p| p.kind())) {
-                (resolve::Kind::Require, _) => 3,
-                (_, Some(Kind::ImportDeclaration)) => 0,
-                (_, Some(Kind::ExportDeclaration)) => 1,
-                _ => 2,
-            };
-            let attrs = parent.map_or(0, attributes);
-            let target = program
-                .get_resolved_module_from_module_specifier(f, spec)
-                .and_then(|m| by_name.get(m.resolved_file_name).copied())
+        for (spec, _, kind) in literal_sites(f) {
+            let attrs = spec.parent().map_or(0, attributes);
+            let target = checker_source(checker, spec)
+                .flatten()
+                .and_then(|source| by_name.get(source.file_name()).copied())
                 .unwrap_or(NONE);
             let id = *nodes
                 .get(&spec)

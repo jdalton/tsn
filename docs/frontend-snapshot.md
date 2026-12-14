@@ -22,7 +22,7 @@ for (let id = 0; id < snapshot.fileCount; id++) {
 }
 ```
 
-The example calls `npm::specifiers` directly. This preserves duplicate sites, JS require aliases, dynamic imports, top-level imports and re-exports in discovery order. Declaration-level type-only imports and exports are skipped. The loader is `"require"` for CommonJS calls and `"import"` for the other three kinds. The target is the **checker’s** file ID when the resolved filename occurs in the snapshot. Node package resolution, implementation discovery, built-in roots and handling of computed specifiers still belong to the consumer.
+The encoder calls `npm::specifiers` directly. This preserves duplicate sites, JS require aliases, dynamic imports, top-level imports and re-exports in discovery order. Declaration-level type-only imports and exports are skipped. The loader is `"require"` for CommonJS calls and `"import"` for the other three kinds. The target is the file ID of the **checker's** resolved source declaration when it occurs in the snapshot. Runtime package and built-in targets can differ from this checker target.
 
 ## Wire layout
 
@@ -58,6 +58,22 @@ The script checks strict TS, compares two independent encodes, then compares eve
 - Extend the schema before lowering HIR. v1 lacks named child roles, full node flags, symbol declarations and structural types.
 - Measure encoding and validation on large projects. Evaluate a borrowed view with an explicit lifetime before removing the reader’s defensive copy.
 
-## Runtime resolution prototype
+## Opt-in runtime module graph
 
-`compiler/ts/resolve-snapshot.ts` routes an import or require site from TSNS through the TypeScript port of the runtime resolver. It preserves checker-owned TypeScript dependencies and tries package imports maps before falling back to checker targets for `#` aliases. The snapshot test includes a virtual CommonJS package, repeated references and a missing asset. Run `python3 compiler/ts/tests/resolve-diff.py` for the standalone Rust, Node 24 and native comparison on POSIX. The production compiler still uses Rust for module discovery, graph construction and loading.
+Set `TSN_MODULE_GRAPH_DIR` to an existing output directory when running `tsn check`. The compiler writes `snapshot.bin` from its final frontend program after discovery and reloading, and `rust.ndjson` from the same package and built-in tables used in lowering. The TypeScript command computes its own edges from the snapshot and the live filesystem.
+
+```sh
+export TSN_LIB="$PWD/lib" TSN_NO_TELEMETRY=1
+mkdir -p target/graph
+TSN_MODULE_GRAPH_DIR="$PWD/target/graph" target/release/tsn check path/to/main.ts
+node compiler/ts/graph.ts target/graph/snapshot.bin "$TSN_LIB/node"
+# Or build and run the same TypeScript command natively.
+target/release/tsn build compiler/ts/graph.ts -o target/tsn-graph
+target/tsn-graph target/graph/snapshot.bin "$TSN_LIB/node"
+```
+
+Each line is a JSON array with the importer, literal start and end byte offsets, site kind, specifier, target kind, and target path or `null`. Site kinds are `import`, `export`, `dynamic` and `require`. Target kinds are `checker`, `builtin`, `esm`, `cjs`, `json`, `text`, `native-addon`, `unknown-builtin` and `unresolved`. Source paths are the compiler's loaded names. Asset paths come from the runtime resolver. Repeated sites remain distinct, including those sharing a runtime table entry.
+
+Run `tools/test-module-graph.sh` with a current Rust compiler build, the matching runtime, Node 24, `tsc`, and Python 3. It checks strict TypeScript and compares the complete ordered edge lists from Rust, Node, and the tsn-built executable on the same filesystem. The gate covers local TypeScript, declaration-level type erasure, re-exports, npm and nested dependencies, conditional package imports, CommonJS, built-ins, JSON, text, native addon targets and unresolved dynamic sites. Additional project paths can be passed as arguments.
+
+This phase covers explicit literal resolution across the loaded program on POSIX. Rust still discovers and loads the source set and performs module evaluation ordering, implicit global and bootstrap dependencies, reachability, and computed imports. The graph records candidate edges before those steps and before runtime failure handling. Keep the snapshot and filesystem together during comparison. The compiler continues to lower using Rust resolution with the opt-in flag unset.

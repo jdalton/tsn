@@ -8,6 +8,7 @@ import { NONE, type Snapshot, type Specifier } from "./snapshot.ts";
 // runtime lookup remains distinct from a checker-owned site.
 export function runtimeTarget(snapshot: Snapshot, resolver: Cached, site: Specifier): Resolution | undefined {
   const from = snapshot.string(snapshot.file(snapshot.node(site.node).file).path);
+  if (!isJsName(from) && !from.endsWith(".ts") && !from.endsWith(".mts") && !from.endsWith(".tsx")) return undefined;
   const spec = site.text;
   const text = site.loader === "import" && site.textAttribute;
   if (!text && !handles(resolver.fs, from, spec)) return undefined;

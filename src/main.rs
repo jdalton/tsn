@@ -49,6 +49,7 @@ pub mod mir_escape;
 pub mod mir_modssa;
 pub mod mir_yieldstar;
 pub mod modeval;
+mod module_graph;
 pub mod nodelib;
 pub mod npm;
 pub mod pins;
@@ -60,6 +61,7 @@ pub mod reach_report;
 pub mod regex_c;
 pub mod regex_parse;
 pub mod resolve;
+mod snapshot;
 mod strictnull;
 pub mod strip_scan;
 mod telemetry;
@@ -458,6 +460,16 @@ fn main_inner() {
         std::process::exit(1);
     }
     let entry = roots.iter().find_map(|r| project_files.iter().copied().find(|f| f.file_name() == *r)).unwrap_or(project_files[0]);
+    if let Some(dir) = std::env::var_os("TSN_MODULE_GRAPH_DIR") {
+        let path = std::path::Path::new(&dir).join("snapshot.bin");
+        let result = snapshot::collect(program, &mut handle)
+            .and_then(|snapshot| snapshot.encode())
+            .and_then(|bytes| std::fs::write(&path, bytes));
+        if let Err(e) = result {
+            eprintln!("tsn: writing {}: {e}", path.display());
+            std::process::exit(2);
+        }
+    }
     if let Some(ref ao) = audit_opts {
         let root = audit_project_root.as_deref().unwrap_or("");
         match compile::audit(&mut handle, entry, program.source_files(), root, ao) {

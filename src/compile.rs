@@ -93,46 +93,23 @@ pub fn module_order_roots(c: &mut Checker, roots: &[P<SourceFile>], lib: &nodeli
                 },
                 _ => continue,
             };
-            let text = spec.text().to_string();
-            let at = || format!("{}: ", f.file_name());
-            // a built-in module: its implementation module under lib/node (nodelib.rs)
-            if let Some(m) = lib.module(&text) {
-                let t = match m {
-                    Ok(t) => t,
-                    Err(e) => {
-                        collect::recover(Err(format!("{}{e}", at())))?;
-                        continue;
-                    }
-                };
-                step(c, t, w, lib, npm)?;
-                continue;
-            }
-            // npm packages and imports inside JavaScript: Node's resolution, never the checker's `.d.ts`
-            if let Some(m) = npm.module(f.file_name(), &text) {
-                // a JSON or raw text asset module: no code (its value is made by the importer, hir_cjs.rs json_imports)
-                if matches!(m, Ok(npm::Target::Json(_) | npm::Target::Text(_))) {
+            let target = match import_target(c, lib, npm, f, spec, false) {
+                Ok(Some(ImportTarget::Builtin(t) | ImportTarget::Checker(t))) => Ok(Some(t)),
+                Ok(Some(ImportTarget::Npm(npm::Target::Json(_) | npm::Target::Text(_)))) => Ok(None),
+                Ok(Some(ImportTarget::Npm(t))) => t.source().map(Some).ok_or_else(|| {
+                    format!("{}: v2: an import of the non-source module \"{}\" not supported yet", f.file_name(), spec.text())
+                }),
+                Ok(None) => Ok(None),
+                Err(e) => Err(e),
+            };
+            let t = match target {
+                Ok(Some(t)) => t,
+                Ok(None) => continue,
+                Err(e) => {
+                    collect::recover(Err(e))?;
                     continue;
                 }
-                // (a CommonJS file is a node of the ESM graph too: it has no imports of its own, see hir_cjs.rs)
-                let t = match m.and_then(|t| t.source().ok_or_else(|| format!("v2: an import of the non-source module \"{text}\" not supported yet"))) {
-                    Ok(t) => t,
-                    Err(e) => {
-                        collect::recover(Err(format!("{}{e}", at())))?;
-                        continue;
-                    }
-                };
-                step(c, t, w, lib, npm)?;
-                continue;
-            }
-            let Some(sym) = c.resolve_external_module_name_exported(spec, None) else {
-                collect::recover(Err(format!("{}v2: cannot find module \"{text}\"", at())))?;
-                continue;
             };
-            let Some(d) = sym.declarations().iter().copied().find(|d| d.kind() == Kind::SourceFile) else {
-                collect::recover(Err(format!("{}v2: module \"{text}\" is not a source file", at())))?;
-                continue;
-            };
-            let t = d.as_source_file_p();
             step(c, t, w, lib, npm)?;
         }
         w.path.pop();
@@ -148,28 +125,42 @@ pub fn module_order_roots(c: &mut Checker, roots: &[P<SourceFile>], lib: &nodeli
     Ok(w.out)
 }
 
-/// What dynamic `import(lit)` in file `f` loads: a built-in module, a module Node's resolution loads, or (TypeScript
-/// files' relative specifiers) the checker's module. Ok(None): `node:x` naming no built-in module (a rejection at run
-/// time, as in Node). Err: refused at the site.
-fn dynamic_target(c: &mut Checker, lib: &nodelib::Lib, npm: &npm::Modules, f: P<SourceFile>, a: P<Node>) -> Result<Option<P<SourceFile>>, String> {
-    let text = a.text();
+/// The explicit edge selected before asset lowering or evaluation ordering.
+pub(crate) enum ImportTarget {
+    Builtin(P<SourceFile>),
+    Npm(npm::Target),
+    Checker(P<SourceFile>),
+}
+
+/// None defers an unknown dynamic `node:` import to runtime.
+pub(crate) fn import_target(c: &mut Checker, lib: &nodelib::Lib, npm: &npm::Modules, f: P<SourceFile>, spec: P<Node>, dynamic: bool) -> Result<Option<ImportTarget>, String> {
+    let text = spec.text();
+    let runtime_error = |e| if dynamic { e } else { format!("{}: {e}", f.file_name()) };
     if let Some(m) = lib.module(text) {
-        return m.map(Some);
+        return m.map(|t| Some(ImportTarget::Builtin(t))).map_err(runtime_error);
     }
-    if text.starts_with("node:") && nodelib::builtin_name(text).is_none() {
+    if dynamic && text.starts_with("node:") {
         return Ok(None);
     }
     if let Some(m) = npm.module(f.file_name(), text) {
-        return match m? {
-            npm::Target::Json(_) => Err("a dynamic import of a JSON module".into()),
-            npm::Target::Text(_) => Err("a dynamic import of a text module".into()),
-            t => Ok(t.source()),
-        };
+        return m.map(|t| Some(ImportTarget::Npm(t))).map_err(runtime_error);
     }
-    let Some(sym) = c.resolve_external_module_name_exported(a, None) else { return Err(format!("v2: cannot find module \"{text}\"")) };
-    match sym.declarations().iter().copied().find(|d| d.kind() == Kind::SourceFile) {
-        Some(d) if !d.as_source_file_p().is_declaration_file() => Ok(Some(d.as_source_file_p())),
-        _ => Err(format!("v2: module \"{text}\" is not a source file")),
+    let prefix = || if dynamic { String::new() } else { format!("{}: ", f.file_name()) };
+    match crate::snapshot::checker_source(c, spec) {
+        None => Err(format!("{}v2: cannot find module \"{text}\"", prefix())),
+        Some(Some(t)) if !dynamic || !t.is_declaration_file() => Ok(Some(ImportTarget::Checker(t))),
+        _ => Err(format!("{}v2: module \"{text}\" is not a source file", prefix())),
+    }
+}
+
+/// What dynamic `import(lit)` loads after checking the selected edge.
+fn dynamic_target(c: &mut Checker, lib: &nodelib::Lib, npm: &npm::Modules, f: P<SourceFile>, a: P<Node>) -> Result<Option<P<SourceFile>>, String> {
+    match import_target(c, lib, npm, f, a, true)? {
+        Some(ImportTarget::Builtin(t) | ImportTarget::Checker(t)) => Ok(Some(t)),
+        Some(ImportTarget::Npm(npm::Target::Json(_))) => Err("a dynamic import of a JSON module".into()),
+        Some(ImportTarget::Npm(npm::Target::Text(_))) => Err("a dynamic import of a text module".into()),
+        Some(ImportTarget::Npm(t)) => Ok(t.source()),
+        None => Ok(None),
     }
 }
 
@@ -190,6 +181,9 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -
     collect::install_panic_capture();
     let mut lib = nodelib::Lib::new(files);
     let mut npm = npm::Modules::new(c, files);
+    if let Some(dir) = std::env::var_os("TSN_MODULE_GRAPH_DIR") {
+        crate::module_graph::write_reference(std::path::Path::new(&dir), c, files, &lib, &npm).map_err(|e| e.to_string())?;
+    }
     npm.entry = entry.file_name().to_string();
     let mut cyclic = rustc_hash::FxHashSet::default();
     let program = module_order_cyc(c, entry, &lib, &npm, &mut cyclic)?;
