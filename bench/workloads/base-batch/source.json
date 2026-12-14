@@ -1,0 +1,9 @@
+{
+  "repo": "paulmillr/scure-base",
+  "commit": "f3e4d49997f5e459b0a468bf4ea6454d7d067cb8",
+  "files": {
+    "index.ts": "582396270d590444cb5f8ed5f130132d378b6cc361212cd58c7ad47eabb7a410"
+  },
+  "description": "Round-trip 128 telemetry uploads of 64 records each. Encode 16-byte device IDs as Base58 and 1,612,284 bytes of sequence numbers and sensor samples as unpadded Base64url. Verify each decoded byte and checksum both wire and binary data.",
+  "expected": "8192/1612284/2813957880"
+}
