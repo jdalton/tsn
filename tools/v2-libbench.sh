@@ -17,7 +17,8 @@ W=$(mktemp -d); trap 'rm -rf $W' EXIT
 libs=(); [ $# -gt 0 ] && libs=(--libs "$(IFS=,; echo "$*")")
 # the table's claim is "the library sources are not changed": no table when a library tree is not the recorded upstream source
 python3 "$TSN/tools/libs-pristine.py" check "$@" || { echo "v2-libbench: refused (tools/libs-pristine.py check failed; tools/libs-pristine.py fetch <name> restores a tree)"; exit 1; }
-python3 "$TSN/bench/compare/prepare.py" $W/pkg --groups lib "${libs[@]}" > $W/prep.log 2>&1 || { tail -5 $W/prep.log; exit 1; }
+python3 "$TSN/bench/compare/prepare.py" $W/pkg --groups lib --v2-only "${libs[@]}" > $W/prep.log 2>&1 || { tail -5 $W/prep.log; exit 1; }
+grep '^warning: no AGO hints ' "$W/prep.log" >&2 || true
 P=$W/pkg
 [ -n "${BIN:-}" ] && cp "$BIN" $P/tsn/target/release/tsn
 cp "$TSN/tools/v2-libs.sh" "$TSN/tools/v2-rtpgo-cc.sh" $P/tsn/tools/
@@ -76,9 +77,29 @@ while read id dir conf entry; do
   case $tn in rc*) { echo "node: run $tn"; grep -v '^$' $O/node.out.err | grep -v '^ *at ' | head -5; } >> $O/fail.node;; esac
   cd $OLDPWD
   b=$(rat $t2 $tn); c=$(rat $t2 $tb); printf "%-28s %8s %8s %8s %8s %8s %10s\n" ${id#lib-} $t2 $tn $tb $b $c $x
-  echo "$b $c $tn $tb" >> rows
+  echo "$t2 $tn $tb" >> rows
 done < list
-awk '{ if ($1 != "-") { b += log($1 + 1e-9); m++; if ($1 > 1) s++ } if ($2 != "-") { c += log($2 + 1e-9); k++; if ($2 > 1) u++ } if ($3 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/) { if ($4 < $3) bf++; else if ($4 > $3) bs++ } } END { if (m || k) printf "geomean tsn/node %.2f (%d; %d slower than Node), tsn/bun %.2f (%d; %d slower than Bun)\nbun vs node: bun faster on %d, slower on %d\n", m ? exp(b / m) : 0, m, s, k ? exp(c / k) : 0, k, u, bf, bs }' rows
+# Derive counts and geometric means from integer milliseconds. A loss such as
+# 297 ms vs 296 ms can round to 1.00 in the display column.
+awk '
+  function ms(x) { return x ~ /^[0-9]+$/ }
+  {
+    if (ms($1) && ms($2) && $2 > 0) {
+      if ($1 == 0) zero_n = 1; else b += log($1 / $2)
+      m++; if ($1 > $2) s++
+    }
+    if (ms($1) && ms($3) && $3 > 0) {
+      if ($1 == 0) zero_b = 1; else c += log($1 / $3)
+      k++; if ($1 > $3) u++
+    }
+    if (ms($2) && ms($3)) {
+      if ($3 < $2) bf++; else if ($3 > $2) bs++
+    }
+  }
+  END {
+    if (m || k) printf "geomean tsn/node %.2f (%d; %d slower than Node), tsn/bun %.2f (%d; %d slower than Bun)\nbun vs node: bun faster on %d, slower on %d\n",
+      m && !zero_n ? exp(b / m) : 0, m, s, k && !zero_b ? exp(c / k) : 0, k, u, bf, bs
+  }' rows
 cat w/*/o/prof 2>/dev/null | sort | sed 's/^/profile: /'
 while read id rest; do for f in w/$id/o/fail.v2 w/$id/o/fail.node; do [ -f $f ] && { echo "== ${id#lib-}"; head -6 $f | cut -c1-240; }; done; done < list
 if [ -n "$PERF" ]; then while read id dir rest; do O=$PWD/w/$id/o; [ -x $O/v2 ] || continue; echo "== perf ${id#lib-}"

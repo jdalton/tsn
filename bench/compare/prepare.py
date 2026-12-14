@@ -56,23 +56,25 @@ def copy_tree(src, dst, skip=SKIP_DIRS):
             shutil.copy(p, q)
 
 
-def toolchain(pkg):
+def toolchain(pkg, v2_only=False):
     """The tsn compiler and everything its two builds need, laid out like a checkout next to tsnative/."""
     t = os.path.join(pkg, "tsn")
     os.makedirs(os.path.join(t, "target/release")); os.makedirs(os.path.join(t, "tools"))
     shutil.copy(os.path.join(TSN, "target/release/tsn"), os.path.join(t, "target/release/tsn"))
     shutil.copytree(os.path.join(TSN, "rt"), os.path.join(t, "rt"), ignore=shutil.ignore_patterns("tests", ".work*"))
     shutil.copytree(os.path.join(TSN, "lib"), os.path.join(t, "lib"))
-    for f in ("tools/cc-gc.sh", "tools/rt-libs.sh"):
-        shutil.copy(os.path.join(TSN, f), os.path.join(t, f))
+    if not v2_only:
+        for f in ("tools/cc-gc.sh", "tools/rt-libs.sh"):
+            shutil.copy(os.path.join(TSN, f), os.path.join(t, f))
     for lib in ("icu/target/release/libtsn_icu.a", "net/target/release/libtsn_net.a"):
         if os.path.exists(os.path.join(TSN, lib)):
             os.makedirs(os.path.dirname(os.path.join(t, lib)), exist_ok=True); shutil.copy(os.path.join(TSN, lib), os.path.join(t, lib))
-    w = os.path.join(ROOT, "tsnative/gc/whippet")
-    for d in ("api", "benchmarks"):
-        shutil.copytree(os.path.join(w, d), os.path.join(pkg, "tsnative/gc/whippet", d), ignore=shutil.ignore_patterns("*.o", "*.a"))
-    os.makedirs(os.path.join(pkg, "tsnative/scriptc-try/shim"))
-    shutil.copy(os.path.join(ROOT, "tsnative/scriptc-try/shim/clang"), os.path.join(pkg, "tsnative/scriptc-try/shim/clang"))
+    if not v2_only:
+        w = os.path.join(ROOT, "tsnative/gc/whippet")
+        for d in ("api", "benchmarks"):
+            shutil.copytree(os.path.join(w, d), os.path.join(pkg, "tsnative/gc/whippet", d), ignore=shutil.ignore_patterns("*.o", "*.a"))
+        os.makedirs(os.path.join(pkg, "tsnative/scriptc-try/shim"))
+        shutil.copy(os.path.join(ROOT, "tsnative/scriptc-try/shim/clang"), os.path.join(pkg, "tsnative/scriptc-try/shim/clang"))
     ty = os.path.join(pkg, "types/node_modules")
     shutil.copytree(TYPES, os.path.join(ty, "@types/node"))
     ut = os.path.join(os.path.dirname(os.path.dirname(TYPES)), "undici-types")
@@ -113,9 +115,13 @@ def lib_tree(lib, src, sub, mine, pkg_depth, rewrite=(), bench="bench.ts"):
     if lib.get("patch"):
         # a libs-hinted variant (libs-hinted/README.md): the library tree with the rewrites `tsn check --perf` suggested
         subprocess.run(["patch", "-s", "-p1", "-d", src, "-i", os.path.join(HERE, lib["patch"])], check=True)
-    if lib.get("hints") and os.path.isdir(os.path.join(HERE, lib["hints"])):
-        # an AGO variant (docs/ago.md): the unchanged library tree plus its hint files in hints/ next to the tsconfig
-        shutil.copytree(os.path.join(HERE, lib["hints"]), os.path.join(src, sub, "hints"), dirs_exist_ok=True)
+    if lib.get("hints"):
+        # Keep the workload list stable, but make repeated baseline runs visible.
+        hints = os.path.join(HERE, lib["hints"])
+        if any(f.endswith(".tsnhint.ts") for _, _, files in os.walk(hints) for f in files):
+            shutil.copytree(hints, os.path.join(src, sub, "hints"), dirs_exist_ok=True)
+        else:
+            print(f"warning: no AGO hints for {lib['name']} in {lib['hints']}, running unchanged source", file=sys.stderr)
     for f in sorted(os.listdir(mine)):
         # what the bench itself needs beside the library (an input file, a preload module): ours, not the library's
         if f not in ("bench.ts", "bench-v1.ts", "tsconfig.json", "upstream.sha256") and os.path.isfile(os.path.join(mine, f)):
@@ -136,7 +142,7 @@ def lib_tree(lib, src, sub, mine, pkg_depth, rewrite=(), bench="bench.ts"):
             os.symlink("../" * (pkg_depth - 1) + "types/node_modules/undici-types", os.path.join(src, "node_modules/undici-types"))
 
 
-def lib_workload(pkg, lib):
+def lib_workload(pkg, lib, v2_only=False):
     """libs.json: "dir" is the library's source exactly as upstream publishes it (tools/libs-pristine.py checks that against
     libs/<name>/upstream.sha256): v2, Node and Bun are built from it. "v1": {"dir", "subdir", "imports"} is the tree v1 is built
     from, when v1 needs the patched sources of its time: the same bench.ts with the import paths rewritten ("imports": [from, to])."""
@@ -163,7 +169,7 @@ def lib_workload(pkg, lib):
          "tsn_proj": os.path.join("src", sub) if sub else "src", "tsn_tsconfig": "cmp-bench.tsconfig.json"}
     v1 = lib.get("v1")
     # TSN_LIBS_V1_UPSTREAM=1: v1 from the upstream tree too (to see which libraries v1 cannot build unchanged)
-    if v1 and not lib.get("patch") and not os.environ.get("TSN_LIBS_PATCHED") and not os.environ.get("TSN_LIBS_V1_UPSTREAM"):
+    if not v2_only and v1 and not lib.get("patch") and not os.environ.get("TSN_LIBS_PATCHED") and not os.environ.get("TSN_LIBS_V1_UPSTREAM"):
         vsub = v1.get("subdir", "")
         # (an AGO variant's hint files are for v2: v1 gets the plain tree, as for the base library)
         lib_tree(dict(lib, dir=v1["dir"], into="", hints=None), os.path.join(wd, "v1src"), vsub, mine, 5, v1.get("imports", ()), old_bench)
@@ -177,12 +183,13 @@ def main():
     ap.add_argument("--groups", default="algo,lib,sys,startup,http")
     ap.add_argument("--only", default="")
     ap.add_argument("--libs", default="")
+    ap.add_argument("--v2-only", action="store_true", help="omit legacy v1 sources, build scripts and GC dependencies")
     a = ap.parse_args()
     pkg = os.path.abspath(a.pkg)
     if not os.path.exists(os.path.join(TSN, "target/release/tsn")):
         sys.exit("no target/release/tsn: run tools/remote-build.sh --all first")
     shutil.rmtree(pkg, ignore_errors=True); os.makedirs(os.path.join(pkg, "w"))
-    toolchain(pkg)
+    toolchain(pkg, a.v2_only)
     groups = set(a.groups.split(","))
     only = set(x for x in a.only.split(",") if x)
     want = lambda wid: not only or wid in only
@@ -208,7 +215,7 @@ def main():
             sys.exit(chk.stdout.decode("utf-8", "replace") + "prepare.py: refused (a library tree is not upstream's)")
         for lib in libs:
             if (sel and lib["name"] not in sel) or not want("lib-" + lib["name"]): continue
-            ws.append(lib_workload(pkg, lib))
+            ws.append(lib_workload(pkg, lib, a.v2_only))
     S = os.path.join(HERE, "sys")
     if "sys" in groups:
         for n, f in (("json", "data.json"), ("regex", "log.txt"), ("hash", "blob.txt"), ("hashbin", "blob.bin")):
