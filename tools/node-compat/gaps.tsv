@@ -78,6 +78,10 @@ export	http	CloseEvent
 export	http	MessageEvent
 export	http	WebSocket
 export	http	setGlobalProxyFromEnv
+export	inspector	DOMStorage
+export	inspector	Network
+export	inspector	NetworkResources
+export	inspector	console
 export	module	Module
 export	module	SourceMap
 export	module	constants
@@ -228,6 +232,8 @@ guard	http2.ts	__tsn2_unsupported("http2.getUnpackedSettings")
 guard	http2.ts	__tsn2_unsupported("http2.performServerHandshake")
 guard	https.ts	__tsn2_unsupported("https.Server")
 guard	https.ts	__tsn2_unsupported("https.createServer")
+guard	inspector.ts	__tsn2_unsupported("inspector.Session.connect")
+guard	inspector.ts	__tsn2_unsupported("inspector.open")
 guard	internal/atomics.ts	__tsn2_unsupported("Atomics.wait without a timeout on the only thread (it would block forever)")
 guard	internal/blob.ts	__tsn2_unsupported("Blob.prototype.stream reached without the name stream in the program")
 guard	internal/blocklist.ts	__tsn2_unsupported("net.SocketAddress.parse")
@@ -462,7 +468,6 @@ guard	worker_threads.ts	__tsn2_unsupported("worker_threads.postMessageToThread")
 guard	worker_threads.ts	__tsn2_unsupported("worker_threads.receiveMessageOnPort")
 guard	zlib.ts	__tsn2_unsupported("zlib zstd with the option dictionary")
 module	cluster	missing implementation
-module	inspector	missing implementation
 module	inspector/promises	unregistered
 module	punycode	missing implementation
 module	repl	missing implementation
