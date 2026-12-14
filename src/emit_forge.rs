@@ -4372,24 +4372,99 @@ fn elems_to_arrays(m: &mut Module, elems: &FxHashMap<String, (String, usize)>) {
     }
 }
 
-/// Merge the lowered functions and compile them to one object.
-pub fn object(p: &mut Program) -> Result<Vec<u8>, String> {
+/// Merge the lowered functions and compile them: the objects (one, or with TSN_FORGE_SHARDS=<k> the program's functions in
+/// k shards by id, each compiled alone and cached by its text in $TSN_CACHE_DIR/forge-obj: a rebuild after an edit compiles
+/// only the shards whose functions changed. Forge's inliner then sees only a shard's callees.)
+pub fn object(p: &mut Program) -> Result<Vec<Vec<u8>>, String> {
     // (a call of a function Forge compiled names it as any other: one module after the merge, where Forge's inliner sees
     // the callee)
     let elems = std::mem::take(&mut p.elems);
-    let mods: Vec<Module> = std::mem::take(&mut p.fns)
-        .into_iter()
-        .map(|(_, mut l)| {
-            elems_to_arrays(&mut l.module, &elems);
-            l.module
-        })
-        .collect();
-    let m = forge_ir::try_merge_modules(mods)?;
-    crate::prof::mark("forge: modules merged");
+    let mut fns = std::mem::take(&mut p.fns);
+    for (_, l) in fns.iter_mut() {
+        elems_to_arrays(&mut l.module, &elems);
+    }
     // (no identical code folding: a function's entry address is its identity, e.g. Function.prototype.toString's source
     // lookup by code pointer, rt/tsn2_fnsrc.h)
     let opts = forge::CompileOptions { triple: triple(), opt_level: forge::OptLevel::O2, verify: true, fold_identical: false, ..Default::default() };
-    forge::compile_module(m, &opts).map_err(|e| format!("forge: {}", e.0))
+    // (a program of many functions — the ones a rebuild after an edit is slow for — in 16 shards, a smaller one whole: a
+    // shard's inliner sees only its callees, bench/closures 18% slower in 16)
+    // (at most 256: a shard is a module, a process's worth of parallel compiles)
+    let k = std::env::var("TSN_FORGE_SHARDS").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(if fns.len() >= 20_000 { 16 } else { 0 }).min(256);
+    if k <= 1 {
+        let m = forge_ir::try_merge_modules(fns.into_iter().map(|(_, l)| l.module).collect())?;
+        crate::prof::mark("forge: modules merged");
+        return forge::compile_module(m, &opts).map(|o| vec![o]).map_err(|e| format!("forge: {}", e.0));
+    }
+    fns.sort_by_key(|(id, _)| *id);
+    let mut shards: Vec<Vec<Module>> = (0..k).map(|_| vec![]).collect();
+    for (id, l) in fns {
+        shards[(id % k) as usize].push(l.module);
+    }
+    // the key: the shard's text, the options, this tsn (its Forge)
+    let salt = {
+        let exe = std::env::current_exe().ok().and_then(|e| std::fs::metadata(e).ok());
+        format!("{:?} {:?} {}", exe.map(|m| (m.len(), m.modified().ok())), opts.triple, env!("CARGO_PKG_VERSION"))
+    };
+    // (the driver's cache root: an absolute directory of tsn's alone, the objects in forge-obj)
+    let dir = crate::driver::cache_dir().join("forge-obj");
+    let _ = std::fs::create_dir_all(&dir);
+    use rayon::prelude::*;
+    let keyed: Vec<(String, Vec<Module>)> = shards
+        .into_par_iter()
+        .map(|mods| {
+            use std::hash::{Hash, Hasher};
+            let (mut h1, mut h2) = (rustc_hash::FxHasher::default(), std::collections::hash_map::DefaultHasher::new());
+            salt.hash(&mut h1);
+            salt.hash(&mut h2);
+            for m in &mods {
+                let t = forge_ir::print::module_to_string(m);
+                t.hash(&mut h1);
+                t.hash(&mut h2);
+            }
+            (format!("{:016x}{:016x}", h1.finish(), h2.finish()), mods)
+        })
+        .collect();
+    crate::prof::mark("forge: shards keyed");
+    let hits = keyed.iter().filter(|(key, _)| dir.join(format!("{key}.o")).exists()).count();
+    let objs: Result<Vec<Vec<u8>>, String> = keyed
+        .into_par_iter()
+        .map(|(key, mods)| {
+            let path = dir.join(format!("{key}.o"));
+            if let Ok(o) = std::fs::read(&path) {
+                // (used now: kept by the pruning below)
+                let _ = std::fs::File::options().append(true).open(&path).and_then(|f| f.set_modified(std::time::SystemTime::now()));
+                return Ok(o);
+            }
+            let m = forge_ir::try_merge_modules(mods)?;
+            let o = forge::compile_module(m, &opts).map_err(|e| format!("forge: {}", e.0))?;
+            let tmp = dir.join(format!("{key}.o.{}", std::process::id()));
+            if std::fs::write(&tmp, &o).is_ok() {
+                let _ = std::fs::rename(&tmp, &path);
+            }
+            Ok(o)
+        })
+        .collect();
+    if crate::prof::on() {
+        eprintln!("forge: {k} shards, {hits} cached");
+    }
+    // the cache keeps what a build used in the last week (opencode's shards: 340 MB a build); it removes only its own
+    // files, `<key>.o` and a write's `<key>.o.<pid>`
+    let ours = |n: &str| {
+        let (Some(key), Some(rest)) = (n.get(..32), n.get(32..)) else { return false };
+        key.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+            && rest.strip_prefix(".o").is_some_and(|r| r.is_empty() || r.strip_prefix('.').is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())))
+    };
+    if let Ok(rd) = std::fs::read_dir(&dir) {
+        let week = std::time::Duration::from_secs(7 * 24 * 3600);
+        for e in rd.flatten() {
+            if e.file_name().to_str().is_some_and(ours)
+                && e.file_type().is_ok_and(|t| t.is_file())
+                && e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok()).is_some_and(|age| age > week) {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
+    objs
 }
 
 /// The target: the host's (Linux x86_64 / arm64, macOS arm64), or $TSN_FORGE_TRIPLE (cross builds: tools/forge/forge-cc.sh

@@ -480,6 +480,10 @@ pub fn split(c: &str, ncpu: usize) -> Option<(String, Vec<String>)> {
         match (e.kind, e.what) {
             (Kind::Pp | Kind::Ws, _) => {
                 glue.push_str(e.text);
+                // (blank text: not in the units, whose text is their cache key)
+                if e.kind == Kind::Ws {
+                    continue;
+                }
                 let d = e.text.strip_prefix("#define ").map(|r| &r[..r.bytes().position(|c| !is_id(c)).unwrap_or(r.len())]);
                 for (u, unit) in units.iter_mut().enumerate() {
                     if d.is_none_or(|n| urefs[u].contains(n)) {
@@ -608,18 +612,26 @@ pub fn split_cold(c: &str, ncpu: usize) -> Option<(String, Vec<String>)> {
     }
     const ALL: usize = usize::MAX;
     const NAMED: usize = usize::MAX - 1;
+    // (blank text: in the glue only — a unit's text is its cache key)
+    const WS: usize = usize::MAX - 2;
     let mut unit: Vec<usize> = vec![ALL; ents.len()];
-    let (mut acc, mut j) = (0usize, 1usize);
+    // (a statement's unit: by its name's id — the 16 hex digits of the program's names, f_<id>, ic<id>_3, P_<id> — so a
+    // function's data go with it and an edit moves no other statement: the units stay cached by their text; a
+    // registration or layout check by its text)
+    let bucket = |e: &Ent| -> usize {
+        use std::hash::{Hash, Hasher};
+        let key = e.name.as_deref().unwrap_or(e.t0.as_str());
+        let b = key.as_bytes();
+        let id = b.windows(16).position(|w| w.iter().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(c))).map_or(key, |at| &key[at..at + 16]);
+        let mut h = rustc_hash::FxHasher::default();
+        id.hash(&mut h);
+        1 + (h.finish() % k as u64) as usize
+    };
     for (i, e) in ents.iter().enumerate() {
         unit[i] = match (e.kind, e.what) {
-            (Kind::Pp | Kind::Ws, _) | (_, What::Type) => ALL,
-            _ if movable_def(e) => {
-                if acc >= total * j / k && j < k {
-                    j += 1;
-                }
-                acc += e.text.len();
-                j
-            }
+            (Kind::Ws, _) => WS,
+            (Kind::Pp, _) | (_, What::Type) => ALL,
+            _ if movable_def(e) || e.what == What::Glue && !e.t0.trim_start().starts_with("_Static_assert") => bucket(e),
             _ if e.def || e.what == What::Glue || e.name.is_none() => 0,
             // (a declaration: in the units naming it)
             _ => NAMED,
@@ -641,17 +653,16 @@ pub fn split_cold(c: &str, ncpu: usize) -> Option<(String, Vec<String>)> {
     let hex16 = |w: &str| w.len() == 16 && w.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c));
     // what each unit names: its statements' identifiers, through the #defines; a 16-hex word too (a function's data named
     // by `##`: TSN2_LOC's P_<id>, TSN2_FNSRC's e_<id>)
-    let refs: Vec<FxHashSet<&str>> = mine
+    // (a type of the program's, named with an id — a struct's tag, a function's `enum { ln_<id> = 1 }` — in the units naming
+    // it, through the types naming it: an edit renaming a function's types changes no other unit)
+    let progtype: Vec<usize> = (0..ents.len()).filter(|&i| ents[i].what == What::Type && idents(&ents[i].t0).any(|w| w.as_bytes().windows(16).any(|x| x.iter().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(c))))).collect();
+    let (refs, typed): (Vec<FxHashSet<&str>>, Vec<FxHashSet<usize>>) = mine
         .par_iter()
         .map(|is| {
             let mut r: FxHashSet<&str> = FxHashSet::default();
             let mut work: Vec<&str> = vec![];
-            for &i in is {
-                for w in ents[i].t0.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
-                    if !w.is_empty() && (!w.as_bytes()[0].is_ascii_digit() || hex16(w)) && r.insert(w) {
-                        work.push(w);
-                    }
-                }
+            // (the #defines the names in `work` reach)
+            fn close<'a>(defines: &FxHashMap<&'a str, &'a str>, r: &mut FxHashSet<&'a str>, work: &mut Vec<&'a str>) {
                 while let Some(w) = work.pop() {
                     if let Some(body) = defines.get(w) {
                         for x in idents(body) {
@@ -662,9 +673,36 @@ pub fn split_cold(c: &str, ncpu: usize) -> Option<(String, Vec<String>)> {
                     }
                 }
             }
-            r
+            for &i in is {
+                for w in ents[i].t0.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
+                    if !w.is_empty() && (!w.as_bytes()[0].is_ascii_digit() || hex16(w)) && r.insert(w) {
+                        work.push(w);
+                    }
+                }
+                close(&defines, &mut r, &mut work);
+            }
+            let mut typed: FxHashSet<usize> = FxHashSet::default();
+            loop {
+                let mut more = false;
+                for &t in &progtype {
+                    if !typed.contains(&t) && idents(&ents[t].t0).any(|w| r.contains(w)) {
+                        typed.insert(t);
+                        more = true;
+                        for w in idents(&ents[t].t0) {
+                            if r.insert(w) {
+                                work.push(w);
+                            }
+                        }
+                        close(&defines, &mut r, &mut work);
+                    }
+                }
+                if !more {
+                    break;
+                }
+            }
+            (r, typed)
         })
-        .collect();
+        .unzip();
     let names = |n: &str, u: usize| refs[u].contains(n) || (n.starts_with("P_") || n.starts_with("e_")) && refs[u].contains(&n[2..]);
     // a static another unit names: a hidden global
     let shared = |n: &str, own: usize| (0..nu).any(|u| u != own && names(n, u));
@@ -677,6 +715,12 @@ pub fn split_cold(c: &str, ncpu: usize) -> Option<(String, Vec<String>)> {
             let mut declared: FxHashSet<&str> = FxHashSet::default();
             for (i, e) in ents.iter().enumerate() {
                 match unit[i] {
+                    WS => {
+                        if u == 0 {
+                            o.push_str(e.text);
+                        }
+                    }
+                    ALL if e.what == What::Type && e.kind != Kind::Pp && !typed[u].contains(&i) && progtype.binary_search(&i).is_ok() => {}
                     ALL => {
                         // (a #define of the program's, named with an id: in the units naming it; the others, e.g.
                         // TSN2_UFN, in all)
