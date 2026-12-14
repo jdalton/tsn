@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import process from "node:process";
 import { NONE, readSnapshot, type Snapshot } from "../../compiler/ts/snapshot.ts";
+import { Cached, OsFs } from "../../compiler/ts/resolve.ts";
+import { runtimeTarget } from "../../compiler/ts/resolve-snapshot.ts";
 
 function assert(ok: boolean, message: string): void {
   if (!ok) throw new Error(message);
@@ -69,6 +71,23 @@ function fixture(s: Snapshot): void {
   assert(js.map((m) => m.loader + "/" + m.text).join(",") ===
     "require/aliased,require/direct,require/direct,import/dynamic", "CJS");
   assert(js[1].node !== js[2].node, "distinct identical specifiers");
+
+  const resolver = new Cached(new OsFs());
+  assert(runtimeTarget(s, resolver, main[1]) === undefined, "checker owns TS imports");
+  const missing = runtimeTarget(s, resolver, main[4]);
+  assert(missing !== undefined && !missing.ok, "missing text asset");
+  const dir = s.string(s.file(3).path).slice(0, -"main.ts".length);
+  // A virtual package installed next to the real CJS fixture.
+  const pkg = dir + "node_modules/direct";
+  const virtual = new Cached({
+    isFile: (path: string) => path === pkg + "/index.js" || path === pkg + "/package.json",
+    isDir: (path: string) => path === pkg,
+    read: (path: string) => path === pkg + "/package.json" ? '{"exports":{"require":"./index.js"}}' : undefined,
+    real: (path: string) => path,
+  });
+  const direct = runtimeTarget(s, virtual, js[1]);
+  assert(direct !== undefined && direct.ok && direct.path === pkg + "/index.js", "require condition");
+  assert(runtimeTarget(s, virtual, js[2]) === direct, "two sites share a cached target");
 
   const resultStart = new TextEncoder().encode(s.string(s.file(3).source).split("result =")[0]).length;
   let symbol = NONE;

@@ -57,3 +57,7 @@ The script checks strict TS, compares two independent encodes, then compares eve
 - Integrate the production driver’s configuration, discovery and diagnostic policy. The example uses one tsrs program, with no tsn-specific reloads. It records per-file syntax and semantic diagnostics, omitting related-information trees and global or configuration diagnostics.
 - Extend the schema before lowering HIR. v1 lacks named child roles, full node flags, symbol declarations and structural types.
 - Measure encoding and validation on large projects. Evaluate a borrowed view with an explicit lifetime before removing the reader’s defensive copy.
+
+## Runtime resolution prototype
+
+`compiler/ts/resolve-snapshot.ts` routes an import or require site from TSNS through the TypeScript port of the runtime resolver. It preserves checker-owned TypeScript dependencies and tries package imports maps before falling back to checker targets for `#` aliases. The snapshot test includes a virtual CommonJS package, repeated references and a missing asset. Run `python3 compiler/ts/tests/resolve-diff.py` for the standalone Rust, Node 24 and native comparison on POSIX. The production compiler still uses Rust for module discovery, graph construction and loading.

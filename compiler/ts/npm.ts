@@ -1,5 +1,4 @@
-// Filesystem and filename rules from src/npm.rs. AST discovery and module graph
-// construction consume these rules once the checker snapshot is available.
+// Filesystem and filename rules from src/npm.rs, used by resolve-snapshot.ts.
 import { esmMissingFile, esmMissingPackage, isPathSpec, joinPath, normalize, parentPath } from "./resolve.ts";
 import type { Fs } from "./resolve.ts";
 
