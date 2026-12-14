@@ -45,7 +45,7 @@ impl Lower<'_> {
             _ => self.c.get_symbol_at_location_exported(n),
         };
         let Some(sym) = sym else { return Ok(None) };
-        if !sym.flags().intersects(tsrs_ast::SymbolFlags::Alias) {
+        if !sym.flags().intersects(tsrs_ast::SymbolFlags::Alias) || node::is_ambient_global_alias(sym) {
             return Ok(None);
         }
         let target = match self.node_binding(n, sym)? {
@@ -53,9 +53,9 @@ impl Lower<'_> {
             Some(_) => return Ok(None),
             None => {
                 // the user's own TypeScript modules: the checker's alias target is the module itself
-                let t = self.c.get_aliased_symbol(sym);
-                match t.declarations().first().copied() {
-                    Some(d) if d.kind() == Kind::SourceFile && !d.as_source_file_p().is_declaration_file() => d.as_source_file_p(),
+                let t = self.aliased_symbol(sym);
+                match t.declarations().iter().copied().find(|d| d.kind() == Kind::SourceFile && !d.as_source_file_p().is_declaration_file()) {
+                    Some(d) => d.as_source_file_p(),
                     _ => return Ok(None),
                 }
             }
@@ -165,7 +165,7 @@ impl Lower<'_> {
             if name == "export=" {
                 return self.err(n, &format!("the namespace object of a module with `export =` ({})", f.file_name()));
             }
-            let value = if s.flags().intersects(tsrs_ast::SymbolFlags::Alias) { self.c.get_aliased_symbol(s).flags().intersects(tsrs_ast::SymbolFlags::Value) } else { s.flags().intersects(tsrs_ast::SymbolFlags::Value) };
+            let value = self.aliased_symbol(s).flags().intersects(tsrs_ast::SymbolFlags::Value);
             if value {
                 v.push(name);
             }

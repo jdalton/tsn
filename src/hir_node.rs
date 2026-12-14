@@ -26,17 +26,64 @@ pub enum NodeBinding {
     Var(DeclId),
 }
 
+/// The alias declaration of `sym` (preferred when a symbol merges an alias such as `export * as X` with a type or
+/// interface declaration), falling back to its first declaration.
+pub(super) fn alias_decl(sym: P<Symbol>) -> Option<P<Node>> {
+    let decls = sym.declarations();
+    decls
+        .iter()
+        .copied()
+        .find(|d| {
+            matches!(
+                d.kind(),
+                Kind::ImportClause
+                    | Kind::ImportSpecifier
+                    | Kind::NamespaceImport
+                    | Kind::ExportSpecifier
+                    | Kind::NamespaceExport
+                    | Kind::ImportEqualsDeclaration
+                    | Kind::ExportAssignment
+            )
+        })
+        .or_else(|| decls.first().copied())
+}
+
+/// Whether `sym` is an ambient global alias (e.g. `declare global { export import Bun = BunModule; }` in a `.d.ts`
+/// file) rather than a user import in the current module.
+pub(super) fn is_ambient_global_alias(sym: P<Symbol>) -> bool {
+    let ds = sym.declarations();
+    sym.flags().intersects(tsrs_ast::SymbolFlags::Alias)
+        && !ds.is_empty()
+        && ds.iter().all(|&d| {
+            d.flags().intersects(tsrs_ast::NodeFlags::Ambient)
+                || tsrs_ast::get_source_file_of_node(d).is_some_and(|f| f.is_declaration_file())
+        })
+}
+
 impl Lower<'_> {
+    /// Follow `Alias` chains through merged symbols (such as `export type X = ...; export * as X from "./x.js"`):
+    /// the checker's `get_aliased_symbol` stops at a target that is not a pure alias because it merges with a type or
+    /// interface. For value lowering, keep following `Alias` while the symbol has no value flag of its own.
+    pub(super) fn aliased_symbol(&mut self, mut sym: P<Symbol>) -> P<Symbol> {
+        for _ in 0..64 {
+            if !sym.flags().intersects(tsrs_ast::SymbolFlags::Alias) || sym.flags().intersects(tsrs_ast::SymbolFlags::Value) {
+                break;
+            }
+            let next = self.c.get_aliased_symbol(sym);
+            if next == sym {
+                break;
+            }
+            sym = next;
+        }
+        sym
+    }
+
     /// The export `name` of implementation module `f`: its declaration (through re-exports). None: not exported.
     pub(super) fn node_export(&mut self, f: P<SourceFile>, name: &str) -> Option<P<Node>> {
         let m = self.c.get_symbol_of_node_exported(f.as_node())?;
-        let mut s = self.c.try_get_member_in_module_exports(name, m)?;
-        if s.flags().intersects(tsrs_ast::SymbolFlags::Alias) {
-            s = self.c.get_aliased_symbol(s);
-        }
-        // an overloaded function: its implementation (the declaration with a body)
-        let decls = s.declarations();
-        decls.iter().copied().find(|d| d.kind() == Kind::FunctionDeclaration && d.body().is_some()).or(decls.first().copied())
+        let s = self.c.try_get_member_in_module_exports(name, m)?;
+        let s = self.aliased_symbol(s);
+        vars::value_decl(s)
     }
 
     /// If alias symbol `sym` (an import binding) is bound, directly or through re-exports, by an import / re-export
@@ -44,7 +91,7 @@ impl Lower<'_> {
     pub(super) fn node_binding(&mut self, n: P<Node>, sym: P<Symbol>) -> Res<Option<NodeBinding>> {
         let mut sym = sym;
         for _ in 0..64 {
-            let Some(d) = sym.declarations().first().copied() else { return Ok(None) };
+            let Some(d) = alias_decl(sym) else { return Ok(None) };
             if let Some(spec) = nodelib::alias_module_spec(d)
                 && let Some(b) = self.json_binding(n, d, spec.text())?
             {

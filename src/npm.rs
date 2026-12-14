@@ -16,29 +16,50 @@ pub fn is_js_name(name: &str) -> bool {
     name.ends_with(".js") || name.ends_with(".mjs") || name.ends_with(".cjs")
 }
 
+pub fn is_ts_name(name: &str) -> bool {
+    !name.ends_with(".d.ts")
+        && !name.ends_with(".d.mts")
+        && !name.ends_with(".d.cts")
+        && (name.ends_with(".ts") || name.ends_with(".mts") || name.ends_with(".cts") || name.ends_with(".tsx"))
+}
+
+pub fn is_text_name(name: &str) -> bool {
+    name.ends_with(".txt") || name.ends_with(".md")
+}
+
 pub fn is_js(f: P<SourceFile>) -> bool {
     is_js_name(f.file_name())
 }
 
 /// Does Node's resolution (rather than the checker's) decide what `spec`, imported from file `from`, loads?
-/// (JSON modules too: the checker's view of a `.json` file is a type, v2 reads the file Node would.)
+/// (JSON and raw text modules too: the checker's view of `.json`/`.txt`/`.md` is a type, v2 reads the file directly.)
 pub fn handles(from: &str, spec: &str) -> bool {
     super::nodelib::builtin_name(spec).is_none()
-        && (is_js_name(from) || !resolve::is_path_spec(spec) || spec.ends_with(".json") || (is_js_name(spec) && dir_of(from).join(spec).is_file()))
+        && (is_js_name(from) || !resolve::is_path_spec(spec) || spec.ends_with(".json") || is_text_name(spec) || (is_js_name(spec) && dir_of(from).join(spec).is_file()))
 }
 
-/// `import … from "m" with { type: "json" }` (Node requires the attribute for a JSON module).
-pub fn has_json_attribute(import: P<Node>) -> bool {
-    let a = match import.kind() {
-        Kind::ImportDeclaration => import.as_import_declaration().attributes(),
+fn has_type_attribute(node: P<Node>, want: &str) -> bool {
+    let a = match node.kind() {
+        Kind::ImportDeclaration => node.as_import_declaration().attributes(),
+        Kind::ExportDeclaration => node.as_export_declaration().attributes(),
         _ => None,
     };
     a.is_some_and(|a| {
         a.as_import_attributes().attributes().nodes().iter().any(|x| {
             let at = x.as_import_attribute();
-            at.name.is_some_and(|n| n.text() == "type") && at.value.text() == "json"
+            at.name.is_some_and(|n| n.text() == "type") && at.value.text() == want
         })
     })
+}
+
+/// `import … from "m" with { type: "json" }` (Node requires the attribute for a JSON module).
+pub fn has_json_attribute(import: P<Node>) -> bool {
+    has_type_attribute(import, "json")
+}
+
+/// `import … from "m" with { type: "text" }` (raw UTF-8 text asset import).
+pub fn has_text_attribute(import: P<Node>) -> bool {
+    has_type_attribute(import, "text")
 }
 
 /// `require("lit")`: the string literal argument of a call of the identifier `require` with one argument (whether
@@ -430,31 +451,74 @@ fn dir_of(name: &str) -> &Path {
     Path::new(name).parent().unwrap_or(Path::new("/"))
 }
 
-/// The JavaScript implementation files the program loads, transitively from `sources` (the TypeScript program): real
-/// paths, with each file parsed (for the caller's own scans, e.g. the built-in modules a package uses).
+/// Resolve a relative TypeScript import inside a `#imports`-discovered `.ts` module so its transitive
+/// dependencies (built-ins, npm packages, nested `#imports`) are discovered before the program reloads.
+fn resolve_ts_relative(dir: &Path, spec: &str) -> Option<std::path::PathBuf> {
+    let base = resolve::normalize(&dir.join(spec));
+    let mut cands = Vec::new();
+    let s = base.to_string_lossy();
+    if let Some(stem) = s.strip_suffix(".js").or_else(|| s.strip_suffix(".mjs")).or_else(|| s.strip_suffix(".cjs")) {
+        for ext in [".ts", ".tsx", ".mts", ".cts"] {
+            cands.push(std::path::PathBuf::from(format!("{stem}{ext}")));
+        }
+    } else if is_ts_name(&s) {
+        cands.push(base.clone());
+    } else {
+        for ext in [".ts", ".tsx", ".mts", ".cts", "/index.ts", "/index.tsx"] {
+            cands.push(std::path::PathBuf::from(format!("{s}{ext}")));
+        }
+    }
+    cands.into_iter().find(|p| p.is_file()).map(|p| std::fs::canonicalize(&p).unwrap_or(p))
+}
+
+fn script_kind_of(name: &str) -> tsrs_core::ScriptKind {
+    if name.ends_with(".tsx") {
+        tsrs_core::ScriptKind::TSX
+    } else if is_ts_name(name) {
+        tsrs_core::ScriptKind::TS
+    } else {
+        tsrs_core::ScriptKind::JS
+    }
+}
+
+/// The JavaScript implementation files (and `#imports` runtime TypeScript targets chosen under Node's conditions
+/// when the checker followed `"types"` / `"bundler"`) the program loads, transitively from `sources`: real paths,
+/// with each file parsed (for the caller's own scans, e.g. the built-in modules a package uses).
 /// Unresolvable specifiers are left to `Modules` (reported where they are imported).
 pub fn discover(sources: &[P<SourceFile>]) -> Vec<(String, P<SourceFile>)> {
     let fs = resolve::OsFs;
     let mut r = resolve::Cached::new(&fs);
     let mut out: Vec<(String, P<SourceFile>)> = Vec::new();
-    let mut work: Vec<P<SourceFile>> = sources.iter().copied().filter(|f| !f.is_declaration_file()).collect();
+    let mut work: Vec<(P<SourceFile>, bool)> = sources.iter().copied().filter(|f| !f.is_declaration_file()).map(|f| (f, false)).collect();
     let mut seen: rustc_hash::FxHashSet<String> = rustc_hash::FxHashSet::default();
-    while let Some(f) = work.pop() {
+    let mut existing: rustc_hash::FxHashSet<String> = rustc_hash::FxHashSet::default();
+    for &(f, _) in &work {
+        existing.insert(f.file_name().to_string());
+        if let Ok(real) = std::fs::canonicalize(f.file_name()) {
+            existing.insert(real.to_string_lossy().to_string());
+        }
+    }
+    while let Some((f, from_hash_ts)) = work.pop() {
         for (spec, kind) in specifiers(f) {
             let text = spec.text();
-            if !handles(f.file_name(), text) {
-                continue;
-            }
-            let Ok(p) = r.resolve(dir_of(f.file_name()), text, kind) else { continue };
+            let resolved = if handles(f.file_name(), text) {
+                r.resolve(dir_of(f.file_name()), text, kind).ok()
+            } else if from_hash_ts && resolve::is_path_spec(text) {
+                resolve_ts_relative(dir_of(f.file_name()), text)
+            } else {
+                None
+            };
+            let Some(p) = resolved else { continue };
             let name = p.to_string_lossy().to_string();
-            if !is_js_name(&name) || !seen.insert(name.clone()) {
+            let ts_hash = (text.starts_with('#') || from_hash_ts) && is_ts_name(&name) && !existing.contains(&name);
+            if (!is_js_name(&name) && !ts_hash) || !seen.insert(name.clone()) {
                 continue;
             }
             let Ok(text) = std::fs::read_to_string(&p) else { continue };
             let opts = tsrs_ast::SourceFileParseOptions { file_name: name.clone(), path: tsrs_core::tspath::Path::new(name.clone()), external_module_indicator_options: Default::default() };
-            let sf = tsrs_parser::parse_source_file(opts, &text, tsrs_core::ScriptKind::JS);
+            let sf = tsrs_parser::parse_source_file(opts, &text, script_kind_of(&name));
             out.push((name, sf));
-            work.push(sf);
+            work.push((sf, ts_hash));
         }
     }
     out.sort_by(|a, b| a.0.cmp(&b.0));
@@ -469,14 +533,18 @@ pub enum Target {
     Cjs(P<SourceFile>),
     /// a JSON file `require()` or a JSON module import reads (its real path)
     Json(String),
+    /// a raw UTF-8 text asset file (`.txt`, `.md`, or `with { type: "text" }`) (its real path)
+    Text(String),
+    /// a native `.node` addon loaded by `require()` (throws ERR_DLOPEN_FAILED at runtime)
+    NativeAddon(String),
 }
 
 impl Target {
-    /// The loaded source file (None: a JSON file).
+    /// The loaded source file (None: JSON, raw text asset, or native addon).
     pub fn source(&self) -> Option<P<SourceFile>> {
         match self {
             Target::Esm(f) | Target::Cjs(f) => Some(*f),
-            Target::Json(_) => None,
+            Target::Json(_) | Target::Text(_) | Target::NativeAddon(_) => None,
         }
     }
 }
@@ -509,6 +577,8 @@ pub struct Modules {
     cjs: rustc_hash::FxHashSet<String>,
     /// JSON file → the file holding its module variable (the smallest name among its requirers)
     json_owner: FxHashMap<String, String>,
+    /// raw text asset file → the file holding its module variable (the smallest name among its importers)
+    text_owner: FxHashMap<String, String>,
     /// (importing file name, specifier) of each dynamic `import("lit")` → what it loads (Err: refused at the site)
     pub dynamic: FxHashMap<(String, String), Result<Dyn, String>>,
     /// what an `import(expr)` with a specifier computed at run time can load: the built-in modules in the program
@@ -553,24 +623,53 @@ impl Modules {
             }
             for (spec, kind) in specifiers(f) {
                 let text = spec.text();
-                if !handles(f.file_name(), text) {
+                let text_attr = kind == RKind::Import && spec.parent().is_some_and(has_text_attribute);
+                if !handles(f.file_name(), text) && !text_attr {
                     continue;
                 }
                 let key = (f.file_name().to_string(), text.to_string(), kind);
                 if m.map.contains_key(&key) {
                     continue;
                 }
-                if !is_js(f)
-                    && let Some(sym) = c.resolve_external_module_name_exported(spec, None)
-                    && sym.declarations().iter().any(|d| d.kind() == Kind::SourceFile && !d.as_source_file_p().is_declaration_file() && !is_js(d.as_source_file_p()) && !d.as_source_file_p().file_name().ends_with(".json"))
-                {
+                let is_hash = text.starts_with('#');
+                let mut checker_has_ts = || {
+                    !is_js(f)
+                        && !text_attr
+                        && !is_text_name(text)
+                        && c.resolve_external_module_name_exported(spec, None).is_some_and(|sym| {
+                            sym.declarations().iter().any(|d| {
+                                d.kind() == Kind::SourceFile
+                                    && !d.as_source_file_p().is_declaration_file()
+                                    && !is_js(d.as_source_file_p())
+                                    && !d.as_source_file_p().file_name().ends_with(".json")
+                            })
+                        })
+                };
+                // Bare workspace packages mapped by tsconfig `paths` keep the checker's resolution.
+                // `#` subpath imports always resolve via `package.json` `"imports"` with Node runtime conditions
+                // (excluding `"types"`), falling back to the checker only when `package.json` has no matching `#` entry.
+                if !is_hash && checker_has_ts() {
                     continue;
                 }
                 let t = match r.resolve(dir_of(f.file_name()), text, kind) {
+                    Err(_) if is_hash && checker_has_ts() => continue,
                     Err(e) => Err(format!("v2: {} (Node's resolution)", e.0)),
                     Ok(p) => {
                         let name = p.to_string_lossy().to_string();
-                        match by_name.get(name.as_str()) {
+                        let sf = by_name.get(name.as_str()).copied().or_else(|| {
+                            files.iter().copied().find(|x| {
+                                !x.is_declaration_file()
+                                    && std::fs::canonicalize(x.file_name()).is_ok_and(|cp| cp.to_string_lossy() == name)
+                            })
+                        });
+                        match sf {
+                            _ if text_attr && kind == RKind::Import => {
+                                let owner = m.text_owner.entry(name.clone()).or_insert_with(|| f.file_name().to_string());
+                                if f.file_name() < owner.as_str() {
+                                    *owner = f.file_name().to_string();
+                                }
+                                Ok(Target::Text(name))
+                            }
                             // (the checker may have loaded the JSON file too)
                             _ if name.ends_with(".json") && kind == RKind::Import && !spec.parent().is_some_and(has_json_attribute) => {
                                 Err(format!("v2: module \"{text}\" is a JSON module imported without `with {{ type: \"json\" }}` (Node: ERR_IMPORT_ATTRIBUTE_MISSING)"))
@@ -583,9 +682,18 @@ impl Modules {
                                 }
                                 Ok(Target::Json(name))
                             }
-                            None if !is_js_name(&name) => Err(format!("v2: module \"{text}\" resolves to {name}, which is not a JavaScript module")),
+                            _ if is_text_name(&name) && kind == RKind::Import => {
+                                let owner = m.text_owner.entry(name.clone()).or_insert_with(|| f.file_name().to_string());
+                                if f.file_name() < owner.as_str() {
+                                    *owner = f.file_name().to_string();
+                                }
+                                Ok(Target::Text(name))
+                            }
+                            _ if name.ends_with(".node") && kind == RKind::Require => Ok(Target::NativeAddon(name)),
+                            Some(t) if is_ts_name(&name) => Ok(Target::Esm(t)),
+                            None if !is_js_name(&name) && !is_ts_name(&name) => Err(format!("v2: module \"{text}\" resolves to {name}, which is not a JavaScript module")),
                             None => Err(format!("v2: module \"{text}\" ({name}) is not in the program")),
-                            Some(&t) => match resolve::format(&fs, &p, || has_esm_syntax(t)) {
+                            Some(t) => match resolve::format(&fs, &p, || has_esm_syntax(t)) {
                                 Format::Esm => Ok(Target::Esm(t)),
                                 Format::Cjs => Ok(Target::Cjs(t)),
                                 _ => Err(format!("v2: module \"{text}\" ({name}): this kind of module")),
@@ -616,6 +724,13 @@ impl Modules {
     /// The JSON files whose module variable file `f` holds (sorted).
     pub fn json_owned(&self, f: P<SourceFile>) -> Vec<String> {
         let mut v: Vec<String> = self.json_owner.iter().filter(|(_, o)| o.as_str() == f.file_name()).map(|(j, _)| j.clone()).collect();
+        v.sort();
+        v
+    }
+
+    /// The raw text asset files whose module variable file `f` holds (sorted).
+    pub fn text_owned(&self, f: P<SourceFile>) -> Vec<String> {
+        let mut v: Vec<String> = self.text_owner.iter().filter(|(_, o)| o.as_str() == f.file_name()).map(|(t, _)| t.clone()).collect();
         v.sort();
         v
     }

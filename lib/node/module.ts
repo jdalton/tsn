@@ -288,6 +288,7 @@ export function createRequire(filename: string | URL): NodeJS.Require {
     if (id === "") throw invalidArgValue("id", id, "must be a non-empty string");
     if (isBuiltin(id)) return getBuiltinModule(id);
     const file = resolveFrom(from, id);
+    if (file.endsWith(".node")) throw Object.assign(new Error("Cannot load native addon '" + id + "' (" + file + "): native .node addons are not supported"), { code: "ERR_DLOPEN_FAILED" });
     if (!file.endsWith(".json")) return __tsn2_unsupported("require(" + JSON.stringify(id) + ") from createRequire (loading JavaScript at run time)");
     return requireJson(file);
   };

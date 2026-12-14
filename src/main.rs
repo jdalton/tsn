@@ -313,7 +313,7 @@ fn main_inner() {
             }
         }
         let mut config3 = config0.with_file_names(all_names.clone());
-        if !v2_js.is_empty() {
+        if v2_js.iter().any(|x| npm::is_js_name(&x.0)) {
             let mut opts = config3.compiler_options().map(|o| (*o).clone()).unwrap_or_default();
             opts.allow_js = Tristate::True;
             opts.check_js = Tristate::False;

@@ -37,6 +37,11 @@ pub fn json_id(path: &str) -> DeclId {
     cjs_id(path, "json")
 }
 
+/// The string value of a raw text asset module (`.txt`, `.md`, or `with { type: "text" }`, one per file).
+pub fn text_id(path: &str) -> DeclId {
+    cjs_id(path, "text")
+}
+
 /// A JSON value as the literal that creates it (JSON.parse's result: same keys in the same order, same values).
 fn json_lit(v: &crate::resolve::json::Value) -> HExpr {
     use crate::resolve::json::Value as J;
@@ -65,6 +70,7 @@ pub fn cjs_vars(f: P<SourceFile>, m: &npm::Modules) -> Vec<DeclId> {
     // (and the object require() of an ES module returns, hir_meta.rs require_esm)
     let mut v: Vec<DeclId> = vec![super::modns::modns_id(file), super::meta::dyn_flag_id(file), super::modns::require_ns_id(file)];
     v.extend(m.json_owned(f).iter().map(|j| json_id(j)));
+    v.extend(m.text_owned(f).iter().map(|t| text_id(t)));
     if m.meta_object.contains(file) {
         v.push(super::meta::meta_id(file));
     }
@@ -182,9 +188,16 @@ impl Lower<'_> {
                 let fill = self.json_fill(n, spec, &p)?;
                 Ok(Some(EK::Block(vec![fill], Box::new(e(EK::Read(Var::Module(json_id(&p))))))))
             }
+            Some(Ok(npm::Target::Text(p))) => {
+                let fill = self.text_fill(n, spec, &p)?;
+                Ok(Some(EK::Block(vec![fill], Box::new(e(EK::Read(Var::Module(text_id(&p))))))))
+            }
+            // a native `.node` addon: throw ERR_DLOPEN_FAILED at runtime so `try { require(...) } catch` fallbacks work
+            Some(Ok(npm::Target::NativeAddon(p))) => Ok(Some(self.dlopen_failed(n, spec, &p))),
             Some(Err(_)) if crate::resolve::cjs_missing(&crate::resolve::OsFs, std::path::Path::new(self.file.file_name()).parent().unwrap_or(std::path::Path::new("/")), spec) => {
                 Ok(Some(self.module_not_found(n, spec)))
             }
+            Some(Err(_)) if spec.ends_with(".node") => Ok(Some(self.dlopen_failed(n, spec, spec))),
             Some(Err(e)) => self.err(n, &format!("require(\"{spec}\") ({e})")),
             None if nodelib::builtin_name(spec).is_some() => self.builtin_exports(n, spec).map(Some),
             None => self.err(n, &format!("require(\"{spec}\")")),
@@ -204,6 +217,17 @@ impl Lower<'_> {
         EK::Block(vec![HStmt::Throw(err, off)], Box::new(e(EK::Undef)))
     }
 
+    /// `require(spec)` of a native `.node` addon: throw Node's ERR_DLOPEN_FAILED at the call so packages with
+    /// `try { require("...node") } catch` fallbacks degrade cleanly at runtime.
+    pub(super) fn dlopen_failed(&mut self, n: P<Node>, spec: &str, path: &str) -> EK {
+        let msg = format!("Cannot load native addon '{spec}' ({path}): native .node addons are not supported");
+        let err = e(EK::New(Box::new(e(EK::Global("Error".into()))), vec![e(EK::Str(msg))], "Error".into()));
+        let props = vec![(Key::Name("code".into()), e(EK::Str("ERR_DLOPEN_FAILED".into())))];
+        let err = e(EK::Call(Callee::Method(Box::new(e(EK::Global("Object".into()))), Key::Name("assign".into())), vec![err, e(EK::Object(props))]));
+        let off = self.loc(n);
+        EK::Block(vec![HStmt::Throw(err, off)], Box::new(e(EK::Undef)))
+    }
+
     /// The statement that makes JSON file `p`'s object (parsed at compile time: the file Node would read) unless an
     /// earlier require / import made it: one object per file.
     fn json_fill(&self, n: P<Node>, spec: &str, p: &str) -> Res<HStmt> {
@@ -214,31 +238,53 @@ impl Lower<'_> {
         Ok(HStmt::If(e(EK::Bin(BinOp::StrictEq, Box::new(e(EK::Read(var))), Box::new(e(EK::Undef)))), vec![HStmt::Expr(e(EK::Assign(Place::Var(var), None, Box::new(json_lit(&v)))))], vec![]))
     }
 
-    /// JSON module imports of this module (`import v from "./x.json" with { type: "json" }`): their objects are made
-    /// before the module body runs (ESM: dependencies evaluate first). The default import binding is the file's module
-    /// variable (hir_node.rs `node_binding`).
+    /// The statement that sets raw text asset `p`'s UTF-8 string unless an earlier import set it: one string per file.
+    fn text_fill(&self, n: P<Node>, spec: &str, p: &str) -> Res<HStmt> {
+        let Ok(s) = std::fs::read_to_string(p) else {
+            return self.err(n, &format!("the text module \"{spec}\" ({p}), which cannot be read as UTF-8"));
+        };
+        let var = Var::Module(text_id(p));
+        Ok(HStmt::If(e(EK::Bin(BinOp::StrictEq, Box::new(e(EK::Read(var))), Box::new(e(EK::Undef)))), vec![HStmt::Expr(e(EK::Assign(Place::Var(var), None, Box::new(e(EK::Str(s))))))], vec![]))
+    }
+
+    /// JSON and raw text asset imports of this module (`import v from "./x.json" with { type: "json" }`,
+    /// `import s from "./x.txt"`): their values are initialized before the module body runs (ESM: dependencies evaluate
+    /// first). The default import binding is the file's module variable (hir_node.rs `node_binding`).
     pub(super) fn json_imports(&mut self, out: &mut Vec<HStmt>) -> Res<()> {
         for &s in self.file.as_node().statements() {
-            if s.kind() != Kind::ImportDeclaration || s.as_import_declaration().import_clause().is_some_and(|c| c.is_type_only()) {
-                continue;
-            }
-            let m = s.as_import_declaration().module_specifier();
-            if let Some(Ok(npm::Target::Json(p))) = self.npm.module(self.file.file_name(), m.text()) {
-                let fill = self.json_fill(m, m.text(), &p)?;
-                out.push(fill);
+            let m = match s.kind() {
+                Kind::ImportDeclaration if !s.as_import_declaration().import_clause().is_some_and(|c| c.is_type_only()) => s.as_import_declaration().module_specifier(),
+                Kind::ExportDeclaration if !s.as_export_declaration().is_type_only() => match s.as_export_declaration().module_specifier() {
+                    Some(m) => m,
+                    None => continue,
+                },
+                _ => continue,
+            };
+            match self.npm.module(self.file.file_name(), m.text()) {
+                Some(Ok(npm::Target::Json(p))) => out.push(self.json_fill(m, m.text(), &p)?),
+                Some(Ok(npm::Target::Text(p))) => out.push(self.text_fill(m, m.text(), &p)?),
+                _ => {}
             }
         }
         Ok(())
     }
 
-    /// An import binding declared by `d` of a JSON module: the default import is the file's object (a module variable);
-    /// Node gives a JSON module no other export. None: `spec` is not a JSON module.
+    /// An import binding declared by `d` of a JSON or raw text module: the default import is the file's value (a module
+    /// variable); JSON and text modules have only a default export. None: `spec` is neither.
     pub(super) fn json_binding(&self, n: P<Node>, d: P<Node>, spec: &str) -> Res<Option<NodeBinding>> {
         let Some(from) = tsrs_ast::get_source_file_of_node(d) else { return Ok(None) };
-        let Some(Ok(npm::Target::Json(p))) = self.npm.module(from.file_name(), spec) else { return Ok(None) };
-        match d.kind() {
-            Kind::ImportClause => Ok(Some(NodeBinding::Var(json_id(&p)))),
-            _ => self.err(n, &format!("a named or namespace import of the JSON module \"{spec}\" (Node: a JSON module has only a default export)")),
+        match self.npm.module(from.file_name(), spec) {
+            Some(Ok(npm::Target::Json(p))) => match d.kind() {
+                Kind::ImportClause => Ok(Some(NodeBinding::Var(json_id(&p)))),
+                Kind::ImportSpecifier | Kind::ExportSpecifier if d.property_name().or(d.name()).is_some_and(|x| x.text() == "default") => Ok(Some(NodeBinding::Var(json_id(&p)))),
+                _ => self.err(n, &format!("a named or namespace import of the JSON module \"{spec}\" (Node: a JSON module has only a default export)")),
+            },
+            Some(Ok(npm::Target::Text(p))) => match d.kind() {
+                Kind::ImportClause => Ok(Some(NodeBinding::Var(text_id(&p)))),
+                Kind::ImportSpecifier | Kind::ExportSpecifier if d.property_name().or(d.name()).is_some_and(|x| x.text() == "default") => Ok(Some(NodeBinding::Var(text_id(&p)))),
+                _ => self.err(n, &format!("a named or namespace import of the text module \"{spec}\" (a text module has only a default export)")),
+            },
+            _ => Ok(None),
         }
     }
 

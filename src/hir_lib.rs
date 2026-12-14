@@ -46,7 +46,7 @@ pub(super) fn ambient_value_decl(d: P<Node>) -> bool {
         return false;
     }
     match d.kind() {
-        Kind::VariableDeclaration | Kind::ClassDeclaration => true,
+        Kind::VariableDeclaration | Kind::ClassDeclaration | Kind::ModuleDeclaration | Kind::EnumDeclaration => true,
         Kind::FunctionDeclaration => d.body().is_none(),
         _ => false,
     }

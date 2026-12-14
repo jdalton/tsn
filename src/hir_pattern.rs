@@ -425,12 +425,14 @@ impl Lower<'_> {
     }
 
     /// The implementation of a module-level function called directly: (positional parameters, has rest)
-    fn direct_arity(&mut self, callee: P<Node>) -> Option<(usize, bool)> {
-        let mut sym = self.c.get_symbol_at_location_exported(callee)?;
-        if sym.flags().intersects(tsrs_ast::SymbolFlags::Alias) {
-            sym = self.c.get_aliased_symbol(sym);
-        }
+    fn direct_arity(&mut self, callee: P<Node>, id: DeclId) -> Option<(usize, bool)> {
+        let sym = self.c.get_symbol_at_location_exported(callee)?;
+        let sym = self.aliased_symbol(sym);
         let d = sym.declarations().iter().copied().find(|d| d.kind() == Kind::FunctionDeclaration && d.body().is_some())?;
+        let dfile = tsrs_ast::get_source_file_of_node(d).map(|f| f.file_name().to_string()).unwrap_or_default();
+        if decl_id(&dfile, d) != id {
+            return None;
+        }
         let ps: Vec<P<Node>> = d.parameters().iter().copied().filter(|p| !(p.name().is_some_and(|x| x.kind() == Kind::Identifier && x.text() == "this"))).collect();
         let rest = ps.last().is_some_and(|p| p.as_parameter_declaration().dot_dot_dot_token().is_some());
         // a function using `arguments` takes its whole argument list as one rest array (hir_args.rs)
@@ -444,7 +446,7 @@ impl Lower<'_> {
     pub(super) fn call(&mut self, n: P<Node>, target: Callee, args: &[P<Node>]) -> Res<HExpr> {
         let spread = args.iter().any(|a| a.kind() == Kind::SpreadElement);
         let target = match target {
-            Callee::Func(id) => match self.direct_arity(n.as_call_expression().expression) {
+            Callee::Func(id) => match self.direct_arity(n.as_call_expression().expression, id) {
                 Some((np, false)) if !spread => return self.direct_call(n, id, np, args),
                 _ => Callee::Value(Box::new(mk(EK::FuncRef(id)))),
             },

@@ -1,0 +1,18 @@
+{
+  "type": "module",
+  "imports": {
+    "#migration": {
+      "types": "./migration.alt.ts",
+      "bun": "./migration.alt.ts",
+      "node": "./migration.noop.ts",
+      "workerd": "./migration.noop.ts",
+      "default": "./migration.noop.ts"
+    },
+    "#finder": {
+      "workerd": "./finder.workerd.ts",
+      "bun": "./finder.bun.ts",
+      "node": "./finder.node.ts",
+      "default": "./finder.bun.ts"
+    }
+  }
+}

@@ -1076,13 +1076,16 @@ impl<'c> Lower<'c> {
         if let Some(d) = names::beside_jsdoc_import(sym) {
             return Ok(Some(self.decl(d)));
         }
+        if node::is_ambient_global_alias(sym) {
+            return Ok(None); // `declare global { export import X = ... }`: no storage here, X is a global
+        }
         let imported = sym.flags().intersects(tsrs_ast::SymbolFlags::Alias);
         if let Some(id) = self.node_resolve(n, sym)? {
             return Ok(Some(id));
         }
         if imported {
             // an import binding: the declaration it names in the exporting module (live binding = the same storage)
-            sym = self.c.get_aliased_symbol(sym);
+            sym = self.aliased_symbol(sym);
         }
         let Some(d) = vars::value_decl(sym) else { return Ok(None) };
         if lib::ambient_value_decl(d) {
@@ -1102,33 +1105,67 @@ impl<'c> Lower<'c> {
         Ok(Some(id))
     }
 
-    /// `ns.name` where `ns` is a namespace import (`import * as ns`): the export's storage, like a named import.
-    /// None when `n` is not that (an ordinary property access).
+    /// The user TypeScript module (or re-exported module) that `e` names as a namespace: an identifier bound to a
+    /// namespace (`import * as ns`, `import { X }` where `export * as X` — even merged with a type/interface), or
+    /// `ns.sub` where `sub` is itself a namespace export (`export * as sub from "./other.js"`).
+    fn ts_ns_of(&mut self, e: P<Node>) -> Res<Option<P<SourceFile>>> {
+        match e.kind() {
+            Kind::Identifier => {
+                if self.is_require_alias(e) || self.is_linked_binding(e) {
+                    return Ok(None);
+                }
+                let Some(sym) = self.c.get_symbol_at_location_exported(e) else { return Ok(None) };
+                if !sym.flags().intersects(tsrs_ast::SymbolFlags::Alias) || node::is_ambient_global_alias(sym) {
+                    return Ok(None);
+                }
+                let target = self.aliased_symbol(sym);
+                Ok(target
+                    .declarations()
+                    .iter()
+                    .copied()
+                    .find(|d| d.kind() == Kind::SourceFile && !d.as_source_file_p().is_declaration_file())
+                    .map(|d| d.as_source_file_p()))
+            }
+            Kind::PropertyAccessExpression => {
+                let pa = e.as_property_access_expression();
+                if pa.question_dot_token().is_some() || pa.name.kind() != Kind::Identifier {
+                    return Ok(None);
+                }
+                let Some(f) = self.ts_ns_of(pa.expression)? else { return Ok(None) };
+                Ok(match self.export_of(e, f, pa.name.text())? {
+                    Some(node::NodeBinding::Namespace(g)) => Some(g),
+                    Some(node::NodeBinding::Decl(d)) if d.kind() == Kind::SourceFile && !d.as_source_file_p().is_declaration_file() => Some(d.as_source_file_p()),
+                    _ => None,
+                })
+            }
+            Kind::ParenthesizedExpression => self.ts_ns_of(e.expression().unwrap()),
+            _ => Ok(None),
+        }
+    }
+
+    /// `ns.name` where `ns` names a TypeScript module namespace (`ts_ns_of`): the export's storage, or its namespace
+    /// object when `name` is itself a `export * as` binding. None when `n` is not that (an ordinary property access).
     fn ns_member(&mut self, n: P<Node>) -> Res<Option<EK>> {
         if n.kind() != Kind::PropertyAccessExpression {
             return Ok(None);
         }
         let pa = n.as_property_access_expression();
-        if pa.expression.kind() != Kind::Identifier || pa.question_dot_token().is_some() || self.is_require_alias(pa.expression) || self.is_linked_binding(pa.expression) {
+        if pa.question_dot_token().is_some() || pa.name.kind() != Kind::Identifier {
             return Ok(None);
         }
-        let Some(sym) = self.c.get_symbol_at_location_exported(pa.expression) else { return Ok(None) };
-        if !sym.flags().intersects(tsrs_ast::SymbolFlags::Alias) {
-            return Ok(None);
+        let Some(f) = self.ts_ns_of(pa.expression)? else { return Ok(None) };
+        match self.export_of(n, f, pa.name.text())? {
+            Some(node::NodeBinding::Decl(d)) if d.kind() == Kind::SourceFile && !d.as_source_file_p().is_declaration_file() => {
+                self.module_ns_value(n, d.as_source_file_p()).map(Some)
+            }
+            Some(node::NodeBinding::Decl(d)) if !tsrs_ast::get_source_file_of_node(d).is_some_and(|x| x.is_declaration_file()) => {
+                let id = self.node_decl_id(n, d)?;
+                Ok(Some(if self.module_funcs.contains(&id) { EK::FuncRef(id) } else { self.module_read(n, id) }))
+            }
+            Some(node::NodeBinding::Var(id)) => Ok(Some(self.module_read(n, id))),
+            Some(node::NodeBinding::Namespace(g)) => self.module_ns_value(n, g).map(Some),
+            _ => self.err(pa.name, "this member of a namespace import"),
         }
-        let target = self.c.get_aliased_symbol(sym);
-        if !target.declarations().first().is_some_and(|d| d.kind() == Kind::SourceFile) {
-            return Ok(None);
-        }
-        Ok(match self.resolve(pa.name)? {
-            Some(id) if self.module_funcs.contains(&id) => Some(EK::FuncRef(id)),
-            Some(id) => Some(self.module_read(n, id)),
-            // (a binding the module re-exports from a package: the checker names its .d.ts, hir_npm.rs)
-            None => match self.ts_ns_member(n, target, pa.name.text())? {
-                Some(k) => Some(k),
-                None => return self.err(pa.name, "this member of a namespace import"),
-            },
-        })
     }
 
     fn mk(&mut self, n: P<Node>, k: EK) -> HExpr {

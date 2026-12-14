@@ -1,0 +1,2 @@
+Hello from prompt.txt!
+Line 2 with unicode: café — ✓

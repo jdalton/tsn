@@ -281,10 +281,8 @@ impl Lower<'_> {
     fn read_tf(&mut self, n: P<Node>) -> Option<(TK, P<tsrs_checker::Type>, u8)> {
         match n.kind() {
             Kind::Identifier => {
-                let mut s = self.value_symbol(n)?;
-                if s.flags().intersects(SymbolFlags::Alias) {
-                    s = self.c.get_aliased_symbol(s);
-                }
+                let s = self.value_symbol(n)?;
+                let s = self.aliased_symbol(s);
                 if !s.flags().intersects(SymbolFlags::Variable) {
                     return None;
                 }
@@ -332,10 +330,8 @@ impl Lower<'_> {
         let n = strip(n);
         match n.kind() {
             Kind::Identifier => {
-                let Some(mut s) = self.value_symbol(n) else { return false };
-                if s.flags().intersects(SymbolFlags::Alias) {
-                    s = self.c.get_aliased_symbol(s);
-                }
+                let Some(s) = self.value_symbol(n) else { return false };
+                let s = self.aliased_symbol(s);
                 s.value_declaration().is_some_and(|d| self.ext_decl(d, depth + 1))
             }
             Kind::PropertyAccessExpression => {
@@ -688,10 +684,8 @@ impl Lower<'_> {
             return false;
         }
         let Some(x) = h.expression() else { return false };
-        let Some(mut s) = self.c.get_symbol_at_location_exported(x) else { return false };
-        if s.flags().intersects(SymbolFlags::Alias) {
-            s = self.c.get_aliased_symbol(s);
-        }
+        let Some(s) = self.c.get_symbol_at_location_exported(x) else { return false };
+        let s = self.aliased_symbol(s);
         let Some(a) = s.value_declaration().filter(|a| matches!(a.kind(), Kind::ClassDeclaration | Kind::ClassExpression)) else { return false };
         if tsrs_ast::get_source_file_of_node(a).is_none_or(|f| f.is_declaration_file()) {
             return false;

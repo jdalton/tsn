@@ -109,12 +109,12 @@ pub fn module_order_roots(c: &mut Checker, roots: &[P<SourceFile>], lib: &nodeli
             }
             // npm packages and imports inside JavaScript: Node's resolution, never the checker's `.d.ts`
             if let Some(m) = npm.module(f.file_name(), &text) {
-                // a JSON module: no code (its object is made by the importer, hir_cjs.rs json_imports)
-                if matches!(m, Ok(npm::Target::Json(_))) {
+                // a JSON or raw text asset module: no code (its value is made by the importer, hir_cjs.rs json_imports)
+                if matches!(m, Ok(npm::Target::Json(_) | npm::Target::Text(_))) {
                     continue;
                 }
                 // (a CommonJS file is a node of the ESM graph too: it has no imports of its own, see hir_cjs.rs)
-                let t = match m.and_then(|t| t.source().ok_or_else(|| format!("v2: an import of the JSON module \"{text}\" not supported yet"))) {
+                let t = match m.and_then(|t| t.source().ok_or_else(|| format!("v2: an import of the non-source module \"{text}\" not supported yet"))) {
                     Ok(t) => t,
                     Err(e) => {
                         collect::recover(Err(format!("{}{e}", at())))?;
@@ -162,6 +162,7 @@ fn dynamic_target(c: &mut Checker, lib: &nodelib::Lib, npm: &npm::Modules, f: P<
     if let Some(m) = npm.module(f.file_name(), text) {
         return match m? {
             npm::Target::Json(_) => Err("a dynamic import of a JSON module".into()),
+            npm::Target::Text(_) => Err("a dynamic import of a text module".into()),
             t => Ok(t.source()),
         };
     }

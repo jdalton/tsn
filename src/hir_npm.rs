@@ -24,7 +24,7 @@ impl Lower<'_> {
         }
         let from = tsrs_ast::get_source_file_of_node(at)?;
         match self.npm.module(from.file_name(), spec)? {
-            Ok(t) => Some(t.source().ok_or_else(|| format!("v2: an import of the JSON module \"{spec}\" not supported yet"))),
+            Ok(t) => Some(t.source().ok_or_else(|| format!("v2: an import of the non-source module \"{spec}\" not supported yet"))),
             Err(e) => Some(Err(e)),
         }
     }
@@ -39,7 +39,7 @@ impl Lower<'_> {
         if !sym.flags().intersects(tsrs_ast::SymbolFlags::Alias) {
             return false;
         }
-        let Some(d) = sym.declarations().first().copied() else { return false };
+        let Some(d) = node::alias_decl(sym) else { return false };
         nodelib::alias_module_spec(d).is_some_and(|spec| self.link_module(d, spec.text()).is_some())
     }
 
@@ -162,8 +162,18 @@ impl Lower<'_> {
     /// Import / re-export declaration `d` names a user TypeScript module, and the checker resolved the binding to
     /// declaration-file symbol `target`: the module's export reached through `export * from` a package (ts_export).
     pub(super) fn ts_star_binding(&mut self, n: P<Node>, d: P<Node>, target: P<tsrs_ast::Symbol>) -> Res<Option<NodeBinding>> {
-        let in_dts = target.declarations().first().is_some_and(|x| tsrs_ast::get_source_file_of_node(*x).is_some_and(|f| f.is_declaration_file()));
-        if !in_dts {
+        let missing = target.declarations().first().is_some_and(|&x| {
+            if tsrs_ast::get_source_file_of_node(x).is_some_and(|f| f.is_declaration_file()) {
+                return true;
+            }
+            if x.kind() == Kind::SourceFile {
+                return false;
+            }
+            let dfile = tsrs_ast::get_source_file_of_node(x).map(|f| f.file_name().to_string()).unwrap_or_default();
+            let id = decl_id(&dfile, x);
+            !self.module_vars.contains(&id) && !self.module_funcs.contains(&id)
+        });
+        if !missing {
             return Ok(None);
         }
         let Some(spec) = nodelib::alias_module_spec(d) else { return Ok(None) };
@@ -186,22 +196,6 @@ impl Lower<'_> {
         })
     }
 
-    /// `ns.name` of a namespace import of a user TypeScript module (`target`: the checker's module symbol) whose binding
-    /// the checker resolves to a declaration file: the module's run-time export (ts_export).
-    pub(super) fn ts_ns_member(&mut self, n: P<Node>, target: P<tsrs_ast::Symbol>, name: &str) -> Res<Option<EK>> {
-        let Some(f) = target.declarations().first().copied().filter(|d| d.kind() == Kind::SourceFile).map(|d| d.as_source_file_p()) else { return Ok(None) };
-        if f.is_declaration_file() {
-            return Ok(None);
-        }
-        let id = match self.export_of(n, f, name)? {
-            Some(NodeBinding::Decl(d)) if !tsrs_ast::get_source_file_of_node(d).is_some_and(|x| x.is_declaration_file()) && d.kind() != Kind::SourceFile => self.node_decl_id(n, d)?,
-            Some(NodeBinding::Var(id)) => id,
-            Some(NodeBinding::Namespace(g)) => return self.module_ns_value(n, g).map(Some),
-            _ => return Ok(None),
-        };
-        Ok(Some(if self.module_funcs.contains(&id) { EK::FuncRef(id) } else { self.module_read(n, id) }))
-    }
-
     /// Export `name` of the user's TypeScript module `f`. The checker's export symbol, except where the export comes
     /// from a module Node's resolution loads (an npm package's JavaScript): the checker resolves those to the package's
     /// `.d.ts`, so the binding is linked like an import (`node_binding`), and `export * from "pkg"` is searched in the
@@ -217,10 +211,29 @@ impl Lower<'_> {
         {
             return Ok(Some(b));
         }
+        let as_binding = |d: P<Node>| {
+            if d.kind() == Kind::SourceFile && !d.as_source_file_p().is_declaration_file() {
+                NodeBinding::Namespace(d.as_source_file_p())
+            } else {
+                NodeBinding::Decl(d)
+            }
+        };
         let decl = self.node_export(f, name);
-        let in_dts = decl.is_some_and(|d| tsrs_ast::get_source_file_of_node(d).is_some_and(|x| x.is_declaration_file()));
-        if !in_dts || name == "default" {
-            return Ok(decl.map(NodeBinding::Decl));
+        // a declaration-file binding (or a binding from a non-compiled file such as a `"types"` `#imports` target)
+        // reached through `export *`: find the star target that provides it at run time
+        let missing = decl.is_some_and(|d| {
+            if tsrs_ast::get_source_file_of_node(d).is_some_and(|x| x.is_declaration_file()) {
+                return true;
+            }
+            if d.kind() == Kind::SourceFile {
+                return false;
+            }
+            let dfile = tsrs_ast::get_source_file_of_node(d).map(|x| x.file_name().to_string()).unwrap_or_default();
+            let id = decl_id(&dfile, d);
+            !self.module_vars.contains(&id) && !self.module_funcs.contains(&id)
+        });
+        if !missing || name == "default" {
+            return Ok(decl.map(as_binding));
         }
         // a declaration-file binding reached through `export *`: the star target that provides it at run time
         for &st in f.as_node().statements() {
@@ -241,7 +254,7 @@ impl Lower<'_> {
                 return Ok(Some(b));
             }
         }
-        Ok(decl.map(NodeBinding::Decl))
+        Ok(decl.map(as_binding))
     }
 
     /// The module specifier `m` of JavaScript file `f` names.
@@ -275,8 +288,10 @@ impl Lower<'_> {
                     if clause.name().is_some_and(|x| x.text() == local) {
                         // (the default import of a JSON module, re-exported: cli-boxes' `export default cliBoxes` — the
                         // file's object, made by this module's init, hir_cjs.rs json_imports)
-                        if let Some(Ok(npm::Target::Json(p))) = self.npm.module(f.file_name(), m.text()) {
-                            return Ok(Some(NodeBinding::Var(cjs::json_id(&p))));
+                        match self.npm.module(f.file_name(), m.text()) {
+                            Some(Ok(npm::Target::Json(p))) => return Ok(Some(NodeBinding::Var(cjs::json_id(&p)))),
+                            Some(Ok(npm::Target::Text(p))) => return Ok(Some(NodeBinding::Var(cjs::text_id(&p)))),
+                            _ => {}
                         }
                         let t = self.js_target(n, f, m)?;
                         return self.imported(n, t, "default", m, depth);

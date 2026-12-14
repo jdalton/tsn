@@ -830,6 +830,50 @@ mod tests {
     }
 
     #[test]
+    fn imports_runtime_conditions_exclude_types() {
+        let fs = Mem::new(&[
+            (
+                "/pkg/package.json",
+                r##"{
+                    "type": "module",
+                    "imports": {
+                        "#migration": {
+                            "types": "./src/migration.alt.ts",
+                            "bun": "./src/migration.alt.ts",
+                            "node": "./src/migration.noop.ts",
+                            "workerd": "./src/migration.noop.ts",
+                            "default": "./src/migration.noop.ts"
+                        },
+                        "#finder": {
+                            "workerd": "./src/finder.workerd.ts",
+                            "bun": "./src/finder.bun.ts",
+                            "node": "./src/finder.node.ts",
+                            "default": "./src/finder.bun.ts"
+                        },
+                        "#sub/*": {
+                            "types": "./src/types/*.ts",
+                            "node": "./src/node/*.ts",
+                            "default": "./src/default/*.ts"
+                        }
+                    }
+                }"##,
+            ),
+            ("/pkg/src/migration.alt.ts", ""),
+            ("/pkg/src/migration.noop.ts", ""),
+            ("/pkg/src/finder.workerd.ts", ""),
+            ("/pkg/src/finder.bun.ts", ""),
+            ("/pkg/src/finder.node.ts", ""),
+            ("/pkg/src/types/a.ts", ""),
+            ("/pkg/src/node/a.ts", ""),
+            ("/pkg/src/default/a.ts", ""),
+        ]);
+        // `"types"` and `"bun"` are ignored; `"node"` wins over `"default"`
+        assert_eq!(r(&fs, "/pkg/src", "#migration", Kind::Import).unwrap(), "/pkg/src/migration.noop.ts");
+        assert_eq!(r(&fs, "/pkg/src", "#finder", Kind::Import).unwrap(), "/pkg/src/finder.node.ts");
+        assert_eq!(r(&fs, "/pkg/src", "#sub/a", Kind::Import).unwrap(), "/pkg/src/node/a.ts");
+    }
+
+    #[test]
     fn json_reader() {
         let v = json::parse(r#"{"a":[1,true,null,"xA\n"],"b":{"c":"d"}}"#).unwrap();
         assert_eq!(v.get("b").and_then(|b| b.get("c")).and_then(|c| c.as_str()), Some("d"));
