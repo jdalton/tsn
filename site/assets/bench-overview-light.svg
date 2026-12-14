@@ -1,0 +1,351 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1020" width="1600" height="1020">
+  <defs>
+    <pattern id="dotgrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#D4CCB9" opacity="0.45"/>
+    </pattern>
+    <radialGradient id="topglow" cx="50%" cy="0%" r="65%">
+      <stop offset="0%" stop-color="#D97706" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#D97706" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="goldBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#D97706"/>
+      <stop offset="100%" stop-color="#F5B82E"/>
+    </linearGradient>
+    <linearGradient id="bunBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#247A6C"/>
+      <stop offset="100%" stop-color="#3FA393"/>
+    </linearGradient>
+    <linearGradient id="nodeBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#8A8E9E"/>
+      <stop offset="100%" stop-color="#6B7080"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1600" height="1020" fill="#FAF8F4"/>
+  <rect width="1600" height="1020" fill="url(#dotgrid)"/>
+  <rect width="1600" height="320" fill="url(#topglow)"/>
+
+  <g transform="translate(56, 38)">
+    <rect x="0" y="0" width="234" height="30" rx="15" fill="#FEF8E6" stroke="#E8BE55" stroke-width="1"/>
+    <circle cx="16" cy="15" r="4.5" fill="#D97706"/>
+    <text x="30" y="20" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#9A5506">TSN · NATIVE BENCHMARKS</text>
+
+    <text x="0" y="72" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="38" font-weight="800" letter-spacing="-0.8" fill="#141517">Zero-LLVM Native Builds, Sub-MB PIE &amp; Adaptive Nursery GC</text>
+    <text x="0" y="103" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15.5" fill="#52525B">Same-host Linux x86_64 · unmodified npm packages · 100% byte-identical output verified vs Node v24.22.2</text>
+
+    <!-- Legend right -->
+    <g transform="translate(1038, 8)">
+      <rect x="0" y="0" width="14" height="14" rx="3.5" fill="url(#goldBar)"/>
+      <text x="21" y="12" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#141517">tsn</text>
+      <rect x="64" y="0" width="14" height="14" rx="3.5" fill="url(#bunBar)"/>
+      <text x="85" y="12" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1B6B5E">Bun 1.5 AoT (canary)</text>
+      <rect x="242" y="0" width="14" height="14" rx="3.5" fill="url(#nodeBar)"/>
+      <text x="263" y="12" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#4B4F5E">Node 24.22</text>
+    </g>
+  </g>
+
+  <g transform="translate(56, 168)">
+    <rect x="0" y="0" width="735" height="392" rx="14" fill="#FFFFFF" stroke="#E5DFD3" stroke-width="1"/>
+    <text x="24" y="32" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="17.5" font-weight="700" fill="#141517">1. Runtime Speed vs Node 24 &amp; Bun 1.5 AoT</text>
+    <text x="24" y="52" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#52525B">Unmodified npm libraries (tsn --release, normalized to Node 24 = 1.00× · lower is faster)</text>
+    <line x1="513.6" y1="68" x2="513.6" y2="368" stroke="#8A8E9E" stroke-width="1" stroke-dasharray="4 3" opacity="0.8"/>
+    <text x="513.6" y="64" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#4B4F5E">Node 24 (1.00×)</text>
+
+    <g transform="translate(0, 76)">
+      <text x="24" y="21" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#141517">noble-curves</text>
+      <rect x="166" y="3" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="3" width="104.3" height="13" rx="3" fill="url(#goldBar)"/>
+      <text x="277.3" y="13.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">1.45 s</text>
+
+      <rect x="166" y="19" width="136" height="14" rx="3" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1"/>
+      <text x="174" y="29.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#B91C1C">Bun AoT: compile error*</text>
+
+      <rect x="627" y="7" width="84" height="22" rx="11" fill="#FEF8E6" stroke="#E8BE55" stroke-width="1"/>
+      <text x="669" y="21.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">3.37× Node</text>
+    </g>
+
+    <g transform="translate(0, 118)">
+      <text x="24" y="21" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#141517">oxipng-ts (8 PNGs)</text>
+      <rect x="166" y="3" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="3" width="205.1" height="13" rx="3" fill="url(#goldBar)"/>
+      <text x="378.1" y="13.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">4.78 s</text>
+
+      <rect x="166" y="19" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="19" width="337.2" height="13" rx="3" fill="url(#bunBar)"/>
+      <text x="510.2" y="29.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#1B6B5E">7.94 s</text>
+
+      <rect x="627" y="7" width="84" height="22" rx="11" fill="#FEF8E6" stroke="#E8BE55" stroke-width="1"/>
+      <text x="669" y="21.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">1.70× Node</text>
+    </g>
+
+    <g transform="translate(0, 160)">
+      <text x="24" y="21" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#141517">marked</text>
+      <rect x="166" y="3" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="3" width="212.0" height="13" rx="3" fill="url(#goldBar)"/>
+      <text x="385.0" y="13.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">430 ms</text>
+
+      <rect x="166" y="19" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="19" width="191.2" height="13" rx="3" fill="url(#bunBar)"/>
+      <text x="364.2" y="29.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#1B6B5E">384 ms</text>
+
+      <rect x="627" y="7" width="84" height="22" rx="11" fill="#FEF8E6" stroke="#E8BE55" stroke-width="1"/>
+      <text x="669" y="21.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">1.63× Node</text>
+    </g>
+
+    <g transform="translate(0, 202)">
+      <text x="24" y="21" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#141517">date-fns</text>
+      <rect x="166" y="3" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="3" width="229.4" height="13" rx="3" fill="url(#goldBar)"/>
+      <text x="402.4" y="13.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">341 ms</text>
+
+      <rect x="166" y="19" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="19" width="180.8" height="13" rx="3" fill="url(#bunBar)"/>
+      <text x="353.8" y="29.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#1B6B5E">266 ms</text>
+
+      <rect x="627" y="7" width="84" height="22" rx="11" fill="#FEF8E6" stroke="#E8BE55" stroke-width="1"/>
+      <text x="669" y="21.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">1.51× Node</text>
+    </g>
+
+    <g transform="translate(0, 244)">
+      <text x="24" y="21" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#141517">htmlparser2</text>
+      <rect x="166" y="3" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="3" width="236.4" height="13" rx="3" fill="url(#goldBar)"/>
+      <text x="409.4" y="13.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">250 ms</text>
+
+      <rect x="166" y="19" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="19" width="173.8" height="13" rx="3" fill="url(#bunBar)"/>
+      <text x="346.8" y="29.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#1B6B5E">184 ms</text>
+
+      <rect x="627" y="7" width="84" height="22" rx="11" fill="#FEF8E6" stroke="#E8BE55" stroke-width="1"/>
+      <text x="669" y="21.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">1.47× Node</text>
+    </g>
+
+    <g transform="translate(0, 286)">
+      <text x="24" y="21" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#141517">valibot</text>
+      <rect x="166" y="3" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="3" width="243.3" height="13" rx="3" fill="url(#goldBar)"/>
+      <text x="416.3" y="13.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">256 ms</text>
+
+      <rect x="166" y="19" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="19" width="215.5" height="13" rx="3" fill="url(#bunBar)"/>
+      <text x="388.5" y="29.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#1B6B5E">229 ms</text>
+
+      <rect x="627" y="7" width="84" height="22" rx="11" fill="#FEF8E6" stroke="#E8BE55" stroke-width="1"/>
+      <text x="669" y="21.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">1.44× Node</text>
+    </g>
+
+    <g transform="translate(0, 328)">
+      <text x="24" y="21" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#141517">minisearch</text>
+      <rect x="166" y="3" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="3" width="253.8" height="13" rx="3" fill="url(#goldBar)"/>
+      <text x="426.8" y="13.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">351 ms</text>
+
+      <rect x="166" y="19" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="19" width="278.1" height="13" rx="3" fill="url(#bunBar)"/>
+      <text x="451.1" y="29.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#1B6B5E">382 ms</text>
+
+      <rect x="627" y="7" width="84" height="22" rx="11" fill="#FEF8E6" stroke="#E8BE55" stroke-width="1"/>
+      <text x="669" y="21.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">1.36× Node</text>
+    </g>
+  </g>
+
+  <g transform="translate(809, 168)">
+    <rect x="0" y="0" width="735" height="392" rx="14" fill="#FFFFFF" stroke="#E5DFD3" stroke-width="1"/>
+    <text x="24" y="32" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="17.5" font-weight="700" fill="#141517">2. Peak Memory (Bartlett Adaptive Nursery GC)</text>
+    <text x="24" y="52" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#52525B">1–64 MiB page-tiled copying nursery + dense old space · peak RSS (MiB, lower is better)</text>
+
+    <g transform="translate(0, 76)">
+      <text x="24" y="20" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#141517">200-turn server</text>
+      <text x="24" y="36" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" fill="#78756E">idle GC active</text>
+
+      <!-- tsn -->
+      <rect x="166" y="2" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="2" width="171.1" height="13" rx="3" fill="url(#goldBar)"/>
+      <text x="344.1" y="12.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">291.4 MiB</text>
+
+      <!-- node -->
+      <rect x="166" y="21" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="21" width="338.0" height="13" rx="3" fill="url(#nodeBar)"/>
+      <text x="511.0" y="31.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#4B4F5E">575.6 MiB</text>
+
+      <rect x="627" y="12" width="84" height="22" rx="11" fill="#FEF8E6" stroke="#E8BE55" stroke-width="1"/>
+      <text x="669" y="26.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">0.51× Node</text>
+    </g>
+
+    <g transform="translate(0, 134)">
+      <text x="24" y="20" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#141517">oxipng-ts (8 PNGs)</text>
+      <text x="24" y="36" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" fill="#78756E">3-way parity</text>
+
+      <!-- tsn -->
+      <rect x="166" y="2" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="2" width="189.5" height="13" rx="3" fill="url(#goldBar)"/>
+      <text x="362.5" y="12.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">93.6 MiB</text>
+
+      <!-- bun -->
+      <rect x="166" y="18" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="18" width="298.9" height="13" rx="3" fill="url(#bunBar)"/>
+      <text x="471.9" y="28.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#1B6B5E">147.6 MiB</text>
+      <!-- node -->
+      <rect x="166" y="34" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="34" width="338.0" height="13" rx="3" fill="url(#nodeBar)"/>
+      <text x="511.0" y="44.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#4B4F5E">166.9 MiB</text>
+
+      <rect x="627" y="12" width="84" height="22" rx="11" fill="#FEF8E6" stroke="#E8BE55" stroke-width="1"/>
+      <text x="669" y="26.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">0.56× Node</text>
+    </g>
+
+    <g transform="translate(0, 192)">
+      <text x="24" y="20" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#141517">minisearch</text>
+      <text x="24" y="36" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" fill="#78756E">3-way parity</text>
+
+      <!-- tsn -->
+      <rect x="166" y="2" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="2" width="163.3" height="13" rx="3" fill="url(#goldBar)"/>
+      <text x="336.3" y="12.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">57.2 MiB</text>
+
+      <!-- bun -->
+      <rect x="166" y="18" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="18" width="187.0" height="13" rx="3" fill="url(#bunBar)"/>
+      <text x="360.0" y="28.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#1B6B5E">65.5 MiB</text>
+      <!-- node -->
+      <rect x="166" y="34" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="34" width="338.0" height="13" rx="3" fill="url(#nodeBar)"/>
+      <text x="511.0" y="44.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#4B4F5E">118.4 MiB</text>
+
+      <rect x="627" y="12" width="84" height="22" rx="11" fill="#FEF8E6" stroke="#E8BE55" stroke-width="1"/>
+      <text x="669" y="26.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">0.48× Node</text>
+    </g>
+
+    <g transform="translate(0, 250)">
+      <text x="24" y="20" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#141517">noble-curves</text>
+      <text x="24" y="36" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" fill="#78756E">Bun AoT N/A</text>
+
+      <!-- tsn -->
+      <rect x="166" y="2" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="2" width="103.4" height="13" rx="3" fill="url(#goldBar)"/>
+      <text x="276.4" y="12.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">33.2 MiB</text>
+
+      <!-- node -->
+      <rect x="166" y="21" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="21" width="338.0" height="13" rx="3" fill="url(#nodeBar)"/>
+      <text x="511.0" y="31.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#4B4F5E">108.5 MiB</text>
+
+      <rect x="627" y="12" width="84" height="22" rx="11" fill="#FEF8E6" stroke="#E8BE55" stroke-width="1"/>
+      <text x="669" y="26.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">0.31× Node</text>
+    </g>
+
+    <g transform="translate(0, 308)">
+      <text x="24" y="20" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#141517">marked</text>
+      <text x="24" y="36" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" fill="#78756E">3-way parity</text>
+
+      <!-- tsn -->
+      <rect x="166" y="2" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="2" width="85.8" height="13" rx="3" fill="url(#goldBar)"/>
+      <text x="258.8" y="12.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">23.7 MiB</text>
+
+      <!-- bun -->
+      <rect x="166" y="18" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="18" width="135.0" height="13" rx="3" fill="url(#bunBar)"/>
+      <text x="308.0" y="28.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#1B6B5E">37.3 MiB</text>
+      <!-- node -->
+      <rect x="166" y="34" width="365" height="13" rx="3" fill="#EAE4D8"/>
+      <rect x="166" y="34" width="338.0" height="13" rx="3" fill="url(#nodeBar)"/>
+      <text x="511.0" y="44.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#4B4F5E">93.4 MiB</text>
+
+      <rect x="627" y="12" width="84" height="22" rx="11" fill="#FEF8E6" stroke="#E8BE55" stroke-width="1"/>
+      <text x="669" y="26.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#9A5506">0.25× Node</text>
+    </g>
+  </g>
+
+  <g transform="translate(56, 578)">
+    <rect x="0" y="0" width="735" height="344" rx="14" fill="#FFFFFF" stroke="#E5DFD3" stroke-width="1"/>
+    <text x="24" y="32" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="17.5" font-weight="700" fill="#141517">3. Fast Zero-LLVM Native Builds (Default Forge Backend)</text>
+    <text x="24" y="52" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#52525B">In-process machine codegen + parallel content-cached hot units · --release for C -O2 prod binaries</text>
+
+    <g transform="translate(0, 76)">
+      <text x="24" y="19" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#141517">hello.ts (cold)</text>
+      <rect x="200" y="5" width="275" height="20" rx="4.5" fill="#EAE4D8"/>
+      <rect x="200" y="5" width="21.5" height="20" rx="4.5" fill="url(#goldBar)"/>
+      <text x="230.5" y="19.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#9A5506">0.36 s</text>
+      <text x="711" y="19.5" text-anchor="end" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#52525B">13 ms cached re-run</text>
+    </g>
+
+    <g transform="translate(0, 126)">
+      <text x="24" y="19" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#141517">marked (warm / cold)</text>
+      <rect x="200" y="5" width="275" height="20" rx="4.5" fill="#EAE4D8"/>
+      <rect x="200" y="5" width="25.7" height="20" rx="4.5" fill="url(#goldBar)"/>
+      <text x="234.7" y="19.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#9A5506">0.43 s</text>
+      <text x="711" y="19.5" text-anchor="end" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#52525B">2.68 s cold</text>
+    </g>
+
+    <g transform="translate(0, 176)">
+      <text x="24" y="19" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#141517">valibot (cold)</text>
+      <rect x="200" y="5" width="275" height="20" rx="4.5" fill="#EAE4D8"/>
+      <rect x="200" y="5" width="118.4" height="20" rx="4.5" fill="url(#goldBar)"/>
+      <text x="327.4" y="19.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#9A5506">1.98 s</text>
+      <text x="711" y="19.5" text-anchor="end" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#52525B">100% parity</text>
+    </g>
+
+    <g transform="translate(0, 226)">
+      <text x="24" y="19" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#141517">oxipng-ts (cached edit)</text>
+      <rect x="200" y="5" width="275" height="20" rx="4.5" fill="#EAE4D8"/>
+      <rect x="200" y="5" width="137.5" height="20" rx="4.5" fill="url(#goldBar)"/>
+      <text x="346.5" y="19.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#9A5506">2.30 s</text>
+      <text x="711" y="19.5" text-anchor="end" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#52525B">5.17 s runtime ≈ --release</text>
+    </g>
+
+    <g transform="translate(0, 276)">
+      <text x="24" y="19" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#141517">oxipng-ts (cold first)</text>
+      <rect x="200" y="5" width="275" height="20" rx="4.5" fill="#EAE4D8"/>
+      <rect x="200" y="5" width="243.3" height="20" rx="4.5" fill="url(#goldBar)"/>
+      <text x="452.3" y="19.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#9A5506">4.07 s</text>
+      <text x="711" y="19.5" text-anchor="end" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#52525B">parallel -O1 PCH hot units</text>
+    </g>
+  </g>
+
+  <g transform="translate(809, 578)">
+    <rect x="0" y="0" width="735" height="344" rx="14" fill="#FFFFFF" stroke="#E5DFD3" stroke-width="1"/>
+    <text x="24" y="32" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="17.5" font-weight="700" fill="#141517">4. Hello World: Sub-MB Stripped PIE &amp; Sub-ms Startup</text>
+    <text x="24" y="52" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#52525B">tsn build --release --strip · on-demand per-method stripping · PIE/ASLR enabled by default</text>
+
+    <!-- Sub-section A: Binary Size -->
+    <text x="24" y="80" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#78756E">STANDALONE EXECUTABLE SIZE (MB · LOWER IS BETTER)</text>
+
+    <text x="24" y="106" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#9A5506">tsn (Ubuntu / Debian)</text>
+    <rect x="200" y="93" width="270" height="17" rx="4" fill="#EAE4D8"/>
+    <rect x="200" y="93" width="8.0" height="17" rx="4" fill="url(#goldBar)"/>
+    <text x="216.0" y="106" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="700" fill="#9A5506">0.77 MB Ubuntu · 0.61 MB Debian (86× smaller)</text>
+
+    <text x="24" y="134" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#141517">Bun 1.5 --trim</text>
+    <rect x="200" y="121" width="270" height="17" rx="4" fill="#EAE4D8"/>
+    <rect x="200" y="121" width="95.3" height="17" rx="4" fill="url(#bunBar)"/>
+    <text x="303.3" y="134" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="600" fill="#1B6B5E">24.7 MB</text>
+
+    <text x="24" y="162" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#141517">Bun 1.5 --compile --aot</text>
+    <rect x="200" y="149" width="270" height="17" rx="4" fill="#EAE4D8"/>
+    <rect x="200" y="149" width="254.6" height="17" rx="4" fill="url(#bunBar)"/>
+    <text x="462.6" y="162" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="600" fill="#1B6B5E">66.0 MB</text>
+
+    <line x1="24" y1="186" x2="711" y2="186" stroke="#E5DFD3" stroke-width="1"/>
+    <text x="24" y="210" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#78756E">COLD START TIME (ms · LOWER IS BETTER)</text>
+
+    <text x="24" y="237" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#9A5506">tsn (--release)</text>
+    <rect x="200" y="224" width="270" height="18" rx="4" fill="#EAE4D8"/>
+    <rect x="200" y="224" width="8.0" height="18" rx="4" fill="url(#goldBar)"/>
+    <text x="216.0" y="237" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="700" fill="#9A5506">0.87 ms · 6.1 MiB RSS (48× Node / 5.9× Bun)</text>
+
+    <text x="24" y="269" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#141517">Bun 1.5 AoT</text>
+    <rect x="200" y="256" width="270" height="18" rx="4" fill="#EAE4D8"/>
+    <rect x="200" y="256" width="30.1" height="18" rx="4" fill="url(#bunBar)"/>
+    <text x="238.1" y="269" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="600" fill="#1B6B5E">5.12 ms · 14.9 MiB RSS</text>
+
+    <text x="24" y="301" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#141517">Node 24.22</text>
+    <rect x="200" y="288" width="270" height="18" rx="4" fill="#EAE4D8"/>
+    <rect x="200" y="288" width="247.1" height="18" rx="4" fill="url(#nodeBar)"/>
+    <text x="455.1" y="301" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="600" fill="#4B4F5E">42.1 ms · 49.6 MiB RSS</text>
+  </g>
+
+  <text x="56" y="960" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" fill="#78756E">Linux x86_64 · Node v24.22.2 · Bun 1.5.0-canary.1 (--compile --aot / --trim) · 100% byte-identical output · *Bun AoT fails noble-curves</text>
+  <text x="56" y="978" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" fill="#78756E">Panels 1 &amp; 2 show tsn --release (C -O2); Panel 3 shows default zero-LLVM Forge builds; Panel 4 shows --release --strip PIE binaries.</text>
+  <text x="1544" y="970" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="700" fill="#52525B">tsn.build  ·  github.com/typenoon/tsn</text>
+</svg>

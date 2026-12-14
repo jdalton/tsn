@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>tsn — Compile Real TypeScript to Native Executables</title>
-  <meta name="description" content="Ahead-of-time TypeScript-to-native compiler in Rust: Go-class native performance, 0.94 MB standalone binaries, 1 ms startup — 0.69× Node, 0.85× Bun." />
+  <meta name="description" content="Ahead-of-time TypeScript-to-native compiler in Rust: zero-LLVM Forge default builds, 0.61–0.77 MB stripped PIE binaries, 0.87 ms startup, Bartlett adaptive nursery GC — compiles unmodified 198K-LOC OpenCode Server and runs 0.69× Node / 0.85× Bun." />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta property="og:title" content="tsn — TypeScript Compiled to Native Executables" />
   <meta property="og:description" content="Write expressive TypeScript. Ship small, instant-start Go-class native binaries — faster than Node and Bun." />
@@ -512,7 +512,7 @@
           <div class="tabs">
             <button class="tab active" data-cmd="curl -fsSL https://tsn.build/install.sh | sh">Install CLI</button>
             <button class="tab" data-cmd="npx skills add typenoon/tsn">Agent Skill</button>
-            <button class="tab" data-cmd="git clone https://github.com/typenoon/tsn && cd tsn && cargo build --release">From Source</button>
+            <button class="tab" data-cmd="git clone https://github.com/typenoon/tsn && cd tsn && cargo build --release --features forge">From Source</button>
           </div>
           <span class="mono" style="font-size:11px;color:var(--subtle);">Linux x86_64 / arm64 · macOS arm64</span>
         </div>
@@ -524,24 +524,24 @@
 
       <div class="kpi-grid">
         <div class="kpi hi">
-          <div class="k-label mono">41 Real npm Libs</div>
-          <div class="k-val">0.69× Node</div>
-          <div class="k-sub">0.85× Bun · 36/41 faster · 0 DIFF</div>
+          <div class="k-label mono">OpenCode Server (198K LOC)</div>
+          <div class="k-val">3.46× Boot</div>
+          <div class="k-sub">198 ms vs Node · −36% peak RSS · 0 edits</div>
         </div>
         <div class="kpi hi">
-          <div class="k-label mono">pi Coding Agent</div>
-          <div class="k-val">38× Startup</div>
-          <div class="k-sub">20.4 ms · 0.31× RSS · 40/40 e2e</div>
+          <div class="k-label mono">41 Real npm Libs</div>
+          <div class="k-val">0.69× Node</div>
+          <div class="k-sub">0.85× Bun · oxipng-ts 1.70× Node · 0 DIFF</div>
         </div>
         <div class="kpi">
-          <div class="k-label mono">Hello World (Stripped)</div>
-          <div class="k-val">0.94 MB</div>
-          <div class="k-sub">116× smaller than bun --compile</div>
+          <div class="k-label mono">Hello World (--strip PIE)</div>
+          <div class="k-val">0.61 MB</div>
+          <div class="k-sub">0.77 MB Ubuntu · 86× smaller than Bun AoT</div>
         </div>
         <div class="kpi">
           <div class="k-label mono">Cold Start Latency</div>
-          <div class="k-val">1.05 ms</div>
-          <div class="k-sub">42× faster than Node · 5.2 MiB RSS</div>
+          <div class="k-val">0.87 ms</div>
+          <div class="k-sub">48× faster than Node · 5.9× Bun AoT</div>
         </div>
       </div>
     </section>
@@ -557,6 +557,22 @@
       </div>
 
       <div class="chart-stack">
+        <div class="chart-card">
+          <img data-svg="bench-overview" src="/assets/bench-overview-dark.svg" alt="tsn native benchmarks vs Node 24 and Bun 1.5 AoT: runtime speed, Bartlett nursery GC memory, Forge dev builds, and sub-MB PIE binaries" />
+          <div class="chart-foot">
+            <span>Zero-LLVM Forge default builds (0.36 s hello, 2.30 s cached oxipng-ts) · --release beats Node on 7/7 libs (oxipng-ts 4.78 s = 1.70× Node / −40% Bun AoT) · 0.61–0.77 MB PIE.</span>
+            <a href="https://github.com/typenoon/tsn/blob/main/bench/results/v030-2026-12-14.txt" target="_blank" rel="noreferrer">Raw table (v030-2026-12-14.txt) ↗</a>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <img data-svg="bench-opencode" src="/assets/bench-opencode-dark.svg" alt="Unmodified OpenCode v2.5.1 Server (198K LOC): tsn vs Bun 1.5 vs Node 24" />
+          <div class="chart-foot">
+            <span>Unmodified anomalyco/opencode v2.5.1 (198K LOC, Effect 4.1 + Drizzle + 77 SQLite migrations + 986 npm pkgs): 198 ms boot (3.46× Node / 2.76× Bun), 413 MiB peak RSS (−36% Node), 10/10 REST + live agent parity.</span>
+            <a href="https://github.com/typenoon/tsn/blob/main/bench/results/opencode-2026-12-14.txt" target="_blank" rel="noreferrer">Raw table (opencode-2026-12-14.txt) ↗</a>
+          </div>
+        </div>
+
         <div class="chart-card">
           <img data-svg="bench-libs" src="/assets/bench-libs-dark.svg" alt="41 real-world npm libraries: tsn vs Node and Bun" />
           <div class="chart-foot">
@@ -584,16 +600,8 @@
         <div class="chart-card">
           <img data-svg="bench-realworld" src="/assets/bench-realworld-dark.svg" alt="Unmodified npm CLIs and production TypeScript daemon: tsn vs Bun vs Node" />
           <div class="chart-foot">
-            <span>Prettier, Terser, Markdown docs site (0.68× wall / 0.37× CPU / 0.44× RSS) &amp; production ~4,700-file TS daemon (55× cold start, 3.9× less RSS).</span>
+            <span>Prettier, Terser, Markdown docs site (0.68× wall / 0.37× CPU / 0.44× RSS) &amp; production ~4,700-file TS daemon (55× cold start, 0.51× 200-turn RSS, 0.60×–0.65× CPU).</span>
             <span><a href="https://github.com/typenoon/tsn/blob/main/bench/results/realworld-clis-2026-12-13.txt" target="_blank" rel="noreferrer">CLIs ↗</a> · <a href="https://github.com/typenoon/tsn/blob/main/bench/results/realworld-daemon-2026-12-13.txt" target="_blank" rel="noreferrer">Daemon ↗</a></span>
-          </div>
-        </div>
-
-        <div class="chart-card">
-          <img data-svg="bench-hello" src="/assets/bench-hello-dark.svg" alt="Hello World startup, memory, and executable size" />
-          <div class="chart-foot">
-            <span>Across 40 library executables: 0.46× peak RSS vs Node, 0.58× vs Bun, 0.03× binary size vs bun --compile.</span>
-            <a href="https://github.com/typenoon/tsn/blob/main/bench/results/sizetable-2026-12-09.txt" target="_blank" rel="noreferrer">Raw table (sizetable-2026-12-09.txt) ↗</a>
           </div>
         </div>
       </div>
@@ -609,26 +617,27 @@
       <div class="grid-2">
         <div class="card">
           <h3>Compile &amp; Run</h3>
-          <p><code>tsn run</code> compiles, links, and caches by content hash; <code>tsn build -o</code> emits a standalone binary.</p>
-          <pre><span class="cm"># Run with automatic content cache</span>
+          <p>Default <code>tsn run</code>/<code>build</code> uses the fast zero-LLVM Forge backend with content hashing; <code>--release --strip</code> emits C <code>-O2</code> stripped PIE binaries. Zero-config ESM + bundled <code>@types/node</code> work out of the box.</p>
+          <pre><span class="cm"># Fast Forge compile, content-cached, run</span>
 <span class="kw">tsn</span> run hello.ts
 
-<span class="cm"># Emit a standalone native executable</span>
-<span class="kw">tsn</span> build hello.ts -o hello &amp;&amp; ./hello
+<span class="cm"># Smallest production native PIE binary</span>
+<span class="kw">tsn</span> build --release --strip hello.ts -o hello &amp;&amp; ./hello
 
-<span class="cm"># Type-check + static pipeline without invoking gcc</span>
+<span class="cm"># Check &amp; static specialization audit without invoking gcc</span>
 <span class="kw">tsn</span> check hello.ts
-<span class="kw">tsn</span> explain TSN1003</pre>
+<span class="kw">tsn</span> audit hello.ts</pre>
         </div>
 
         <div class="card">
           <h3>Built for AI Coding Agents</h3>
-          <p>Install the <a href="/SKILL.md" style="color:var(--accent-text);text-decoration:underline;">Agent Skill</a> or point your agent at <a href="/llms.txt" style="color:var(--accent-text);text-decoration:underline;">/llms.txt</a> for automated checking, rewrites, and AGO optimization.</p>
-          <pre><span class="cm"># Add the tsn skill to your coding agent</span>
+          <p>Install both <a href="/SKILL.md" style="color:var(--accent-text);text-decoration:underline;">Agent Skills</a> (<code>tsn</code> + <code>tsn-perf</code>) or point your agent at <a href="/llms.txt" style="color:var(--accent-text);text-decoration:underline;">/llms.txt</a> for automated checking, type-first optimization, and owner-approved <code>tsn report</code> feedback.</p>
+          <pre><span class="cm"># Add tsn &amp; tsn-perf skills to your coding agent</span>
 <span class="kw">npx</span> skills add typenoon/tsn
 
-<span class="cm"># Deterministic JSON diagnostics with exact fix edits</span>
+<span class="cm"># Deterministic JSON diagnostics &amp; deopt audit</span>
 <span class="kw">tsn</span> check --format json src/index.ts
+<span class="kw">tsn</span> audit --format json src/index.ts
 
 <span class="cm"># Direct raw skill &amp; LLM docs endpoints</span>
 curl -fsSL https://tsn.build/SKILL.md
@@ -671,7 +680,7 @@ curl -fsSL https://tsn.build/llms.txt</pre>
         <div class="card">
           <div class="p-num mono">04 · PAY-AS-YOU-GO</div>
           <h3>Small native runtime</h3>
-          <p>Precise-heap generational mark-region GC. Optional subsystems (<code>Intl</code>, TLS, HTTP, SQLite) are linked only when your program actually imports them.</p>
+          <p>Bartlett adaptive copying nursery (1–64 MiB) + dense old-space generational GC. On-demand per-method stripping drops unused built-ins while keeping PIE/ASLR on; <code>Intl</code>, TLS, HTTP, and SQLite link only when imported.</p>
         </div>
         <div class="card">
           <div class="p-num mono">05 · MOVE FAST</div>
@@ -699,7 +708,7 @@ curl -fsSL https://tsn.build/llms.txt</pre>
           <ul>
             <li><strong>Agent-Guided Optimization (AGO):</strong> external specialization hints without editing upstream deps.</li>
             <li><strong>Self-hosting:</strong> start bootstrapping parts of the toolchain in <code>tsn</code> itself.</li>
-            <li><strong>Dedicated native backend:</strong> move beyond C codegen for faster builds and tighter GC control.</li>
+            <li><strong>Dedicated native backend (Forge):</strong> default zero-LLVM codegen is live on Linux &amp; macOS; next up: faster 200K+ LOC builds, higher coverage, and tighter GC stack-map integration.</li>
             <li><strong>Lightweight de-dynamicizing JIT:</strong> small targeted tier for residual dynamic sites.</li>
             <li><strong>Ergonomic multithreading:</strong> safe multi-core concurrency models for native TS services.</li>
           </ul>

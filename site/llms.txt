@@ -1,15 +1,16 @@
 # tsn
 
-> tsn compiles TypeScript programs ahead-of-time to native executables (TypeScript → C → machine code). A program that tsn compiles
+> tsn compiles TypeScript programs ahead-of-time to native executables (default: fast zero-LLVM Forge native codegen; `--release`: TypeScript → C → gcc/clang -O2). A program that tsn compiles
 > aims for byte-identical behavior with Node; documented deviations and unsupported constructs carry stable flags and diagnostic codes.
 
 ## Commands
 
 - `tsn --version` / `-V`: print the compiler version.
-- `tsn run <entry.ts | tsconfig.json | dir> [--] [args...]`: compile, link and run. Cached by content (sources + tsn version + options);
+- `tsn run [--release] <entry.ts | tsconfig.json | dir> [--] [args...]`: compile, link and run. Cached by content (sources + tsn version + options);
   an unchanged program starts at once (~3 ms). `--watch` reruns on change.
-- `tsn build <entry> -o <exe>`: write an executable. `tsn build <tsconfig>` alone writes the C (`TSN_OUT`, default `out.c`).
+- `tsn build [--release] [--strip] <entry> -o <exe>`: write a standalone executable (default Forge for fast dev builds; `--release` for C `-O2` production speed; `--strip` for smallest stripped PIE binary). `tsn build <tsconfig>` alone writes the C (`TSN_OUT`, default `out.c`).
 - `tsn check <entry>`: type check + full compiler pipeline without writing C or invoking `gcc`/`clang`. Exit `0` = ok, `1` = diagnostics/compile error, `2` = CLI/config/internal error.
+- `tsn audit [--format json] [--top N] <entry>`: static MIR/LIR type-specialization & deoptimization audit (no `gcc`); reports boxed arithmetic, float-in-int loops, generic property ICs, dynamic element access, loop allocations, and erased `.js` deps.
 - `tsn explain <code>`: what a code means, why, and how to rewrite it, with a before/after example. `tsn explain --list`: all codes.
 - `tsn report --title <summary> [--category bug|unsupported|perf] [--code <code>] [--repro <file.ts>] [--dry-run]`: explicitly submit a minimal sanitized repro/report (never sent automatically).
 - Diagnostics options (`build`, `check`, `run`): `--format json`, `--max-errors N` (default 200, 0 = all), `--color always|never`.

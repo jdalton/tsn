@@ -5,7 +5,7 @@ description: Compile, type-check, debug, and optimize TypeScript/Node projects i
 
 # tsn — Native Ahead-of-Time TypeScript Compiler
 
-`tsn` compiles a closed-world subset of TypeScript ahead-of-time to native executables via C (no JS VM). Programs compiled by `tsn` aim for byte-identical behavior with Node while delivering millisecond startup, low memory, and small standalone binaries.
+`tsn` compiles a closed-world subset of TypeScript ahead-of-time to native executables (no JS VM). Default `tsn run`/`tsn build` uses the fast zero-LLVM `0xtlt/forge` native backend; `--release` uses the optimizing C `-O2` backend for maximum runtime speed and smallest stripped PIE binaries. Programs compiled by `tsn` aim for byte-identical behavior with Node while delivering sub-millisecond startup, low memory (Bartlett adaptive copying nursery GC), and small standalone binaries.
 
 ## Core Workflow
 
@@ -25,11 +25,13 @@ description: Compile, type-check, debug, and optimize TypeScript/Node projects i
 
 3. **Run or build a native executable**:
    ```bash
-   tsn run <entry.ts> [-- args...]          # compile, link, content-cache, run
-   tsn run --watch <entry.ts>               # recompile & rerun on change
-   tsn build <entry.ts> -o <output-binary>  # emit standalone native binary
+   tsn run <entry.ts> [-- args...]                  # fast Forge backend, content-cached, run
+   tsn run --watch <entry.ts>                       # recompile & rerun on change
+   tsn build <entry.ts> -o <output-binary>          # fast standalone native binary (Forge)
+   tsn build --release <entry.ts> -o <output-bin>   # C -O2 optimized binary (use for benchmarks/prod)
+   tsn build --release --strip <entry.ts> -o <out>  # + stripped: the smallest binary (README's sizes)
    ```
-   Note: the very first build on a new machine compiles and caches the native runtime object (`~/.cache/tsn/rtpgo/`); subsequent builds reuse it and link in ~1–2 s. Re-running an unchanged program is an instant content-hash cache hit (~3 ms).
+   Note: prebuilt releases ship precompiled runtime objects + bundled `@types/node` so single-file `node:*` scripts work out of the box in an empty directory, where a standalone `.ts` file is an ES module (`import.meta.url`, `import.meta.dirname`, top-level `await`); re-running an unchanged program is an instant content-hash cache hit (~3 ms).
 
 4. **Inspect generated C** (for debugging or profiling):
    ```bash
@@ -63,6 +65,7 @@ When passing a `tsconfig.json` or directory (`tsn check .`), include `"types": [
   {"version":1,"diagnostics":[...],"errors":0,"warnings":0,"omitted":0}
   ```
   Each diagnostic item carries `code`, `severity`, `file`, `line`, `col`, `end`, `message`, and optional `reason`, `help`, `docs`, and `fix` (exact text replacements when available). Apply exact `fix` edits first, then re-run `tsn check`.
+- **`TSN1010` (`__dirname`, `__filename`)** (TypeScript files only; a `.js` file Node runs as CommonJS keeps them): tsn has no CommonJS wrapper. Use `path.dirname(fileURLToPath(import.meta.url))` or `import.meta.dirname` (`tsn explain TSN1010`).
 - **Closed-world runtime boundaries (`eval`, `new Function`, runtime-computed `import()`)**:
   - To avoid breaking third-party npm packages that contain unreachable dynamic feature probes, `eval`, `new Function`, and runtime-computed `import()` compile cleanly and throw `EvalError` or `ERR_TSN_UNSUPPORTED` only if executed at runtime. Replace executed dynamic calls with static `import` maps or explicit dispatch tables (`tsn explain TSN1003` / `TSN1006`).
   - Built-in prototypes and globals (except `process` and `console`) are sealed unless visibly patched at top level or built with `TSN_V2_OPT=-seal`.
@@ -87,13 +90,20 @@ When passing a `tsconfig.json` or directory (`tsn check .`), include `"types": [
 
 ## Reporting Bugs, Unsupported Features & Perf Gaps (`tsn report`)
 
-When you encounter an internal compiler error (`TSN9001`), a C compiler failure, a stdout/behavior mismatch vs Node, or a missing API (`ERR_TSN_UNSUPPORTED`), you can send a structured report directly to the `tsn` team:
+When you encounter an internal compiler error (`TSN9001`), a C compiler failure, a stdout/behavior mismatch vs Node, a missing API (`ERR_TSN_UNSUPPORTED`), or a missing compiler optimization, **ask the project owner / user for permission first** before sending anything outside their machine.
+
+Once the user approves:
+1. Minimize the issue to a small standalone repro (≤ 8 KiB) with **zero proprietary source code, secrets, credentials, or internal paths**.
+2. Inspect the exact JSON payload with `--dry-run` and confirm it is clean.
+3. Submit to the `tsn` team (`https://tsn.build/api/feedback`):
 
 ```bash
-# Always minimize to a small standalone repro with zero proprietary/private code,
-# inspect the exact payload with --dry-run first, then submit without --dry-run:
+# 1. Preview exact payload first (nothing sent)
 tsn report --category bug --title "Short summary" --code TSN9001 --repro repro.ts --dry-run
+
+# 2. After user approval, submit without --dry-run (categories: bug | unsupported | perf | other)
 tsn report --category unsupported --title "Intl compact + maximumFractionDigits" --code ERR_TSN_UNSUPPORTED --repro repro.ts
+tsn report --category perf --title "Loop helper not inlined for Uint8Array" --code TSNP002 --repro repro.ts --body "tsn audit summary + Node vs tsn timings"
 ```
 
 ## Reference Docs

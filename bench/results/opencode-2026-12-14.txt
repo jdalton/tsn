@@ -1,0 +1,42 @@
+# OpenCode v2.5.1 Server — Zero-Edit Native Compilation Benchmark (tsn vs Bun vs Node)
+# Date: 2026-12-14
+# Host: Linux x86_64 (AMD Ryzen 7 PRO 8700GE, 8C/16T)
+# Target: anomalyco/opencode v2.5.1 (78270374c0a9f20d7cc442797d1f6aa914661083)
+#         197,936 TS LOC (server closure) · Effect 4.1 + Drizzle ORM + 77 SQLite migrations + 986 npm pkgs
+# Modifications: 0 lines in opencode src, 0 lines in node_modules
+# Note: Node 24.22.2 required pre-bundling into a 30 MB ESM bundle (bun build --target=node)
+#       because raw Node fails OpenCode's .js->.ts and .md/.txt imports.
+#       tsn compiled directly from unmodified source (default Forge --strip, 204.5 MiB ELF;
+#       TSN_NO_TYPECHECK=1 solely for 4 upstream allowJs directives in npm-config.ts).
+#       98.82% Forge direct coverage (89,018 / 90,078 functions).
+
+## 1. Cold Start + 77 SQLite Migrations (7 rotated interleaved rounds, fresh SQLite DB)
+metric                          tsn (Forge)   Bun 1.5 canary   Node 24.22 (bundled)   tsn vs Bun   tsn vs Node
+cold_ready_median_ms                 198.3            547.8                  687.0      2.76x        3.46x
+cold_first_http_200_median_ms        200.0            558.4                  694.6      2.79x        3.47x
+
+# Raw cold_ready_ms runs:
+# tsn:  198.3, 200.3, 198.9, 197.5, 201.5, 198.0, 196.5
+# bun:  606.1, 552.2, 542.4, 547.8, 542.2, 543.2, 552.7
+# node: 698.1, 689.3, 681.4, 681.6, 683.1, 688.4, 687.0
+
+## 2. Memory Footprint (/proc/<pid>/status, 3 independent runs, median MiB)
+metric                          tsn (Forge)   Bun 1.5 canary   Node 24.22 (bundled)   tsn vs Bun   tsn vs Node
+idle_vmrss_mib                       168.5            160.5                  418.7      +5.0%        -59.8%
+idle_vmhwm_mib                       183.8            177.8                  418.7      +3.4%        -56.1%
+warm_vmrss_mib                       374.0            449.6                  573.4      -16.8%       -34.8%
+warm_vmhwm_peak_mib                  412.7            495.1                  646.8      -16.6%       -36.2%
+
+## 3. Warm HTTP + SQLite Keep-Alive Latency (p50 ms, 30 reqs/endpoint after 5 warmup, default Forge dev build)
+endpoint                        tsn (Forge)   Bun 1.5 canary   Node 24.22 (bundled)
+GET  /api/info    (180 B)            0.275            0.359                  0.268
+GET  /api/config  (606 B)            0.246            0.317                  0.232
+GET  /api/agent   (31 KB)            0.288            0.365                  0.316
+GET  /api/model   (11 KB)            1.587            1.655                  1.444
+GET  /api/session (SELECT)           1.008            1.246                  0.882
+GET  /api/skill   (338 KB)           1.186            0.654                  1.745
+POST /api/session (ZFS fsync)       12.916            1.969                  1.861
+
+## 4. Behavioral Parity & Live LLM Agent Verification
+rest_sqlite_parity: 10/10 exact match (401/200 /api/info, /api/config, /api/agent 31,163B, /api/provider, /api/project, /api/skill 337,774B, POST/GET /api/session, /api/model 10,693B, 77 SQLite migrations)
+live_agent_e2e: PASS (197.3ms boot, HTTPS TLS streaming + 105 SSE /api/event messages, autonomous read/edit/bash bug-fix in 4.88s, diff/fork 200, 0 errors, 309.9 MiB final RSS)
