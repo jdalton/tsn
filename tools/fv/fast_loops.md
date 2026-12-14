@@ -20,3 +20,28 @@ The negative controls distinguish a few easy-to-miss cases. A numeric round trip
 ## Native checks
 
 [shadow_guard.c](shadow_guard.c) decodes sign, exponent and fraction independently and calls the actual helpers on 16,384 boundary patterns and one million deterministic bit patterns. UBSan applies to that guard test. The script then runs four TypeScript inputs with fast loops on and off in independent IR caches, checks for fast-loop labels in generated C, and compares each program's stdout with Node. The C builds use `-ffp-contract=off` and runtime verification. These executions test the correspondence with real code on concrete inputs. They do not prove the entire compiler correct.
+
+## Which value reaches a store on a loop exit?
+
+**For every incoming edge, the optimized and ordinary stores must read the same source.**
+
+An inner loop can exit directly to an outer header. Say the inner loop saved an exact integer copy of `v0`. The exit assigns `v0 ← v37`. The ordinary store reads the new `v0`, so using the saved copy would store the wrong number when the old value was 11 and `v37` was 22.
+
+The compiler checks this property during emission without a solver. [EdgeCopies](../../src/emit_c.rs) pairs destinations with sources once, in parallel. Each source refers to the state *before* any writes. A swap therefore takes one lookup per destination. [The fast loop](../../src/emit_c_fast.rs) can reuse an exact, unchanged live-in at a shared exit only if all incoming copies preserve its source. Otherwise it reads the current value.
+
+[The independent checker](verify_exit_stores.py) reads generated C. It gives each source an arbitrary one-bit label. Let `A` be the labels before the copies and `B` the labels afterwards. For each fast store and incoming edge Z3 checks
+
+```text
+label(fast operand) = B[ordinary operand]
+```
+
+A saved integer reads its label from `A`. A current variable reads from `B`. One bit suffices because any two different sources can be assigned different labels. A mismatch shows which two sources diverge. Replay the TypeScript fixture to establish that the edge is reachable with different values.
+
+```sh
+work=$(mktemp -d)
+TSN_V2_CACHE="$work/cache" TSN_V2_FAST=1 TSN_OUT="$work/exit.c" \
+  target/release/tsn build tests/v2/v2_ta_receiver_tail.ts
+python3 tools/fv/verify_exit_stores.py "$work/exit.c"
+```
+
+The regression should exercise both reassigned parameters and valid snapshots. The checker accepts the emitter's simple branch and parallel copy forms. Unsupported shapes or zero matching edges fail the check. It assumes the entry guard established an exact, unchanged snapshot and the numeric conversion and array view are valid. It checks value provenance on successful stores. Bounds, exception behavior, reachability and the rest of the generated program need separate checks.
