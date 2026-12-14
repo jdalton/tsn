@@ -59,6 +59,30 @@ fn sign_sensitive_reads(f: &LFunc) -> FxHashSet<LVal> {
     sensitive
 }
 
+/// The fast instruction and the way it reads its operands are selected together.
+/// No selection means the ordinary instruction can read every original value.
+enum BitOp<'a> {
+    Add(LVal, LVal),
+    Sum(&'static str, &'a [LVal]),
+    Truthy(LVal),
+    Bit(&'static str, &'a [LVal]),
+    Abs(LVal),
+    MinMax(&'static str, LVal, LVal),
+    Clz(LVal),
+    Imul(LVal, LVal),
+    ToI32(LVal),
+    Conv(LTy, LVal),
+}
+
+#[derive(Clone, Copy)]
+enum Read {
+    Exact,
+    Low32,
+    // imul and clz32 may fall back to the ordinary call. Keep the original
+    // quotient live even when this copy can use integer division.
+    Conditional32,
+}
+
 /// what the shadows of loop variables may be
 const VAR: i64 = 1 << 51;
 /// a sum of integers up to this is exact
@@ -338,15 +362,50 @@ impl Loop<'_> {
         (out, small)
     }
 
+    fn bit_div(&self, sh: &FxHashSet<LVal>, v: LVal) -> Option<(LVal, i64)> {
+        self.div(v).filter(|x| self.jof(sh, x.0).is_some())
+    }
+
+    fn bit_op<'a>(&self, sh: &FxHashSet<LVal>, i: &'a LInst) -> Option<(BitOp<'a>, Read)> {
+        use Read::*;
+        let dst = sh.contains(&i.dst);
+        let shadow = |v| self.jof(sh, v).is_some();
+        let has_j = |v| shadow(v) || self.jleaf(v).is_some() || self.lenof(v).is_some();
+        Some(match &i.op {
+            LOp::VAdd(a, b) if dst => (BitOp::Add(*a, *b), Exact),
+            LOp::Rt(n, xs) if dst && sum(n).is_some() => (BitOp::Sum(n, xs), Exact),
+            LOp::TruthyV(x) | LOp::TruthyF64(x) if shadow(*x) => (BitOp::Truthy(*x), Exact),
+            LOp::Rt(n, xs) if is_bit(&i.op) => (BitOp::Bit(n, xs), Low32),
+            LOp::Opt(OOp::MathFn("fabs", a)) if dst || shadow(*a) => (BitOp::Abs(*a), Exact),
+            LOp::Opt(OOp::MathFn2(f @ ("tsn2p_fmin" | "tsn2p_fmax"), a, b)) if dst || (has_j(*a) && has_j(*b) && (shadow(*a) || shadow(*b))) => (BitOp::MinMax(f, *a, *b), Exact),
+            LOp::Opt(OOp::MathFn("tsn2p_clz32", a)) if dst || shadow(*a) => (BitOp::Clz(*a), Conditional32),
+            LOp::Opt(OOp::MathFn2("tsn2p_imul", a, b)) if dst || shadow(*a) || shadow(*b) => (BitOp::Imul(*a, *b), Conditional32),
+            LOp::Opt(OOp::ToI32(LTy::F64, x)) if shadow(*x) || self.bit_div(sh, *x).is_some() || self.jleaf(*x).is_some() => (BitOp::ToI32(*x), Low32),
+            LOp::Opt(OOp::Conv(LTy::F64, to @ (LTy::I32 | LTy::I64), x)) if shadow(*x) => (BitOp::Conv(*to, *x), Exact),
+            _ => return None,
+        })
+    }
+
+    /// A use can forgo the original only with an exact shadow, or with an
+    /// unconditional low-32-bit read and a shadow of the numerator.
+    pub(super) fn bit_reads<'a>(&'a self, sh: &'a FxHashSet<LVal>, i: &LInst) -> impl Fn(LVal) -> bool + 'a {
+        let read = self.bit_op(sh, i).map(|(_, read)| read);
+        move |v| match read {
+            None => false,
+            Some(Read::Exact | Read::Conditional32) => self.jof(sh, v).is_some(),
+            Some(Read::Low32) => self.jof(sh, v).is_some() || self.bit_div(sh, v).is_some(),
+        }
+    }
+
     /// Instruction `i` when it is a bit operation, or an addition that has a shadow; `fails`: the label to go to when an operand
     /// is not a number.
     pub fn bit_c(&self, o: &mut String, sh: &FxHashSet<LVal>, sunk: &FxHashSet<LVal>, fr: &emit_gc::Frame, i: &LInst, known: &dyn Fn(LVal) -> bool, fails: &mut dyn FnMut() -> String) -> bool {
         let h = &self.tag;
-        let div = |v: LVal| self.div(v).filter(|x| self.jof(sh, x.0).is_some());
+        let Some((op_kind, read)) = self.bit_op(sh, i) else { return false };
         let int = |v: LVal| {
             if let Some(x) = self.jx(sh, fr, v) {
                 format!("(int32_t)(uint32_t)({x})")
-            } else if let Some((a, k)) = div(v) {
+            } else if let Some((a, k)) = self.bit_div(sh, v) {
                 format!("(int32_t)(uint32_t)({} / {k})", self.jx(sh, fr, a).unwrap())
             } else {
                 match self.f.tys[v as usize] {
@@ -357,44 +416,41 @@ impl Loop<'_> {
                 }
             }
         };
-        let has_j = |v: LVal| self.jof(sh, v).is_some() || self.jleaf(v).is_some() || self.lenof(v).is_some();
-        let e = match &i.op {
-            LOp::VAdd(a, b) if sh.contains(&i.dst) => format!("{} + {}", self.jx(sh, fr, *a).unwrap(), self.jx(sh, fr, *b).unwrap()),
-            LOp::Rt(n, xs) if sh.contains(&i.dst) && sum(n).is_some() => sum(n).unwrap()(&self.jx(sh, fr, xs[0]).unwrap(), &xs.get(1).map_or(String::new(), |y| self.jx(sh, fr, *y).unwrap())),
-            LOp::TruthyV(x) | LOp::TruthyF64(x) if self.jof(sh, *x).is_some() => {
-                let _ = writeln!(o, "  {} = {} != 0;", fr.v(i.dst), self.jx(sh, fr, *x).unwrap());
+        let arg = |v| match read {
+            Read::Exact => self.jx(sh, fr, v).unwrap(),
+            Read::Low32 | Read::Conditional32 => int(v),
+        };
+        let e = match op_kind {
+            BitOp::Add(a, b) => format!("{} + {}", arg(a), arg(b)),
+            BitOp::Sum(n, xs) => sum(n).unwrap()(&arg(xs[0]), &xs.get(1).map_or(String::new(), |y| arg(*y))),
+            BitOp::Truthy(x) => {
+                let _ = writeln!(o, "  {} = {} != 0;", fr.v(i.dst), arg(x));
                 return true;
             }
-            LOp::Rt(n, xs) if is_bit(&i.op) => {
+            BitOp::Bit(n, xs) => {
+                debug_assert!(xs.iter().all(|v| !sunk.contains(v) || known(*v)));
                 let t: Vec<String> = xs.iter().filter(|x| !known(**x)).map(|x| format!("!tsn2_isnum({})", fr.v(*x))).collect();
                 if !t.is_empty() {
                     let _ = writeln!(o, "  if (__builtin_expect({}, 0)) goto {};", t.join(" || "), fails());
                 }
-                op(n, &int(xs[0]), &xs.get(1).map_or(String::new(), |y| int(*y))).unwrap()
+                op(n, &arg(xs[0]), &xs.get(1).map_or(String::new(), |y| arg(*y))).unwrap()
             }
-            LOp::Opt(OOp::MathFn("fabs", a)) if sh.contains(&i.dst) || self.jof(sh, *a).is_some() => {
-                format!("({{ int64_t a_ = {}; a_ < 0 ? -a_ : a_; }})", self.jx(sh, fr, *a).unwrap())
+            BitOp::Abs(a) => format!("({{ int64_t a_ = {}; a_ < 0 ? -a_ : a_; }})", arg(a)),
+            BitOp::MinMax(f, a, b) => {
+                let cmp = if f == "tsn2p_fmin" { "<" } else { ">" };
+                format!("({{ int64_t a_ = {}, b_ = {}; a_ {cmp} b_ ? a_ : b_; }})", arg(a), arg(b))
             }
-            LOp::Opt(OOp::MathFn2(f @ ("tsn2p_fmin" | "tsn2p_fmax"), a, b)) if sh.contains(&i.dst) || (has_j(*a) && has_j(*b) && (self.jof(sh, *a).is_some() || self.jof(sh, *b).is_some())) => {
-                let cmp = if *f == "tsn2p_fmin" { "<" } else { ">" };
-                format!("({{ int64_t a_ = {}, b_ = {}; a_ {cmp} b_ ? a_ : b_; }})", self.jx(sh, fr, *a).unwrap(), self.jx(sh, fr, *b).unwrap())
-            }
-            LOp::Opt(OOp::MathFn("tsn2p_clz32", a)) if sh.contains(&i.dst) || self.jof(sh, *a).is_some() => {
-                format!("({{ uint32_t u_ = (uint32_t){}; (int64_t)(u_ ? __builtin_clz(u_) : 32); }})", int(*a))
-            }
-            LOp::Opt(OOp::MathFn2("tsn2p_imul", a, b)) if sh.contains(&i.dst) || self.jof(sh, *a).is_some() || self.jof(sh, *b).is_some() => {
-                format!("(int64_t)(int32_t)((uint32_t){} * (uint32_t){})", int(*a), int(*b))
-            }
-            LOp::Opt(OOp::ToI32(LTy::F64, x)) if self.jof(sh, *x).is_some() || div(*x).is_some() || self.jleaf(*x).is_some() => {
-                let _ = writeln!(o, "  {} = {};", fr.v(i.dst), int(*x));
+            BitOp::Clz(a) => format!("({{ uint32_t u_ = (uint32_t){}; (int64_t)(u_ ? __builtin_clz(u_) : 32); }})", arg(a)),
+            BitOp::Imul(a, b) => format!("(int64_t)(int32_t)((uint32_t){} * (uint32_t){})", arg(a), arg(b)),
+            BitOp::ToI32(x) => {
+                let _ = writeln!(o, "  {} = {};", fr.v(i.dst), arg(x));
                 return true;
             }
-            LOp::Opt(OOp::Conv(LTy::F64, to @ (LTy::I32 | LTy::I64), x)) if self.jof(sh, *x).is_some() => {
-                let cast = if *to == LTy::I32 { "(int32_t)" } else { "(int64_t)" };
-                let _ = writeln!(o, "  {} = {cast}({});", fr.v(i.dst), self.jx(sh, fr, *x).unwrap());
+            BitOp::Conv(to, x) => {
+                let cast = if to == LTy::I32 { "(int32_t)" } else { "(int64_t)" };
+                let _ = writeln!(o, "  {} = {cast}({});", fr.v(i.dst), arg(x));
                 return true;
             }
-            _ => return false,
         };
         let j = if sh.contains(&i.dst) {
             let _ = writeln!(o, "  J{h}_{} = {e};", i.dst);
@@ -411,24 +467,4 @@ impl Loop<'_> {
         }
         true
     }
-}
-
-/// The operands of `op` the copy reads as integers, from their shadows (`bit_c`).
-pub fn reads(l: &Loop, sh: &FxHashSet<LVal>, op: &LOp) -> Vec<LVal> {
-    let has_j = |v: LVal| l.jof(sh, v).is_some() || l.jleaf(v).is_some() || l.lenof(v).is_some();
-    match op {
-        LOp::Opt(OOp::ToI32(LTy::F64, x) | OOp::Conv(LTy::F64, LTy::I32 | LTy::I64, x) | OOp::MathFn("tsn2p_clz32" | "fabs", x)) | LOp::TruthyV(x) | LOp::TruthyF64(x) => vec![*x],
-        LOp::Opt(OOp::MathFn2("tsn2p_imul", a, b)) => vec![*a, *b],
-        LOp::Opt(OOp::MathFn2("tsn2p_fmin" | "tsn2p_fmax", a, b)) if has_j(*a) && has_j(*b) => vec![*a, *b],
-        LOp::Rt(_, xs) if is_bit(op) => xs.clone(),
-        _ => vec![],
-    }
-    .into_iter()
-    // Only generic bit operators and ToI32 always use bit_c's int() for
-    // a quotient. Other consumers (e.g. fabs or Conv) may still read it.
-    .filter(|x| {
-        let truncates = is_bit(op) || matches!(op, LOp::Opt(OOp::ToI32(LTy::F64, _)));
-        l.jof(sh, *x).is_some() || (truncates && l.div(*x).is_some_and(|x| l.jof(sh, x.0).is_some()))
-    })
-    .collect()
 }

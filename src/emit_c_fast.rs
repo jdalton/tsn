@@ -836,9 +836,9 @@ impl<'a> Loop<'a> {
                 u.clear();
                 emit_gc::uses(f, &i.op, &mut u);
                 let ix = access(&i.op).or_else(|| strcc(&i.op)).map(|x| x.1).filter(|k| sh.contains(&self.canon(*k)) && u.iter().filter(|x| **x as LVal == *k).count() == 1);
-                let mut bits = bits::reads(self, sh, &i.op);
-                bits.extend(stored(&i.op).filter(|x| self.int_elem(arrs, &i.op) && self.jof(sh, *x).is_some()));
-                work.extend(u.iter().map(|x| *x as LVal).filter(|x| Some(*x) != ix && !bits.contains(x)));
+                let bit_read = self.bit_reads(sh, i);
+                let store = stored(&i.op).filter(|x| self.int_elem(arrs, &i.op) && self.jof(sh, *x).is_some());
+                work.extend(u.iter().map(|x| *x as LVal).filter(|x| Some(*x) != ix && Some(*x) != store && !bit_read(*x)));
             }
         }
         let mut need: FxHashSet<LVal> = FxHashSet::default();
@@ -2435,7 +2435,7 @@ mod tests {
     // One entry argument v0 is a non-receiver. v1 is the loop index, v2 is
     // this, v3 its field, and v4 an integer typed-array load. Test the LIR
     // decision directly, independently of class prediction in the frontend.
-    fn eligible(extra: Vec<LOp>, carry: bool) -> bool {
+    fn field_loop(extra: Vec<LOp>, carry: bool) -> LFunc {
         let ops = [LOp::This, field(2, 0), LOp::Opt(OOp::TaGet(3, 1, 6, 0))];
         let insts: Vec<_> = ops.into_iter().chain(extra).enumerate()
             .map(|(i, op)| LInst { dst: i as u32 + 2, op, exc: LExc::None, src: 0 }).collect();
@@ -2461,7 +2461,7 @@ mod tests {
             LInst { dst: 0, op: LOp::Param(0), exc: LExc::None, src: 0 },
             LInst { dst: entry[0], op: LOp::Param(1), exc: LExc::None, src: 0 },
         ];
-        let f = LFunc {
+        LFunc {
             blocks: vec![
                 LBlock { params: vec![], insts: init, term: LTerm::Jump(1, entry) },
                 LBlock { params, insts, term: LTerm::Jump(1, args) },
@@ -2470,8 +2470,39 @@ mod tests {
             is_init: false, once: false, loop_callee: true, kind: FnKind::Method, rest: false,
             rest_local: false, inst_hint: 0, length: 2, ptys: vec![LTy::V, LTy::I64], rty: LTy::V,
             locals: vec![], shapes: vec![], mods: vec![], hint: None, rcon: None, gk: Default::default(), locs: vec![],
-        };
+        }
+    }
+
+    fn eligible(extra: Vec<LOp>, carry: bool) -> bool {
+        let f = field_loop(extra, carry);
         find(&f, &Strings::default()).iter().any(|l| l.hoist_fields)
+    }
+
+    #[test]
+    fn only_truncating_reads_can_sink_a_fractional_quotient() {
+        // v5 is an integer with a shadow. v7 = v5 / 2 also feeds ToI32.
+        let sinks = |op, ty| {
+            let mut f = field_loop(vec![
+                LOp::ToNumV(4), LOp::ConstF64(2.0), LOp::F64Bin(BinOp::Div, 5, 6),
+                LOp::Opt(OOp::ToI32(LTy::F64, 7)), op,
+            ], false);
+            f.tys[5..10].copy_from_slice(&[LTy::F64, LTy::F64, LTy::F64, LTy::I32, ty]);
+            let sh = [5].into_iter().collect();
+            let loops = find(&f, &Strings::default());
+            loops[0].sunk(&[], &sh, &switch::Switches::new(&f)).contains(&7)
+        };
+        assert!(sinks(LOp::Opt(OOp::ToI32(LTy::F64, 7)), LTy::I32));
+        assert!(!sinks(LOp::TruthyF64(7), LTy::Bool));
+        assert!(!sinks(LOp::F64Neg(7), LTy::F64));
+        for ty in [LTy::I32, LTy::I64] {
+            assert!(!sinks(LOp::Opt(OOp::Conv(LTy::F64, ty, 7)), ty));
+        }
+        for op in [
+            OOp::MathFn("fabs", 7), OOp::MathFn("tsn2p_clz32", 7),
+            OOp::MathFn2("tsn2p_imul", 7, 6), OOp::MathFn2("tsn2p_imul", 7, 5),
+        ] {
+            assert!(!sinks(LOp::Opt(op), LTy::F64));
+        }
     }
 
     #[test]
