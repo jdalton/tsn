@@ -26,11 +26,13 @@
 # (gcc matches a function by its name and its control-flow checksum; tools/v2-libab.sh prints `profile match:` for a profile).
 set -u
 OUTC=${1:?usage: v2-rtpgo-cc.sh <out.c> <exe> [gcc flags...]}; EXE=${2:?usage: v2-rtpgo-cc.sh <out.c> <exe> [gcc flags...]}; shift 2
+OUTD=$(dirname "$OUTC")
+PMAP="-ffile-prefix-map=$OUTD=/tsn-build"
 TSN=$(cd "$(dirname "$0")/.." && pwd); RT=$TSN/rt
 LIBS=$(bash "$TSN/tools/v2-libs.sh" "$OUTC") || exit 1
 if [ "$(uname -s)" = Darwin ]; then
   [ -n "${V2_RTPGO_SAY:-}" ] && echo none > "$V2_RTPGO_SAY"
-  exec "${CC:-clang}" -O2 -ffp-contract=off -w "$@" -I "$RT" -o "$EXE" "$OUTC" $LIBS -lm
+  exec "${CC:-clang}" -O2 -ffp-contract=off "$PMAP" -w "$@" -I "$RT" -o "$EXE" "$OUTC" $LIBS -lm
 fi
 defs=$(grep -E '^#define TSN2_[A-Z0-9_]+ 1$' "$OUTC" | awk '{ print "-D" $2 "=1" }' | LC_ALL=C sort -u | tr '\n' ' ')
 key=$(echo "$defs" | md5sum | cut -c1-12)
@@ -51,7 +53,7 @@ if [ "$ONEFILE" = 1 ]; then
   [ -n "${V2_RTPGO_SAY:-}" ] && echo none > "$V2_RTPGO_SAY"
   # (V2_RTPGO=0 — the build without anything from the training, the contract column — leaves out TSN2_RTHEAT)
   H=-DTSN2_RTHEAT; [ "${V2_RTPGO:-1}" = 0 ] && H=
-  exec gcc -O2 -ffp-contract=off -w $H "$@" -I "$RT" -o "$EXE" "$OUTC" $LIBS -lm
+  exec gcc -O2 -ffp-contract=off "$PMAP" -w $H "$@" -I "$RT" -o "$EXE" "$OUTC" $LIBS -lm
 fi
 D=${V2_RTCACHE:-}
 for c in "${TSN_EXE_CACHE:+$TSN_EXE_CACHE/rtpgo}" "${TSN_CACHE_DIR:+$TSN_CACHE_DIR/rtpgo}" "${XDG_CACHE_HOME:+$XDG_CACHE_HOME/tsn/rtpgo}" "${HOME:+$HOME/.cache/tsn/rtpgo}" "$PWD/rtcache"; do
@@ -86,4 +88,4 @@ if [ ! -f "$o" ]; then
   rm -f "$D/rt-$h.lock"
 fi
 [ -n "${V2_RTPGO_SAY:-}" ] && echo "$([ -f "$P" ] && echo "$P" || echo none)" > "$V2_RTPGO_SAY"
-exec gcc -O2 -ffp-contract=off -w "$@" -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -o "$EXE" "$OUTC" "$o" $LIBS -lm -Wl,--gc-sections
+exec gcc -O2 -ffp-contract=off "$PMAP" -w "$@" -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -o "$EXE" "$OUTC" "$o" $LIBS -lm -Wl,--gc-sections

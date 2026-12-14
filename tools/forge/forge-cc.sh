@@ -62,7 +62,8 @@ if grep -q '^// tsn-forge-glue: cold$' "$OUTC"; then
   fi
 fi
 KEY=$( (cat "$OUTC"; echo "$*"; echo "$A"; echo "$OPT ${LTO[*]:-}") | sha | cut -c1-40)
-cc_glue() { $CC $OPT -ffp-contract=off -g1 ${LTO[@]+"${LTO[@]}"} ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -c -o "$G.$$" "$OUTC"; }
+OUTD=$(dirname "$OUTC")
+cc_glue() { $CC $OPT -ffp-contract=off -g1 "-ffile-prefix-map=$OUTD=/tsn-build" ${LTO[@]+"${LTO[@]}"} ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -c -o "$G.$$" "$OUTC"; }
 glue() {
   if [ ${#PCH[@]} != 0 ]; then
     # (gcc only warns of a PCH it cannot use, then reads the headers: an error instead, so it is dropped as clang's is)
@@ -109,7 +110,7 @@ if [ -d "$OBJ.hot" ]; then
     # (the largest first: the cold units, then the hot ones)
     { for t in ${ctodo[@]+"${ctodo[@]}"}; do echo "-O0|$CP|$t"; done; for t in ${htodo[@]+"${htodo[@]}"}; do echo "$HO|$HP|$t"; done; } |
       xargs -P "$JOBS" -I{} sh -c 'lv=${1%%|*}; r=${1#*|}; hp=${r%%|*}; t=${r#*|}; f=${t%%=*}; o=${t#*=}; shift
-        cc1() { $CC $lv -ffp-contract=off -g1 -w "$@" -DTSN2_MULTI -I "'"$RT"'" -c -o "$o.$$" "$f"; }
+        cc1() { $CC $lv -ffp-contract=off -g1 "-ffile-prefix-map='"$OBJ.hot"'=/tsn-build/hot" -w "$@" -DTSN2_MULTI -I "'"$RT"'" -c -o "$o.$$" "$f"; }
         { [ -n "$hp" ] && cc1 -Winvalid-pch -Werror=invalid-pch "$@" -include "$hp/glue.h" 2> /dev/null; } || cc1 "$@" && mv "$o.$$" "$o"' _ {} ${1+"$@"} &
     HOTJ=$!
   fi
