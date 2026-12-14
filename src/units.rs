@@ -581,7 +581,8 @@ fn prepare_mir(mods: &[hir::Module], inits: &[hir::DeclId], opts: predict::Opts,
             eprintln!("v2 emptyobj: {ns} sites in {nf} functions");
         }
     }
-    let layout = super::emit_c::layout::Calls { inits: funcs.iter().filter(|f| f.is_init).map(|f| f.id).collect(), calls };
+    let inline_predicates = predict::budget_predicates(&mut preds, &funcs);
+    let layout = super::emit_c::layout::Calls { inline_predicates, inits: funcs.iter().filter(|f| f.is_init).map(|f| f.id).collect(), calls };
     if std::env::var_os("TSN_V2_DUMP").is_some() {
         for f in &funcs {
             eprintln!("{}", mir::print(f));

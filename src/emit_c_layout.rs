@@ -19,6 +19,7 @@ use std::fmt::Write;
 /// import() loads too) and the solved call graph of what they reach (predict_calls.rs).
 #[derive(Default)]
 pub struct Calls {
+    pub inline_predicates: FxHashSet<DeclId>,
     pub inits: FxHashSet<DeclId>,
     pub calls: FxHashMap<DeclId, Vec<DeclId>>,
 }

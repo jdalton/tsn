@@ -587,6 +587,9 @@ pub enum IPred {
     /// call (in a loop) whose callee is unknown but may be closures of this one function (`const eq = typeof f === 'function' ?
     /// f : (a, b) => ...; ... eq(x, y)`): its direct entry when the callee is one of them, else the generic call
     DirectGuard(DeclId),
+    /// A short predicate and a forwarding wrapper share a call site. The final budget pass
+    /// either changes this to DirectGuard or leaves the generic call in place.
+    GuardPredicate(DeclId),
     /// `o.push(x)` on a receiver proven to be an array without an own `push` (the runtime's Array.prototype.push)
     ArrPush,
     /// `o.forEach(cb)` / `o.map(cb)` / `o.filter(cb)` / `o.reduce(cb, init)` on a receiver proven to be an array (never
@@ -6402,6 +6405,18 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
                         insts.insert(i.dst, if maybe { IPred::DirectMaybe(d) } else { IPred::Direct(d) });
                         callee_sigs.insert(d, sigs[t as usize].clone());
                         st.direct += 1;
+                    } else if !fa.top && fa.prim == 0 && !generic && opts.inline && callg_on()
+                        && let [a, b] = fa.objs.as_slice()
+                        && predicate_guards_on()
+                        && let Some(x) = single_callee(&AV::site(*a))
+                        && let Some(y) = single_callee(&AV::site(*b))
+                        && let Some((leaf, wrapper)) = predicate_pair(g, sigs, x, y)
+                        && super::heat::hinted(f.id).is_none() && !super::heat::has_inner(f.id)
+                        && (fi == wrapper || loop_depths.get_or_init(|| hot::loop_depth(fm))[bi] > 0)
+                    {
+                        let d = g.funcs[leaf as usize].id;
+                        insts.insert(i.dst, IPred::GuardPredicate(d));
+                        callee_sigs.insert(d, sigs[leaf as usize].clone());
                     } else if fa.top
                         && callg_on()
                         && let Some(t) = phi_closure(fm, *fv).and_then(|d| g.fidx.get(&d).copied())
@@ -7559,6 +7574,38 @@ mod tests {
         assert!(!Opts::parse("eager,noek").unwrap().ek);
     }
     #[test]
+    fn guarded_predicate_budget_counts_direct_users_and_clones() {
+        let leaf = DeclId(7);
+        let caller = DeclId(9);
+        let empty = FuncPred::none(&mir::Func {
+            id: leaf, name: String::new(), nparams: 0, blocks: vec![], tys: vec![], is_init: false,
+            kind: FnKind::Arrow, rest: false, inst_hint: 0, length: 0, ncaptures: 0,
+            gk: crate::hir::GenKind::None, locs: vec![],
+        });
+        // Three requested guards, twelve existing direct users, one [[Call]]
+        // entry. One more direct call from a clone must veto the whole target.
+        for over in [false, true] {
+            let mut preds = no_predictions(vec![]);
+            preds.funcs.insert(leaf, empty.clone());
+            let mut p = empty.clone();
+            for v in 0..3 {
+                p.insts.insert(v, IPred::GuardPredicate(leaf));
+            }
+            preds.funcs.insert(caller, p);
+            let mut clone = empty.clone();
+            for v in 0..12 + u32::from(over) {
+                clone.insts.insert(v, IPred::Direct(leaf));
+            }
+            preds.clones.push(HintClone { orig: caller, id: DeclId(10), pred: clone });
+            let selected = budget_predicates(&mut preds, &[]);
+            assert_eq!(selected.contains(&leaf), !over);
+            let sites = &preds.funcs[&caller].insts;
+            assert_eq!(sites.len(), if over { 0 } else { 2 });
+            assert!(sites.values().all(|i| *i == IPred::DirectGuard(leaf)));
+        }
+    }
+
+    #[test]
     fn scc_order() {
         // 0 → 1 → 2 → 1, 0 → 3
         let e = vec![vec![1, 3], vec![2], vec![1], vec![]];
@@ -7570,6 +7617,102 @@ mod tests {
 #[path = "predict_inh.rs"]
 mod inh;
 use inh::num_text;
+
+// Forge may move callers out of the translation unit after link(), so a forced
+// inline would have no body. Keep the old dispatch in both split modes.
+fn predicate_guards_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("TSN_BACKEND").as_deref() != Ok("forge")
+        && std::env::var_os("TSN_V2_SPLIT").is_none()
+        && !super::heat::on("o3") && super::heat::hot_align() == 0 && !super::fncount::on())
+}
+
+/// A two-target callback used either directly or through a small adapter. This
+/// is only a cost test. CallG still tests the actual function code, reads that
+/// closure's environment, and calls the original value on a miss.
+fn predicate_pair(g: &G, sigs: &[Sig], a: u32, b: u32) -> Option<(u32, u32)> {
+    let small = |x: u32| {
+        let f = &g.funcs[x as usize];
+        f.kind == FnKind::Arrow && f.nparams <= 4 && f.blocks.len() == 1
+            && f.blocks[0].insts.len() <= 10 && matches!(f.blocks[0].term, Term::Return(_))
+    };
+    if !small(a) || !small(b) {
+        return None;
+    }
+    [(a, b), (b, a)].into_iter().find(|&(leaf, adapter)| {
+        let sig = &sigs[leaf as usize];
+        let f = &g.funcs[leaf as usize];
+        let w = &g.funcs[adapter as usize].blocks[0];
+        sig.ret == Rep::Bool && sig.params.iter().all(|&r| r == Rep::V)
+            && !crate::inline::skipped(&f.name) && super::heat::hinted(f.id).is_none() && !super::heat::has_inner(f.id)
+            && w.insts.last().is_some_and(|i| matches!(i.op, Op::Call(..)) && matches!(w.term, Term::Return(v) if v == i.dst))
+            && f.blocks[0].insts.iter().all(|i| matches!(i.op,
+                Op::Param(_) | Op::EnvVal(_) | Op::EnvCell(_) | Op::LoadCell(_) | Op::Const(_)
+                | Op::GetElem(..) | Op::GetProp(..) | Op::IsNullish(_) | Op::Truthy(_)
+                | Op::Bin(BinOp::StrictEq | BinOp::StrictNe | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge, ..)))
+    })
+}
+
+/// A forced inline expands *all* direct references to the entry, including
+/// its [[Call]] adapter. Count the callee once for that adapter and once per
+/// call site (including plain calls and clones). Limit the additional guards
+/// themselves to two per caller, with a deterministic whole-program budget.
+pub(super) fn budget_predicates(preds: &mut Predictions, funcs: &[mir::Func]) -> FxHashSet<DeclId> {
+    let mut budget = 16usize;
+    let mut targets = FxHashSet::default();
+    let mut counts = BTreeMap::<DeclId, usize>::new();
+    let all = || preds.funcs.values().chain(preds.clones.iter().map(|c| &c.pred));
+    for p in all() {
+        for inst in p.insts.values() {
+            if let IPred::GuardPredicate(d) = inst {
+                counts.insert(*d, 1);
+            }
+        }
+    }
+    if counts.is_empty() {
+        return targets;
+    }
+    for p in all().flat_map(|p| std::iter::once(p).chain(p.ctr_generic.as_deref())) {
+        for inst in p.insts.values() {
+            let d = match inst {
+                IPred::GuardPredicate(d) | IPred::DirectGuard(d) | IPred::Direct(d) | IPred::DirectMaybe(d)
+                | IPred::ProtoDirect(d) | IPred::ProtoCha(d) | IPred::ArrIter(d) => d,
+                _ => continue,
+            };
+            if let Some(n) = counts.get_mut(d) {
+                *n += 1;
+            }
+        }
+    }
+    // A named static call (potentially also in cloned MIR) should never
+    // target an arrow. Conservatively decline if it does.
+    for i in funcs.iter().flat_map(|f| &f.blocks).flat_map(|b| &b.insts) {
+        if let Op::CallDirect(d, _) = &i.op {
+            counts.remove(d);
+        }
+    }
+    for (d, n) in counts {
+        if n <= budget && preds.funcs.get(&d).is_some_and(|p| p.hint.is_none() && p.rcon.is_none() && !p.dead_fn) {
+            targets.insert(d);
+            budget -= n;
+        }
+    }
+    for p in preds.funcs.values_mut().chain(preds.clones.iter_mut().map(|c| &mut c.pred)) {
+        let mut left = 2;
+        p.insts.retain(|_, inst| {
+            if let IPred::GuardPredicate(d) = inst {
+                if left == 0 || !targets.contains(d) {
+                    return false;
+                }
+                left -= 1;
+                *inst = IPred::DirectGuard(*d);
+                preds.stats.direct += 1;
+            }
+            true
+        });
+    }
+    targets
+}
 
 /// IPred::DirectGuard (TSN_V2_CALLG=0: off)
 pub(crate) fn callg_on() -> bool {

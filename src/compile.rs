@@ -467,7 +467,7 @@ pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>], che
     *emit_c::METHOD_NAMES.lock().unwrap() = Some(scan.names);
     let c = match std::env::var_os("TSN_V2_SPLIT").filter(|d| !d.is_empty()) {
         Some(dir) => write_split(std::path::Path::new(&dir), &units, &module_vars, &inits, esm, &owner, &mods, opts, &img, &calls, &all)?,
-        None => wasm::append(lir_opt::prelude(opts, emit_c::link(&units, &module_vars, &inits, esm, &emit_c::fnsrc::Table::new(&mods), &img)), &all)?,
+        None => wasm::append(lir_opt::prelude(opts, emit_c::link(&units, &module_vars, &inits, esm, &emit_c::fnsrc::Table::new(&mods), &img, &calls.inline_predicates)), &all)?,
     };
     crate::prof::mark("v2: linked");
     #[cfg(feature = "forge")]
