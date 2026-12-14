@@ -6,8 +6,9 @@ import {
   unlinkSync, __rmImpl, renameSync, copyFileSync, cpSync, accessSync, chmodSync, chownSync, lchownSync, symlinkSync, linkSync,
   readlinkSync, __realpathNative, utimesSync, lutimesSync, truncateSync, __setPromises, constants, openSync, closeSync, readSync,
   readvSync, writevSync, writeSync, fstatSync, ftruncateSync, fsyncSync, fdatasyncSync, fchmodSync, fchownSync, futimesSync, statfsSync, opendirSync,
-  createReadStream, __globAsync,
+  createReadStream, __globAsync, __mkdtempDisposablePath,
 } from "../fs.ts";
+import { resolve as pathResolve } from "../path.ts";
 import { EventEmitter } from "../events.ts";
 import { Buffer } from "../buffer.ts";
 import { invalidArgType, invalidArgValue, outOfRange } from "../internal/errors.ts";
@@ -60,6 +61,21 @@ export function mkdir(path: string, options?: unknown): Promise<string | undefin
 export function mkdtemp(prefix: string, options?: unknown): Promise<string> {
   return settle(() => {
     return mkdtempSync(prefix, options);
+  });
+}
+export function mkdtempDisposable(prefix: unknown, options?: unknown): Promise<{
+  path: string; remove(): Promise<void>; [Symbol.asyncDispose](): Promise<void>;
+}> {
+  return settle(() => {
+    const path = __mkdtempDisposablePath(prefix, options);
+    // settle runs synchronously, so capture the absolute name before the caller can chdir.
+    const fullPath = pathResolve(path);
+    const remove = async () => { await rm(fullPath, { recursive: true, force: true }); };
+    const result = __tsn2_null_object();
+    result.path = path;
+    result.remove = remove;
+    result[Symbol.asyncDispose] = async () => { await remove(); };
+    return result;
   });
 }
 export function readdir(path: string, options?: unknown): Promise<any[]> {
@@ -366,7 +382,7 @@ export function opendir(path: string, options?: unknown): Promise<any> {
 const api = {
   access: access, copyFile: copyFile, cp: cp, rename: rename, truncate: truncate, rm: rm, rmdir: rmdir, mkdir: mkdir, readdir: readdir, readlink: readlink,
   symlink: symlink, lstat: lstat, stat: stat, link: link, unlink: unlink, chmod: chmod, lchown: lchown, chown: chown, utimes: utimes, lutimes: lutimes,
-  realpath: realpath, mkdtemp: mkdtemp, writeFile: writeFile, appendFile: appendFile, readFile: readFile, constants: constants, open: open,
+  realpath: realpath, mkdtemp: mkdtemp, mkdtempDisposable: mkdtempDisposable, writeFile: writeFile, appendFile: appendFile, readFile: readFile, constants: constants, open: open,
   glob: glob, statfs: statfs, opendir: opendir,
 };
 export default api;

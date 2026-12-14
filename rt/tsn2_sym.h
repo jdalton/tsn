@@ -126,7 +126,7 @@ TSN2_FNS void tsn2_sym_init(void) {
   tsn2_defn(tsn2_o(sc), "for", tsn2_symbol_for);
   tsn2_defn(tsn2_o(sc), "keyFor", tsn2_symbol_keyfor);
   static const char *wk[] = { "asyncIterator", "hasInstance", "isConcatSpreadable", "iterator", "match", "matchAll", "replace",
-                              "search", "species", "split", "toPrimitive", "toStringTag", "unscopables" };
+                              "search", "species", "split", "toPrimitive", "toStringTag", "unscopables", "dispose", "asyncDispose" };
   for (size_t i = 0; i < sizeof wk / sizeof wk[0]; i++) {
     char d[40]; snprintf(d, sizeof d, "Symbol.%s", wk[i]);
     tsn2_defv(tsn2_o(sc), wk[i], tsn2_sym_new(tsn2_cs(d)), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);

@@ -1,10 +1,20 @@
 // node:dns/promises (v2 built-in module): lookup as Node's (internal/dns.ts); the c-ares side says not supported.
-import { lookupArgs, runLookup, getDefaultResultOrder, setDefaultResultOrder } from "../internal/dns.ts";
+import {
+  lookupArgs, runLookup, getDefaultResultOrder, setDefaultResultOrder,
+  NODATA, FORMERR, SERVFAIL, NOTFOUND, NOTIMP, REFUSED, BADQUERY, BADNAME, BADFAMILY, BADRESP,
+  CONNREFUSED, TIMEOUT, EOF, FILE, NOMEM, DESTRUCTION, BADSTR, BADFLAGS, NONAME, BADHINTS,
+  NOTINITIALIZED, LOADIPHLPAPI, ADDRGETNETWORKPARAMS, CANCELLED,
+} from "../internal/dns.ts";
 import type { LookupResult } from "../internal/dns.ts";
 
 declare function __tsn2_unsupported(what: string): never;
 
-export { getDefaultResultOrder, setDefaultResultOrder };
+export {
+  getDefaultResultOrder, setDefaultResultOrder,
+  NODATA, FORMERR, SERVFAIL, NOTFOUND, NOTIMP, REFUSED, BADQUERY, BADNAME, BADFAMILY, BADRESP,
+  CONNREFUSED, TIMEOUT, EOF, FILE, NOMEM, DESTRUCTION, BADSTR, BADFLAGS, NONAME, BADHINTS,
+  NOTINITIALIZED, LOADIPHLPAPI, ADDRGETNETWORKPARAMS, CANCELLED,
+};
 
 export function lookup(hostname: unknown, options?: unknown): Promise<unknown> {
   const req = lookupArgs(hostname, options, false);
@@ -39,3 +49,12 @@ export const resolveCaa = no("resolveCaa"), resolveCname = no("resolveCname"), r
 export const resolveNaptr = no("resolveNaptr"), resolveNs = no("resolveNs"), resolvePtr = no("resolvePtr");
 export const resolveSoa = no("resolveSoa"), resolveSrv = no("resolveSrv"), resolveTlsa = no("resolveTlsa");
 export const resolveTxt = no("resolveTxt"), reverse = no("reverse");
+
+export default {
+  lookup, lookupService, Resolver, getDefaultResultOrder, setDefaultResultOrder, setServers,
+  NODATA, FORMERR, SERVFAIL, NOTFOUND, NOTIMP, REFUSED, BADQUERY, BADNAME, BADFAMILY, BADRESP,
+  CONNREFUSED, TIMEOUT, EOF, FILE, NOMEM, DESTRUCTION, BADSTR, BADFLAGS, NONAME, BADHINTS,
+  NOTINITIALIZED, LOADIPHLPAPI, ADDRGETNETWORKPARAMS, CANCELLED,
+  getServers, resolve, resolve4, resolve6, resolveAny, resolveCaa, resolveCname, resolveMx, resolveNaptr, resolveNs,
+  resolvePtr, resolveSoa, resolveSrv, resolveTlsa, resolveTxt, reverse,
+};

@@ -10,6 +10,14 @@ declare function __tsn2_emit_warning_text(text: string): void;
 
 export const ADDRCONFIG = 32, ALL = 16, V4MAPPED = 8;
 
+// Shared by both DNS APIs, as in Node 24's lib/internal/dns/utils.js (errorCodes).
+export const NODATA = "ENODATA", FORMERR = "EFORMERR", SERVFAIL = "ESERVFAIL", NOTFOUND = "ENOTFOUND", NOTIMP = "ENOTIMP";
+export const REFUSED = "EREFUSED", BADQUERY = "EBADQUERY", BADNAME = "EBADNAME", BADFAMILY = "EBADFAMILY", BADRESP = "EBADRESP";
+export const CONNREFUSED = "ECONNREFUSED", TIMEOUT = "ETIMEOUT", EOF = "EOF", FILE = "EFILE", NOMEM = "ENOMEM";
+export const DESTRUCTION = "EDESTRUCTION", BADSTR = "EBADSTR", BADFLAGS = "EBADFLAGS", NONAME = "ENONAME", BADHINTS = "EBADHINTS";
+export const NOTINITIALIZED = "ENOTINITIALIZED", LOADIPHLPAPI = "ELOADIPHLPAPI", ADDRGETNETWORKPARAMS = "EADDRGETNETWORKPARAMS";
+export const CANCELLED = "ECANCELLED";
+
 let defaultOrder = "verbatim";
 export function getDefaultResultOrder(): string {
   return defaultOrder;
