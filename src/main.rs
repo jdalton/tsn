@@ -354,8 +354,10 @@ fn main_inner() {
         let mut config3 = config0.with_file_names(all_names.clone());
         if v2_js.iter().any(|x| npm::is_js_name(&x.0)) {
             let mut opts = config3.compiler_options().map(|o| (*o).clone()).unwrap_or_default();
-            // Loading JS dependencies must not disable the project's checkJs on the entry.
             opts.allow_js = Tristate::True;
+            // Keep the implementation graph free of JSDoc-only diagnostics (e.g. CSS @import
+            // in a comment). The original project above owns all explicit checkJs diagnostics.
+            opts.check_js = Tristate::False;
             // two copies of one name@version in node_modules (e.g. pako 1.0.11 under pdf-lib and @pdf-lib/standard-fonts)
             // are two modules in Node, each loaded from its own path: the checker's package deduplication would keep only
             // the first copy's files in the program, and a require / import of the second would be refused
@@ -394,14 +396,18 @@ fn main_inner() {
             if nodelib::is_lib_file(f) {
                 continue;
             }
-            let mut diags = program.get_syntactic_diagnostics(&Context::default(), Some(f));
-            // Check syntax for every implementation we compile, even when tsc sees only its .d.ts.
-            if let Some((original, files)) = &js_check {
-                if let Some(&source) = files.get(f.file_name()) {
-                    diags.extend(original.get_semantic_diagnostics(&Context::default(), Some(source)));
-                }
-            } else {
-                diags.extend(program.get_semantic_diagnostics(&Context::default(), Some(f)));
+            // Check syntax for every compiled implementation. With checkJs, diagnose the
+            // project's files in their original program, before implementation discovery.
+            let (checker, source, check_types) = match &js_check {
+                Some((original, files)) => match files.get(f.file_name()) {
+                    Some(&source) => (*original, source, true),
+                    None => (program, f, false),
+                },
+                None => (program, f, true),
+            };
+            let mut diags = checker.get_syntactic_diagnostics(&Context::default(), Some(source));
+            if check_types {
+                diags.extend(checker.get_semantic_diagnostics(&Context::default(), Some(source)));
             }
             for d in diags {
                 if d.category() != tsrs_diagnostics::Category::Error {
