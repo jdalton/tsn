@@ -428,10 +428,14 @@ fn ctx(o: &Opts) -> Result<Ctx, String> {
     let home = tsn_home().ok_or("cannot find the tsn installation (rt/tsn2.h above the tsn executable); set TSN_HOME")?;
     let config = project_config(&o.project)?;
     let version = version_key(&home);
+    Ok(cache_context(o, home, config, version))
+}
+
+fn cache_context(o: &Opts, home: PathBuf, config: PathBuf, version: String) -> Ctx {
     let options = options_key(o, &config);
     let key = Fnv::new().field(config.to_string_lossy().as_bytes()).field(version.as_bytes()).field(options.as_bytes()).hex();
     let manifest = cache_dir().join("run").join(format!("{key}.deps"));
-    Ok(Ctx { home, config, version, options, manifest })
+    Ctx { home, config, version, options, manifest }
 }
 
 /// The cached executable for the current sources, if any.
@@ -579,7 +583,15 @@ fn build(o: &Opts, c: &Ctx) -> Result<Built, BuildErr> {
     }
     let mut cmd = Command::new(&exe);
     let forge_obj = tmp.join("out.o");
-    let mut forge = o.forge;
+    let forge = o.forge;
+    // Default and explicit Forge builds share a key. Retry through the C
+    // cache so a fallback cannot satisfy a later --backend forge request.
+    let fallback = || {
+        let _ = std::fs::remove_dir_all(&tmp);
+        let opts = Opts { forge: false, forge_explicit: true, ..o.clone() };
+        let ctx = cache_context(&opts, c.home.clone(), c.config.clone(), c.version.clone());
+        obtain(&opts, &ctx)
+    };
     if forge {
         if !cfg!(feature = "forge") {
             eprintln!("tsn: --backend=forge: this tsn was built without the Forge backend (cargo feature `forge`)");
@@ -593,19 +605,16 @@ fn build(o: &Opts, c: &Ctx) -> Result<Built, BuildErr> {
             _ if !o.forge_explicit => {
                 // (the default backend: the program still builds, with C)
                 eprintln!("tsn: the Forge backend is not usable here (tools/forge/build-rt.sh failed); building with the C backend");
-                forge = false;
-                String::new()
+                return fallback();
             }
             _ => {
                 eprintln!("tsn: --backend=forge: cannot build the runtime archive (tools/forge/build-rt.sh)");
                 return cleanup(2, vec![], "other_err".into(), vec![], None);
             }
         };
-        if forge {
-            cmd.env("TSN_BACKEND", "forge").env("TSN_FORGE_OBJ", &forge_obj).env("TSN_FORGE_RTSYMS", format!("{a}.syms"));
-            // (the child compiles the glue while Forge makes its object: src/compile.rs forge_out)
-            cmd.env("TSN_FORGE_EARLY", c.home.join("tools/forge/forge-cc.sh")).env("TSN_FORGE_EARLY_FLAGS", o.cc_flags.join("\n"));
-        }
+        cmd.env("TSN_BACKEND", "forge").env("TSN_FORGE_OBJ", &forge_obj).env("TSN_FORGE_RTSYMS", format!("{a}.syms"));
+        // (the child compiles the glue while Forge makes its object: src/compile.rs forge_out)
+        cmd.env("TSN_FORGE_EARLY", c.home.join("tools/forge/forge-cc.sh")).env("TSN_FORGE_EARLY_FLAGS", o.cc_flags.join("\n"));
     }
     cmd.arg("build")
         .args(&o.diag_args)
@@ -667,8 +676,7 @@ fn build(o: &Opts, c: &Ctx) -> Result<Built, BuildErr> {
             // the default backend: the program still builds, with C (e.g. no prebuilt runtime archive for its
             // configuration and no python3 to make one)
             eprintln!("tsn: the Forge backend could not link the program (tools/forge/forge-cc.sh); building with the C backend");
-            let _ = std::fs::remove_dir_all(&tmp);
-            return build(&Opts { forge: false, forge_explicit: true, ..o.clone() }, c);
+            return fallback();
         }
         Ok(_) => {
             // an installed C compiler that cannot even print its version is a broken toolchain, not a tsn bug (a wrapper that

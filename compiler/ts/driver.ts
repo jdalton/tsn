@@ -125,8 +125,11 @@ export function coreCommand(command: string, args: string[]): number {
   return invokeCore(coreBinary(), forwarded, env);
 }
 
-function compile(opts: Options, context: Context, key: string, files: string[], forge: boolean): Build {
+function compile(opts: Options, context: Context, key: string, files: string[]): Build {
   const { core, home, cache, project } = context;
+  const forge = opts.forge;
+  // Retry through the C cache. The original key is shared with explicit Forge builds.
+  const fallback = () => obtain({ ...opts, forge: false }, context, files);
   const missing = missingCompiler(forge);
   if (missing) throw new Error(missing);
   const started = Date.now();
@@ -150,7 +153,7 @@ function compile(opts: Options, context: Context, key: string, files: string[], 
       if (archive.status !== 0) {
         if (opts.explicitBackend) throw new Error("--backend=forge: cannot build the runtime archive (tools/forge/build-rt.sh)");
         console.error("tsn: the Forge backend is not usable here (tools/forge/build-rt.sh failed); building with the C backend");
-        return compile(opts, context, key, files, false);
+        return fallback();
       }
       Object.assign(env, { TSN_BACKEND: "forge", TSN_FORGE_OBJ: object, TSN_FORGE_RTSYMS: archive.stdout.trim() + ".syms",
         TSN_FORGE_EARLY: forgeLink, TSN_FORGE_EARLY_FLAGS: opts.ccFlags.join("\n") });
@@ -163,7 +166,7 @@ function compile(opts: Options, context: Context, key: string, files: string[], 
       if (opts.explicitBackend) {
         throw new Error("--backend=forge: this tsn was built without the Forge backend (cargo feature `forge`)");
       }
-      forge = false;
+      return fallback();
     }
     const missingLib = missingRuntimeLibrary(home, readText(c));
     if (missingLib) throw new Error(missingLib);
@@ -175,7 +178,7 @@ function compile(opts: Options, context: Context, key: string, files: string[], 
     if (linked.status !== 0) {
       if (forge && !opts.explicitBackend) {
         console.error("tsn: the Forge backend could not link the program (tools/forge/forge-cc.sh); building with the C backend");
-        return compile(opts, context, key, files, false);
+        return fallback();
       }
       const cc = cCompiler(forge);
       if (spawnSync(cc, ["--version"]).status !== 0) {
@@ -199,7 +202,7 @@ function obtain(opts: Options, context: Context, files: string[]): Build {
     if (opts.verbose) console.error(`tsn: up to date (${cached.executable})`);
     return { status: 0, deps: cached.deps, executable: cached.executable, temporary: "" };
   }
-  return compile(opts, context, key, files, opts.forge);
+  return compile(opts, context, key, files);
 }
 
 function clean(build: Build): void {
