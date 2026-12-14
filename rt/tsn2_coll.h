@@ -610,16 +610,16 @@ TSN2_FN TSN2_RCOLD void tsn2_coll_init(void) {
 // above for the runtime's own uses)
 TSN2_FN TSN2_RCOLD void tsn2_coll_grp(void) {
   TsnObj2 *m = tsn2_map_proto;
-  tsn2_defn(m, "get", tsn2_mapp_get); tsn2_defn(m, "set", tsn2_mapp_set); tsn2_defn(m, "has", tsn2_mapp_has);
-  tsn2_defn(m, "delete", tsn2_mapp_delete); tsn2_defn(m, "clear", tsn2_mapp_clear); tsn2_defn(m, "forEach", tsn2_mapp_foreach);
-  tsn2_defn(m, "keys", tsn2_mapp_keys); tsn2_defn(m, "values", tsn2_mapp_values); tsn2_defn(m, "entries", tsn2_mapp_entries);
+  (tsn2_defn)(m, "get", tsn2_mapp_get); (tsn2_defn)(m, "set", tsn2_mapp_set); (tsn2_defn)(m, "has", tsn2_mapp_has);
+  (tsn2_defn)(m, "delete", tsn2_mapp_delete); (tsn2_defn)(m, "clear", tsn2_mapp_clear); (tsn2_defn)(m, "forEach", tsn2_mapp_foreach);
+  (tsn2_defn)(m, "keys", tsn2_mapp_keys); (tsn2_defn)(m, "values", tsn2_mapp_values); (tsn2_defn)(m, "entries", tsn2_mapp_entries);
   TsnObj2 *s = tsn2_set_proto;
-  tsn2_defn(s, "add", tsn2_setp_add); tsn2_defn(s, "has", tsn2_setp_has); tsn2_defn(s, "delete", tsn2_setp_delete);
-  tsn2_defn(s, "clear", tsn2_setp_clear); tsn2_defn(s, "forEach", tsn2_setp_foreach);
-  tsn2_defn(s, "values", tsn2_setp_values); tsn2_defn(s, "keys", tsn2_setp_values); tsn2_defn(s, "entries", tsn2_setp_entries);
-  tsn2_defn(s, "union", tsn2_setp_union); tsn2_defn(s, "intersection", tsn2_setp_intersection); tsn2_defn(s, "difference", tsn2_setp_difference);
-  tsn2_defn(s, "symmetricDifference", tsn2_setp_symdiff); tsn2_defn(s, "isSubsetOf", tsn2_setp_subset);
-  tsn2_defn(s, "isSupersetOf", tsn2_setp_superset); tsn2_defn(s, "isDisjointFrom", tsn2_setp_disjoint);
+  (tsn2_defn)(s, "add", tsn2_setp_add); (tsn2_defn)(s, "has", tsn2_setp_has); (tsn2_defn)(s, "delete", tsn2_setp_delete);
+  (tsn2_defn)(s, "clear", tsn2_setp_clear); (tsn2_defn)(s, "forEach", tsn2_setp_foreach);
+  (tsn2_defn)(s, "values", tsn2_setp_values); (tsn2_defn)(s, "keys", tsn2_setp_values); (tsn2_defn)(s, "entries", tsn2_setp_entries);
+  (tsn2_defn)(s, "union", tsn2_setp_union); (tsn2_defn)(s, "intersection", tsn2_setp_intersection); (tsn2_defn)(s, "difference", tsn2_setp_difference);
+  (tsn2_defn)(s, "symmetricDifference", tsn2_setp_symdiff); (tsn2_defn)(s, "isSubsetOf", tsn2_setp_subset);
+  (tsn2_defn)(s, "isSupersetOf", tsn2_setp_superset); (tsn2_defn)(s, "isDisjointFrom", tsn2_setp_disjoint);
   tsn2_def_acc(tsn2_ov(m), tsn2_sv(tsn2_iname("size")), tsn2_closure(tsn2_mapp_size, "get size", 0, NULL), false, TSN2_A_NOENUM);
   tsn2_def_acc(tsn2_ov(s), tsn2_sv(tsn2_iname("size")), tsn2_closure(tsn2_setp_size, "get size", 0, NULL), false, TSN2_A_NOENUM);
   TsnV mc = tsn2_native_ctor("Map", tsn2_map_call, tsn2_map_ctor), sc = tsn2_native_ctor("Set", tsn2_set_call, tsn2_set_ctor);

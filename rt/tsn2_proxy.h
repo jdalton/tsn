@@ -628,25 +628,25 @@ TSN2_FN TSN2_RCOLD void tsn2_proxy_grp(void) {
     tsn2_proxy_getproto, tsn2_proxy_delete, tsn2_proxy_delete_strict, tsn2_proxy_own_keys_x, tsn2_proxy_own_prop_enum, tsn2_proxy_enum_own,
     tsn2_proxy_isext, tsn2_proxy_setproto, tsn2_proxy_prevent_ext, tsn2_proxy_test_integ, tsn2_proxy_integ_target };
   TsnV pc = tsn2_native_ctor("Proxy", tsn2_proxy_callf, tsn2_proxy_ctor);
-  tsn2_defn(tsn2_o(pc), "revocable", tsn2_proxy_revocable);
+  (tsn2_defn)(tsn2_o(pc), "revocable", tsn2_proxy_revocable);
   tsn2_defv(tsn2_global, "Proxy", pc, TSN2_A_NOENUM);
 }
 // the Reflect group
 TSN2_FN TSN2_RCOLD void tsn2_reflect_grp(void) {
   TsnObj2 *r = tsn2_new_plain(16);
-  tsn2_defn(r, "apply", tsn2_reflect_apply);
-  tsn2_defn(r, "construct", tsn2_reflect_construct);
-  tsn2_defn(r, "defineProperty", tsn2_reflect_unsup);
-  tsn2_defn(r, "deleteProperty", tsn2_reflect_delete);
-  tsn2_defn(r, "get", tsn2_reflect_get);
-  tsn2_defn(r, "getOwnPropertyDescriptor", tsn2_reflect_gopd);
-  tsn2_defn(r, "getPrototypeOf", tsn2_reflect_getproto);
-  tsn2_defn(r, "has", tsn2_reflect_has);
-  tsn2_defn(r, "isExtensible", tsn2_reflect_isext);
-  tsn2_defn(r, "ownKeys", tsn2_reflect_ownkeys);
-  tsn2_defn(r, "preventExtensions", tsn2_reflect_unsup);
-  tsn2_defn(r, "set", tsn2_reflect_set);
-  tsn2_defn(r, "setPrototypeOf", tsn2_reflect_unsup);
+  (tsn2_defn)(r, "apply", tsn2_reflect_apply);
+  (tsn2_defn)(r, "construct", tsn2_reflect_construct);
+  (tsn2_defn)(r, "defineProperty", tsn2_reflect_unsup);
+  (tsn2_defn)(r, "deleteProperty", tsn2_reflect_delete);
+  (tsn2_defn)(r, "get", tsn2_reflect_get);
+  (tsn2_defn)(r, "getOwnPropertyDescriptor", tsn2_reflect_gopd);
+  (tsn2_defn)(r, "getPrototypeOf", tsn2_reflect_getproto);
+  (tsn2_defn)(r, "has", tsn2_reflect_has);
+  (tsn2_defn)(r, "isExtensible", tsn2_reflect_isext);
+  (tsn2_defn)(r, "ownKeys", tsn2_reflect_ownkeys);
+  (tsn2_defn)(r, "preventExtensions", tsn2_reflect_unsup);
+  (tsn2_defn)(r, "set", tsn2_reflect_set);
+  (tsn2_defn)(r, "setPrototypeOf", tsn2_reflect_unsup);
   tsn2_defv(tsn2_global, "Reflect", tsn2_ov(r), TSN2_A_NOENUM);
 }
 TSN2_FN TSN2_RCOLD void tsn2_proxy_init(void) {

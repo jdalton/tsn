@@ -58,6 +58,7 @@ pub mod regex_c;
 pub mod regex_parse;
 pub mod resolve;
 mod strictnull;
+pub mod strip_scan;
 mod telemetry;
 pub mod types;
 pub mod units;

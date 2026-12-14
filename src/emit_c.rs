@@ -379,7 +379,41 @@ pub fn group_inits(text: &[&str]) -> String {
             let _ = writeln!(o, "  tsn2_grp_{g} = {init};");
         }
     }
+    method_inits(&mut o, text, all);
     o
+}
+
+/// the program's names (src/strip_scan.rs; None: not scanned, every method is installed)
+pub static METHOD_NAMES: std::sync::Mutex<Option<rustc_hash::FxHashSet<String>>> = std::sync::Mutex::new(None);
+/// the program may read a built-in method by a name only known at run time (src/strip_scan.rs): every one is installed
+pub static DYN_MEMBER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Per-method stripping (rt/tsn2_obj.h, rt/tsn2_mtab.h): main's lines setting the natives of the built-in methods the
+/// program may use — one whose name the program has (its sources' words, its C's strings) or that the runtime itself looks
+/// up (TSN2_MK). Every one when the program may reach them dynamically (DYN_MEMBER, DYN_GLOBAL), lists a built-in
+/// object's own names (Object.getOwnPropertyNames / getOwnPropertyDescriptors, Reflect), or `all`.
+fn method_inits(o: &mut String, text: &[&str], all: bool) {
+    const MTAB: &str = include_str!("../rt/tsn2_mtab.h");
+    let names = METHOD_NAMES.lock().unwrap();
+    let all = all
+        || DYN_MEMBER.load(std::sync::atomic::Ordering::Relaxed)
+        || std::env::var("TSN_V2_METHODS").is_ok_and(|v| v == "all")
+        || names.as_ref().is_none_or(|n| ["getOwnPropertyNames", "getOwnPropertyDescriptors", "Reflect"].iter().any(|k| n.contains(*k)));
+    let lit = |l: &str| l.split('"').nth(1).unwrap_or("").to_string();
+    let keep: rustc_hash::FxHashSet<String> = MTAB.lines().filter(|l| l.starts_with("TSN2_MK(")).map(lit).collect();
+    let mut done = rustc_hash::FxHashSet::default();
+    for l in MTAB.lines().filter(|l| l.starts_with("TSN2_MT(")) {
+        let f = &l[8..l.find(',').unwrap_or(8)];
+        let n = lit(l);
+        if done.contains(f) {
+            continue;
+        }
+        let want = all || keep.contains(&n) || names.as_ref().is_some_and(|s| s.contains(&n)) || text.iter().any(|t| t.contains(&format!("\"{n}\"")));
+        if want {
+            done.insert(f.to_string());
+            let _ = writeln!(o, "  tsn2_mp_{f} = {f};");
+        }
+    }
 }
 
 pub fn link(units: &[Unit], module_vars: &[DeclId], inits: &[DeclId], esm: bool, src: &fnsrc::Table, img: &super::modeval::Image) -> String {

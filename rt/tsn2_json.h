@@ -541,9 +541,9 @@ TSN2_FN TsnV tsn2_json_object(void);
 TSN2_FN void tsn2_json_init(void) { tsn2_defv(tsn2_global, "JSON", tsn2_json_object(), TSN2_A_NOENUM); }
 TSN2_FN TsnV tsn2_json_object(void) {
   TsnObj2 *o = tsn2_new_plain(4);
-  tsn2_defn(o, "stringify", tsn2_json_stringify);
-  tsn2_defn(o, "parse", tsn2_json_parse);
-  tsn2_defn(o, "isRawJSON", tsn2_json_israwjson);
+  (tsn2_defn)(o, "stringify", tsn2_json_stringify);
+  (tsn2_defn)(o, "parse", tsn2_json_parse);
+  (tsn2_defn)(o, "isRawJSON", tsn2_json_israwjson);
   return tsn2_ov(o);
 }
 #endif

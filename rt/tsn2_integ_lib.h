@@ -163,10 +163,10 @@ TSN2_NATIVE(tsn2_objproto_proto_set) {
 }
 
 // replace the data property `name` of o (a library function defined earlier) or add it
-TSN2_FN void tsn2_defn_over(TsnObj2 *o, const char *name, TsnCode2 code) {
+TSN2_FN void (tsn2_defn_over)(TsnObj2 *o, const char *name, TsnCode2 code) {
   TsnStr2 *k = tsn2_iname(name);
   int j = tsn2_hc_find(o->hc, k);
-  if (j < 0) { tsn2_defn(o, name, code); return; }
+  if (j < 0) { (tsn2_defn)(o, name, code); return; }
   TsnV *s = tsn2_slot(o, (uint32_t)j);
   *s = tsn2_closure(code, name, 0, NULL); tsn2_wb(s);
 }

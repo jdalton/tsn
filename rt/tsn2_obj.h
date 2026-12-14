@@ -1152,6 +1152,17 @@ TSN2_FN TsnV tsn2_arr_species_make(TsnV C, TsnV r, uint32_t len, bool set_len);
 TSN2_FN void tsn2_defn(TsnObj2 *o, const char *name, TsnCode2 code) {
   tsn2_obj_addkey_ap(o, tsn2_iname(name), tsn2_closure(code, name, 0, NULL), TSN2_A_NOENUM);
 }
+// Per-method stripping: the runtime names a built-in method's native only through tsn2_mp_<native> (one per line of
+// tsn2_mtab.h, tools/v2-mtab.py), which the program's main sets when the program may use the method (src/emit_c.rs
+// method_inits); one left unset is neither installed nor linked. tsn2_defn / tsn2_defn_over below take the native's name.
+#define TSN2_MT(f, n) TSN2_VAR TsnCode2 tsn2_mp_##f;
+#define TSN2_MK(n)
+#include "tsn2_mtab.h"
+#undef TSN2_MT
+#undef TSN2_MK
+TSN2_FN void tsn2_defn_over(TsnObj2 *o, const char *name, TsnCode2 code);   // tsn2_integ_lib.h
+#define tsn2_defn(o, n, f) do { if (tsn2_mp_##f) (tsn2_defn)(o, n, tsn2_mp_##f); } while (0)
+#define tsn2_defn_over(o, n, f) do { if (tsn2_mp_##f) (tsn2_defn_over)(o, n, tsn2_mp_##f); } while (0)
 // an array of Array.prototype with no own named key (src/predict_natives.rs arr_direct_maybe: Array.prototype's C methods
 // called as the natives when they are pinned; frozen / sealed arrays too: the natives check)
 static inline bool tsn2_isarr0(TsnV v) {

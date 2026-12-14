@@ -875,7 +875,7 @@ TSN2_NATIVE(tsn2_strp_normalize) {
   free(dst);
   return tsn2_sv(tsn2_sb_done(&b));
 }
-TSN2_FN void tsn2_normalize_init(void) { tsn2_defn_over(tsn2_string_proto, "normalize", tsn2_strp_normalize); }
+TSN2_FN void tsn2_normalize_init(void) { (tsn2_defn_over)(tsn2_string_proto, "normalize", tsn2_strp_normalize); }   // (its own group: not in tsn2_mtab.h)
 #endif
 
 // ---- FinalizationRegistry: register / unregister with the spec's checks. Cleanup callbacks never run: the spec allows

@@ -1495,9 +1495,9 @@ TSN2_FNS void tsn2_regexp_init(void) {
   tsn2_regexp_hc = tsn2_hc_add_a(tsn2_hc_newroot(1, TSN2_K_REGEXP, p), tsn2_k_lastindex, TSN2_A_NOENUM | TSN2_A_NOCONF);
   tsn2_rxc_v = tsn2_new_arr(0, NULL); tsn2_gc_root(&tsn2_rxc_v);
   tsn2_regexp_hc_sh = tsn2_hc_add_a(tsn2_hc_newroot(1, TSN2_K_REGEXP, p), tsn2_k_lastindex, TSN2_A_NOENUM | TSN2_A_NOCONF);
-  tsn2_defn(p, "exec", tsn2_rep_exec);
-  tsn2_defn(p, "test", tsn2_rep_test);
-  tsn2_defn(p, "toString", tsn2_rep_tostring);
+  (tsn2_defn)(p, "exec", tsn2_rep_exec);
+  (tsn2_defn)(p, "test", tsn2_rep_test);
+  (tsn2_defn)(p, "toString", tsn2_rep_tostring);
   TsnV sym = tsn2_getc(tsn2_ov(tsn2_global), "Symbol");
   tsn2_k_symsplit = tsn2_sym(tsn2_getc(sym, "split")); tsn2_k_symmatchall = tsn2_sym(tsn2_getc(sym, "matchAll"));
   tsn2_k_symspecies = tsn2_sym(tsn2_getc(sym, "species"));
@@ -1524,8 +1524,8 @@ TSN2_NATIVE(tsn2_strp_match); TSN2_NATIVE(tsn2_strp_matchall); TSN2_NATIVE(tsn2_
 TSN2_FNS void tsn2_regexp_grp(int phase) {
   if (phase == 0) {
     tsn2_rxh = (TsnRxHooks2){ tsn2_re_proto_call, tsn2_regexp_str_split, tsn2_regexp_str_replace, tsn2_regexp_kind_get, tsn2_regexp_inspect };
-    tsn2_defn(tsn2_string_proto, "match", tsn2_strp_match); tsn2_defn(tsn2_string_proto, "matchAll", tsn2_strp_matchall);
-    tsn2_defn(tsn2_string_proto, "search", tsn2_strp_search);
+    (tsn2_defn)(tsn2_string_proto, "match", tsn2_strp_match); (tsn2_defn)(tsn2_string_proto, "matchAll", tsn2_strp_matchall);
+    (tsn2_defn)(tsn2_string_proto, "search", tsn2_strp_search);
   } else {
     tsn2_regexp_init();
   }
