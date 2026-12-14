@@ -820,7 +820,17 @@ TSN2_FN TsnV __tsn2_ta_fill(TsnV v, TsnV value, TsnV start, TsnV end) {
   uint8_t *p = tsn2_ta_ptr(t);
   tsn2_ek_put(p + a * es, t->ek, el);
   if (es == 1) memset(p + a, p[a], e - a);
-  else for (size_t i = a + 1; i < e; i++) memcpy(p + i * es, p + a * es, es);
+  else {
+    // Repeat the converted element's exact bytes, including -0 and NaN.
+    // Copy at most the filled prefix so source and destination never overlap.
+    uint8_t *first = p + a * es;
+    size_t total = (e - a) * es;
+    for (size_t done = es; done < total; ) {
+      size_t n = total - done < done ? total - done : done;
+      memcpy(first + done, first, n);
+      done += n;
+    }
+  }
   return TSN2_UNDEF;
 }
 
