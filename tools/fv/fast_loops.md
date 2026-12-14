@@ -7,7 +7,7 @@ python3 tools/fv/verify_fast_loops.py
 STAGE0=target/release/tsn bash tools/fv/check_fast_loops.sh
 ```
 
-The solver asks for an input that violates each property. The ten checks should return `unsat`. The nine deliberately incorrect variants should return `sat` with witnesses. A timeout, an unexpected result, or an unknown answer fails the check. The models are handwritten. Recheck their assumptions when the helpers or the loop selection rules change.
+The solver asks for an input that violates each property. The eleven checks should return `unsat`. The ten deliberately incorrect variants should return `sat` with witnesses. A timeout, an unexpected result, or an unknown answer fails the check. The models are handwritten. Recheck their assumptions when the helpers or the loop selection rules change.
 
 ## Scope of the checks
 
@@ -17,9 +17,23 @@ The solver asks for an input that violates each property. The ten checks should 
 
 The negative controls distinguish a few easy-to-miss cases. A numeric round trip alone loses the sign of zero. Rejecting every conversion that produces the hardware sentinel also rejects the valid number −2⁶³. In the bounded walk, reusing a stale table or replaying an increment after an exit changes the observable result.
 
+## When can an exit use integer division?
+
+For an exact uint32 index `x` and a positive int32 constant `d`, the optimized exit may replace `Math.floor(x / d)` with the unsigned quotient. Other users still get the original floating-point quotient. The exit needs an exact integer copy including the sign of zero. An array index check alone would admit negative zero.
+
+Write `x = q*d + r` with integer remainder `0 ≤ r < d`. Write the rounded quotient as `q + (r + e)/d`. The entire floor check is
+
+```text
+0 ≤ r + e < d
+```
+
+The model assumes binary64 round-to-nearest. Every nonzero quotient here is normal, so the scaled rounding error satisfies `|e| ≤ x / 2⁵³`. If the remainder is zero, the integer quotient fits exactly and `e = 0`. Z3 checks the inequality for every admissible remainder and error. The negative control uses actual binary32 division. Rounding 33,554,436 / 7 to binary32 gives 4,793,491, one above the integer quotient.
+
+This lemma assumes the operands meet the bounds. The compiler checks the index on entry to the exit block and requires a positive constant divisor. The native fixture checks that the integer exit is present and exercises negative zero and a failed second store.
+
 ## Native checks
 
-[shadow_guard.c](shadow_guard.c) decodes sign, exponent and fraction independently and calls the actual helpers on 16,384 boundary patterns and one million deterministic bit patterns. UBSan applies to that guard test. The script then runs four TypeScript inputs with fast loops on and off in independent IR caches, checks for fast-loop labels in generated C, and compares each program's stdout with Node. The C builds use `-ffp-contract=off` and runtime verification. These executions test the correspondence with real code on concrete inputs. They do not prove the entire compiler correct.
+[shadow_guard.c](shadow_guard.c) decodes sign, exponent and fraction independently and calls the actual helpers on 16,384 boundary patterns and one million deterministic bit patterns. UBSan applies to that guard test. The script then runs five TypeScript inputs with fast loops on and off in independent IR caches, checks for fast-loop labels in generated C, and compares each program's stdout with Node. The C builds use `-ffp-contract=off` and runtime verification. These executions test the correspondence with real code on concrete inputs. They do not prove the entire compiler correct.
 
 ## Which value reaches a store on a loop exit?
 

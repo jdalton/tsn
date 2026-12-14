@@ -91,6 +91,25 @@ def ranges():
         valid_step, z.Abs(next_i) > 2**51), mutant=True)
 
 
+def index_floor():
+    # index_tails in src/emit_c_fast.rs. Write x = q*d + r and the
+    # rounded quotient as q + (r + error)/d. Eliminate q entirely.
+    x, d, r = z.Ints("x d r")
+    error = z.Real("scaled_error")
+    operands = z.And(0 <= x, x < 2**32, 1 <= d, d < 2**31, 0 <= r, r < d)
+    rounding = z.And(z.Abs(error) * 2**53 <= x, z.Implies(r == 0, error == 0))
+    changed = z.Or(r + error < 0, r + error >= d)
+    check("exit floor preserves integer quotient", z.And(operands, rounding, changed))
+
+    # Lower precision can actually cross the upper boundary. Both inputs
+    # are exact binary32 numbers and the exact remainder is 6.
+    f = z.Float32()
+    rounded = z.fpDiv(z.RNE(), z.FPVal(33554436, f), z.FPVal(7, f))
+    check("mutant binary32 exit quotient", z.And(
+        operands, x == 33554436, d == 7, r == x % 7,
+        error == 7 * z.fpToReal(rounded) - x, changed), mutant=True)
+
+
 def nested():
     # Model one eligible middle loop with a root it can hoist. 'covers'
     # is the outcome of rebuilding the outer copy, after pruning children.
@@ -165,4 +184,5 @@ if __name__ == "__main__":
     print("Z3", z.get_version_string())
     guards()
     ranges()
+    index_floor()
     nested()
