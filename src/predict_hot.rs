@@ -38,6 +38,36 @@ pub(super) fn loop_depth(f: &mir::Func) -> Vec<u32> {
     depth
 }
 
+/// A guarded getter takes considerably more space than an ordinary PIC. Spend
+/// that space on the inner work and its driver. Consider separate loop nests
+/// independently, so an unrelated deep loop cannot evict a hot single loop.
+pub(super) fn getter_sites(f: &mir::Func, depth: &[u32]) -> Vec<bool> {
+    let mut hot: Vec<_> = depth.iter().map(|&d| d != 0).collect();
+    if depth.iter().any(|&d| d > 2) {
+        let edges: Vec<Vec<u32>> = f.blocks.iter().map(|b| mir::edges(b).iter().map(|x| x.0).collect()).collect();
+        restrict_getters(&mut hot, depth, &edges);
+    }
+    hot
+}
+
+fn restrict_getters(hot: &mut [bool], depth: &[u32], edges: &[Vec<u32>]) {
+    for component in sccs(edges.len(), edges) {
+        let max = component.iter().map(|&b| depth[b as usize]).max().unwrap_or(0);
+        for b in component {
+            hot[b as usize] &= depth[b as usize] + 1 >= max;
+        }
+    }
+}
+
+#[test]
+fn separate_getter_loops() {
+    // Entry, an independent loop and a nest of three loops.
+    let edges = [vec![1], vec![1, 2], vec![3], vec![2, 4], vec![3, 4]];
+    let mut hot = [false, true, true, true, true];
+    restrict_getters(&mut hot, &[0, 1, 1, 2, 3], &edges);
+    assert_eq!(hot, [false, true, false, true, true]);
+}
+
 /// How far `loop_callees` reaches: call depth from a loop and, per kind of call, the most targets a call may have to count
 /// (TSN_V2_HOT=depth,known,callback,byname for measurements; REPORT-v2pi §39).
 #[derive(Clone, Copy)]

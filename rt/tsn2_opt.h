@@ -599,11 +599,14 @@ TSN2_FN TsnV tsn2p_callm_o(TsnV o, TsnStr2 *k, TsnPIC2 **cp, int argc, const Tsn
 #endif
 // OOp::CallMD: is f the function object of the generated entry `code`; the call of the method f loaded from o.k when it is not
 static inline __attribute__((always_inline)) bool tsn2p_isfnc(TsnV f, TsnCode2 code) { return __builtin_expect(tsn2_isfn(f) && ((TsnFn2 *)tsn2_o(f))->code == code, 1); }
+// These helpers belong to the generated functions. Keep them local to the
+// caller's translation unit, including in builds with a shared runtime.
+#ifndef TSN2_RT_IMPL
 // Single-site prediction for a prototype getter returning this.field. Both classes are
 // immutable, non-dictionary and immortal. The receiver class fixes its direct prototype.
 // Check that object's current class too, so no slot pointer or epoch assumption is needed.
 typedef struct { const TsnHC2 *recv, *holder; uint32_t acc, data; bool disabled; } TsnGetter2;
-TSN2_FN __attribute__((noinline)) bool tsn2p_field_fill(TsnHC2 *h, TsnStr2 *k, TsnStr2 *field, TsnGetter2 *c) {
+static inline __attribute__((cold)) bool tsn2p_field_fill(TsnHC2 *h, TsnStr2 *k, TsnStr2 *field, TsnGetter2 *c) {
   if (h->kind != TSN2_K_PLAIN || (h->oflags & TSN2_HC_DICT) || !h->proto || h->nkeys > h->cap) return false;
   TsnHC2 *q = h->proto->hc;
   if (q->kind != TSN2_K_PLAIN || (q->oflags & TSN2_HC_DICT) || tsn2_hc_find(h, k) >= 0) return false;
@@ -635,6 +638,7 @@ miss:
   }
   return tsn2p_getm(o, k, cp);
 }
+#endif
 TSN2_FN __attribute__((noinline)) TsnV tsn2p_callmf(TsnV f, TsnV o, TsnStr2 *k, int argc, const TsnV *argv) {
   if (tsn2_pend) return TSN2_UNDEF;
   if (!tsn2_isfn(f)) return tsn2_call_nonfn(f, o, k, argc, argv);

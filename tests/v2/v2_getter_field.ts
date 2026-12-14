@@ -17,7 +17,6 @@ function read(x: Cell, count: number): any {
       log.push(String(last));
     } catch (e) {
       log.push((e as Error).message);
-      if (process.argv[2] === "trace") console.log((e as Error).stack);
     }
   }
   return last;

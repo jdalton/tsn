@@ -6288,6 +6288,7 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
     }
     let contract = if generic && !g.cls.init.contains_key(&fi) { None } else { contract::apply(g, fi, &mut insts, &mut pure_loads, &mut callee_sigs, sigs, &mut st) };
     let loop_depths: std::cell::OnceCell<Vec<u32>> = std::cell::OnceCell::new();
+    let getter_sites = std::cell::OnceCell::new();
     let fm = f;   // (`f` is a value id inside the Construct arm)
     for (bi, b) in f.blocks.iter().enumerate() {
         for i in &b.insts {
@@ -6330,8 +6331,8 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
                             let p = if opts.cha && !g.cls.getter_keys.is_empty() && !crate::types::mode().debug()
                                 && let Some(gs) = class::getter_guess(g, a, k)
                                 && let Some(t) = single_callee(&gs)
-                                && !reach::never_called(g, t) && loop_depths.get_or_init(|| hot::loop_depth(f))[bi] > 0
-                                && let Some(field) = class::getter_field(&g.funcs[t as usize])
+                                && !reach::never_called(g, t) && let Some(field) = class::getter_field(&g.funcs[t as usize])
+                                && getter_sites.get_or_init(|| hot::getter_sites(f, loop_depths.get_or_init(|| hot::loop_depth(f))))[bi]
                             {
                                 IPred::GetterField(g.funcs[t as usize].id, field.to_owned())
                             } else if opts.fcha && class::proto_held(g, a, k) {
