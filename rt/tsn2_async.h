@@ -566,6 +566,15 @@ TSN2_FN void tsn2_async_step(TsnGFrame2 *fr, int kind, TsnV v) {
   tsn2_resolve(p, r);
 }
 TSN2_FN void tsn2_await(TsnGFrame2 *fr, int frkind, TsnV v) {
+  // PromiseResolve(%Promise%, primitive) creates an immediately fulfilled promise
+  // with no observable constructor or then lookup. Keep its one asynchronous turn.
+  if (!tsn2_isobj(v)) {
+    TsnReact2 *r = &TSN2_AF(fr)->r;
+    r->rkind = frkind ? TSN2_R_AGEN : TSN2_R_ASYNC;
+    r->actx = TSN2_UNDEF;   // the job itself carries this turn's async context
+    tsn2_enqueue(TSN2_J_REACT, 1, r, v, TSN2_UNDEF, TSN2_UNDEF, tsn2_actx);
+    return;
+  }
   TsnV p = tsn2_promise_resolve(v);
   if (tsn2_pend) {  // getting `constructor` threw: the await throws
     TsnV e = tsn2_catch();
