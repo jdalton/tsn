@@ -1264,6 +1264,52 @@ pub fn plan(f: &LFunc, fr: &emit_gc::Frame, strs: &Strings, sw: &switch::Switche
     p
 }
 
+/// Extend only the guarded copy's outgoing edges through an uninterrupted
+/// prefix of stores to the same own fields. No calls, allocation, coercion
+/// or other effects may intervene while those cached views are in use.
+fn field_tails(p: &mut Plan, l: &Loop, fr: &emit_gc::Frame, arrs: &[Arr], sh: &FxHashSet<LVal>) -> FxHashSet<u32> {
+    let (f, g) = (l.f, &l.tag);
+    let mut tails = FxHashSet::default();
+    if !l.hoist_fields {
+        return tails;
+    }
+    for (t, _) in l.set.iter().flat_map(|&b| succ(&f.blocks[b as usize].term)) {
+        if l.set.contains(&t) || p.headers.contains(&t) || tails.contains(&t) {
+            continue;
+        }
+        let mut body = String::new();
+        let mut j = 0;
+        for group in f.blocks[t as usize].insts.chunks_exact(3) {
+            let [recv, get, set] = group else { unreachable!() };
+            let (LOp::This, LOp::Opt(OOp::InstGet { proven: true, o, slot, k, .. }), LOp::Opt(OOp::TaSet(a, ix, x, ek))) =
+                (&recv.op, &get.op, &set.op) else { break };
+            if *o != recv.dst || *a != get.dst || *ek > 6 || f.tys[*ix as usize] != LTy::I64
+                || group.iter().any(|i| matches!(i.exc, LExc::To(..))) {
+                break;
+            }
+            let root = Root::ThisField { slot: *slot, key: *k };
+            let Some(n) = arrs.iter().position(|a| a.root == root && a.ta == Ta::Kind(*ek)) else { break };
+            let hoist = Hoist { id: format!("{g}_{n}"), num: true, mark: false, ta: Ta::Kind(*ek) };
+            // Only reuse an exact integer checked at entry, never a loop phi.
+            let int = (sh.contains(x) && !l.defs.contains_key(x) && !l.params.contains(x)).then(|| format!("J{g}_{x}"));
+            // Restore ordinary SSA destinations and resume at this TaSet on
+            // a bounds or number miss. Earlier stores must never be replayed.
+            let at = j + 2;
+            p.side.insert((t, at));
+            let code = elem(l, fr, set, &format!("s{t}_{at}"), Some(hoist), false, None, &Default::default(), int, false, None);
+            let _ = writeln!(body, "  {} = this_; {} = F{g}_{slot};", fr.v(recv.dst), fr.v(get.dst));
+            let _ = writeln!(body, "  {code} {} = TSN2_UNDEF;", fr.v(set.dst));
+            j += 3;
+        }
+        if j != 0 {
+            tails.insert(t);
+            p.side.insert((t, j));
+            let _ = writeln!(p.text, "ft{g}_{t}:;\n  if (__builtin_expect(tsn2_pend, 0)) goto b{t};\n{body}  goto s{t}_{j};");
+        }
+    }
+    tails
+}
+
 /// `mode`: `U8` (unknown integer TAs specialized to Uint8Array), `Ints` (any integer TA), `Gen` (general copy).
 fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &switch::Switches, ints: Option<&Vec<Root>>, mode: CopyMode, has_prev: bool) {
     let (f, h) = (l.f, l.h);
@@ -1766,6 +1812,7 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
         }
         res
     };
+    let tails = field_tails(p, l, fr, &arrs, &sh);
     let mut texts: Vec<(u32, String)> = Vec::new();
     for &b in &l.set {
         let bl = &f.blocks[b as usize];
@@ -1914,7 +1961,8 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
                 let mut vs: Vec<LVal> = a.iter().copied().filter(|x| sunk.contains(x)).chain(live.into[t as usize].iter().copied()).collect();
                 vs.sort();
                 vs.dedup();
-                return format!("{}{}goto {};", mk(&vs), copies(f, fr, t, a), p.lab(t));
+                let target = if tails.contains(&t) { format!("ft{g}_{t}") } else { p.lab(t) };
+                return format!("{}{}goto {target};", mk(&vs), copies(f, fr, t, a));
             }
             let ps: Vec<(LVal, LVal)> = f.blocks[t as usize].params.iter().copied().zip(a.iter().copied()).filter(|(q, _)| !sunk.contains(q) && wide != Some(*q)).collect();
             let xs: Vec<(LVal, String)> = f.blocks[t as usize].params.iter().zip(a).filter(|(q, _)| sh.contains(q) && !l.inv.contains(q)).map(|(q, x)| (*q, l.jx(&sh, fr, *x).unwrap())).collect();
