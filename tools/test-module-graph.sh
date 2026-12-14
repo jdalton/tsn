@@ -10,19 +10,27 @@ mkdir -p target
 work=$(mktemp -d "$PWD/target/module-graph.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 export TSN_CACHE_DIR=${TSN_CACHE_DIR:-$work/cache}
-unset TSN_MODULE_GRAPH_DIR
+unset TSN_MODULE_GRAPH_DIR TSN_MODULE_GRAPH_CHECK
 types=${TSN_TYPE_ROOTS:-${TSN_HOME:-$HOME/.tsn}/types/node_modules/@types}
 cli=compiler/ts/graph.ts
 "${TSC:-tsc}" -p compiler/ts --typeRoots "$types"
 "$stage0" build --no-cache "$cli" -o "$work/graph"
 
 compare_graph() {
-    local target=$1 dir
+    local target=$1 dir count
     dir=$(mktemp -d "$work/project.XXXXXX")
     TSN_MODULE_GRAPH_DIR="$dir" "$stage0" check "$target"
     "$node" "$cli" "$dir/snapshot.bin" "$TSN_LIB/node" > "$dir/node.ndjson"
     env PATH= "$work/graph" "$dir/snapshot.bin" "$TSN_LIB/node" > "$dir/native.ndjson"
     diff -u "$dir/node.ndjson" "$dir/native.ndjson"
+    # Exercise the actual pre-lowering gate, independently of the snapshot export.
+    TSN_MODULE_GRAPH_CHECK="$work/graph" TSN_OUT="$dir/out.c" "$stage0" build "$target" 2>"$dir/build.log" || {
+        cat "$dir/build.log" >&2
+        return 1
+    }
+    test -s "$dir/out.c"
+    count=$(wc -l < "$dir/rust.ndjson")
+    grep -F ", edges=$((count)))" "$dir/build.log"
     python3 - "$dir" "$target" <<'PY'
 import difflib
 import json
@@ -105,3 +113,91 @@ for project in tests/cases-multi/{mod_06_reexport_barrel,cjs_m01_nested_dep} \
 done
 compare_graph tests/v2/v2_npm_text_assets/tsconfig.json
 for target in "$@"; do compare_graph "$target"; done
+
+# Warm the executable cache without the gate. A requested check must still run.
+entry=$work/main.ts
+echo 'export const value = "source-only-canary";' > "$work/dep.ts"
+echo 'import { value } from "./dep.ts"; console.log(value.length);' > "$entry"
+"$stage0" build "$entry" -o "$work/plain"
+"$stage0" build -v "$entry" -o "$work/warm" 2>"$work/cache.log"
+grep 'up to date' "$work/cache.log"
+TSN_MODULE_GRAPH_CHECK="$work/graph" "$stage0" build "$entry" -o "$work/checked"
+"$work/plain" > "$work/plain.out"
+"$work/checked" > "$work/checked.out"
+diff -u "$work/plain.out" "$work/checked.out"
+test "$(cat "$work/checked.out")" = 18
+
+# A trusted wrapper can observe the protocol and inject faults into real native
+# answers without introducing any test-only paths in the compiler.
+cat > "$work/fault" <<'PY'
+#!/usr/bin/env python3
+import json, os, subprocess, sys
+from pathlib import Path
+
+root = Path(__file__).parent
+request = sys.stdin.buffer.read()
+assert b"source-only-canary" not in request
+assert "TSN_MODULE_GRAPH_CHECK" not in os.environ
+assert "TSN_OUT" not in os.environ
+result = subprocess.check_output([root / "graph", *sys.argv[1:]], input=request)
+rows = result.split(b"\n")
+assert rows.pop() == b""
+mode = (root / "mode").read_text().strip()
+if mode == "destination":
+    for i, row in enumerate(rows[:-1]):
+        edge = json.loads(row)
+        if edge[4] == "./dep.ts":
+            edge[6] = "helper-output-canary"
+            rows[i] = json.dumps(edge, separators=(",", ":"), ensure_ascii=False).encode()
+            break
+    else:
+        raise AssertionError("missing test edge")
+elif mode == "truncated":
+    rows.pop()
+elif mode == "extra":
+    rows.append(b"helper-output-canary")
+elif mode == "empty":
+    rows.clear()
+else:
+    assert mode == "nonzero"
+print("helper-stderr-canary", file=sys.stderr)
+for row in rows:
+    sys.stdout.buffer.write(row + b"\n")
+sys.exit(9 if mode == "nonzero" else 0)
+PY
+chmod +x "$work/fault"
+for mode in destination truncated extra empty nonzero missing; do
+    echo "$mode" > "$work/mode"
+    helper="$work/fault"
+    if [[ "$mode" == missing ]]; then helper="$work/missing"; fi
+    if TSN_MODULE_GRAPH_CHECK="$helper" "$stage0" build "$entry" -o "$work/rejected" >"$work/log" 2>&1; then
+        echo "accepted $mode" >&2
+        exit 1
+    fi
+    test ! -e "$work/rejected"
+    grep -q 'module graph cross-check:' "$work/log"
+    if grep -q 'canary' "$work/log"; then exit 1; fi
+    case "$mode" in
+        destination) grep -E 'edge [0-9]+ .*main.ts":[0-9]+\.\.[0-9]+ \(import, Rust checker\), field destination' "$work/log" ;;
+        truncated) grep 'trailer' "$work/log" ;;
+        extra) grep 'unexpected output' "$work/log" ;;
+        empty) grep 'missing edge 1 ' "$work/log" ;;
+        nonzero) grep 'helper failed' "$work/log" ;;
+        missing) grep 'cannot locate helper' "$work/log" ;;
+    esac
+    echo "PASS build rejected $mode with no executable"
+done
+
+# Empty stdout cannot masquerade as a valid empty graph.
+echo 'console.log(42);' > "$work/zero.ts"
+TSN_MODULE_GRAPH_CHECK="$work/graph" TSN_OUT="$work/zero.c" "$stage0" build "$work/zero.ts" 2>"$work/log"
+grep 'edges=0)' "$work/log"
+test -s "$work/zero.c"
+echo empty > "$work/mode"
+if TSN_MODULE_GRAPH_CHECK="$work/fault" TSN_OUT="$work/rejected.c" "$stage0" build "$work/zero.ts" >"$work/log" 2>&1; then
+    echo "accepted empty output for zero edges" >&2
+    exit 1
+fi
+test ! -e "$work/rejected.c"
+grep 'missing trailer' "$work/log"
+echo "PASS empty graph requires trailer before C emission"

@@ -184,6 +184,10 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -
     if let Some(dir) = std::env::var_os("TSN_MODULE_GRAPH_DIR") {
         crate::module_graph::write_reference(std::path::Path::new(&dir), c, files, &lib, &npm).map_err(|e| e.to_string())?;
     }
+    if let Some(helper) = std::env::var_os(crate::module_graph::CHECK) {
+        crate::module_graph::cross_check(std::path::Path::new(&helper), c, files, &lib, &npm)
+            .map_err(|e| format!("module graph cross-check: {e}"))?;
+    }
     npm.entry = entry.file_name().to_string();
     let mut cyclic = rustc_hash::FxHashSet::default();
     let program = module_order_cyc(c, entry, &lib, &npm, &mut cyclic)?;

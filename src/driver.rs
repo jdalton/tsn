@@ -771,13 +771,17 @@ pub fn main(args: &[String]) -> i32 {
         println!("{USAGE}\n\n{flags}Cache: $TSN_CACHE_DIR or ~/.cache/tsn (executables by content fingerprint; at most 64 kept)");
         return if args.len() < 3 { 2 } else { 0 };
     }
-    let o = match parse(&args[2..], is_run) {
+    let mut o = match parse(&args[2..], is_run) {
         Ok(o) => o,
         Err(e) => {
             eprintln!("tsn: {e}\n{USAGE}");
             return 2;
         }
     };
+    // A cached executable would skip the requested frontend check entirely.
+    if std::env::var_os(crate::module_graph::CHECK).is_some() {
+        o.cache = false;
+    }
     let quiet_notice = o.diag_args.windows(2).any(|w| w[0] == "--format" && w[1] == "json");
     let c = match ctx(&o) {
         Ok(c) => c,
