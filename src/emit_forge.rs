@@ -4350,11 +4350,11 @@ fn rx_unit(def: &str, tabs: &FxHashMap<&str, &str>) -> String {
 /// A cache element `pic<site>` (a C macro of the glue: `pics_<id>[j]`) is its array's address plus j elements.
 fn elems_to_arrays(m: &mut Module, elems: &FxHashMap<String, (String, usize)>) {
     let mut map: FxHashMap<forge_ir::DataId, (forge_ir::DataId, i32)> = FxHashMap::default();
-    let names: Vec<(forge_ir::DataId, String)> = m.decls.datas.iter().enumerate().map(|(i, d)| (forge_ir::DataId(i as u32), d.name.clone())).collect();
-    for (id, name) in names {
-        if let Some((base, j)) = elems.get(&name) {
+    // declare_data may append a declaration. Visit only the originals and avoid copying every symbol name.
+    for i in 0..m.decls.datas.len() {
+        if let Some((base, j)) = elems.get(&m.decls.datas[i].name) {
             let b = m.declare_data(base, Linkage::Import, DataKind::Writable);
-            map.insert(id, (b, (j * PIC_SIZE) as i32));
+            map.insert(forge_ir::DataId(i as u32), (b, (j * PIC_SIZE) as i32));
         }
     }
     if map.is_empty() {
@@ -4372,17 +4372,50 @@ fn elems_to_arrays(m: &mut Module, elems: &FxHashMap<String, (String, usize)>) {
     }
 }
 
+/// Hash the ordered modules in a shard without formatting the IR. Forge's digest covers the declarations,
+/// SSA numbering and unused entries too. Do not cache a shard if a fingerprint is unavailable.
+fn shard_key(mods: &[Module], salt: &str) -> Option<String> {
+    use std::hash::{Hash, Hasher};
+    let (mut h1, mut h2) = (rustc_hash::FxHasher::default(), std::collections::hash_map::DefaultHasher::new());
+    salt.hash(&mut h1);
+    salt.hash(&mut h2);
+    for m in mods {
+        let digest = forge_ir::body_cache::module_digest(m, ())?;
+        h1.write(&digest);
+        h2.write(&digest);
+    }
+    Some(format!("{:016x}{:016x}", h1.finish(), h2.finish()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shard_key_covers_module_order_data_and_target() {
+        let module = |byte| {
+            let mut m = Module::new();
+            let id = m.declare_data("item", Linkage::Local, DataKind::Writable);
+            m.decls.define_data(id, 1, vec![byte], Vec::new());
+            m
+        };
+        let key = |a, b, salt| shard_key(&[module(a), module(b)], salt).unwrap();
+        let k = key(1, 2, "x86");
+        assert_eq!(k, key(1, 2, "x86"));
+        assert_ne!(k, key(2, 1, "x86"));
+        assert_ne!(k, key(1, 3, "x86"));
+        assert_ne!(k, key(1, 2, "arm"));
+    }
+}
+
 /// Merge the lowered functions and compile them: the objects (one, or with TSN_FORGE_SHARDS=<k> the program's functions in
-/// k shards by id, each compiled alone and cached by its text in $TSN_CACHE_DIR/forge-obj: a rebuild after an edit compiles
+/// k shards by id, each compiled alone and cached by its IR in $TSN_CACHE_DIR/forge-obj: a rebuild after an edit compiles
 /// only the shards whose functions changed. Forge's inliner then sees only a shard's callees.)
 pub fn object(p: &mut Program) -> Result<Vec<Vec<u8>>, String> {
     // (a call of a function Forge compiled names it as any other: one module after the merge, where Forge's inliner sees
     // the callee)
     let elems = std::mem::take(&mut p.elems);
     let mut fns = std::mem::take(&mut p.fns);
-    for (_, l) in fns.iter_mut() {
-        elems_to_arrays(&mut l.module, &elems);
-    }
     // (no identical code folding: a function's entry address is its identity, e.g. Function.prototype.toString's source
     // lookup by code pointer, rt/tsn2_fnsrc.h)
     let opts = forge::CompileOptions { triple: triple(), opt_level: forge::OptLevel::O2, verify: true, fold_identical: false, ..Default::default() };
@@ -4391,6 +4424,9 @@ pub fn object(p: &mut Program) -> Result<Vec<Vec<u8>>, String> {
     // (at most 256: a shard is a module, a process's worth of parallel compiles)
     let k = std::env::var("TSN_FORGE_SHARDS").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(if fns.len() >= 20_000 { 16 } else { 0 }).min(256);
     if k <= 1 {
+        for (_, l) in &mut fns {
+            elems_to_arrays(&mut l.module, &elems);
+        }
         let m = forge_ir::try_merge_modules(fns.into_iter().map(|(_, l)| l.module).collect())?;
         crate::prof::mark("forge: modules merged");
         return forge::compile_module(m, &opts).map(|o| vec![o]).map_err(|e| format!("forge: {}", e.0));
@@ -4400,44 +4436,46 @@ pub fn object(p: &mut Program) -> Result<Vec<Vec<u8>>, String> {
     for (id, l) in fns {
         shards[(id % k) as usize].push(l.module);
     }
-    // the key: the shard's text, the options, this tsn (its Forge)
+    // the key: the shard's IR, the options, this tsn (its Forge)
     let salt = {
         let exe = std::env::current_exe().ok().and_then(|e| std::fs::metadata(e).ok());
-        format!("{:?} {:?} {}", exe.map(|m| (m.len(), m.modified().ok())), opts.triple, env!("CARGO_PKG_VERSION"))
+        format!("forge-ir-v1 {:?} {:?} {}", exe.map(|m| (m.len(), m.modified().ok())), opts.triple, env!("CARGO_PKG_VERSION"))
     };
     // (the driver's cache root: an absolute directory of tsn's alone, the objects in forge-obj)
     let dir = crate::driver::cache_dir().join("forge-obj");
     let _ = std::fs::create_dir_all(&dir);
     use rayon::prelude::*;
-    let keyed: Vec<(String, Vec<Module>)> = shards
+    let keyed: Vec<_> = shards
         .into_par_iter()
-        .map(|mods| {
-            use std::hash::{Hash, Hasher};
-            let (mut h1, mut h2) = (rustc_hash::FxHasher::default(), std::collections::hash_map::DefaultHasher::new());
-            salt.hash(&mut h1);
-            salt.hash(&mut h2);
-            for m in &mods {
-                let t = forge_ir::print::module_to_string(m);
-                t.hash(&mut h1);
-                t.hash(&mut h2);
+        .map(|mut mods| {
+            // Resolve PIC offsets in parallel, before hashing the exact IR that will be compiled.
+            for m in &mut mods {
+                elems_to_arrays(m, &elems);
             }
-            (format!("{:016x}{:016x}", h1.finish(), h2.finish()), mods)
+            (shard_key(&mods, &salt), mods)
         })
         .collect();
     crate::prof::mark("forge: shards keyed");
-    let hits = keyed.iter().filter(|(key, _)| dir.join(format!("{key}.o")).exists()).count();
+    let hits = std::sync::atomic::AtomicUsize::new(0);
+    let compile = |mods| {
+        let m = forge_ir::try_merge_modules(mods)?;
+        forge::compile_module(m, &opts).map_err(|e| format!("forge: {}", e.0))
+    };
     let objs: Result<Vec<Vec<u8>>, String> = keyed
         .into_par_iter()
-        .map(|(key, mods)| {
+        .enumerate()
+        .map(|(i, (key, mods))| {
+            let Some(key) = key else { return compile(mods) };
             let path = dir.join(format!("{key}.o"));
             if let Ok(o) = std::fs::read(&path) {
+                hits.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 // (used now: kept by the pruning below)
                 let _ = std::fs::File::options().append(true).open(&path).and_then(|f| f.set_modified(std::time::SystemTime::now()));
                 return Ok(o);
             }
-            let m = forge_ir::try_merge_modules(mods)?;
-            let o = forge::compile_module(m, &opts).map_err(|e| format!("forge: {}", e.0))?;
-            let tmp = dir.join(format!("{key}.o.{}", std::process::id()));
+            let o = compile(mods)?;
+            // Empty shards can have the same key. Give concurrent writers distinct temporary files.
+            let tmp = dir.join(format!("{key}.o.{}{:03}", std::process::id(), i));
             if std::fs::write(&tmp, &o).is_ok() {
                 let _ = std::fs::rename(&tmp, &path);
             }
@@ -4445,7 +4483,7 @@ pub fn object(p: &mut Program) -> Result<Vec<Vec<u8>>, String> {
         })
         .collect();
     if crate::prof::on() {
-        eprintln!("forge: {k} shards, {hits} cached");
+        eprintln!("forge: {k} shards, {} cached", hits.into_inner());
     }
     // the cache keeps what a build used in the last week (opencode's shards: 340 MB a build); it removes only its own
     // files, `<key>.o` and a write's `<key>.o.<pid>`
