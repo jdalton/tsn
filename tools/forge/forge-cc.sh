@@ -64,13 +64,18 @@ mkpch() {
   fi
   echo "$pd"
 }
-OPT=-O2; PCH=()
+OPT=-O2; PCH=(); SECTIONS=()
 if grep -q '^// tsn-forge-glue: cold$' "$OUTC"; then
   OPT=-O0; LTO=()
+  # At -O0 even unused header tables and math helpers end up in the glue.
+  # Let the Linux linker's --gc-sections discard them independently.
+  if [ "$OS" = Linux ]; then SECTIONS=(-ffunction-sections -fdata-sections); fi
 fi
-KEY=$( (cat "$OUTC"; echo "$*"; echo "$A"; echo "$CCV"; echo "$OPT ${LTO[*]:-}") | "${SHA[@]}"); KEY=${KEY:0:40}
+KEY=$( (cat "$OUTC"; echo "$*"; echo "$A"; echo "$CCV"; echo "$OPT ${LTO[*]:-}${SECTIONS[*]:-}") | "${SHA[@]}"); KEY=${KEY:0:40}
 cc_glue() { $CC $OPT -ffp-contract=off -g1 "-ffile-prefix-map=$OUTD=/tsn-build" ${LTO[@]+"${LTO[@]}"} ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -c -o "$G.$$" "$OUTC"; }
 glue() {
+  # Pass identical section flags to the PCH builder (and its key) and compiler.
+  if [ ${#SECTIONS[@]} != 0 ]; then set -- "${SECTIONS[@]}" "$@"; fi
   local OUTD; OUTD=$(dirname "$OUTC")
   # Only on a glue cache miss. Build its header alongside the optimized units,
   # whose headers and optimization levels can differ from the glue's.

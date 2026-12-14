@@ -94,6 +94,14 @@ check_count '^-O1 .* -x c-header ' 1
 check_count '^-O0 .* -include .*glue.c$' 1
 check_count '^-O1 .* -include .*a.c$' 1
 
+# The Linux cold glue and its PCH must agree on section flags. The hot unit
+# and its PCH are independent and retain their original options.
+if [ "$(uname -s)" = Linux ]; then
+  check_count '^-O0 .* -ffunction-sections -fdata-sections .* -x c-header ' 1
+  check_count '^-O0 .* -ffunction-sections -fdata-sections .*glue.c$' 1
+  check_count '^-O1 .* -fdata-sections ' 0
+fi
+
 # Rebuild just the hot object. Both headers remain available.
 hot_unit a 4
 build_glue
