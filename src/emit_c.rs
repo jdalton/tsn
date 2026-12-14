@@ -1101,17 +1101,36 @@ pub(super) fn rcon_split() -> bool {
 }
 
 /// Parallel copy of jump arguments into the target block's parameters.
+/// The emitter and optimizations crossing an edge share this pairing.
+#[derive(Clone, Copy)]
+struct EdgeCopies<'a> {
+    params: &'a [LVal],
+    args: &'a [LVal],
+}
+
+impl<'a> EdgeCopies<'a> {
+    fn pairs(self) -> impl Iterator<Item = (LVal, LVal)> + 'a {
+        assert_eq!(self.params.len(), self.args.len());
+        self.params.iter().copied().zip(self.args.iter().copied())
+    }
+
+    /// One lookup only. All right-hand sides refer to the pre-edge state.
+    fn source_after(self, v: LVal) -> LVal {
+        self.pairs().find_map(|(dst, src)| (dst == v).then_some(src)).unwrap_or(v)
+    }
+}
+
 fn copies(f: &LFunc, fr: &emit_gc::Frame, target: u32, args: &[LVal]) -> String {
-    let ps = &f.blocks[target as usize].params;
+    let edge = EdgeCopies { params: &f.blocks[target as usize].params, args };
     if args.is_empty() {
         return String::new();
     }
     let mut s = String::from("{ ");
-    for (i, a) in args.iter().enumerate() {
-        let _ = write!(s, "{} t{i} = {}; ", cty(f.tys[ps[i] as usize]), fr.v(*a));
+    for (i, (p, a)) in edge.pairs().enumerate() {
+        let _ = write!(s, "{} t{i} = {}; ", cty(f.tys[p as usize]), fr.v(a));
     }
-    for (i, p) in ps.iter().enumerate() {
-        let _ = write!(s, "{} = t{i}; ", fr.v(*p));
+    for (i, (p, _)) in edge.pairs().enumerate() {
+        let _ = write!(s, "{} = t{i}; ", fr.v(p));
     }
     s.push_str("} ");
     s

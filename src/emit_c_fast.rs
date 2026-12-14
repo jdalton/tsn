@@ -1264,6 +1264,12 @@ pub fn plan(f: &LFunc, fr: &emit_gc::Frame, strs: &Strings, sw: &switch::Switche
     p
 }
 
+/// A checked live-in holds the value from *before* the edge. A shared
+/// tail may read that snapshot only if every incoming copy preserves it.
+fn preserves_source<'a>(x: LVal, mut incoming: impl Iterator<Item = EdgeCopies<'a>>) -> bool {
+    incoming.all(|edge| edge.source_after(x) == x)
+}
+
 /// Extend only the guarded copy's outgoing edges through an uninterrupted
 /// prefix of stores to the same own fields. No calls, allocation, coercion
 /// or other effects may intervene while those cached views are in use.
@@ -1273,10 +1279,16 @@ fn field_tails(p: &mut Plan, l: &Loop, fr: &emit_gc::Frame, arrs: &[Arr], sh: &F
     if !l.hoist_fields {
         return tails;
     }
-    for (t, _) in l.set.iter().flat_map(|&b| succ(&f.blocks[b as usize].term)) {
-        if l.set.contains(&t) || p.headers.contains(&t) || tails.contains(&t) {
+    // Field hoisting excludes switch lowering. These are the same exits
+    // that the edge emitter routes to a shared tail.
+    let exits: Vec<_> = l.set.iter().flat_map(|&b| succ(&f.blocks[b as usize].term))
+        .filter(|(t, _)| !l.set.contains(t) && !p.headers.contains(t)).collect();
+    for &(t, _) in &exits {
+        if tails.contains(&t) {
             continue;
         }
+        let params = &f.blocks[t as usize].params;
+        let incoming = exits.iter().filter_map(|&(dst, args)| (dst == t).then_some(EdgeCopies { params, args }));
         let mut body = String::new();
         let mut j = 0;
         for group in f.blocks[t as usize].insts.chunks_exact(3) {
@@ -1290,10 +1302,8 @@ fn field_tails(p: &mut Plan, l: &Loop, fr: &emit_gc::Frame, arrs: &[Arr], sh: &F
             let root = Root::ThisField { slot: *slot, key: *k };
             let Some(n) = arrs.iter().position(|a| a.root == root && a.ta == Ta::Kind(*ek)) else { break };
             let hoist = Hoist { id: format!("{g}_{n}"), num: true, mark: false, ta: Ta::Kind(*ek) };
-            // Edge copies can rebind an outer loop's parameter after the
-            // inner loop checked its old value. Read that destination anew.
             let int = (sh.contains(x) && !l.defs.contains_key(x) && !l.params.contains(x)
-                && !f.blocks[t as usize].params.contains(x)).then(|| format!("J{g}_{x}"));
+                && preserves_source(*x, incoming.clone())).then(|| format!("J{g}_{x}"));
             // Restore ordinary SSA destinations and resume at this TaSet on
             // a bounds or number miss. Earlier stores must never be replayed.
             let at = j + 2;
@@ -2403,6 +2413,20 @@ fn other(f: &LFunc, fr: &emit_gc::Frame, strs: &Strings, i: &LInst, lab: &str, k
 mod tests {
     use super::*;
     use crate::lir::LBlock;
+
+    #[test]
+    fn tail_snapshot_requires_same_source_on_every_edge() {
+        let params = &[0, 1];
+        let pass = EdgeCopies { params, args: &[0, 3] };
+        let swap = EdgeCopies { params, args: &[1, 0] };
+        let chain = EdgeCopies { params, args: &[1, 2] };
+        assert_eq!(chain.source_after(0), 1);
+        assert_eq!(swap.source_after(1), 0);
+        assert!(preserves_source(0, [pass].into_iter()));
+        assert!(preserves_source(3, [pass, swap, chain].into_iter()));
+        assert!(!preserves_source(0, [pass, swap].into_iter()));
+        assert!(!preserves_source(0, [chain, pass].into_iter()));
+    }
 
     fn field(o: LVal, k: u32) -> LOp {
         LOp::Opt(OOp::InstGet { site: 0, o, k, d: DeclId(7), slot: 0, proven: true, kind: 0 })
