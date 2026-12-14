@@ -259,25 +259,41 @@ pub fn uses_require_value(f: P<SourceFile>) -> bool {
     found
 }
 
-/// A CommonJS module that reads the resolver function itself. Direct calls with a
-/// literal keep their compile-time path and need no runtime resolver. The HIR
-/// binding check still excludes a local or parameter named `require`.
+/// A statically named .resolve or ["resolve"] member.
+pub fn is_resolve_member(n: P<Node>) -> bool {
+    match n.kind() {
+        Kind::PropertyAccessExpression => n.as_property_access_expression().name.text() == "resolve",
+        Kind::ElementAccessExpression => {
+            let key = n.as_element_access_expression().argument_expression;
+            matches!(key.kind(), Kind::StringLiteral | Kind::NoSubstitutionTemplateLiteral) && key.text() == "resolve"
+        }
+        _ => false,
+    }
+}
+
+/// A detached resolver, a write to it, or a require passed to other code needs
+/// one mutable property on the wrapper. Keep plain literal-only calls static.
+/// The HIR binding check excludes a local or parameter named `require`.
 pub fn uses_resolver_value(f: P<SourceFile>) -> bool {
-    if !is_js(f) || f.file_name().ends_with(".mjs") || !f.text().contains("resolve") || !f.text().contains("require") {
+    if !is_js(f) || f.file_name().ends_with(".mjs") || !f.text().contains("require") || has_esm_syntax(f) {
         return false;
     }
     let mut found = false;
     walk(f.as_node(), &mut |n| {
-        if found || n.kind() != Kind::PropertyAccessExpression || n.question_dot_token().is_some() {
+        if found || n.kind() != Kind::Identifier || n.text() != "require" {
             return;
         }
-        let pa = n.as_property_access_expression();
-        if pa.name.kind() != Kind::Identifier || pa.name.text() != "resolve" || pa.expression.kind() != Kind::Identifier || pa.expression.text() != "require" {
-            return;
-        }
-        found = !n.parent().is_some_and(|p| p.kind() == Kind::CallExpression && p.as_call_expression().expression == n);
+        found = n.parent().is_some_and(|p| match p.kind() {
+            Kind::PropertyAccessExpression | Kind::ElementAccessExpression if p.expression() == Some(n) => {
+                is_resolve_member(p)
+                    && (p.kind() == Kind::ElementAccessExpression || !p.parent().is_some_and(|g| g.kind() == Kind::CallExpression && g.as_call_expression().expression == p))
+            }
+            Kind::CallExpression => p.as_call_expression().expression != n,
+            Kind::TypeOfExpression | Kind::PropertyAccessExpression => false,
+            _ => p.name() != Some(n) || p.kind() == Kind::ShorthandPropertyAssignment,
+        });
     });
-    found && !has_esm_syntax(f)
+    found
 }
 
 /// An ES module that uses its `import.meta` object other than by reading `import.meta.url` / `.filename` / `.dirname` or
@@ -635,8 +651,8 @@ impl Modules {
                 m.cjs.insert(f.file_name().to_string());
                 if uses_resolver_value(f) {
                     m.resolver_value.insert(f.file_name().to_string());
-                }
-                if uses_require_value(f) {
+                    m.require_value.insert(f.file_name().to_string());
+                } else if uses_require_value(f) {
                     m.require_value.insert(f.file_name().to_string());
                 }
             } else if !f.is_declaration_file() && uses_meta_object(f) {

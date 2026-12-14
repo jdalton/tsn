@@ -2,8 +2,8 @@
 //! `require(expr)`. The function object (one per file, made by the file's `load`) maps a specifier to what `require("lit")`
 //! of it compiles to, over the specifiers the file's text has as one-argument calls (npm::specifiers). Any other
 //! specifier would load JavaScript at run time, so it stops explicitly. The wrapper's own
-//! `require.resolve("lit")` is resolved at compile time. When the resolver is read as a value,
-//! `load` installs the per-file resolver from node:module, shared with the require function.
+//! `require.resolve("lit")` stays static unless the resolver or loader escapes. In that case,
+//! `load` installs the per-file resolver from node:module on the real require function.
 //! Other loader properties stay guarded except for direct `require.main` and `require.extensions`.
 use super::cjs::cjs_id;
 use super::*;
@@ -22,7 +22,8 @@ impl Lower<'_> {
     pub(super) fn require_value(&mut self, n: P<Node>) -> Res<DeclId> {
         let file = self.file.file_name();
         let member = n.parent().is_some_and(|p| matches!(p.kind(), Kind::PropertyAccessExpression | Kind::ElementAccessExpression) && p.expression() == Some(n));
-        if member || !self.npm.require_value.contains(file) {
+        let resolver = self.npm.resolver_value.contains(file) && n.parent().is_some_and(npm::is_resolve_member);
+        if (member && !resolver) || !self.npm.require_value.contains(file) {
             return self.err(n, "`require` other than called with a string literal, or used as a value");
         }
         Ok(cjs_id(file, "require"))
@@ -39,6 +40,11 @@ impl Lower<'_> {
         }
         let pa = c.expression.as_property_access_expression();
         if pa.name.kind() != Kind::Identifier || pa.name.text() != "resolve" || !self.is_cjs_require(pa.expression) {
+            return Ok(None);
+        }
+        // The property can change via an alias. Lower an ordinary method call
+        // (including its receiver) instead of folding the original resolver.
+        if self.npm.resolver_value.contains(self.file.file_name()) {
             return Ok(None);
         }
         let args = c.arguments.nodes();
@@ -72,7 +78,6 @@ impl Lower<'_> {
         }
         let file = self.file.file_name().to_string();
         match pa.name.text() {
-            "resolve" if self.npm.resolver_value.contains(&file) => Ok(Some(EK::Read(Var::Module(cjs_id(&file, "require.resolve"))))),
             "main" if file == self.npm.entry => Ok(Some(EK::Read(Var::Module(cjs_id(&file, "module"))))),
             "main" if [".ts", ".mts", ".tsx", ".mjs"].iter().any(|x| self.npm.entry.ends_with(x)) => Ok(Some(EK::Undef)),
             "extensions" => Ok(Some(EK::Call(Callee::Native("__tsn2_require_extensions".into(), 0), vec![]))),
@@ -106,7 +111,7 @@ impl Lower<'_> {
     }
 
     /// The statements of a file's `load` that make its `require` function.
-    pub(super) fn require_fn(&mut self) -> Vec<HStmt> {
+    pub(super) fn require_fn(&mut self, mut resolver: Option<HExpr>) -> Vec<HStmt> {
         let file = self.file.file_name().to_string();
         if !self.npm.require_value.contains(&file) {
             return vec![];
@@ -137,8 +142,7 @@ impl Lower<'_> {
         let f = func(cjs_id(&file, "require()"), "require", vec![spec], body);
         let mut out = vec![HStmt::Expr(e(EK::Assign(Place::Var(var), None, Box::new(e(EK::Func(Box::new(f)))))))];
         for p in ["resolve", "main", "extensions", "cache"] {
-            if p == "resolve" && self.npm.resolver_value.contains(&file) {
-                let resolve = e(EK::Read(Var::Module(cjs_id(&file, "require.resolve"))));
+            if p == "resolve" && let Some(resolve) = resolver.take() {
                 out.push(HStmt::Expr(e(EK::Assign(Place::Prop(Box::new(e(EK::Read(var))), Key::Name(p.into())), None, Box::new(resolve)))));
                 continue;
             }

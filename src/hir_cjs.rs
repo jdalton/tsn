@@ -74,9 +74,6 @@ pub fn cjs_vars(f: P<SourceFile>, m: &npm::Modules) -> Vec<DeclId> {
     if m.meta_object.contains(file) {
         v.push(super::meta::meta_id(file));
     }
-    if m.resolver_value.contains(file) {
-        v.push(cjs_id(file, "require.resolve"));
-    }
     if m.require_value.contains(file) {
         v.push(cjs_id(file, "require"));
     }
@@ -386,13 +383,15 @@ impl Lower<'_> {
         load.push(set(v("__dirname"), e(EK::Str(dir))));
         // A detached resolver closes over this module's filename. Construct it
         // once so repeated reads (including through a require alias) agree.
-        if self.npm.resolver_value.contains(&file) {
+        let resolver = if self.npm.resolver_value.contains(&file) {
             let at = self.file.as_node();
             let Some(id) = self.create_require_id(at)? else { return self.err(at, "require.resolve needs node:module") };
             let req = e(EK::Call(Callee::Func(id), vec![e(EK::Str(file.clone()))]));
-            load.push(set(v("require.resolve"), get(req, "resolve")));
-        }
-        load.extend(self.require_fn());
+            Some(get(req, "resolve"))
+        } else {
+            None
+        };
+        load.extend(self.require_fn(resolver));
         load.push(HStmt::Expr(e(EK::Call(Callee::Func(init_id(&file)), vec![]))));
         load.push(HStmt::Expr(e(EK::Assign(Place::Prop(Box::new(module()), Key::Name("loaded".into())), None, Box::new(e(EK::Bool(true)))))));
         load.push(HStmt::Return(Some(get(module(), "exports"))));
