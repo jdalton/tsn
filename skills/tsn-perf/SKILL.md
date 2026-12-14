@@ -198,3 +198,29 @@ print(f"Speedup:  {statistics.median(a_ms)/statistics.median(b_ms):.2f}x wall (p
 - [ ] **100% byte-identical output** vs unmodified Node.js + **full upstream test suite & `tsc --noEmit` green** (including edge cases like `__proto__`, `toJSON`, abort ordering).
 - [ ] **Zero Node.js regression** (interleaved A/B on `node` as well as `tsn --release`).
 - [ ] Every diff line improves TypeScript clarity and would pass upstream code review on its own merits.
+
+---
+
+## Phase 5: Report Missing Compiler Optimizations to the `tsn` Team (`tsn report`)
+
+When `tsn audit` or profiling exposes a real performance gap on **already clean, idiomatic TypeScript** — where fixing it in user code would only make the TypeScript uglier (such as manually inlining helpers, shadowing `.length`/module globals, or working around missing specialization) — **leave the user code clean** and offer to report the compiler gap to the `tsn` team.
+
+**Always ask the project owner / user for explicit permission first** before submitting any report:
+1. Build a minimal, anonymized standalone repro (`repro.ts`, ≤ 8 KiB) containing **zero proprietary code, secrets, or internal paths**.
+2. Preview the exact payload with `--dry-run` and show it to the user if requested.
+3. Only after the user approves, send it with `tsn report --category perf`:
+
+```bash
+# 1. Inspect exact payload without sending
+tsn report --category perf \
+  --title "Loop-called helper re-checks Uint8Array guards on every call" \
+  --code TSNP002 \
+  --repro repro.ts \
+  --expected "tsn --release <= Node 24 (~120 ms)" \
+  --actual "tsn --release 280 ms (tsn audit: dynamic-elem in hot loop)" \
+  --body "Key tsn audit findings + interleaved A/B timings" \
+  --dry-run
+
+# 2. After user approval, re-run without --dry-run (submits to https://tsn.build/api/feedback)
+tsn report --category perf --title "..." --code TSNP002 --repro repro.ts --expected "..." --actual "..." --body "..."
+```
