@@ -9,6 +9,8 @@ trap 'rm -rf "$dir"' EXIT
 cases=(
   v2_node_elu
   v2_node_elu_global
+  v2_node_child_ipc
+  v2_node_child_ipc_lifecycle
   v2_node_fs_vectors
   v2_node_fs_watch_signal
   v2_node_stream_util_predicates
