@@ -704,7 +704,7 @@ TSN2P_TRAMP __attribute__((naked, noinline, used, no_profile_instrument_function
 #else
 #define TSN2P_FAST_HEAPV true
 #endif
-TSN2P_TRAMP uint64_t tsn2p_set_fast(uint64_t o, uint64_t kb, uint64_t v) __asm__("tsn2p_set_fast");
+TSN2P_TRAMP TSN2P_NOSAVE uint64_t tsn2p_set_fast(uint64_t o, uint64_t kb, uint64_t v) __asm__("tsn2p_set_fast");
 TSN2P_TRAMP TSN2P_NOSAVE uint64_t tsn2p_set_fast(uint64_t o, uint64_t kb, uint64_t v) {
   if (o >> 48 == TSN2_OBJ) {
     TsnArr2 *a = (TsnArr2 *)(uintptr_t)(o & 0x0000FFFFFFFFFFFFull);
@@ -718,7 +718,7 @@ TSN2P_TRAMP TSN2P_NOSAVE uint64_t tsn2p_set_fast(uint64_t o, uint64_t kb, uint64
   uint64_t r; TSN2P_TRAMP_CALL(tsn2p_set_elem_slow_u, o, kb, v, r);
   return r;
 }
-TSN2P_TRAMP uint64_t tsn2p_get_fast(uint64_t o, uint64_t kb, uint64_t u) __asm__("tsn2p_get_fast");
+TSN2P_TRAMP TSN2P_NOSAVE uint64_t tsn2p_get_fast(uint64_t o, uint64_t kb, uint64_t u) __asm__("tsn2p_get_fast");
 TSN2P_TRAMP TSN2P_NOSAVE uint64_t tsn2p_get_fast(uint64_t o, uint64_t kb, uint64_t u) {
   if (o >> 48 == TSN2_OBJ) {
     const TsnArr2 *a = (const TsnArr2 *)(uintptr_t)(o & 0x0000FFFFFFFFFFFFull);
