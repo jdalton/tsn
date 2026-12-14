@@ -236,8 +236,40 @@ fn mk(k: EK) -> HExpr {
 }
 
 impl Lower<'_> {
+    /// A direct class declaration evaluates once. Its constructor needs every
+    /// instance private name for as long as the class lives. Materialize these
+    /// pointer-free keys as module slots to avoid copying them into nested closures.
+    /// A never-instantiated class can thus keep its key strings for module lifetime.
+    /// Never root a method or accessor closure (it can retain arbitrary data),
+    /// or share keys of class expressions and local declarations across evaluations.
+    pub(super) fn private_bindings(&mut self, vars: &mut Vec<DeclId>) {
+        let path = self.file.file_name();
+        let mut assigned = None;
+        for &c in self.file.as_node().statements() {
+            if c.kind() != Kind::ClassDeclaration || c.name().is_none() {
+                continue;
+            }
+            for &m in c.members() {
+                let Some(n) = m.name().filter(|n| n.kind() == Kind::PrivateIdentifier) else { continue };
+                if tsrs_ast::has_static_modifier(m) || tsrs_ast::has_syntactic_modifier(m, tsrs_ast::ModifierFlags::Ambient) {
+                    continue;
+                }
+                if assigned.get_or_insert_with(|| fnvar::assigned(self.file, Kind::ClassDeclaration)).contains(&decl_id(path, c)) {
+                    break;
+                }
+                let id = priv_id(path, c, n.text());
+                if self.module_vars.insert(id) {
+                    vars.push(id);
+                }
+            }
+        }
+    }
+
     /// Record that the functions above `owner` on the stack use `did` (a cell of `owner`).
     pub(super) fn capture(&mut self, owner: DeclId, did: DeclId, stack: &[DeclId]) {
+        if self.module_vars.contains(&did) {
+            return;
+        }
         if let Some(pos) = stack.iter().position(|&f| f == owner)
             && pos + 1 < stack.len()
         {
