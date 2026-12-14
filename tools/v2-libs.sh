@@ -28,15 +28,10 @@ fi
 if grep -qE '^// tsn2-link: (net|sqlite)$' "$1"; then
   L=$TSN/net/target/$R/libtsn_net.a
   [[ -f $L ]] || { echo "tsn: missing $L (tools/remote-build.sh --all, or cd net && cargo build --release)" >&2; exit 1; }
-  # GNU as >= 2.45 marks `push sqlite3_free@GOTPCREL(%rip)` (SQLite's sqlite3_overload_function) relaxable, and GNU ld
-  # (2.38, 2.44) relaxes that push into a call: sqlite3_open_v2 crashes. net/.cargo/config.toml assembles net's C without
-  # relaxable GOT relocations; an archive built before it (any GOTPCRELX in its SQLite) links with --no-relax, which costs
-  # the whole program its GOT relaxation (opencode: 21 MB).
+  # SQLite and GNU ld's relaxation (tools/sqlite-relax-ok.sh): an archive not shown safe links with --no-relax, which
+  # costs the whole program its GOT relaxation (opencode: 21 MB)
   if [[ $OS == Linux && ${TSN_FORGE_TRIPLE:-$(uname -m)} == x86_64* ]] && grep -qx '// tsn2-link: sqlite' "$1"; then
-    SQ=$(mktemp)
-    ar p "$L" "$(ar t "$L" | grep -m1 'sqlite3\.o$')" > "$SQ" 2> /dev/null
-    if [[ ! -s $SQ ]] || readelf -rW "$SQ" 2> /dev/null | grep -q GOTPCRELX; then A+=(-Wl,--no-relax); fi
-    rm -f "$SQ"
+    bash "$TSN/tools/sqlite-relax-ok.sh" "$L" || A+=(-Wl,--no-relax)
   fi
   A+=("$L" -lpthread -ldl)
   # both Rust static libraries carry the same std objects (one toolchain): let the first definition win (tools/rt-libs.sh)
