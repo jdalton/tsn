@@ -1120,6 +1120,18 @@ impl<'a> Loop<'a> {
     }
 }
 
+// Require every intermediate to fit, so all casts are identities. No -0.
+fn i32_constant(defs: &FxHashMap<LVal, &LOp>, v: LVal, depth: u8) -> Option<i32> {
+    let next = depth.checked_sub(1)?;
+    match defs.get(&v)? {
+        LOp::ConstF64(x) if *x == (*x as i32) as f64 && (*x != 0.0 || x.is_sign_positive()) => Some(*x as i32),
+        LOp::Opt(OOp::ConstI32(x)) => Some(*x),
+        LOp::BoxF64(x) | LOp::Opt(OOp::Conv(LTy::I32 | LTy::I64 | LTy::F64, LTy::I32 | LTy::I64 | LTy::F64, x)) => i32_constant(defs, *x, next),
+        LOp::Opt(OOp::IntNeg(x)) => i32_constant(defs, *x, next)?.checked_neg(),
+        _ => None,
+    }
+}
+
 /// A constant integer table read at a bounded counter. Prove this for the
 /// whole function, including ordinary and exceptional paths. An out-of-range
 /// read could leak an otherwise private literal to a prototype getter.
@@ -1128,18 +1140,7 @@ fn integer_table(f: &LFunc, h: u32, a: LVal, defs: &FxHashMap<LVal, &LOp>) -> Op
     if xs.is_empty() || xs.len() > 32 {
         return None;
     }
-    // Require every intermediate to fit, so all casts are identities. No -0.
-    fn constant(defs: &FxHashMap<LVal, &LOp>, v: LVal, depth: u8) -> Option<i32> {
-        let next = depth.checked_sub(1)?;
-        match defs.get(&v)? {
-            LOp::ConstF64(x) if *x == (*x as i32) as f64 && (*x != 0.0 || x.is_sign_positive()) => Some(*x as i32),
-            LOp::Opt(OOp::ConstI32(x)) => Some(*x),
-            LOp::BoxF64(x) | LOp::Opt(OOp::Conv(LTy::I32 | LTy::I64 | LTy::F64, LTy::I32 | LTy::I64 | LTy::F64, x)) => constant(defs, *x, next),
-            LOp::Opt(OOp::IntNeg(x)) => constant(defs, *x, next)?.checked_neg(),
-            _ => None,
-        }
-    }
-    let int = |x| constant(defs, x, 10);
+    let int = |x| i32_constant(defs, x, 10);
     let head = &f.blocks[h as usize];
     let LTerm::Branch(c, t, _, e, _) = &head.term else { return None };
     let LOp::Opt(OOp::IntCmp(BinOp::Lt, x, y)) = defs.get(c)? else { return None };
@@ -1317,6 +1318,74 @@ fn field_tails(p: &mut Plan, l: &Loop, fr: &emit_gc::Frame, arrs: &[Arr], sh: &F
             tails.insert(t);
             p.side.insert((t, j));
             let _ = writeln!(p.text, "ft{g}_{t}:;\n  if (__builtin_expect(tsn2_pend, 0)) goto b{t};\n{body}  goto s{t}_{j};");
+        }
+    }
+    tails
+}
+
+/// Carry a materialized uint32 index through consecutive integer stores and
+/// pure arithmetic on the same index. Only the integer copy, without switches.
+/// The ordinary SSA values (including any fractional quotient) remain available.
+fn index_tails(p: &mut Plan, l: &Loop, fr: &emit_gc::Frame, strs: &Strings, sh: &FxHashSet<LVal>, live: &Live, defs: &FxHashMap<LVal, &LOp>) -> FxHashSet<u32> {
+    let (f, g) = (l.f, &l.tag);
+    let mut tails = FxHashSet::default();
+    let exits: Vec<_> = l.set.iter().flat_map(|&b| succ(&f.blocks[b as usize].term))
+        .filter(|(t, _)| !l.set.contains(t) && !p.headers.contains(t)).collect();
+    for &(t, _) in &exits {
+        let block = &f.blocks[t as usize];
+        let Some(LOp::Opt(OOp::TaSet(_, ix, _, _))) = block.insts.first().map(|i| &i.op) else { continue };
+        let ix = *ix;
+        let incoming = exits.iter().filter_map(|&(dst, args)| (dst == t).then_some(EdgeCopies { params: &block.params, args }));
+        // mk() reconstructs a live sunk operand from this very J. Otherwise
+        // accept only an unchanged entry snapshot. Never use a truncated div.
+        let restored = &live.into[t as usize];
+        let exact = |x| sh.contains(&x) && l.canon(x) == x && preserves_source(x, incoming.clone())
+            && (restored.contains(&x) || (!l.defs.contains_key(&x) && !l.params.contains(&x)));
+        if tails.contains(&t) || f.tys[ix as usize] != LTy::F64 || !restored.contains(&ix) || !exact(ix) {
+            continue;
+        }
+        let mut body = String::new();
+        let mut end = (0, 0);
+        let mut stores = true;
+        let positive = |v| i32_constant(defs, v, 10).is_some_and(|k| k > 0);
+        // Bound code growth. Stop at the last successful specialization.
+        for (j, i) in block.insts.iter().take(32).enumerate() {
+            if matches!(i.exc, LExc::To(..)) {
+                break;
+            }
+            let d = fr.v(i.dst);
+            match i.op {
+                LOp::Opt(OOp::TaSet(a, k, x, ek @ 0..=6)) if stores && k == ix && exact(x) => {
+                    let a = fr.v(a);
+                    p.side.insert((t, j));
+                    let _ = writeln!(body, "  if (__builtin_expect(tsn2p_jbig(J{g}_{x}) || !tsn2p_is_ta({a}, {ek}) || (uint64_t)J{g}_{ix} >= tsn2_ta({a})->len, 0)) goto s{t}_{j};");
+                    let _ = writeln!(body, "  tsn2p_tasti(tsn2_ta_ptr(tsn2_ta({a})), J{g}_{ix}, {ek}, J{g}_{x}); {d} = TSN2_UNDEF;");
+                }
+                LOp::F64Bin(BinOp::Mod, k, y) if k == ix && positive(y) => {
+                    let _ = writeln!(body, "  {d} = (double)((uint32_t)J{g}_{ix} % (uint32_t){});", fr.v(y));
+                }
+                // A nonintegral quotient is >= 1/y from an integer, while
+                // rounding error is <= (UINT32_MAX/y)*2^-53 < 1/y.
+                LOp::Opt(OOp::MathFn("tsn2p_floor", q)) if j > 0 && block.insts[j-1].dst == q => {
+                    let LOp::F64Bin(BinOp::Div, k, y) = block.insts[j-1].op else { break };
+                    if k != ix || !positive(y) { break; }
+                    let _ = writeln!(body, "  {d} = (double)((uint32_t)J{g}_{ix} / (uint32_t){});", fr.v(y));
+                }
+                LOp::ConstF64(_) | LOp::ConstUndef | LOp::F64Bin(BinOp::Sub | BinOp::Add | BinOp::Div, ..)
+                | LOp::Opt(OOp::MathFn("fabs", _) | OOp::Conv(LTy::I32 | LTy::I64 | LTy::F64, LTy::I32 | LTy::F64, _)) => {
+                    stores = false;
+                    inst_c(&mut body, f, fr, strs, i, false, false);
+                    continue;
+                }
+                _ => break,
+            }
+            end = (j + 1, body.len());
+        }
+        if end.0 != 0 {
+            tails.insert(t);
+            body.truncate(end.1);
+            p.side.insert((t, end.0));
+            let _ = writeln!(p.text, "it{g}_{t}:;\n  if (__builtin_expect(tsn2_pend || (uint64_t)J{g}_{ix} > UINT32_MAX, 0)) goto b{t};\n{body}  goto s{t}_{};", end.0);
         }
     }
     tails
@@ -1825,6 +1894,11 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
         res
     };
     let tails = field_tails(p, l, fr, &arrs, &sh);
+    let indexed = if mode == CopyMode::Ints && !l.hoist_fields && !sunk.is_empty() && !l.set.iter().any(|&b| sw.has(b)) {
+        index_tails(p, l, fr, strs, &sh, &live, &all_defs)
+    } else {
+        FxHashSet::default()
+    };
     let mut texts: Vec<(u32, String)> = Vec::new();
     for &b in &l.set {
         let bl = &f.blocks[b as usize];
@@ -1973,7 +2047,7 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
                 let mut vs: Vec<LVal> = a.iter().copied().filter(|x| sunk.contains(x)).chain(live.into[t as usize].iter().copied()).collect();
                 vs.sort();
                 vs.dedup();
-                let target = if tails.contains(&t) { format!("ft{g}_{t}") } else { p.lab(t) };
+                let target = if indexed.contains(&t) { format!("it{g}_{t}") } else if tails.contains(&t) { format!("ft{g}_{t}") } else { p.lab(t) };
                 return format!("{}{}goto {target};", mk(&vs), copies(f, fr, t, a));
             }
             let ps: Vec<(LVal, LVal)> = f.blocks[t as usize].params.iter().copied().zip(a.iter().copied()).filter(|(q, _)| !sunk.contains(q) && wide != Some(*q)).collect();
