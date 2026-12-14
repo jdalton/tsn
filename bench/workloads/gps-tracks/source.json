@@ -1,0 +1,9 @@
+{
+  "repo": "googlemaps/js-polyline-codec",
+  "commit": "d0b4f42f6409d7e4d68f317578cf23c61c5ed939",
+  "files": {
+    "src/index.ts": "7b807ead09d611337ce8a90a93b3b282814871693fd6130d6a3463b37df2fd7d"
+  },
+  "description": "Encode and decode 640 delivery trips with 523,974 GPS fixes at six decimal places, detect stationary intervals and aggregate dwell time on four 32 by 32 city grids.",
+  "expected": "523974/1449535/6023/3031/649752512"
+}
