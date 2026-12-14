@@ -117,6 +117,10 @@ TSN2_FN bool tsn2_put_on_receiver(TsnV recv, TsnStr2 *k, TsnV v, bool thr) {
   if (!tsn2_isobj(recv)) return false;
   TsnObj2 *r = tsn2_o(recv);
   if (r->hc->kind == TSN2_K_PROXY) return tsn2_proxy_put_on_receiver(recv, k, v, thr);
+  if (r->hc->kind == TSN2_K_BYTES) {
+    int index = tsn2_bytes_has(r, k);
+    if (index >= 0) return index && tsn2_bytes_set(recv, tsn2_index_key(k), v) && !tsn2_pend;
+  }
   if (r->hc->kind == TSN2_K_ARRAY) {
     TsnArr2 *a = (TsnArr2 *)r;
     int64_t i = tsn2_index_key(k);
@@ -143,6 +147,19 @@ TSN2_FN bool tsn2_oset(TsnObj2 *q, TsnStr2 *k, TsnV v, TsnV recv, bool thr) {
       if (!thr) return tsn2_pxh.set(q, k, v, recv);
       tsn2_pxh.set_strict(q, k, v, recv);
       return !tsn2_pend;
+    }
+    if (q->hc->kind == TSN2_K_BYTES) {
+      // TypedArray [[Set]] (10.4.5.6). Only valid indices reach a different receiver.
+      int index = tsn2_bytes_has(q, k);
+      if (index >= 0) {
+        if (recv == tsn2_ov(q)) {
+          // Even an invalid index converts the value. Use an out-of-range index for that case.
+          tsn2_bytes_set(recv, index ? tsn2_index_key(k) : INT64_MAX, v);
+          return !tsn2_pend;
+        }
+        if (!index) return true;
+        break;
+      }
     }
     if (q->hc->kind == TSN2_K_ARRAY) {
       TsnArr2 *a = (TsnArr2 *)q;

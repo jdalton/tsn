@@ -254,6 +254,22 @@ TSN2_FN bool tsn2_define_own(TsnV ov, TsnStr2 *k, const TsnDesc2 *d, bool thr) {
   }
   if (tsn2_key_private(k)) { tsn2_unsup("defineProperty of a private name"); return false; }
   bool acc_desc = d->has & (TSN2_D_GET | TSN2_D_SET), data_desc = d->has & (TSN2_D_VAL | TSN2_D_W);
+  if (o->hc->kind == TSN2_K_BYTES) {
+    // TypedArray [[DefineOwnProperty]] (10.4.5.4), including forwarding receivers.
+    int index = tsn2_bytes_has(o, k);
+    if (index == 0) {
+      if (thr) tsn2_throw_type_r("%s", "Invalid typed array index");
+      return false;
+    }
+    if (index == 1) {
+      if (acc_desc || ((d->has & TSN2_D_C) && !d->c) || ((d->has & TSN2_D_E) && !d->e) || ((d->has & TSN2_D_W) && !d->w)) {
+        if (thr) tsn2_redefine_fail(k);
+        return false;
+      }
+      if (d->has & TSN2_D_VAL) tsn2_bytes_set(ov, tsn2_index_key(k), d->value);
+      return !tsn2_pend;
+    }
+  }
   if (o->hc->kind == TSN2_K_ARRAY) {
     TsnArr2 *a = (TsnArr2 *)o;
     int64_t i = tsn2_index_key(k);
