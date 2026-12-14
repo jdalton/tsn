@@ -96,6 +96,7 @@ typedef struct TsnObj2 { TsnHC2 *hc; TsnV s[]; } TsnObj2;
 #define TSN2_K_ABUF 20
 #define TSN2_K_BYTES 21
 TSN2_FN bool tsn2_bytes_get(struct TsnObj2 *o, int64_t i, TsnV *out);
+TSN2_FN int64_t tsn2_bytes_key(struct TsnObj2 *o, TsnStr2 *k);
 TSN2_FN bool tsn2_bytes_set(TsnV ov, int64_t i, TsnV v);
 TSN2_FN bool tsn2_bytes_elem_get(TsnV o, TsnV k, TsnV *out);
 TSN2_FN TsnV tsn2_ta_elem(TsnV o, TsnV k);
@@ -379,6 +380,14 @@ TSN2_FN void tsn2_throw_type2(const char *fmt, const char *a, const char *b) {
   size_t n = strlen(fmt) + strlen(a) + strlen(b) + 1; char *m = (char *)malloc(n);
   snprintf(m, n, fmt, a, b); tsn2_raise(1, m); free(m);
 }
+// A numeric string starts with a digit, minus, NaN or Infinity. Leave
+// non-flat and wide strings to the full check. No conversion on cache fill.
+static inline bool tsn2_maybe_numkey(const TsnStr2 *k) {
+  if (!k->len || tsn2_key_symbol(k)) return false;
+  if (k->kind != TSN2_S1) return true;
+  uint8_t c = k->b[0];
+  return (c >= '0' && c <= '9') || c == '-' || c == 'N' || c == 'I';
+}
 // canonical array index ("0", "17"; not "01", "-1", "1.0"): its value, else -1
 TSN2_FN int64_t tsn2_index_key(TsnStr2 *k0) {
   if (k0->len > 10 || tsn2_key_symbol(k0)) return -1;
@@ -466,6 +475,7 @@ TSN2_FN void tsn2_acc_set(TsnV slot, TsnV recv, TsnStr2 *k, TsnV v) {
 TSN2_FN TsnV tsn2_get_proto(TsnObj2 *q, TsnStr2 *k, TsnV recv) {
   for (; q; q = q->hc->proto) {
     if (q->hc->kind == TSN2_K_PROXY) return tsn2_pxh.get(q, k, recv);
+    if (q->hc->kind == TSN2_K_BYTES) { TsnV r; int64_t i = tsn2_bytes_key(q, k); if (i >= 0 && tsn2_bytes_get(q, i, &r)) return r; }
     if (q->hc->kind == TSN2_K_FUNC && k == tsn2_k_prototype) { TsnV qv = tsn2_ov(q); tsn2_fn_lazy(qv); q = tsn2_o(qv); }
     if (q->hc->kind == TSN2_K_ARRAY) {   // an array as a prototype: its elements and length are inherited
       TsnArr2 *a = (TsnArr2 *)q;
@@ -498,7 +508,7 @@ TSN2_FN TsnV tsn2_get_uncached(TsnV o, TsnStr2 *k, TsnIC2 *ic) {
     TsnObj2 *p = tsn2_o(o);
     if (p->hc->kind == TSN2_K_MODNS) return tsn2_modns_get(o, k);
     if (p->hc->kind == TSN2_K_PROXY) return tsn2_pxh.get(p, k, o);
-    if (p->hc->kind == TSN2_K_BYTES) { TsnV r; int64_t i = tsn2_index_key(k); if (i >= 0 && tsn2_bytes_get(p, i, &r)) return r; }
+    if (p->hc->kind == TSN2_K_BYTES) { TsnV r; int64_t i = tsn2_bytes_key(p, k); if (i >= 0 && tsn2_bytes_get(p, i, &r)) return r; }
     if (p->hc->kind == TSN2_K_ARRAY) {
       TsnArr2 *a = (TsnArr2 *)p;
       int64_t i = tsn2_index_key(k);
@@ -584,7 +594,7 @@ TSN2_FN void tsn2_set_slow(TsnV o, TsnStr2 *k, TsnV v, TsnIC2 *ic) {
   } else if (!sealed && tsn2_setc_hit(o, k, v, ic)) return;
   if (p->hc->kind == TSN2_K_MODNS) { tsn2_modns_set(o, k); return; }
   if (p->hc->kind == TSN2_K_PROXY) { tsn2_pxh.set_strict(p, k, v, o); return; }
-  if (p->hc->kind == TSN2_K_BYTES) { int64_t i = tsn2_index_key(k); if (i >= 0 && tsn2_bytes_set(o, i, v)) return; }
+  if (p->hc->kind == TSN2_K_BYTES) { int64_t i = tsn2_bytes_key(p, k); if (i >= 0 && tsn2_bytes_set(o, i, v)) return; }
   if (p->hc->kind == TSN2_K_ARRAY) {
     int64_t i = tsn2_index_key(k);
     if (i >= 0) {
@@ -627,6 +637,13 @@ TSN2_FN void tsn2_set_slow(TsnV o, TsnStr2 *k, TsnV v, TsnIC2 *ic) {
   for (TsnObj2 *q = p->hc->proto; q; q = q->hc->proto) {
     fixed &= (q->hc->oflags & TSN2_HC_PROTO) != 0;
     if (q->hc->kind == TSN2_K_PROXY) { tsn2_pxh.set_strict(q, k, v, o); return; }
+    if (q->hc->kind == TSN2_K_BYTES) {
+      // Match Node 24: an invalid numeric index still converts the value
+      // even with a distinct receiver. Valid elements allow shadowing.
+      int index = tsn2_bytes_has(q, k);
+      if (index == 0) { tsn2_bytes_set(tsn2_ov(q), INT64_MAX, v); return; }
+      if (index == 1) { fixed = false; break; }
+    }
     if (q->hc->kind == TSN2_K_FUNC && k == tsn2_k_prototype) { TsnV qv = tsn2_ov(q); tsn2_fn_lazy(qv); q = tsn2_o(qv); }
     int j = tsn2_hc_find(q->hc, k);
     if (j < 0) continue;

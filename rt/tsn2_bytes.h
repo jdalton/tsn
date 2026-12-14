@@ -170,17 +170,22 @@ static inline void tsn2_ek_store(uint8_t *p, uint32_t ek, double d) {
     default: tsn2_bytes_nobig();
   }
 }
-// integer-indexed exotic objects: whether key k names an element. 1 / 0 for a canonical numeric key (an index within
-// bounds / any other numeric string: no prototype lookup), -1 for other keys (the ordinary lookup decides)
-TSN2_FN int tsn2_bytes_has(TsnObj2 *o, TsnStr2 *k) {
+// A canonical numeric string always terminates TypedArray property lookup.
+// Map invalid numeric keys to an out-of-bounds index so [[Set]] still
+// converts its value. Only ordinary keys (-1) may reach the prototype.
+TSN2_FN int64_t tsn2_bytes_key(TsnObj2 *o, TsnStr2 *k) {
   TsnTA2 *t = (TsnTA2 *)o;
-  if (o->hc->kind != TSN2_K_BYTES || t->ek == TSN2_EK_DV || tsn2_key_symbol(k)) return -1;
+  if (o->hc->kind != TSN2_K_BYTES || t->ek == TSN2_EK_DV || !tsn2_maybe_numkey(k)) return -1;
   int64_t i = tsn2_index_key(k);
-  if (i >= 0) return i < (int64_t)t->len;
-  if (tsn2_str_is(k, "-0")) return 0;
+  if (i >= 0) return i;
+  if (tsn2_str_is(k, "-0")) return INT64_MAX;
   double d = tsn2_tonum(tsn2_sv(k));   // CanonicalNumericIndexString: ToString(ToNumber(k)) is k
   if (d != d && !tsn2_str_is(k, "NaN")) return -1;
-  return tsn2_str_eq(tsn2_s(tsn2_tostr(tsn2_num(d))), k) ? 0 : -1;
+  return tsn2_str_eq(tsn2_s(tsn2_tostr(tsn2_num(d))), k) ? INT64_MAX : -1;
+}
+TSN2_FN int tsn2_bytes_has(TsnObj2 *o, TsnStr2 *k) {
+  int64_t i = tsn2_bytes_key(o, k);
+  return i < 0 ? -1 : i < (int64_t)((TsnTA2 *)o)->len;
 }
 TSN2_FN int64_t tsn2_bytes_len(TsnObj2 *o) { TsnTA2 *t = (TsnTA2 *)o; return t->ek == TSN2_EK_DV ? -1 : (int64_t)t->len; }
 // BigInt elements (BigInt64Array / BigUint64Array, DataView get/setBig[U]Int64): 64 bits in two's complement

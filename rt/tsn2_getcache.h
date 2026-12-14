@@ -27,6 +27,8 @@ TSN2_FN __attribute__((noinline)) TsnGetE2 *tsn2_getc_fill(TsnV o, TsnHC2 *h, Ts
   TsnObj2 *q;
   TsnGetE2 n = { h, k, NULL, 0, 0, TSN2_GC_ABSENT };
   if (tsn2_isobj(o)) {
+    // A numeric key can stop lookup at a view even without an own slot.
+    if (h->kind == TSN2_K_BYTES && tsn2_maybe_numkey(k)) return NULL;
     // (a function's own key is what it is, also one that is made on first use: `prototype`)
     if ((!tsn2p_chain_only(h, k) && !(h->kind == TSN2_K_FUNC && tsn2_hc_find(h, k) >= 0)) || tsn2_key_private(k) || tsn2_index_key(k) >= 0) return NULL;
     int j = tsn2_hc_find(h, k);
@@ -40,6 +42,7 @@ TSN2_FN __attribute__((noinline)) TsnGetE2 *tsn2_getc_fill(TsnV o, TsnHC2 *h, Ts
   }
   for (; q; q = q->hc->proto) {
     TsnHC2 *qh = q->hc;
+    if (qh->kind == TSN2_K_BYTES && tsn2_maybe_numkey(k)) return NULL;
     if (!(qh->oflags & TSN2_HC_PROTO) || qh->kind == TSN2_K_PROXY || (qh->kind == TSN2_K_FUNC && k == tsn2_k_prototype)) return NULL;
     int j = tsn2_hc_find(qh, k);
     if (j < 0) continue;
