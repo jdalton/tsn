@@ -65,15 +65,15 @@ tsn uses a single unified object model across the whole program:
   - When the check fails, the generic body runs (see [Language & Semantics §3](../language/README.md#3-entry-contracts-when-a-check-fails-the-generic-body-runs)).
 - **Sealed built-ins** (§11.4; `src/predict_seal.rs`, `rt/tsn2_closed.h`): built-in prototypes, constructors and globals cannot be written at run time, apart from the patches collected at build time and a whitelist. Facts about built-ins therefore hold in every library.
 - **Static modules** (§10.2; `src/modeval.rs`): modules whose top level only defines things are evaluated at build time and emitted as static data, with no initialization code.
-- **Measured and not adopted** (§14.7): the "assume, then exit" experiment (`TSN_V2_OPT=assume`) stayed below the 15% bar even as an upper bound. So there are no recovery points or exits, and no G/S two-copy code. Also measured and not adopted: a copying nursery (0–3%), caller-side stack allocation (only 1.2% of allocations could move), and zero-cost exceptions (≤ 2%).
+- **Measured and not adopted** (§14.7): the "assume, then exit" experiment (`TSN_V2_OPT=assume`) stayed below the 15% bar even as an upper bound. So there are no recovery points or exits, and no G/S two-copy code. Also measured and not adopted: caller-side stack allocation (only 1.2% of allocations could move) and zero-cost exceptions (≤ 2%). *(A dedicated Bartlett mostly-copying nursery was originally skipped on short benchmarks, then revisited and adopted in `v0.3.0` to eliminate long-running old-space fragmentation — see §4 below.)*
 - **Current direction in memory** (§15): minor collections at event-loop turn boundaries (§15.1), `JSON.parse` driven by the declared type (§15.2), and single-byte strings / `Buffer` with less transcoding (§15.3).
 
 ---
 
 ## 4. Runtime and garbage collection (`rt/`)
 
-- **Conservative stack, precise heap** (§8, item 4): roots come from a conservative scan of the C stack. The heap is traced precisely by object layout and is mark-region (Immix-style blocks and lines), with sticky mark bits for generations and a card table / write barrier.
-- **Implementation:** `rt/tsn2_gc.h` and `rt/tsn2_gc_impl.h`. A minor collection runs after `TSN2_GC_NURSERY` bytes are allocated, 16 MiB by default. The [debugging guide](../guide/debugging.md#the-garbage-collector-rt) lists the other run-time switches.
+- **Conservative stack, precise heap with Bartlett copying nursery (`v0.3.0`)** (§8, item 4): roots come from a conservative scan of the C stack and registers. New objects allocate in a dedicated page-tiled mostly-copying nursery (4 KiB page granularity; starts at 1 MiB and adapts dynamically up to a 64 MiB active budget, configurable via `TSN2_GC_NURSERY`). Pages referenced conservatively from stack/registers are pinned in place; unpinned survivors evacuate densely into old-space Immix-style mark-region blocks with a card table / write barrier (`tests/v2/rt/gc_03_bartlett_pin.c`, `gc_04_idle_slice_detach.c`).
+- **Implementation:** `rt/tsn2_gc.h` and `rt/tsn2_gc_impl.h`. Live runtime diagnostics (`TSN2_GC_STATS=1`, `TSN2_HEAP_CENSUS=1`, `TSN2_GC_VERIFY=1`) and tuning knobs are listed in the [debugging guide](../guide/debugging.md#the-garbage-collector-rt).
 - **Built-in library:** written in TypeScript where possible (`lib/js`, `lib/node`) and compiled by tsn itself. The low-level primitives are C in `rt/`.
 
 ---

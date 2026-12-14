@@ -1,4 +1,4 @@
-// @botiverse/oar/runtimes/*): the mapped type's own symbol is TypeScript's lib `Omit`, its members are the package's, so it is a
+// @example/pkg/runtimes/*): the mapped type's own symbol is TypeScript's lib `Omit`, its members are the package's, so it is a
 // method-bearing type of a bare package like an interface declared there (codegen/barepkg.rs): a dynamic value; loading the package
 // compiles to TsnUnsupportedError where it runs. Was: "objects with methods are not supported yet: Omit<…>".
 const LOADERS = {

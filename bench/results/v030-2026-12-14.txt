@@ -8,18 +8,18 @@
 # Parity: 100% byte-identical stdout (and 8/8 byte-identical PNGs on oxipng-ts) vs Node v24.22.2.
 
 [1] Default Forge Build Time (--no-cache project builds, warm runtime archive)
-target          v0.2.0_s    v0.3.0_s    speedup     notes
-oxipng-ts          18.41        4.09      4.50x     v0.1.0 was 73.22s (18x)
-noble-curves        6.33        3.52      1.80x
-htmlparser2         4.23        2.31      1.83x
-minisearch          4.17        3.30      1.26x
-marked              4.10        2.68      1.53x     0.43s warm regex cache (35x vs v0.1.0)
-hello.ts            2.39        0.36      6.64x
-TOTAL (6)          39.63       16.26      2.44x
+target          v0.1.0_s    v0.2.0_s    v0.3.0_s    vs_v0.2    notes
+oxipng-ts          73.22       18.41        4.09      4.50x    17.9x (~18x) vs v0.1.0
+noble-curves       17.50        6.33        3.52      1.80x
+htmlparser2         8.17        4.23        2.31      1.83x
+minisearch          8.49        4.17        3.30      1.26x
+marked             15.25        4.10        2.68      1.53x    0.43s warm regex cache (35.5x vs v0.1.0)
+hello.ts               -        2.39        0.36      6.64x
+TOTAL (6)              -       39.63       16.26      2.44x
 
 [2] Standalone Binary Size (stripped PIE) & Cold Start (median of 15 runs)
 target          tsn_v0.2.0   tsn_v0.3.0   bun_aot     bun_trim    ratio_vs_bun
-hello.ts           1.04 MB      0.84 MB   66.02 MB     24.74 MB   79x smaller (0.68 MB Debian)
+hello.ts           1.04 MB      0.84 MB   66.02 MB     24.74 MB   79x smaller vs AoT, 29x vs --trim (0.68 MB Debian)
 minisearch         1.72 MB      1.75 MB   69.98 MB            -   40x smaller
 marked             2.14 MB      2.05 MB   68.51 MB            -   33x smaller
 oxipng-ts          6.98 MB      7.26 MB   68.79 MB            -   9.5x smaller

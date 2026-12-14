@@ -57,7 +57,7 @@ const server = net.createServer((sock: net.Socket) => {
       const auth = /\r\nAuthorization: ([^\r]*)/i.exec(head);
       console.log(`server #${n}`, head.split('\r\n')[0], 'auth', auth ? auth[1] : null);
       if (n === 1) {
-        sock.end('HTTP/1.1 403 Forbidden\r\nslock-reason: machine revoked\r\nContent-Length: 0\r\n\r\n');
+        sock.end('HTTP/1.1 403 Forbidden\r\nx-reject-reason: machine revoked\r\nContent-Length: 0\r\n\r\n');
         return;
       }
       const key = (/\r\nSec-WebSocket-Key: ([^\r]*)/i.exec(head) as RegExpExecArray)[1];
@@ -144,9 +144,9 @@ class Connection {
       }
     });
     ws.on('unexpected-response', (_request, response) => {
-      const reason = response.headers['slock-reason'];
+      const reason = response.headers['x-reject-reason'];
       const statusCode = response.statusCode ?? 0;
-      console.log(`handshake rejected (status=${statusCode}, slock_reason=${reason})`);
+      console.log(`handshake rejected (status=${statusCode}, reject_reason=${reason})`);
       try { ws.terminate(); } catch { /* ignore */ }
     });
     ws.on('error', (err) => {

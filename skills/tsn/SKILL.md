@@ -5,7 +5,7 @@ description: Compile, type-check, debug, and optimize TypeScript/Node projects i
 
 # tsn — Native Ahead-of-Time TypeScript Compiler
 
-`tsn` compiles a closed-world subset of TypeScript ahead-of-time to native executables via C (no JS VM). Programs compiled by `tsn` aim for byte-identical behavior with Node while delivering millisecond startup, low memory, and small standalone binaries.
+`tsn` compiles a closed-world subset of TypeScript ahead-of-time to native executables (no JS VM). Default `tsn run`/`tsn build` uses the fast zero-LLVM `0xtlt/forge` native backend; `--release` uses the optimizing C `-O2` backend for maximum runtime speed and smallest stripped PIE binaries. Programs compiled by `tsn` aim for byte-identical behavior with Node while delivering sub-millisecond startup, low memory (Bartlett adaptive copying nursery GC), and small standalone binaries.
 
 ## Core Workflow
 
@@ -25,11 +25,12 @@ description: Compile, type-check, debug, and optimize TypeScript/Node projects i
 
 3. **Run or build a native executable**:
    ```bash
-   tsn run <entry.ts> [-- args...]          # compile, link, content-cache, run
-   tsn run --watch <entry.ts>               # recompile & rerun on change
-   tsn build <entry.ts> -o <output-binary>  # emit standalone native binary
+   tsn run <entry.ts> [-- args...]                  # fast Forge backend, content-cached, run
+   tsn run --watch <entry.ts>                       # recompile & rerun on change
+   tsn build <entry.ts> -o <output-binary>          # fast standalone native binary (Forge)
+   tsn build --release <entry.ts> -o <output-bin>   # C -O2 optimized binary (use for benchmarks/prod)
    ```
-   Note: the very first build on a new machine compiles and caches the native runtime object (`~/.cache/tsn/rtpgo/`); subsequent builds reuse it and link in ~1–2 s. Re-running an unchanged program is an instant content-hash cache hit (~3 ms).
+   Note: prebuilt releases ship precompiled runtime objects + bundled `@types/node` so single-file `node:*` scripts work out of the box in an empty directory; re-running an unchanged program is an instant content-hash cache hit (~3 ms).
 
 4. **Inspect generated C** (for debugging or profiling):
    ```bash

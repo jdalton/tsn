@@ -126,7 +126,7 @@
 
     <line x1="26" y1="300" x2="706" y2="300" stroke="#242730" stroke-width="1"/>
     <text x="26" y="322" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#A1A09A">Total (6 targets): <tspan font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-weight="700" fill="#FDF9F1">39.6s → 16.3s</tspan> <tspan font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-weight="800" fill="#FEC945">(2.44× faster)</tspan></text>
-    <text x="706" y="322" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" fill="#71717A">warm regex marked: 0.43s (34× v0.1)</text>
+    <text x="706" y="322" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" fill="#71717A">warm regex marked: 0.43s (35× v0.1)</text>
   </g>
 
   <g transform="translate(812, 160)">
@@ -393,7 +393,7 @@
     <text x="662" y="370" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" font-weight="700" fill="#5DC4B3">−24% v0.2</text>
 
     <line x1="26" y1="408" x2="706" y2="408" stroke="#242730" stroke-width="1"/>
-    <text x="26" y="430" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#A1A09A">Lower peak RSS than Node 24, Bun AoT &amp; tsn v0.2.0 across server &amp; CLI (hello 6.1 MiB)</text>
+    <text x="26" y="430" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#A1A09A">Lower peak RSS than Node 24 &amp; Bun AoT (npm/CLI) and v0.2.0 (server/CLI)</text>
   </g>
 
   <g transform="translate(56, 970)">
