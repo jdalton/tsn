@@ -215,7 +215,7 @@ impl Lower<'_> {
         let file = self.file.file_name().to_string();
         let mk_id = |tag: &[u8]| {
             let mut h = crate::driver::Fnv::new();
-            h.field(crate::hir::id_file(&file).as_bytes()).field(&n.pos().source_offset().unwrap_or(0).to_le_bytes()).field(tag);
+            h.field(crate::hir::id_file(&file).as_bytes()).field(&crate::hir::identity::key(n).to_le_bytes()).field(tag);
             DeclId(u64::from_str_radix(&h.hex()[..16], 16).unwrap_or(0))
         };
         let param = Var::Local(mk_id(b"<import.meta.resolve> specifier"));
@@ -238,7 +238,7 @@ impl Lower<'_> {
             let id = self.node_decl_id(n, d)?;
             return Ok(EK::Call(Callee::Func(id), vec![arg, e(EK::Str(self.meta_path()))]));
         }
-        let at = n.pos().source_offset().unwrap_or(0);
+        let at = crate::hir::identity::key(n);
         let mut h = crate::driver::Fnv::new();
         h.field(crate::hir::id_file(self.file.file_name()).as_bytes()).field(&at.to_le_bytes()).field(b"<import.meta.resolve(expr)>");
         let (s, r) = (Var::Local(DeclId(u64::from_str_radix(&h.hex()[..16], 16).unwrap_or(0))), Var::Local(DeclId(u64::from_str_radix(&h.hex()[..16], 16).unwrap_or(0) ^ 1)));
@@ -308,7 +308,7 @@ impl Lower<'_> {
     /// specifier to a string during the call, here in the job (observable only through a toString with side effects).
     fn computed_import(&mut self, n: P<Node>) -> Res<EK> {
         let arg = self.expr(n.as_call_expression().arguments.nodes()[0])?;
-        let at = n.pos().source_offset().unwrap_or(0);
+        let at = crate::hir::identity::key(n);
         let fname = self.file.file_name().to_string();
         let mk_id = |tag: &[u8]| {
             let mut h = crate::driver::Fnv::new();
@@ -384,7 +384,7 @@ impl Lower<'_> {
             Some(Err(m)) => return self.err(n, &format!("import(\"{spec}\") ({m})")),
             None => return self.err(n, &format!("import(\"{spec}\") (not in the module map)")),
         };
-        let at = n.pos().source_offset().unwrap_or(0);
+        let at = crate::hir::identity::key(n);
         let mut h = crate::driver::Fnv::new();
         h.field(crate::hir::id_file(self.file.file_name()).as_bytes()).field(&at.to_le_bytes()).field(b"<import()>");
         let id = DeclId(u64::from_str_radix(&h.hex()[..16], 16).unwrap_or(0));

@@ -164,7 +164,7 @@ impl Lower<'_> {
     /// A hidden local temporary owned by node n.
     pub(super) fn tmp(&self, n: P<Node>, tag: &str) -> Var {
         let mut h = crate::driver::Fnv::new();
-        h.field(crate::hir::id_file(self.file.file_name()).as_bytes()).field(&n.pos().source_offset().unwrap_or(0).to_le_bytes()).field(&(n.kind() as u32).to_le_bytes()).field(tag.as_bytes());
+        h.field(crate::hir::id_file(self.file.file_name()).as_bytes()).field(&crate::hir::identity::key(n).to_le_bytes()).field(&(n.kind() as u32).to_le_bytes()).field(tag.as_bytes());
         Var::Local(DeclId(u64::from_str_radix(&h.hex()[..16], 16).unwrap_or(0)))
     }
 

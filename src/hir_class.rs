@@ -83,7 +83,7 @@ pub fn this_scope(n: P<Node>) -> (ThisScope, bool) {
 
 fn hidden(file: &str, n: P<Node>, tag: &[u8]) -> DeclId {
     let mut h = crate::driver::Fnv::new();
-    h.field(crate::hir::id_file(file).as_bytes()).field(&n.pos().source_offset().unwrap_or(0).to_le_bytes()).field(tag);
+    h.field(crate::hir::id_file(file).as_bytes()).field(&crate::hir::identity::key(n).to_le_bytes()).field(tag);
     DeclId(u64::from_str_radix(&h.hex()[..16], 16).unwrap_or(0))
 }
 

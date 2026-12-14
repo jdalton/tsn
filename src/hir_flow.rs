@@ -32,7 +32,7 @@ pub(super) fn template_sites(file: P<SourceFile>) -> Vec<P<Node>> {
 /// The module variable holding a tagged template site's template object.
 pub(super) fn template_site_id(file: &str, n: P<Node>) -> DeclId {
     let mut h = crate::driver::Fnv::new();
-    h.field(crate::hir::id_file(file).as_bytes()).field(&n.pos().source_offset().unwrap_or(0).to_le_bytes()).field(b"<template object>");
+    h.field(crate::hir::id_file(file).as_bytes()).field(&crate::hir::identity::key(n).to_le_bytes()).field(b"<template object>");
     DeclId(u64::from_str_radix(&h.hex()[..16], 16).unwrap_or(0))
 }
 

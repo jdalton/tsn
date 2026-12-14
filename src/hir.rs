@@ -52,6 +52,8 @@ mod names;
 pub mod gwrite;
 #[path = "hir_declpath.rs"]
 pub mod declpath;
+#[path = "hir_identity.rs"]
+pub(crate) mod identity;
 #[path = "hir_shared.rs"]
 pub mod shared;
 #[path = "hir_fnvar.rs"]
@@ -64,7 +66,7 @@ pub use pattern::Prim;
 /// every LIR audit finding carries an exact `file:line:col`. Off during normal builds (zero codegen/cache impact).
 pub static AUDIT_LOCS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Declaration identity: content-addressed (file + declaration offset), independent of traversal order.
+/// Declaration identity: normalized file and lexical site, independent of byte offsets.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
 pub struct DeclId(pub u64);
 
@@ -469,14 +471,14 @@ pub fn set_id_roots(project_dir: &str) {
 
 pub fn decl_id(file: &str, n: P<Node>) -> DeclId {
     let mut h = crate::driver::Fnv::new();
-    h.field(crate::hir::id_file(file).as_bytes()).field(&n.pos().source_offset().unwrap_or(0).to_le_bytes());
+    h.field(crate::hir::id_file(file).as_bytes()).field(&crate::hir::identity::key(n).to_le_bytes());
     DeclId(u64::from_str_radix(&h.hex()[..16], 16).unwrap_or(0))
 }
 
 /// The identity of the `this` binding of a non-arrow function (a variable: arrows capture it like any other).
 pub fn this_id(file: &str, f: P<Node>) -> DeclId {
     let mut h = crate::driver::Fnv::new();
-    h.field(crate::hir::id_file(file).as_bytes()).field(&f.pos().source_offset().unwrap_or(0).to_le_bytes()).field(b"<this>");
+    h.field(crate::hir::id_file(file).as_bytes()).field(&crate::hir::identity::key(f).to_le_bytes()).field(b"<this>");
     DeclId(u64::from_str_radix(&h.hex()[..16], 16).unwrap_or(0))
 }
 

@@ -26,7 +26,7 @@ pub struct Flag {
 
 fn flag_id(file: &str, d: P<Node>) -> DeclId {
     let mut h = crate::driver::Fnv::new();
-    h.field(crate::hir::id_file(file).as_bytes()).field(&d.pos().source_offset().unwrap_or(0).to_le_bytes()).field(b"<tdz>");
+    h.field(crate::hir::id_file(file).as_bytes()).field(&crate::hir::identity::key(d).to_le_bytes()).field(b"<tdz>");
     DeclId(u64::from_str_radix(&h.hex()[..16], 16).unwrap_or(0))
 }
 

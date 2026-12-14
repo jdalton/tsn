@@ -60,12 +60,12 @@ fn bound(n: P<Node>) -> Option<String> {
     }
 }
 
-fn is_scope(k: Kind) -> bool {
+pub(super) fn is_scope(k: Kind) -> bool {
     matches!(k, Kind::FunctionDeclaration | Kind::FunctionExpression | Kind::ArrowFunction | Kind::MethodDeclaration | Kind::Constructor | Kind::GetAccessor | Kind::SetAccessor | Kind::ClassDeclaration | Kind::ClassExpression | Kind::ObjectLiteralExpression)
 }
 
 /// the node's own segment (None: unnamed)
-fn own(n: P<Node>) -> Option<String> {
+pub(super) fn own(n: P<Node>) -> Option<String> {
     let st = |s: String| if tsrs_ast::has_static_modifier(n) { format!("static {s}") } else { s };
     match n.kind() {
         Kind::Constructor => Some("constructor".into()),
