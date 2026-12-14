@@ -11,7 +11,9 @@
 #include <stdint.h>
 #include <string.h>
 #if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+#if TSN2_RT_UNIT
 #include <immintrin.h>
+#endif
 #include <cpuid.h>
 #define TSN2_HASH_X86 1
 #endif
@@ -160,6 +162,7 @@ TSN2_FN void tsn2_sha512_blocks(uint64_t *st, const uint8_t *p, size_t n) {
 }
 
 #ifdef TSN2_HASH_X86
+#if TSN2_RT_UNIT
 // SHA-NI kernels (the instruction sequences of Intel's reference code, written as loops over the 4-round groups; the
 // compiler unrolls them fully so the message registers stay in registers).
 __attribute__((target("sha,sse4.1,ssse3")))
@@ -232,6 +235,14 @@ TSN2_FN void tsn2_sha1_blocks_ni(uint32_t *st, const uint8_t *p, size_t n) {
   _mm_storeu_si128((__m128i *)st, abcd);
   st[4] = (uint32_t)_mm_extract_epi32(e0, 3);
 }
+
+#else
+// The runtime unit supplies both kernels. Dispatch stays in the caller.
+__attribute__((target("sha,sse4.1,ssse3")))
+extern void tsn2_sha256_blocks_ni(uint32_t *st, const uint8_t *p, size_t n);
+__attribute__((target("sha,sse4.1,ssse3")))
+extern void tsn2_sha1_blocks_ni(uint32_t *st, const uint8_t *p, size_t n);
+#endif
 
 // 1 = the CPU has the SHA extensions (CPUID leaf 7, EBX bit 29) and SSE4.1; 0 = no; -1 = not asked yet. TSN2_HASH_NO_SHANI=1 forces the C code (tests).
 TSN2_VAR int tsn2_hash_shani TSN2_I(= -1);

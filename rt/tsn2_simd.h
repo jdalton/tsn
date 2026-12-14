@@ -7,7 +7,13 @@
 #define TSN2_SIMD_H
 #if defined(__x86_64__) && defined(__GNUC__) && defined(__SSE2__) && !defined(TSN2_NO_SIMD)
 #define TSN2_X86 1
+// Program units call the runtime archive's AVX2 kernels. Only their SSE2
+// helpers need definitions here; avoid parsing every x86 intrinsic per unit.
+#if TSN2_RT_UNIT
 #include <immintrin.h>
+#else
+#include <emmintrin.h>
+#endif
 #include <cpuid.h>
 #define TSN2_AVX2 __attribute__((target("avx2")))
 TSN2_VAR int tsn2_avx2_ok TSN2_I(= -1);   // -1: not asked yet
@@ -29,6 +35,7 @@ static inline size_t tsn2_sad_sum(__m128i s) { return (size_t)_mm_cvtsi128_si64(
 // ---- bytes >= 0x80 among p[0..n) (UTF-8 length of a one-byte string = n + this) ----
 // a byte lane counts its block's high bytes (cmpgt(0, x) is -1 for one), for at most 255 blocks, then the lanes are summed
 #ifdef TSN2_X86
+#if TSN2_RT_UNIT
 TSN2_FN TSN2_AVX2 size_t tsn2_count_hi_avx2(const uint8_t *p, size_t n) {
   size_t c = 0, i = 0; const __m256i z = _mm256_setzero_si256();
   while (i + 32 <= n) {
@@ -41,6 +48,9 @@ TSN2_FN TSN2_AVX2 size_t tsn2_count_hi_avx2(const uint8_t *p, size_t n) {
   for (; i < n; i++) c += p[i] >> 7;
   return c;
 }
+#else
+extern TSN2_AVX2 size_t tsn2_count_hi_avx2(const uint8_t *p, size_t n);
+#endif
 #endif
 static inline size_t tsn2_count_hi(const uint8_t *p, size_t n) {
   size_t c = 0, i = 0;
@@ -150,6 +160,7 @@ TSN2_FN __attribute__((noinline)) int64_t tsn2_findw_tail(const uint8_t *h, size
   return -1;
 }
 #ifdef TSN2_X86
+#if TSN2_RT_UNIT
 TSN2_FN TSN2_AVX2 int64_t tsn2_findw_avx2(const uint8_t *h, size_t hn, const uint8_t *nd, size_t nn, size_t i, int w) {
   uint16_t f16, l16; memcpy(&f16, nd, 2); memcpy(&l16, nd + nn - 2, 2);
   const __m256i f = w == 1 ? _mm256_set1_epi8((char)nd[0]) : _mm256_set1_epi16((short)f16), l = w == 1 ? _mm256_set1_epi8((char)nd[nn - 1]) : _mm256_set1_epi16((short)l16);
@@ -168,6 +179,9 @@ TSN2_FN TSN2_AVX2 int64_t tsn2_findw_avx2(const uint8_t *h, size_t hn, const uin
 #undef TSN2_LD8
   return tsn2_findw_tail(h, hn, nd, nn, i, w);
 }
+#else
+extern TSN2_AVX2 int64_t tsn2_findw_avx2(const uint8_t *h, size_t hn, const uint8_t *nd, size_t nn, size_t i, int w);
+#endif
 #endif
 static inline int64_t tsn2_findw(const uint8_t *h, size_t hn, const uint8_t *nd, size_t nn, size_t i, int w) {
 #ifdef TSN2_X86
