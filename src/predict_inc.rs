@@ -179,7 +179,7 @@ pub(super) fn freeze(g: G<'_>) -> Frozen {
 
 /// The predictions of `funcs`, the program `fz` was solved for after `inline::inline_program` (same functions in the same
 /// order; `prov`: which changed and where their copies came from).
-pub fn predict_again(funcs: &[mir::Func], fz: Frozen, prov: &Prov, opts: Opts, hints: &super::super::hints::Resolved) -> Predictions {
+pub fn predict_again(funcs: &[mir::Func], inits: &[DeclId], fz: Frozen, prov: &Prov, opts: Opts, hints: &super::super::hints::Resolved) -> Predictions {
     let mut g: G = G { funcs, ..fz.g };
     g.unread = unread_values(funcs);
     let new_al: Vec<_> = funcs.iter().map(args_local_info).collect();
@@ -273,12 +273,16 @@ pub fn predict_again(funcs: &[mir::Func], fz: Frozen, prov: &Prov, opts: Opts, h
     // Single-caller / loop-inlined callees whose every call site was replaced by inlining are no longer reachable from
     // any entry point; clear their `This` node so `reach::never_called` marks them `dead_fn` instead of emitting and
     // auditing dead standalone copies.
+    // Every driver entry point in `inits` (module inits AND CommonJS-as-ES-module wrappers whose `f.is_init` is false)
+    // plus escaped / lib / closure-site functions must be seeded as roots.
     let mut live = vec![false; funcs.len()];
     let mut rwork: Vec<usize> = Vec::new();
-    for (fi, f) in funcs.iter().enumerate() {
-        if f.is_init || g.fn_esc[fi] || g.lib.by_func.contains_key(&(fi as u32)) {
-            live[fi] = true;
-            rwork.push(fi);
+    for d in inits {
+        if let Some(&fi) = g.fidx.get(d)
+            && !live[fi as usize]
+        {
+            live[fi as usize] = true;
+            rwork.push(fi as usize);
         }
     }
     let has_closure_site: Vec<bool> = {
@@ -297,6 +301,12 @@ pub fn predict_again(funcs: &[mir::Func], fz: Frozen, prov: &Prov, opts: Opts, h
         }
         v
     };
+    for (fi, f) in funcs.iter().enumerate() {
+        if (f.is_init || g.fn_esc[fi] || g.lib.by_func.contains_key(&(fi as u32)) || has_closure_site[fi]) && !live[fi] {
+            live[fi] = true;
+            rwork.push(fi);
+        }
+    }
     while let Some(fi) = rwork.pop() {
         for b in &funcs[fi].blocks {
             for i in &b.insts {

@@ -511,7 +511,7 @@ fn prepare_mir(mods: &[hir::Module], inits: &[hir::DeclId], opts: predict::Opts,
         inlined = done;
         if !inlined.is_empty() {
             preds = match frozen {
-                Some(fz) => predict::predict_again(&funcs, fz, &prov, opts, &resolved),
+                Some(fz) => predict::predict_again(&funcs, inits, fz, &prov, opts, &resolved),
                 None => predict::predict(&funcs, inits, opts, &resolved),
             };
         }
