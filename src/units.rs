@@ -412,7 +412,7 @@ fn prepare_mir(mods: &[hir::Module], inits: &[hir::DeclId], opts: predict::Opts,
         std::fs::write(&p, t).map_err(|e| format!("cannot write {}: {e}", p.to_string_lossy()))?;
     }
     crate::prof::mark("v2: hints resolved");
-    mir::check_tla(mods, inits)?;   // top-level await: the entry module only (mir_exc.rs)
+    super::emit_c::set_async_inits(mods.iter().filter(|m| m.init_async).map(|m| hir::init_id(&m.path)).collect());
     // MIR building recurses once per nesting level of the source, like the compiler thread (src/main.rs COMPILER_STACK): with
     // more than one module (every program has the lib/js bootstrap module) it runs on pool threads, which need that stack too
     let progs: Vec<mir::Program> = deep_pool().install(|| mods.par_iter().map(mir::build_module).collect::<Result<_, _>>())?;

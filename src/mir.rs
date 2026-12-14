@@ -7,7 +7,7 @@ use std::fmt::Write;
 
 #[path = "mir_exc.rs"]
 mod exc;
-pub use exc::{InlFrame, Loc, check_tla, edges, nothrow_funcs, sym_kind};
+pub use exc::{InlFrame, Loc, edges, nothrow_funcs, sym_kind};
 #[path = "mir_class.rs"]
 mod class;
 #[path = "mir_flow.rs"]

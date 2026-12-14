@@ -128,18 +128,6 @@ impl Ctx {
 }
 
 /// Types of the operations defined here (op_ty's fallback).
-/// Top-level await is supported in the entry module only (the last init): an imported module's body would have to be
-/// awaited by its importers (async module evaluation, ECMA-262 16.2.1.5.3), which module order does not do yet.
-pub fn check_tla(mods: &[hir::Module], inits: &[DeclId]) -> Res<()> {
-    let entry = inits.last();
-    for m in mods {
-        if m.init_async && entry != Some(&hir::init_id(&m.path)) {
-            return Err(format!("v2: top-level await in an imported module ({}) not supported yet", m.path));
-        }
-    }
-    Ok(())
-}
-
 pub fn op_ty(op: &Op) -> MTy {
     match op {
         Op::ResumeKind => MTy::F64,

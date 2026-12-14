@@ -4352,6 +4352,12 @@ fn early_stores(f: &mir::Func) -> (FxHashSet<DeclId>, Vec<Option<FxHashSet<DeclI
                     s.insert(d);
                 }
             }
+            if matches!(f.blocks[bi].term, Term::Await { .. } | Term::Yield { .. }) {
+                at_calls = Some(match at_calls {
+                    None => s.clone(),
+                    Some(c) => c.intersection(&s).copied().collect(),
+                });
+            }
             let exc_ts: FxHashSet<u32> = exc_out.iter().map(|e| e.0).collect();
             let mut succ: Vec<(u32, FxHashSet<DeclId>)> = mir::edges(&f.blocks[bi]).into_iter().filter(|(t, _)| !exc_ts.contains(t)).map(|(t, _)| (t, s.clone())).collect();
             succ.extend(exc_out);

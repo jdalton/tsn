@@ -18,7 +18,7 @@ TSN2_FN const char *tsn2_census_kname(uint32_t k) {
   case 9: return "iterator record"; case 10: return "WeakMap"; case 11: return "WeakSet"; case 12: return "Date"; case 13: return "WeakRef";
   case 14: return "RegExp"; case 15: return "module namespace"; case 16: return "arguments"; case 17: return "primitive wrapper";
   case 20: return "ArrayBuffer"; case 21: return "typed array / Buffer / DataView"; case 0x46: return "Promise"; case 0x47: return "generator";
-  case 0x48: return "async generator"; case 0x49: return "array iterator"; case 0x4c: return "async-from-sync iterator"; case 0x50: return "FinalizationRegistry";
+  case 0x48: return "async generator"; case 0x49: return "array iterator"; case 0x4c: return "async-from-sync iterator"; case 0x50: return "FinalizationRegistry"; case 0x51: return "Iterator Helper";
   default: return NULL;
   }
 }

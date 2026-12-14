@@ -1041,11 +1041,52 @@ TSN2_FN void tsn2_gc_timers(void) {
   tsn2_ntimers = n;
 }
 TSN2_VAR bool tsn2_esm;  // the entry is an ES module (set by main)
-// the result of the last module body (main): with top-level await, the entry's promise. Still pending when the loop is
-// out of work: Node's "unsettled top-level await", exit code 13 (static storage: scanned by the collector)
+// the result of the last module body (main): with top-level await, the entry's promise (or chained module-init promise).
+// Still pending when the loop is out of work: Node's "unsettled top-level await", exit code 13 (traced in tsn2_async_trace).
 TSN2_VAR TsnV tsn2_tla_main;
 TSN2_FN void tsn2_tla_exit(void) {
   if (tsn2_iskind(tsn2_tla_main, TSN2_K_PROMISE) && tsn2_prom(tsn2_tla_main)->state == 0) tsn2_exit_code = 13;
+}
+// Async module-init chain for imported ES modules with top-level await (src/emit_c.rs run_inits):
+// flags: 1=async (returns Promise), 2=lib, 4=seal_start, 8=cw_gmark, 16=cw_active
+typedef struct { TsnV (*fn)(TsnV *, TsnV, TsnV); uint8_t flags; } TsnModInit2;
+TSN2_VAR const TsnModInit2 *tsn2_tla_tab;
+TSN2_VAR uint32_t tsn2_tla_n;
+TSN2_FN TsnV tsn2_run_inits_step(uint32_t idx, bool in_cb);
+TSN2_FN TsnV tsn2_run_inits_cb(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) {
+  (void)t; (void)argc; (void)argv;
+  return tsn2_run_inits_step((uint32_t)tsn2_d(f->env[0]), true);
+}
+TSN2_FN TsnV tsn2_run_inits_step(uint32_t idx, bool in_cb) {
+  while (idx < tsn2_tla_n) {
+    const TsnModInit2 *m = &tsn2_tla_tab[idx++];
+    if (m->flags & 16) {
+      if (m->flags & 2) tsn2_cw_on = false;
+      else {
+        if (m->flags & 4) tsn2_seal_start();
+        if (m->flags & 8) tsn2_cw_gmark_all();
+        tsn2_cw_on = true;
+      }
+    }
+    TsnV r = m->fn(NULL, TSN2_UNDEF, TSN2_UNDEF);
+    if (tsn2_pend) {
+      if (!in_cb) tsn2_uncaught();
+      return TSN2_UNDEF;
+    }
+    if (m->flags & 1) {
+      if (idx < tsn2_tla_n) {
+        TsnV env[1] = { tsn2_num((double)idx) };
+        TsnV cb = tsn2_closure_v(tsn2_run_inits_cb, "", 1, env);
+        return tsn2_then(r, cb, TSN2_UNDEF);
+      }
+      return r;
+    }
+  }
+  return TSN2_UNDEF;
+}
+TSN2_FN TsnV tsn2_run_inits(const TsnModInit2 *tab, uint32_t n) {
+  tsn2_tla_tab = tab; tsn2_tla_n = n;
+  return tsn2_run_inits_step(0, false);
 }
 // the event loop after the module bodies: until no timer or immediate is pending
 TSN2_FN TSN2_AS_O2 void tsn2_run_loop(void) {
@@ -1333,11 +1374,13 @@ TSN2_FN void tsn2_unhandled_report(TsnV reason) {
 TSN2_FN void tsn2_async_trace(void *d) {
   (void)d;
   tsn2_mq_trace();
+  tsn2_visit_v(&tsn2_tla_main);
   for (uint32_t i = 0; i < tsn2_nunh; i++) tsn2_visit_v(&tsn2_unhandled[i]);
   for (uint32_t i = 0; i < tsn2_ntimers; i++) tsn2_visit_p((void **)(void *)&tsn2_timers[i]);
   for (uint32_t i = 0; i < tsn2_nimms; i++) tsn2_visit_p((void **)(void *)&tsn2_imms[i]);
 }
 TSN2_FN void tsn2_init_async(void) {
+  tsn2_tla_main = TSN2_UNDEF;
   tsn2_gc_tracer(tsn2_async_trace, NULL);
   tsn2_now_fresh();  // libuv's loop time starts before the main module runs
   TsnObj2 *gp = tsn2_obj_alloc(tsn2_hc_root(4));

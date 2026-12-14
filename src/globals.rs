@@ -5,7 +5,7 @@
 //! global object too (a ReferenceError at run time when missing: hir_lib.rs); the list documents what the runtime provides
 //! (sorted: see the test below).
 pub const GLOBALS: &[&str] = &[
-    "AggregateError", "Array", "BigInt", "Boolean", "Date", "Error", "EvalError", "FinalizationRegistry", "Function", "Infinity", "JSON", "Map", "Math", "NaN",
+    "AggregateError", "Array", "BigInt", "Boolean", "Date", "Error", "EvalError", "FinalizationRegistry", "Function", "Infinity", "Iterator", "JSON", "Map", "Math", "NaN",
     "Number", "Object", "Promise", "Proxy", "RangeError", "ReferenceError", "Reflect", "RegExp", "Set", "String", "Symbol",
     "SyntaxError", "TypeError", "URIError", "WeakMap", "WeakRef", "WeakSet", "clearImmediate", "clearInterval", "clearTimeout",
     "console", "decodeURI", "decodeURIComponent", "encodeURI", "encodeURIComponent", "escape", "global", "globalThis", "isFinite",

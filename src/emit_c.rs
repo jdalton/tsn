@@ -553,12 +553,18 @@ static LIB_INITS: std::sync::Mutex<Option<rustc_hash::FxHashSet<DeclId>>> = std:
 pub fn set_lib_inits(s: rustc_hash::FxHashSet<DeclId>) {
     *LIB_INITS.lock().unwrap() = Some(s);
 }
+static ASYNC_INITS: std::sync::Mutex<Option<rustc_hash::FxHashSet<DeclId>>> = std::sync::Mutex::new(None);
+/// module inits whose body has top-level await (async functions returning a Promise)
+pub fn set_async_inits(s: rustc_hash::FxHashSet<DeclId>) {
+    *ASYNC_INITS.lock().unwrap() = Some(s);
+}
 
 /// The end of `main` (also split emission's main.c): the module inits in evaluation order, then the event loop.
 fn run_inits(o: &mut String, inits: &[DeclId]) {
     // the closed-world assumption is checked at run time (rt/tsn2_closed.h, predict_inh.rs `proto_free`): from the first
     // module of the program on (the built-in global objects marked then), not while a runtime module's init runs
     let lib = LIB_INITS.lock().unwrap().clone().unwrap_or_default();
+    let async_inits = ASYNC_INITS.lock().unwrap().clone().unwrap_or_default();
     if ckeys() {
         o.push_str("  tsn2_cw_ck = true;\n");
     }
@@ -577,19 +583,45 @@ fn run_inits(o: &mut String, inits: &[DeclId]) {
     if ain {
         o.push_str("  tsn2_ain_boundary(0);\n");
     }
-    for (n, &i) in inits.iter().enumerate() {
-        if ain && n + 1 == inits.len() {
-            o.push_str("  tsn2_ain_boundary(1);\n");
+    let has_imported_tla = inits.len() > 1 && inits[..inits.len() - 1].iter().any(|i| async_inits.contains(i));
+    if has_imported_tla {
+        o.push_str("  static const TsnModInit2 tsn2_inits[] = {\n");
+        let cw_active = seal || ckeys();
+        for &i in inits {
+            let mut fl = 0u8;
+            if async_inits.contains(&i) {
+                fl |= 1;
+            }
+            if cw_active {
+                fl |= 16;
+                if lib.contains(&i) {
+                    fl |= 2;
+                } else if seal {
+                    if std::mem::take(&mut first) {
+                        fl |= 4;
+                    }
+                } else {
+                    fl |= 8;
+                }
+            }
+            let _ = writeln!(o, "    {{ {}, {fl} }},", fname(i));
         }
-        if seal {
-            // (the built-in global objects: the values of the global object's keys when the program's first module starts)
-            o.push_str(if lib.contains(&i) { "  tsn2_cw_on = false;\n" } else if std::mem::take(&mut first) { "  tsn2_seal_start(); tsn2_cw_on = true;\n" } else { "  tsn2_cw_on = true;\n" });
-        } else if ckeys() {
-            o.push_str(if lib.contains(&i) { "  tsn2_cw_on = false;\n" } else { "  tsn2_cw_gmark_all(); tsn2_cw_on = true;\n" });
+        let _ = writeln!(o, "  }};\n  tsn2_tla_main = tsn2_run_inits(tsn2_inits, {});", inits.len());
+    } else {
+        for (n, &i) in inits.iter().enumerate() {
+            if ain && n + 1 == inits.len() {
+                o.push_str("  tsn2_ain_boundary(1);\n");
+            }
+            if seal {
+                // (the built-in global objects: the values of the global object's keys when the program's first module starts)
+                o.push_str(if lib.contains(&i) { "  tsn2_cw_on = false;\n" } else if std::mem::take(&mut first) { "  tsn2_seal_start(); tsn2_cw_on = true;\n" } else { "  tsn2_cw_on = true;\n" });
+            } else if ckeys() {
+                o.push_str(if lib.contains(&i) { "  tsn2_cw_on = false;\n" } else { "  tsn2_cw_gmark_all(); tsn2_cw_on = true;\n" });
+            }
+            // (the last module's result: its top-level-await promise, tsn2_tla_exit)
+            let _ = writeln!(o, "  tsn2_tla_main = {}(NULL, TSN2_UNDEF, TSN2_UNDEF);", fname(i));
+            o.push_str("  if (tsn2_pend) tsn2_uncaught();\n");
         }
-        // (the last module's result: its top-level-await promise, tsn2_tla_exit)
-        let _ = writeln!(o, "  tsn2_tla_main = {}(NULL, TSN2_UNDEF, TSN2_UNDEF);", fname(i));
-        o.push_str("  if (tsn2_pend) tsn2_uncaught();\n");
     }
     if ain {
         o.push_str("  tsn2_ain_boundary(2);\n");

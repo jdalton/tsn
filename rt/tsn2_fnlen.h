@@ -92,6 +92,9 @@ static const char *const tsn2_fnlen_table[] = {
   "Date.prototype.toJSON:1",
   "Error.captureStackTrace:2", "Proxy.revocable:2", "BigInt.asIntN:2", "BigInt.asUintN:2", "ArrayBuffer.isView:1",
   "ArrayBuffer.prototype.slice:2",
+  "Iterator.from:1", "Iterator.prototype.map:1", "Iterator.prototype.filter:1", "Iterator.prototype.take:1",
+  "Iterator.prototype.drop:1", "Iterator.prototype.flatMap:1", "Iterator.prototype.reduce:1", "Iterator.prototype.forEach:1",
+  "Iterator.prototype.some:1", "Iterator.prototype.every:1", "Iterator.prototype.find:1",
 };
 // run at start, after every built-in is installed (tsn2_start)
 TSN2_FN TSN2_RCOLD void tsn2_fnlen_init(void) {

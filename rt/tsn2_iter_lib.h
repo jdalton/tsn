@@ -206,12 +206,451 @@ TSN2_FN TsnV tsn2_async_close_check(TsnV r) {
 // %IteratorPrototype%[Symbol.iterator]: returns this
 TSN2_FN TsnV tsn2_iter_self(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) { (void)f; (void)argc; (void)argv; return t; }
 
-// %IteratorPrototype%: the prototype of the built-in iterators' prototypes (undici takes it from an array's iterator)
+// ---- ES2025 Iterator & Iterator.prototype Helpers (ECMA-262 27.1.2 / 27.1.3) ----
+#define TSN2_K_ITERHELPER 0x51
+enum { TSN2_IH_WRAP = 0, TSN2_IH_MAP, TSN2_IH_FILTER, TSN2_IH_TAKE, TSN2_IH_DROP, TSN2_IH_FLATMAP };
+enum { TSN2_IHS_START = 0, TSN2_IHS_YIELD = 1, TSN2_IHS_EXEC = 2, TSN2_IHS_DONE = 3 };
+typedef struct {
+  TsnHC2 *hc;
+  TsnV s0;
+  TsnV iter;
+  TsnV next_fn;
+  TsnV cb;
+  TsnV inner_iter;
+  TsnV inner_next;
+  double counter;
+  uint8_t op;
+  uint8_t state;
+} TsnIterHelper2;
+#define TSN2_IH(v) ((TsnIterHelper2 *)tsn2_o(v))
+TSN2_FN void tsn2_iterhelper_trace(void *p) {
+  TsnIterHelper2 *h = (TsnIterHelper2 *)p;
+  tsn2_visit_inline((TsnObj2 *)h, 1);
+  tsn2_visit_v(&h->iter);
+  tsn2_visit_v(&h->next_fn);
+  tsn2_visit_v(&h->cb);
+  tsn2_visit_v(&h->inner_iter);
+  tsn2_visit_v(&h->inner_next);
+}
+TSN2_GC_KIND(TSN2_K_ITERHELPER, tsn2_iterhelper_trace)
+
 TSN2_VAR TsnObj2 *tsn2_iterator_proto;
+TSN2_VAR TsnObj2 *tsn2_iterhelper_proto;
+TSN2_VAR TsnObj2 *tsn2_iterwrap_proto;
+TSN2_VAR TsnHC2 *tsn2_iterhelper_root;
+TSN2_VAR TsnHC2 *tsn2_iterwrap_root;
+TSN2_VAR TsnV tsn2_iterator_ctor;
+TSN2_VAR TsnV tsn2_symtag_v;
+TSN2_FN TsnV tsn2_iter_result(TsnV v, bool done);   // tsn2_async.h
+TSN2_FN void tsn2_def_tag(TsnObj2 *o, const char *tag);   // tsn2_lib2.h
 TSN2_FN bool tsn2_setproto(TsnV ov, TsnV pv);   // tsn2_integ.h
+
+// IteratorClose(iterator, NormalCompletion(unused))
+TSN2_FN void tsn2_ih_close_normal(TsnV it) {
+  TsnV m = tsn2_getk(it, tsn2_k_return); if (tsn2_pend) return;
+  if (tsn2_nullish(m)) return;
+  if (!tsn2_iscallable(m)) { tsn2_bad_cb(m); return; }
+  TsnV r = tsn2_call(m, it, 0, NULL); if (tsn2_pend) return;
+  if (!tsn2_isobj(r)) tsn2_iter_result_fail(r);
+}
+// IteratorClose(iterator, ThrowCompletion(saved)): preserves original pending exception
+TSN2_FN void tsn2_ih_close_abrupt(TsnV it) {
+  TsnV saved = tsn2_catch();
+  TsnV m = tsn2_getk(it, tsn2_k_return);
+  if (!tsn2_pend && !tsn2_nullish(m) && tsn2_iscallable(m)) tsn2_call(m, it, 0, NULL);
+  if (tsn2_pend) tsn2_catch();
+  tsn2_exc_val = saved; tsn2_pend = true;
+}
+// IteratorStepValue(iter, next_fn): true with value in *out; false if done or pending exception
+TSN2_FN bool tsn2_ih_step_val(TsnV it, TsnV next_fn, TsnV *out) {
+  if (!tsn2_iscallable(next_fn)) { tsn2_bad_cb(next_fn); return false; }
+  TsnV r = tsn2_call(next_fn, it, 0, NULL); if (tsn2_pend) return false;
+  if (!tsn2_isobj(r)) { tsn2_iter_result_fail(r); return false; }
+  TsnV d = tsn2_getk(r, tsn2_k_done); if (tsn2_pend) return false;
+  if (tsn2_truthy(d)) return false;
+  TsnV v = tsn2_getk(r, tsn2_k_value); if (tsn2_pend) return false;
+  *out = v;
+  return true;
+}
+// GetIteratorFlattenable(obj, reject_strings)
+TSN2_FN bool tsn2_ih_get_flattenable(TsnV obj, bool reject_strings, TsnV *out_it, TsnV *out_next) {
+  if (!tsn2_isobj(obj) && (reject_strings || !tsn2_isstr(obj))) {
+    tsn2_raise_type_v("", obj, " is not an object", false);
+    return false;
+  }
+  TsnV m = tsn2_getk(obj, tsn2_k_symiter); if (tsn2_pend) return false;
+  TsnV it;
+  if (tsn2_nullish(m)) {
+    it = obj;
+  } else {
+    if (!tsn2_iscallable(m)) { tsn2_bad_cb(m); return false; }
+    it = tsn2_call(m, obj, 0, NULL); if (tsn2_pend) return false;
+  }
+  if (!tsn2_isobj(it)) {
+    tsn2_raise(1 /* TSN2_E_TYPE */, "Result of the Symbol.iterator method is not an object");
+    return false;
+  }
+  TsnV nf = tsn2_getk(it, tsn2_k_next); if (tsn2_pend) return false;
+  *out_it = it; *out_next = nf;
+  return true;
+}
+TSN2_FN TsnV tsn2_ih_new(TsnHC2 *hc, uint8_t op, TsnV iter, TsnV next_fn, TsnV cb, double counter) {
+  TsnIterHelper2 *h = (TsnIterHelper2 *)tsn2_alloc(TSN2_GK_OBJ, sizeof *h);
+  h->hc = hc; h->s0 = TSN2_UNDEF;
+  h->iter = iter; h->next_fn = next_fn; h->cb = cb;
+  h->inner_iter = TSN2_UNDEF; h->inner_next = TSN2_UNDEF;
+  h->counter = counter; h->op = op; h->state = TSN2_IHS_START;
+  return tsn2_ov((TsnObj2 *)h);
+}
+TSN2_FN bool tsn2_ih_check(TsnV t, bool want_wrap, const char *where) {
+  if (tsn2_isobj(t) && tsn2_o(t)->hc->kind == TSN2_K_ITERHELPER && (TSN2_IH(t)->op == TSN2_IH_WRAP) == want_wrap) return true;
+  char msg[96]; snprintf(msg, sizeof msg, "Method %s called on incompatible receiver ", where);
+  tsn2_raise_type_v(msg, t, "", false);
+  return false;
+}
+
+// %WrapForValidIteratorPrototype%.next / .return
+TSN2_NATIVE(tsn2_iw_next) {
+  TSN2_UNUSED;
+  if (!tsn2_ih_check(t, true, "%WrapForValidIteratorPrototype%.next")) return TSN2_UNDEF;
+  TsnV nf = TSN2_IH(t)->next_fn, it = TSN2_IH(t)->iter;
+  if (!tsn2_iscallable(nf)) { tsn2_bad_cb(nf); return TSN2_UNDEF; }
+  return tsn2_call(nf, it, 0, NULL);
+}
+TSN2_NATIVE(tsn2_iw_return) {
+  TSN2_UNUSED;
+  if (!tsn2_ih_check(t, true, "%WrapForValidIteratorPrototype%.return")) return TSN2_UNDEF;
+  TsnV it = TSN2_IH(t)->iter;
+  TsnV m = tsn2_getk(it, tsn2_k_return); if (tsn2_pend) return TSN2_UNDEF;
+  if (tsn2_nullish(m)) return tsn2_iter_result(TSN2_UNDEF, true);
+  if (!tsn2_iscallable(m)) { tsn2_bad_cb(m); return TSN2_UNDEF; }
+  return tsn2_call(m, it, 0, NULL);
+}
+
+// %IteratorHelperPrototype%.next / .return
+TSN2_NATIVE(tsn2_ih_next) {
+  TSN2_UNUSED;
+  if (!tsn2_ih_check(t, false, "%IteratorHelperPrototype%.next")) return TSN2_UNDEF;
+  uint8_t st = TSN2_IH(t)->state;
+  if (st == TSN2_IHS_EXEC) { tsn2_raise(1 /* TSN2_E_TYPE */, "Generator is already running"); return TSN2_UNDEF; }
+  if (st == TSN2_IHS_DONE) return tsn2_iter_result(TSN2_UNDEF, true);
+  TSN2_IH(t)->state = TSN2_IHS_EXEC;
+  uint8_t op = TSN2_IH(t)->op;
+  TsnV val = TSN2_UNDEF;
+  if (op == TSN2_IH_MAP) {
+    if (!tsn2_ih_step_val(TSN2_IH(t)->iter, TSN2_IH(t)->next_fn, &val)) {
+      TSN2_IH(t)->state = TSN2_IHS_DONE;
+      return tsn2_pend ? TSN2_UNDEF : tsn2_iter_result(TSN2_UNDEF, true);
+    }
+    double c = TSN2_IH(t)->counter; TSN2_IH(t)->counter = c + 1.0;
+    TsnV args[2] = { val, tsn2_num(c) };
+    TsnV mapped = tsn2_call(TSN2_IH(t)->cb, TSN2_UNDEF, 2, args);
+    if (tsn2_pend) { TSN2_IH(t)->state = TSN2_IHS_DONE; tsn2_ih_close_abrupt(TSN2_IH(t)->iter); return TSN2_UNDEF; }
+    TSN2_IH(t)->state = TSN2_IHS_YIELD;
+    return tsn2_iter_result(mapped, false);
+  }
+  if (op == TSN2_IH_FILTER) {
+    for (;;) {
+      if (!tsn2_ih_step_val(TSN2_IH(t)->iter, TSN2_IH(t)->next_fn, &val)) {
+        TSN2_IH(t)->state = TSN2_IHS_DONE;
+        return tsn2_pend ? TSN2_UNDEF : tsn2_iter_result(TSN2_UNDEF, true);
+      }
+      double c = TSN2_IH(t)->counter; TSN2_IH(t)->counter = c + 1.0;
+      TsnV args[2] = { val, tsn2_num(c) };
+      TsnV sel = tsn2_call(TSN2_IH(t)->cb, TSN2_UNDEF, 2, args);
+      if (tsn2_pend) { TSN2_IH(t)->state = TSN2_IHS_DONE; tsn2_ih_close_abrupt(TSN2_IH(t)->iter); return TSN2_UNDEF; }
+      if (tsn2_truthy(sel)) { TSN2_IH(t)->state = TSN2_IHS_YIELD; return tsn2_iter_result(val, false); }
+    }
+  }
+  if (op == TSN2_IH_TAKE) {
+    if (TSN2_IH(t)->counter == 0.0) {
+      TSN2_IH(t)->state = TSN2_IHS_DONE;
+      tsn2_ih_close_normal(TSN2_IH(t)->iter);
+      return tsn2_pend ? TSN2_UNDEF : tsn2_iter_result(TSN2_UNDEF, true);
+    }
+    if (!isinf(TSN2_IH(t)->counter)) TSN2_IH(t)->counter -= 1.0;
+    if (!tsn2_ih_step_val(TSN2_IH(t)->iter, TSN2_IH(t)->next_fn, &val)) {
+      TSN2_IH(t)->state = TSN2_IHS_DONE;
+      return tsn2_pend ? TSN2_UNDEF : tsn2_iter_result(TSN2_UNDEF, true);
+    }
+    TSN2_IH(t)->state = TSN2_IHS_YIELD;
+    return tsn2_iter_result(val, false);
+  }
+  if (op == TSN2_IH_DROP) {
+    while (TSN2_IH(t)->counter > 0.0) {
+      if (!isinf(TSN2_IH(t)->counter)) TSN2_IH(t)->counter -= 1.0;
+      TsnV dummy = TSN2_UNDEF;
+      if (!tsn2_ih_step_val(TSN2_IH(t)->iter, TSN2_IH(t)->next_fn, &dummy)) {
+        TSN2_IH(t)->state = TSN2_IHS_DONE;
+        return tsn2_pend ? TSN2_UNDEF : tsn2_iter_result(TSN2_UNDEF, true);
+      }
+    }
+    if (!tsn2_ih_step_val(TSN2_IH(t)->iter, TSN2_IH(t)->next_fn, &val)) {
+      TSN2_IH(t)->state = TSN2_IHS_DONE;
+      return tsn2_pend ? TSN2_UNDEF : tsn2_iter_result(TSN2_UNDEF, true);
+    }
+    TSN2_IH(t)->state = TSN2_IHS_YIELD;
+    return tsn2_iter_result(val, false);
+  }
+  // TSN2_IH_FLATMAP
+  for (;;) {
+    if (TSN2_IH(t)->inner_iter != TSN2_UNDEF) {
+      TsnV iv = TSN2_UNDEF;
+      if (tsn2_ih_step_val(TSN2_IH(t)->inner_iter, TSN2_IH(t)->inner_next, &iv)) {
+        TSN2_IH(t)->state = TSN2_IHS_YIELD;
+        return tsn2_iter_result(iv, false);
+      }
+      TSN2_IH(t)->inner_iter = TSN2_UNDEF; TSN2_IH(t)->inner_next = TSN2_UNDEF;
+      if (tsn2_pend) { TSN2_IH(t)->state = TSN2_IHS_DONE; tsn2_ih_close_abrupt(TSN2_IH(t)->iter); return TSN2_UNDEF; }
+    }
+    if (!tsn2_ih_step_val(TSN2_IH(t)->iter, TSN2_IH(t)->next_fn, &val)) {
+      TSN2_IH(t)->state = TSN2_IHS_DONE;
+      return tsn2_pend ? TSN2_UNDEF : tsn2_iter_result(TSN2_UNDEF, true);
+    }
+    double c = TSN2_IH(t)->counter; TSN2_IH(t)->counter = c + 1.0;
+    TsnV args[2] = { val, tsn2_num(c) };
+    TsnV mapped = tsn2_call(TSN2_IH(t)->cb, TSN2_UNDEF, 2, args);
+    if (tsn2_pend) { TSN2_IH(t)->state = TSN2_IHS_DONE; tsn2_ih_close_abrupt(TSN2_IH(t)->iter); return TSN2_UNDEF; }
+    TsnV i_it = TSN2_UNDEF, i_nf = TSN2_UNDEF;
+    if (!tsn2_ih_get_flattenable(mapped, true, &i_it, &i_nf)) {
+      TSN2_IH(t)->state = TSN2_IHS_DONE; tsn2_ih_close_abrupt(TSN2_IH(t)->iter); return TSN2_UNDEF;
+    }
+    TSN2_IH(t)->inner_iter = i_it; if (tsn2_isheapv(i_it)) tsn2_wb(&TSN2_IH(t)->inner_iter);
+    TSN2_IH(t)->inner_next = i_nf; if (tsn2_isheapv(i_nf)) tsn2_wb(&TSN2_IH(t)->inner_next);
+  }
+}
+TSN2_NATIVE(tsn2_ih_return) {
+  TSN2_UNUSED;
+  if (!tsn2_ih_check(t, false, "%IteratorHelperPrototype%.return")) return TSN2_UNDEF;
+  uint8_t st = TSN2_IH(t)->state;
+  if (st == TSN2_IHS_EXEC) { tsn2_raise(1 /* TSN2_E_TYPE */, "Generator is already running"); return TSN2_UNDEF; }
+  if (st == TSN2_IHS_DONE) return tsn2_iter_result(TSN2_UNDEF, true);
+  TSN2_IH(t)->state = TSN2_IHS_EXEC;
+  TsnV inner = TSN2_IH(t)->inner_iter;
+  TSN2_IH(t)->inner_iter = TSN2_UNDEF; TSN2_IH(t)->inner_next = TSN2_UNDEF;
+  if (inner != TSN2_UNDEF) {
+    tsn2_ih_close_normal(inner);
+    if (tsn2_pend) { TSN2_IH(t)->state = TSN2_IHS_DONE; tsn2_ih_close_abrupt(TSN2_IH(t)->iter); return TSN2_UNDEF; }
+  }
+  tsn2_ih_close_normal(TSN2_IH(t)->iter);
+  TSN2_IH(t)->state = TSN2_IHS_DONE;
+  return tsn2_pend ? TSN2_UNDEF : tsn2_iter_result(TSN2_UNDEF, true);
+}
+
+// Validate `this` is an Object for Iterator.prototype methods
+TSN2_FN bool tsn2_iterp_this(TsnV t, const char *m) {
+  if (tsn2_isobj(t)) return true;
+  char msg[96]; snprintf(msg, sizeof msg, "Iterator.prototype.%s called on non-object", m);
+  tsn2_raise(1 /* TSN2_E_TYPE */, msg);
+  return false;
+}
+// Common lazy callback helper creator (map / filter / flatMap)
+TSN2_FN TsnV tsn2_iterp_cb_helper(TsnV t, TsnV fn, uint8_t op, const char *m) {
+  if (!tsn2_iterp_this(t, m)) return TSN2_UNDEF;
+  if (!tsn2_iscallable(fn)) { tsn2_bad_cb(fn); tsn2_ih_close_abrupt(t); return TSN2_UNDEF; }
+  TsnV nf = tsn2_getk(t, tsn2_k_next); if (tsn2_pend) return TSN2_UNDEF;
+  return tsn2_ih_new(tsn2_iterhelper_root, op, t, nf, fn, 0.0);
+}
+// Common lazy limit helper creator (take / drop)
+TSN2_FN TsnV tsn2_iterp_lim_helper(TsnV t, TsnV lim, uint8_t op, const char *m) {
+  if (!tsn2_iterp_this(t, m)) return TSN2_UNDEF;
+  double num_limit = tsn2_tonum(lim);
+  if (tsn2_pend) { tsn2_ih_close_abrupt(t); return TSN2_UNDEF; }
+  if (num_limit != num_limit) {
+    tsn2_raise(2 /* TSN2_E_RANGE */, "limit must be a non-negative integer");
+    tsn2_ih_close_abrupt(t);
+    return TSN2_UNDEF;
+  }
+  double int_limit = tsn2_toint_d(num_limit);
+  if (int_limit < 0) {
+    tsn2_raise(2 /* TSN2_E_RANGE */, "limit must be a non-negative integer");
+    tsn2_ih_close_abrupt(t);
+    return TSN2_UNDEF;
+  }
+  TsnV nf = tsn2_getk(t, tsn2_k_next); if (tsn2_pend) return TSN2_UNDEF;
+  return tsn2_ih_new(tsn2_iterhelper_root, op, t, nf, TSN2_UNDEF, int_limit);
+}
+
+TSN2_NATIVE(tsn2_iterp_map) { TSN2_UNUSED; return tsn2_iterp_cb_helper(t, TSN2_ARG(0), TSN2_IH_MAP, "map"); }
+TSN2_NATIVE(tsn2_iterp_filter) { TSN2_UNUSED; return tsn2_iterp_cb_helper(t, TSN2_ARG(0), TSN2_IH_FILTER, "filter"); }
+TSN2_NATIVE(tsn2_iterp_flatmap) { TSN2_UNUSED; return tsn2_iterp_cb_helper(t, TSN2_ARG(0), TSN2_IH_FLATMAP, "flatMap"); }
+TSN2_NATIVE(tsn2_iterp_take) { TSN2_UNUSED; return tsn2_iterp_lim_helper(t, TSN2_ARG(0), TSN2_IH_TAKE, "take"); }
+TSN2_NATIVE(tsn2_iterp_drop) { TSN2_UNUSED; return tsn2_iterp_lim_helper(t, TSN2_ARG(0), TSN2_IH_DROP, "drop"); }
+
+TSN2_NATIVE(tsn2_iterp_toarray) {
+  TSN2_UNUSED;
+  if (!tsn2_iterp_this(t, "toArray")) return TSN2_UNDEF;
+  TsnV nf = tsn2_getk(t, tsn2_k_next); if (tsn2_pend) return TSN2_UNDEF;
+  TsnV arr = tsn2_new_arr(0, NULL);
+  TsnV val = TSN2_UNDEF;
+  while (tsn2_ih_step_val(t, nf, &val)) tsn2_arr_push1(arr, val);
+  return tsn2_pend ? TSN2_UNDEF : arr;
+}
+TSN2_NATIVE(tsn2_iterp_foreach) {
+  TSN2_UNUSED;
+  if (!tsn2_iterp_this(t, "forEach")) return TSN2_UNDEF;
+  TsnV fn = TSN2_ARG(0);
+  if (!tsn2_iscallable(fn)) { tsn2_bad_cb(fn); tsn2_ih_close_abrupt(t); return TSN2_UNDEF; }
+  TsnV nf = tsn2_getk(t, tsn2_k_next); if (tsn2_pend) return TSN2_UNDEF;
+  double c = 0.0; TsnV val = TSN2_UNDEF;
+  while (tsn2_ih_step_val(t, nf, &val)) {
+    TsnV args[2] = { val, tsn2_num(c) }; c += 1.0;
+    tsn2_call(fn, TSN2_UNDEF, 2, args);
+    if (tsn2_pend) { tsn2_ih_close_abrupt(t); return TSN2_UNDEF; }
+  }
+  return TSN2_UNDEF;
+}
+TSN2_NATIVE(tsn2_iterp_some) {
+  TSN2_UNUSED;
+  if (!tsn2_iterp_this(t, "some")) return TSN2_UNDEF;
+  TsnV fn = TSN2_ARG(0);
+  if (!tsn2_iscallable(fn)) { tsn2_bad_cb(fn); tsn2_ih_close_abrupt(t); return TSN2_UNDEF; }
+  TsnV nf = tsn2_getk(t, tsn2_k_next); if (tsn2_pend) return TSN2_UNDEF;
+  double c = 0.0; TsnV val = TSN2_UNDEF;
+  while (tsn2_ih_step_val(t, nf, &val)) {
+    TsnV args[2] = { val, tsn2_num(c) }; c += 1.0;
+    TsnV r = tsn2_call(fn, TSN2_UNDEF, 2, args);
+    if (tsn2_pend) { tsn2_ih_close_abrupt(t); return TSN2_UNDEF; }
+    if (tsn2_truthy(r)) { tsn2_ih_close_normal(t); return tsn2_pend ? TSN2_UNDEF : TSN2_TRUE; }
+  }
+  return tsn2_pend ? TSN2_UNDEF : TSN2_FALSE;
+}
+TSN2_NATIVE(tsn2_iterp_every) {
+  TSN2_UNUSED;
+  if (!tsn2_iterp_this(t, "every")) return TSN2_UNDEF;
+  TsnV fn = TSN2_ARG(0);
+  if (!tsn2_iscallable(fn)) { tsn2_bad_cb(fn); tsn2_ih_close_abrupt(t); return TSN2_UNDEF; }
+  TsnV nf = tsn2_getk(t, tsn2_k_next); if (tsn2_pend) return TSN2_UNDEF;
+  double c = 0.0; TsnV val = TSN2_UNDEF;
+  while (tsn2_ih_step_val(t, nf, &val)) {
+    TsnV args[2] = { val, tsn2_num(c) }; c += 1.0;
+    TsnV r = tsn2_call(fn, TSN2_UNDEF, 2, args);
+    if (tsn2_pend) { tsn2_ih_close_abrupt(t); return TSN2_UNDEF; }
+    if (!tsn2_truthy(r)) { tsn2_ih_close_normal(t); return tsn2_pend ? TSN2_UNDEF : TSN2_FALSE; }
+  }
+  return tsn2_pend ? TSN2_UNDEF : TSN2_TRUE;
+}
+TSN2_NATIVE(tsn2_iterp_find) {
+  TSN2_UNUSED;
+  if (!tsn2_iterp_this(t, "find")) return TSN2_UNDEF;
+  TsnV fn = TSN2_ARG(0);
+  if (!tsn2_iscallable(fn)) { tsn2_bad_cb(fn); tsn2_ih_close_abrupt(t); return TSN2_UNDEF; }
+  TsnV nf = tsn2_getk(t, tsn2_k_next); if (tsn2_pend) return TSN2_UNDEF;
+  double c = 0.0; TsnV val = TSN2_UNDEF;
+  while (tsn2_ih_step_val(t, nf, &val)) {
+    TsnV args[2] = { val, tsn2_num(c) }; c += 1.0;
+    TsnV r = tsn2_call(fn, TSN2_UNDEF, 2, args);
+    if (tsn2_pend) { tsn2_ih_close_abrupt(t); return TSN2_UNDEF; }
+    if (tsn2_truthy(r)) { tsn2_ih_close_normal(t); return tsn2_pend ? TSN2_UNDEF : val; }
+  }
+  return TSN2_UNDEF;
+}
+TSN2_NATIVE(tsn2_iterp_reduce) {
+  TSN2_UNUSED;
+  if (!tsn2_iterp_this(t, "reduce")) return TSN2_UNDEF;
+  TsnV fn = TSN2_ARG(0);
+  if (!tsn2_iscallable(fn)) { tsn2_bad_cb(fn); tsn2_ih_close_abrupt(t); return TSN2_UNDEF; }
+  TsnV nf = tsn2_getk(t, tsn2_k_next); if (tsn2_pend) return TSN2_UNDEF;
+  TsnV acc = TSN2_UNDEF; double c = 0.0;
+  if (argc < 2) {
+    if (!tsn2_ih_step_val(t, nf, &acc)) {
+      if (!tsn2_pend) tsn2_raise(1 /* TSN2_E_TYPE */, "Reduce of empty iterator with no initial value");
+      return TSN2_UNDEF;
+    }
+    c = 1.0;
+  } else {
+    acc = argv[1];
+  }
+  TsnV val = TSN2_UNDEF;
+  while (tsn2_ih_step_val(t, nf, &val)) {
+    TsnV args[3] = { acc, val, tsn2_num(c) }; c += 1.0;
+    acc = tsn2_call(fn, TSN2_UNDEF, 3, args);
+    if (tsn2_pend) { tsn2_ih_close_abrupt(t); return TSN2_UNDEF; }
+  }
+  return tsn2_pend ? TSN2_UNDEF : acc;
+}
+
+TSN2_NATIVE(tsn2_iterator_from) {
+  TSN2_UNUSED;
+  TsnV it = TSN2_UNDEF, nf = TSN2_UNDEF;
+  if (!tsn2_ih_get_flattenable(TSN2_ARG(0), false, &it, &nf)) return TSN2_UNDEF;
+  if (tsn2_ordinary_hasinst(it, tsn2_iterator_ctor)) return it;
+  return tsn2_ih_new(tsn2_iterwrap_root, TSN2_IH_WRAP, it, nf, TSN2_UNDEF, 0.0);
+}
+TSN2_NATIVE(tsn2_iterator_call) {
+  TSN2_UNUSED;
+  tsn2_raise(1 /* TSN2_E_TYPE */, "Constructor Iterator requires 'new'");
+  return TSN2_UNDEF;
+}
+TSN2_FN TsnV tsn2_iterator_ctor_fn(struct TsnFn2 *self, int argc, const TsnV *argv, TsnV nt) {
+  (void)self; (void)argc; (void)argv;
+  if (nt == TSN2_UNDEF || nt == tsn2_iterator_ctor) {
+    tsn2_raise(1 /* TSN2_E_TYPE */, "Abstract class Iterator not directly constructable");
+    return TSN2_UNDEF;
+  }
+  TsnObj2 *proto = tsn2_proto_from_ctor(nt, tsn2_iterator_proto);
+  if (tsn2_pend) return TSN2_UNDEF;
+  return tsn2_ov(tsn2_obj_alloc(tsn2_hc_proot(4, TSN2_K_PLAIN, proto)));
+}
+TSN2_FN TsnV tsn2_iterp_ignore_set(TsnV t, TsnStr2 *k, TsnV v) {
+  if (!tsn2_isobj(t)) { tsn2_raise(1 /* TSN2_E_TYPE */, "Cannot assign property on non-object"); return TSN2_UNDEF; }
+  if (tsn2_o(t) == tsn2_iterator_proto) { tsn2_raise(1 /* TSN2_E_TYPE */, "Cannot assign to read only property of Iterator.prototype"); return TSN2_UNDEF; }
+  if (tsn2_o(t)->hc->kind != TSN2_K_PROXY && tsn2_hc_find(tsn2_o(t)->hc, k) < 0) {
+    if (tsn2_o(t)->hc->oflags & TSN2_HC_NOEXT) { tsn2_raise(1 /* TSN2_E_TYPE */, "Cannot add property, object is not extensible"); return TSN2_UNDEF; }
+    tsn2_def_own(t, k, v, 0);
+  } else {
+    TsnIC2 ic = {0};
+    tsn2_set_wb(t, k, v, &ic);
+  }
+  return TSN2_UNDEF;
+}
+TSN2_NATIVE(tsn2_iterp_ctor_get) { TSN2_UNUSED; return tsn2_iterator_ctor; }
+TSN2_NATIVE(tsn2_iterp_ctor_set) { TSN2_UNUSED; return tsn2_iterp_ignore_set(t, tsn2_iname("constructor"), TSN2_ARG(0)); }
+TSN2_NATIVE(tsn2_iterp_tag_get) { TSN2_UNUSED; return tsn2_cs("Iterator"); }
+TSN2_NATIVE(tsn2_iterp_tag_set) { TSN2_UNUSED; return tsn2_iterp_ignore_set(t, tsn2_sym(tsn2_symtag_v), TSN2_ARG(0)); }
+
+// %IteratorPrototype%: the prototype of the built-in iterators' prototypes (undici takes it from an array's iterator)
 TSN2_FN void tsn2_iterator_proto_init(TsnObj2 *arriter) {   // called by tsn2_lib2_init
-  tsn2_iterator_proto = tsn2_new_plain(2); tsn2_gc_root_obj(&tsn2_iterator_proto); tsn2_mark_builtin(tsn2_iterator_proto);
+  tsn2_iterator_proto = tsn2_new_plain(16); tsn2_gc_root_obj(&tsn2_iterator_proto); tsn2_mark_builtin(tsn2_iterator_proto);
+  tsn2_iterator_ctor = tsn2_native_ctor("Iterator", tsn2_iterator_call, tsn2_iterator_ctor_fn); tsn2_gc_root(&tsn2_iterator_ctor);
+  tsn2_defv(tsn2_o(tsn2_iterator_ctor), "prototype", tsn2_ov(tsn2_iterator_proto), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
+  tsn2_defn_over(tsn2_o(tsn2_iterator_ctor), "from", tsn2_iterator_from);
+  tsn2_defv(tsn2_global, "Iterator", tsn2_iterator_ctor, TSN2_A_NOENUM);
+  // Iterator.prototype properties in V8 order (tsn2_v8keys.h)
+  tsn2_obj_addkey_ap(tsn2_iterator_proto, tsn2_iname("constructor"),
+                     tsn2_acc_new(tsn2_closure(tsn2_iterp_ctor_get, "get constructor", 0, NULL),
+                                  tsn2_closure(tsn2_iterp_ctor_set, "set constructor", 0, NULL)),
+                     TSN2_A_ACC | TSN2_A_NOENUM);
+  tsn2_defn_over(tsn2_iterator_proto, "reduce", tsn2_iterp_reduce);
+  tsn2_defn_over(tsn2_iterator_proto, "toArray", tsn2_iterp_toarray);
+  tsn2_defn_over(tsn2_iterator_proto, "forEach", tsn2_iterp_foreach);
+  tsn2_defn_over(tsn2_iterator_proto, "some", tsn2_iterp_some);
+  tsn2_defn_over(tsn2_iterator_proto, "every", tsn2_iterp_every);
+  tsn2_defn_over(tsn2_iterator_proto, "find", tsn2_iterp_find);
+  tsn2_defn_over(tsn2_iterator_proto, "map", tsn2_iterp_map);
+  tsn2_defn_over(tsn2_iterator_proto, "filter", tsn2_iterp_filter);
+  tsn2_defn_over(tsn2_iterator_proto, "take", tsn2_iterp_take);
+  tsn2_defn_over(tsn2_iterator_proto, "drop", tsn2_iterp_drop);
+  tsn2_defn_over(tsn2_iterator_proto, "flatMap", tsn2_iterp_flatmap);
   tsn2_obj_addkey_ap(tsn2_iterator_proto, tsn2_k_symiter, tsn2_closure(tsn2_iter_self, "[Symbol.iterator]", 0, NULL), TSN2_A_NOENUM);
+  tsn2_obj_addkey_ap(tsn2_iterator_proto, tsn2_sym(tsn2_symtag_v),
+                     tsn2_acc_new(tsn2_closure(tsn2_iterp_tag_get, "get [Symbol.toStringTag]", 0, NULL),
+                                  tsn2_closure(tsn2_iterp_tag_set, "set [Symbol.toStringTag]", 0, NULL)),
+                     TSN2_A_ACC | TSN2_A_NOENUM);
+  // %IteratorHelperPrototype%
+  tsn2_iterhelper_proto = tsn2_new_plain(4); tsn2_gc_root_obj(&tsn2_iterhelper_proto); tsn2_mark_builtin(tsn2_iterhelper_proto);
+  tsn2_setproto(tsn2_ov(tsn2_iterhelper_proto), tsn2_ov(tsn2_iterator_proto));
+  tsn2_defn_over(tsn2_iterhelper_proto, "next", tsn2_ih_next);
+  tsn2_defn_over(tsn2_iterhelper_proto, "return", tsn2_ih_return);
+  tsn2_def_tag(tsn2_iterhelper_proto, "Iterator Helper");
+  tsn2_iterhelper_root = tsn2_hc_newroot(1, TSN2_K_ITERHELPER, tsn2_iterhelper_proto);
+  // %WrapForValidIteratorPrototype%
+  tsn2_iterwrap_proto = tsn2_new_plain(4); tsn2_gc_root_obj(&tsn2_iterwrap_proto); tsn2_mark_builtin(tsn2_iterwrap_proto);
+  tsn2_setproto(tsn2_ov(tsn2_iterwrap_proto), tsn2_ov(tsn2_iterator_proto));
+  tsn2_defn_over(tsn2_iterwrap_proto, "next", tsn2_iw_next);
+  tsn2_defn_over(tsn2_iterwrap_proto, "return", tsn2_iw_return);
+  tsn2_iterwrap_root = tsn2_hc_newroot(1, TSN2_K_ITERHELPER, tsn2_iterwrap_proto);
+  // Link built-in iterator prototypes -> %IteratorPrototype%
   tsn2_setproto(tsn2_ov(arriter), tsn2_ov(tsn2_iterator_proto));
   tsn2_setproto(tsn2_ov(tsn2_colliter_proto), tsn2_ov(tsn2_iterator_proto));
   tsn2_setproto(tsn2_ov(tsn2_setiter_proto), tsn2_ov(tsn2_iterator_proto));
@@ -223,13 +662,13 @@ TSN2_FN TSN2_RCOLD void tsn2_iter_lib_init(void) {
   tsn2_symiter_v = tsn2_getc(sc, "iterator"); tsn2_gc_root(&tsn2_symiter_v);
   tsn2_hasinst_sym = tsn2_getc(sc, "hasInstance"); tsn2_gc_root(&tsn2_hasinst_sym); tsn2_hasinst_init(); tsn2_fn_setlen((TsnFn2 *)tsn2_o(tsn2_hasinst_fn), 1);   // instanceof (tsn2_class.h)
   tsn2_symasynciter_v = tsn2_getc(sc, "asyncIterator"); tsn2_gc_root(&tsn2_symasynciter_v);
+  tsn2_symtag_v = tsn2_getc(sc, "toStringTag"); tsn2_gc_root(&tsn2_symtag_v);
   tsn2_k_next = tsn2_iname("next"); tsn2_k_done = tsn2_iname("done");
   tsn2_k_value = tsn2_iname("value"); tsn2_k_return = tsn2_iname("return"); tsn2_k_throw = tsn2_iname("throw");
   tsn2_obj_addkey_ap(tsn2_colliter_proto, tsn2_k_symiter, tsn2_closure(tsn2_iter_self, "[Symbol.iterator]", 0, NULL), TSN2_A_NOENUM);
   tsn2_obj_addkey_ap(tsn2_setiter_proto, tsn2_k_symiter, tsn2_closure(tsn2_iter_self, "[Symbol.iterator]", 0, NULL), TSN2_A_NOENUM);
 }
 // called at the end of tsn2_init_async with the generator, async generator and array-iterator prototypes
-TSN2_FN void tsn2_def_tag(TsnObj2 *o, const char *tag);   // tsn2_lib2.h
 TSN2_VAR TsnObj2 *tsn2_asynciter_proto; TSN2_VAR TsnObj2 *tsn2_gen_protos[2]; TSN2_VAR TsnObj2 *tsn2_genfn_protos[2];
 TSN2_FN void tsn2_iter_protos_init(TsnObj2 *gp, TsnObj2 *ap, TsnObj2 *ip) {
   TsnV self = tsn2_closure(tsn2_iter_self, "[Symbol.iterator]", 0, NULL);
