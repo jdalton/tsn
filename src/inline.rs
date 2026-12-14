@@ -543,16 +543,24 @@ pub(super) fn post_inline_cleanup(g: &mut Func, cells: &super::mir_cells::Stores
     fold::remove_dead_values(g);
 }
 
-/// Debugging aid: `TSN_V2_INLINE_SKIP=a,b` never inlines the functions named a or b (to find the inlined call behind a
-/// difference; `-inline` in TSN_V2_OPT turns inlining off as a whole).
 /// A callee with a loop that the predictions gave an entry-checked clone (predict_pspec.rs: declared / int32 parameter
 /// kinds): called, not copied, so that its loop runs in the clone (a copy is the generic body under the caller's facts,
 /// which may know less: strbench's `(s) => seqCode(s, 300)`).
 fn keeps_clone(callee: &Func, preds: &Predictions) -> bool {
-    preds.funcs.get(&callee.id).and_then(|p| p.hint.as_ref()).is_some_and(|h| h.auto)
+    let Some(p) = preds.funcs.get(&callee.id) else { return false };
+    // A mutating class method that works on typed arrays and delegates to other methods on `this` can
+    // amortize one receiver check across the slot writes and nested calls. Copying its generic MIR
+    // instead loses those fixed slots and each nested callee must check its own receiver again.
+    if p.rcon.as_ref().is_some_and(|r| r.trusted && r.recv.iter().any(|v| !v.methods.is_empty() && v.writes.contains(&true)))
+        && p.insts.values().any(|i| matches!(i, IPred::Ta(_) | IPred::TaI32(_) | IPred::TaW(_))) {
+        return true;
+    }
+    p.hint.as_ref().is_some_and(|h| h.auto)
         && callee.blocks.iter().enumerate().any(|(bi, b)| mir::edges(b).iter().any(|x| (x.0 as usize) <= bi))
 }
 
+/// Debugging aid: `TSN_V2_INLINE_SKIP=a,b` never inlines the functions named a or b (to find the inlined call behind a
+/// difference; `-inline` in TSN_V2_OPT turns inlining off as a whole).
 pub(super) fn skipped(name: &str) -> bool {
     static SKIP: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     SKIP.get_or_init(|| std::env::var("TSN_V2_INLINE_SKIP").map(|v| v.split(',').map(str::to_string).filter(|x| !x.is_empty()).collect()).unwrap_or_default()).iter().any(|x| x == name)
