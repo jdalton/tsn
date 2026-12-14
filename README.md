@@ -80,6 +80,8 @@ We compared `498ec1ef` and `98742a82` on one Linux x86-64 host. The benchmark us
 
 The full suite also includes `strbench` and 12 variants. It measured **0.67× Node time** (39 faster, one tie, one slower) and **0.84× Bun time** (32 faster, one tie, eight slower). Three variants (`valibot-ago`, `ufo-ago`, `path-to-regexp-ago`) repeated their original inputs because hint files were absent. We use the 28 library trees verified by `tools/libs-pristine.py check` for the headline. All counts and geometric means use the original milliseconds.
 
+**[Eight application workloads](bench/workloads/)** measure startup and sustained execution separately. At `47d93918`, tsn beat Node on 7 of 8 with startup and 4 of 8 after warm-up. On the VS Code document model, 2,880 edits took 61.54 ms after warm-up versus 31.99 ms on Node. Replay the [raw samples](bench/results/workloads-2026-12-14.txt) with `python3 bench/workloads/report.py`.
+
 ### 4. Real-world HTTP JSON + SQLite + Valibot API ([realworld-http-2026-12-13.txt](bench/results/realworld-http-2026-12-13.txt))
 
 <picture>

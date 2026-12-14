@@ -1,0 +1,12 @@
+{
+  "repo": "rexxars/eventsource-parser",
+  "commit": "4b9a719e2427aa31d75113314464580a9dc6697f",
+  "files": {
+    "src/index.ts": "e23a5dd24399d1aa6c54c16709880b665402f09dd930cfc510e5308f314eda05",
+    "src/errors.ts": "7311a2391053e80f0cc26d85c4027898792d44bbbea2e8935d18171dc3aac2c1",
+    "src/parse.ts": "4da0391230fca6fb499f8e9bac9091aee449d98608783ec97198bbd1e2f39d56",
+    "src/types.ts": "59287ecc282e9ea02030c59916e8c2cc6430de36a0b74aab447792f23ed0fbd6"
+  },
+  "description": "Reassemble 224 multilingual LLM chat responses from 49,797 UTF-8 chunks (2,405,614 bytes). Parse 28,636 JSON deltas with single and multiline SSE data, keep-alives, LF and CRLF endings, and verify event order and final text.",
+  "expected": "224/28636/556664827"
+}

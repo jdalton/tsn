@@ -1,0 +1,11 @@
+{
+  "repo": "unjs/defu",
+  "commit": "80c0146afb11ebd86183a579ec469f3abd976695",
+  "files": {
+    "src/defu.ts": "3ac1d2adc4b97158839c078e32e03c86f5d01239c82fe290d1401474805d84dd",
+    "src/_utils.ts": "8b52fa19c1f1b29a8c26b5d13e979f8042b8a817e4481f9249785805916e15c4",
+    "src/types.ts": "4dc8c0f4fbf8580f192da5cf757cd402fec12cdb8570da0a9316e13fe89a6ef4"
+  },
+  "description": "Resolve 24,576 web routes across 192 tenants by merging per-route overrides, endpoint policies, tenant settings and server defaults. Check nested retry and cache options, middleware order and compression flags.",
+  "expected": "24576/18450/3499962440"
+}

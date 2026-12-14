@@ -1,0 +1,9 @@
+{
+  "repo": "jestjs/jest",
+  "commit": "4e56991693da7cd4c3730dc3579a1dd1403ee630",
+  "files": {
+    "packages/diff-sequences/src/index.ts": "6265f4dd53d96288cb1d9dd47eb837f515cd37f75b6c8da5387d6953290e010b"
+  },
+  "description": "Review 100 generated route files of 1,600 lines with repeated context, moved blocks, inserts and deletes. Check common lines and hash hunk boundaries.",
+  "expected": "144940/8390/937267182"
+}

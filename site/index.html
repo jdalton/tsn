@@ -627,6 +627,55 @@
             <p>p-queue took 800 ms compared with 750 ms on Node. Long-running loops can rank differently.</p>
             <p>The full suite adds strbench and 12 variants. The valibot, ufo and path-to-regexp <code>-ago</code> entries repeat the original inputs because their hint files were absent. Each column uses the shortest of five runs. Small differences can vary between runs.</p>
           </details>
+          <details class="timings" id="workloads">
+            <summary>8 more workloads · Fresh process vs. warm execution</summary>
+            <p>Including startup, tsn beat Node on 7 of 8 workloads. After warm-up it led on 4 of 8. Warehouse routing was slower in both modes.</p>
+            <div class="bench-controls">
+              <label>Measure
+                <select id="workload-mode">
+                  <option value="warm">After warm-up</option>
+                  <option value="fresh">Fresh process</option>
+                </select>
+              </label>
+            </div>
+            <div class="bench-scroll" tabindex="0" role="region" aria-label="Application workload timings">
+              <table>
+                <thead><tr><th scope="col">Workload</th><th scope="col">tsn (ms)</th><th scope="col">Node (ms)</th><th scope="col">Bun (ms)</th></tr></thead>
+                <tbody id="workload-warm">
+                  <tr><th scope="row">Telemetry codec</th><td>61.95</td><td>58.52</td><td>78.01</td></tr>
+                  <tr><th scope="row">Route settings</th><td>48.48</td><td>65.78</td><td>37.37</td></tr>
+                  <tr><th scope="row">Document edits</th><td>61.54</td><td>31.99</td><td>22.14</td></tr>
+                  <tr><th scope="row">GPS traces</th><td>58.41</td><td>79.58</td><td>114.62</td></tr>
+                  <tr><th scope="row">Code diff</th><td>67.73</td><td>65.09</td><td>51.37</td></tr>
+                  <tr><th scope="row">Chat stream</th><td>39.02</td><td>73.98</td><td>48.13</td></tr>
+                  <tr><th scope="row">Button styles</th><td>53.71</td><td>66.48</td><td>92.22</td></tr>
+                  <tr><th scope="row">Warehouse routing</th><td>195.08</td><td>80.34</td><td>106.54</td></tr>
+                </tbody>
+                <tbody id="workload-fresh" hidden>
+                  <tr><th scope="row">Telemetry codec</th><td>67.37</td><td>134.64</td><td>133.66</td></tr>
+                  <tr><th scope="row">Route settings</th><td>52.25</td><td>134.35</td><td>98.89</td></tr>
+                  <tr><th scope="row">Document edits</th><td>63.58</td><td>118.21</td><td>108.36</td></tr>
+                  <tr><th scope="row">GPS traces</th><td>61.92</td><td>149.51</td><td>197.44</td></tr>
+                  <tr><th scope="row">Code diff</th><td>72.37</td><td>139.28</td><td>147.23</td></tr>
+                  <tr><th scope="row">Chat stream</th><td>44.11</td><td>182.85</td><td>105.19</td></tr>
+                  <tr><th scope="row">Button styles</th><td>58.49</td><td>152.42</td><td>149.46</td></tr>
+                  <tr><th scope="row">Warehouse routing</th><td>198.70</td><td>158.33</td><td>173.49</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>Commit <code>47d93918</code> · C -O2 · Median of 6 fresh processes or 15 timed batches across 3 warmed processes. Each result matched the expected checksum. These workloads are separate from the 41 programs above. <a href="https://github.com/typenoon/tsn/tree/main/bench/workloads">Inputs and raw timings ↗</a></p>
+          </details>
+          <script>
+            (() => {
+              const mode = document.getElementById('workload-mode');
+              function showMode() {
+                document.getElementById('workload-warm').hidden = mode.value !== 'warm';
+                document.getElementById('workload-fresh').hidden = mode.value !== 'fresh';
+              }
+              mode.addEventListener('change', showMode);
+              showMode();
+            })();
+          </script>
         </div>
 
         <div class="chart-card">

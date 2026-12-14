@@ -1,0 +1,9 @@
+{
+  "repo": "luciopaiva/heapify",
+  "commit": "ef4a3b6f81e03113a41b54396d0ebdb8258103ae",
+  "files": {
+    "src/heapify.ts": "a5e07fd71b20dd74cdd866d874985109f1275d3ece7f16b4da257903e65d16e7"
+  },
+  "description": "Find and reconstruct 896 minimum-time A* routes across four 160 by 128 warehouse floors with shelving, cross aisles and 80 congested zones per floor.",
+  "expected": "896/94561/111103/551900112"
+}
