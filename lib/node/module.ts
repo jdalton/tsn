@@ -293,8 +293,8 @@ export function createRequire(filename: string | URL): NodeJS.Require {
     return requireJson(file);
   };
   const resolve = (request: string, options?: unknown): string => {
+    if (typeof request !== "string") throw invalidArgType("request", "string", request);
     if (options !== undefined) __tsn2_unsupported("require.resolve with options");
-    if (typeof request !== "string") throw invalidArgValue("id", request, "must be a non-empty string");
     return resolveFrom(from, request);
   };
   return Object.assign(require, { resolve: resolve, cache: __tsn2_null_object(), main: undefined, extensions: __tsn2_null_object() }) as unknown as NodeJS.Require;

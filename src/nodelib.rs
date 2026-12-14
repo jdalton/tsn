@@ -655,7 +655,7 @@ pub fn needed(files: &[P<SourceFile>]) -> Vec<String> {
             for m in super::npm::created_require_builtins(&[*sf]) {
                 add(m, &mut out, &mut queue);
             }
-            if super::npm::uses_runtime_meta_resolve(*sf) {
+            if super::npm::uses_runtime_meta_resolve(*sf) || super::npm::uses_resolver_value(*sf) {
                 add("module", &mut out, &mut queue);
             }
         }

@@ -628,7 +628,7 @@ pub fn lower_module(c: &mut Checker, file: P<SourceFile>, g: &Globals) -> Res<Mo
         }
     }
     if g.npm.is_cjs(file) {
-        m.funcs.extend(l.cjs_funcs());
+        m.funcs.extend(l.cjs_funcs()?);
     }
     l.guard_init(&mut m);
     exc::finish_module(&mut l, &mut m);

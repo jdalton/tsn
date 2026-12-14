@@ -1,10 +1,10 @@
 //! HIR: a CommonJS file's `require` as a value — `factory(require, exports)` in a UMD wrapper, `var r = require; r("x")`,
 //! `require(expr)`. The function object (one per file, made by the file's `load`) maps a specifier to what `require("lit")`
 //! of it compiles to, over the specifiers the file's text has as one-argument calls (npm::specifiers). Any other
-//! specifier would load JavaScript at run time, and the properties of the function (`resolve`, `cache`, `main`,
-//! `extensions`) describe Node's loader: the program stops there (explicit, never a wrong value). Written on the wrapper's
-//! own `require`, `require.resolve("lit")`, `require.main` and `require.extensions` have values (require_resolve_call,
-//! require_prop).
+//! specifier would load JavaScript at run time, so it stops explicitly. The wrapper's own
+//! `require.resolve("lit")` is resolved at compile time. When the resolver is read as a value,
+//! `load` installs the per-file resolver from node:module, shared with the require function.
+//! Other loader properties stay guarded except for direct `require.main` and `require.extensions`.
 use super::cjs::cjs_id;
 use super::*;
 use crate::npm;
@@ -72,6 +72,7 @@ impl Lower<'_> {
         }
         let file = self.file.file_name().to_string();
         match pa.name.text() {
+            "resolve" if self.npm.resolver_value.contains(&file) => Ok(Some(EK::Read(Var::Module(cjs_id(&file, "require.resolve"))))),
             "main" if file == self.npm.entry => Ok(Some(EK::Read(Var::Module(cjs_id(&file, "module"))))),
             "main" if [".ts", ".mts", ".tsx", ".mjs"].iter().any(|x| self.npm.entry.ends_with(x)) => Ok(Some(EK::Undef)),
             "extensions" => Ok(Some(EK::Call(Callee::Native("__tsn2_require_extensions".into(), 0), vec![]))),
@@ -136,6 +137,11 @@ impl Lower<'_> {
         let f = func(cjs_id(&file, "require()"), "require", vec![spec], body);
         let mut out = vec![HStmt::Expr(e(EK::Assign(Place::Var(var), None, Box::new(e(EK::Func(Box::new(f)))))))];
         for p in ["resolve", "main", "extensions", "cache"] {
+            if p == "resolve" && self.npm.resolver_value.contains(&file) {
+                let resolve = e(EK::Read(Var::Module(cjs_id(&file, "require.resolve"))));
+                out.push(HStmt::Expr(e(EK::Assign(Place::Prop(Box::new(e(EK::Read(var))), Key::Name(p.into())), None, Box::new(resolve)))));
+                continue;
+            }
             let get = func(cjs_id(&file, &format!("require.{p}")), p, vec![], vec![stop(e(EK::Str(format!("require.{p} of a `require` value")))), HStmt::Return(Some(e(EK::Undef)))]);
             let desc = EK::Object(vec![(Key::Name("get".into()), e(EK::Func(Box::new(get)))), (Key::Name("enumerable".into()), e(EK::Bool(true))), (Key::Name("configurable".into()), e(EK::Bool(true)))]);
             let def = EK::Call(Callee::Method(Box::new(e(EK::Global("Object".into()))), Key::Name("defineProperty".into())), vec![e(EK::Read(var)), e(EK::Str(p.into())), e(desc)]);

@@ -259,6 +259,27 @@ pub fn uses_require_value(f: P<SourceFile>) -> bool {
     found
 }
 
+/// A CommonJS module that reads the resolver function itself. Direct calls with a
+/// literal keep their compile-time path and need no runtime resolver. The HIR
+/// binding check still excludes a local or parameter named `require`.
+pub fn uses_resolver_value(f: P<SourceFile>) -> bool {
+    if !is_js(f) || f.file_name().ends_with(".mjs") || !f.text().contains("resolve") || !f.text().contains("require") {
+        return false;
+    }
+    let mut found = false;
+    walk(f.as_node(), &mut |n| {
+        if found || n.kind() != Kind::PropertyAccessExpression || n.question_dot_token().is_some() {
+            return;
+        }
+        let pa = n.as_property_access_expression();
+        if pa.name.kind() != Kind::Identifier || pa.name.text() != "resolve" || pa.expression.kind() != Kind::Identifier || pa.expression.text() != "require" {
+            return;
+        }
+        found = !n.parent().is_some_and(|p| p.kind() == Kind::CallExpression && p.as_call_expression().expression == n);
+    });
+    found && !has_esm_syntax(f)
+}
+
 /// An ES module that uses its `import.meta` object other than by reading `import.meta.url` / `.filename` / `.dirname` or
 /// calling `import.meta.resolve(x)` (then those are compile-time constants): it gets a real object (hir_meta.rs).
 pub fn uses_meta_object(f: P<SourceFile>) -> bool {
@@ -593,6 +614,8 @@ pub struct Modules {
     pub guarded: rustc_hash::FxHashSet<String>,
     /// the CommonJS files with a `require` function object (uses_require_value)
     pub require_value: rustc_hash::FxHashSet<String>,
+    /// CommonJS wrappers that expose a first-class `require.resolve`.
+    pub resolver_value: rustc_hash::FxHashSet<String>,
     /// the modules with an `import.meta` object (uses_meta_object)
     pub meta_object: rustc_hash::FxHashSet<String>,
     /// the entry module's file name
@@ -610,6 +633,9 @@ impl Modules {
         for &f in files {
             if is_js(f) && resolve::format(&fs, Path::new(f.file_name()), || has_esm_syntax(f)) == Format::Cjs {
                 m.cjs.insert(f.file_name().to_string());
+                if uses_resolver_value(f) {
+                    m.resolver_value.insert(f.file_name().to_string());
+                }
                 if uses_require_value(f) {
                     m.require_value.insert(f.file_name().to_string());
                 }

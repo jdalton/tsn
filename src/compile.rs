@@ -200,7 +200,7 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -
     let js: Vec<P<SourceFile>> = files.iter().copied().filter(|f| npm.is_cjs(*f)).collect();
     let mut req = npm::required_builtins(&js);
     req.extend(npm::created_require_builtins(&extra));
-    if extra.iter().any(|&f| npm::uses_runtime_meta_resolve(f)) {
+    if !npm.resolver_value.is_empty() || extra.iter().any(|&f| npm::uses_runtime_meta_resolve(f)) {
         req.push("module");
     }
     for b in req {

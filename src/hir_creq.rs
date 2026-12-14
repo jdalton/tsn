@@ -157,7 +157,7 @@ impl Lower<'_> {
     }
 
     /// The identity of node:module's `createRequire` (None: lib has no node:module in this program).
-    fn create_require_id(&mut self, n: P<Node>) -> Res<Option<DeclId>> {
+    pub(super) fn create_require_id(&mut self, n: P<Node>) -> Res<Option<DeclId>> {
         let Some(Ok(f)) = self.node.module("module") else { return Ok(None) };
         let Some(d) = self.node_export(f, "createRequire") else { return Ok(None) };
         self.node_decl_id(n, d).map(Some)

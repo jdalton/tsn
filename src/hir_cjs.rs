@@ -74,6 +74,9 @@ pub fn cjs_vars(f: P<SourceFile>, m: &npm::Modules) -> Vec<DeclId> {
     if m.meta_object.contains(file) {
         v.push(super::meta::meta_id(file));
     }
+    if m.resolver_value.contains(file) {
+        v.push(cjs_id(file, "require.resolve"));
+    }
     if m.require_value.contains(file) {
         v.push(cjs_id(file, "require"));
     }
@@ -352,7 +355,7 @@ impl Lower<'_> {
     }
 
     /// The `load` and ESM-evaluation functions of the CommonJS module being lowered.
-    pub(super) fn cjs_funcs(&mut self) -> Vec<HFunc> {
+    pub(super) fn cjs_funcs(&mut self) -> Res<Vec<HFunc>> {
         let file = self.file.file_name().to_string();
         let v = |w: &str| cjs_id(&file, w);
         let module = || e(EK::Read(Var::Module(v("module"))));
@@ -381,6 +384,14 @@ impl Lower<'_> {
         load.push(set(v("this"), get(module(), "exports")));
         load.push(set(v("__filename"), e(EK::Str(file.clone()))));
         load.push(set(v("__dirname"), e(EK::Str(dir))));
+        // A detached resolver closes over this module's filename. Construct it
+        // once so repeated reads (including through a require alias) agree.
+        if self.npm.resolver_value.contains(&file) {
+            let at = self.file.as_node();
+            let Some(id) = self.create_require_id(at)? else { return self.err(at, "require.resolve needs node:module") };
+            let req = e(EK::Call(Callee::Func(id), vec![e(EK::Str(file.clone()))]));
+            load.push(set(v("require.resolve"), get(req, "resolve")));
+        }
         load.extend(self.require_fn());
         load.push(HStmt::Expr(e(EK::Call(Callee::Func(init_id(&file)), vec![]))));
         load.push(HStmt::Expr(e(EK::Assign(Place::Prop(Box::new(module()), Key::Name("loaded".into())), None, Box::new(e(EK::Bool(true)))))));
@@ -390,7 +401,7 @@ impl Lower<'_> {
             esm.push(set(v(&format!("esm:{n}")), get(get(module(), "exports"), &n)));
         }
         let f = |id, name: &str, body| HFunc { id, kind: FnKind::Method, inst_hint: 0, length: 0, name: name.to_string(), params: vec![], rest: false, body, captures: vec![], gk: super::GenKind::None };
-        vec![f(load_id(&file), "<CommonJS load>", load), f(esm_id(&file), "<CommonJS as ES module>", esm)]
+        Ok(vec![f(load_id(&file), "<CommonJS load>", load), f(esm_id(&file), "<CommonJS as ES module>", esm)])
     }
 }
 
