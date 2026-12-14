@@ -1147,6 +1147,9 @@ TSN2_FN TSN2_AS_O2 void tsn2_run_loop(void) {
   // an ES module's top level runs in a promise job: its microtasks run before the nextTick queue
   if (tsn2_esm) tsn2_run_microtasks();
   tsn2_ticks_and_rejections();
+  // Entry jobs run before Node marks loopStart. A beforeExit listener can
+  // schedule more work and re-enter here without resetting the counters.
+  if (!tsn2_loop_start_ns) tsn2_loop_start_ns = tsn2_loop_ns();
   tsn2_now_fresh();
   // libuv's uv_run: timers -> poll (external event sources, rt/tsn2_loop.h) -> check -> close
   for (;;) {

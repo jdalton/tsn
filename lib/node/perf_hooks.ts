@@ -1,5 +1,7 @@
-// node:perf_hooks (v2 built-in module): `performance` is the runtime's global (now, timeOrigin; rt/tsn2_misc.h).
+// node:perf_hooks shares the global performance object (rt/tsn2_misc.h and internal/performance.ts).
 // The performance timeline (mark / measure / entries), observers and histograms say not supported yet.
+import { eventLoopUtilization } from "./internal/performance.ts";
+export { eventLoopUtilization };
 declare function __tsn2_unsupported(what: string): never;
 
 const performance_ = performance;
@@ -24,6 +26,6 @@ export const constants = {
 };
 
 export default {
-  performance: performance_, PerformanceObserver: PerformanceObserver, monitorEventLoopDelay: monitorEventLoopDelay,
+  performance: performance_, eventLoopUtilization, PerformanceObserver: PerformanceObserver, monitorEventLoopDelay: monitorEventLoopDelay,
   createHistogram: createHistogram, constants: constants,
 };

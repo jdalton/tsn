@@ -589,7 +589,7 @@ fn mentions_as(sf: P<SourceFile>, name: &str, ident: bool) -> bool {
 
 /// The bootstrap lib modules: JS built-ins written in TypeScript (lib/<name>.ts). Every program loads them and they run
 /// first, in this order (before the modules implementing GLOBALS and before the program), like the engine's own setup.
-pub const BOOTSTRAP: &[&str] = &["js/array"];
+pub const BOOTSTRAP: &[&str] = &["js/array", "node/internal/performance"];
 
 /// The bootstrap modules' files (absolute paths). Every one must exist: a missing file is a build error (the program
 /// would run without those built-ins), reported by the program loader with its path.

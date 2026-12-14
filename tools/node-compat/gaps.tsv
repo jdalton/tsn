@@ -101,7 +101,6 @@ export	perf_hooks	PerformanceMeasure
 export	perf_hooks	PerformanceObserverEntryList
 export	perf_hooks	PerformanceResourceTiming
 export	perf_hooks	createSlidingWindowHistogram
-export	perf_hooks	eventLoopUtilization
 export	perf_hooks	importHistogram
 export	perf_hooks	timerify
 export	process	abort

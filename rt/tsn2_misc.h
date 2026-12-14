@@ -33,7 +33,8 @@ TSN2_NATIVE(tsn2_weakrefp_deref) {
 TSN2_NATIVE(tsn2_perf_mark_resource) { TSN2_UNUSED; return TSN2_UNDEF; }
 TSN2_FN TSN2_RCOLD void tsn2_misc_init(void) {
   tsn2_clock_mono(&tsn2_mono0); clock_gettime(CLOCK_REALTIME, &tsn2_real0);
-  TsnObj2 *perf = tsn2_new_plain(4);
+  // A distinct prototype for the methods installed by lib/node/internal/performance.ts.
+  TsnObj2 *perf = tsn2_obj_alloc(tsn2_hc_proot(4, TSN2_K_PLAIN, tsn2_new_plain(1)));
   tsn2_defn(perf, "now", tsn2_perf_now);
   tsn2_defn(perf, "markResourceTiming", tsn2_perf_mark_resource);
   tsn2_defv(perf, "timeOrigin", tsn2_num((double)tsn2_real0.tv_sec * 1000.0 + (double)tsn2_real0.tv_nsec / 1e6), 0);

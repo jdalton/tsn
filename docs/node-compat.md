@@ -42,6 +42,7 @@ node tools/node-compat/audit.mjs --check
 
 | Surface | Node v24.22.2 sources | Differential tests |
 | --- | --- | --- |
+| performance.eventLoopUtilization and perf_hooks.eventLoopUtilization | [lib/internal/perf/event_loop_utilization.js](https://github.com/nodejs/node/blob/v24.22.2/lib/internal/perf/event_loop_utilization.js), [test/parallel/test-perf-hooks-eventlooputilization.js](https://github.com/nodejs/node/blob/v24.22.2/test/parallel/test-perf-hooks-eventlooputilization.js) | [snapshots](../tests/v2/v2_node_elu.ts) checks aliases, getters, deltas and elapsed time. [Global access](../tests/v2/v2_node_elu_global.ts) covers startup, blocking and beforeExit. [Runtime waits](../tests/v2/rt/loop_03_elu.c) covers timer sleep, fd polling and ready events. |
 | fs.readv, fs.readvSync, FileHandle.readv and writev | lib/fs.js, lib/internal/fs/promises.js, test/parallel/test-fs-readv.js | [vectors](../tests/v2/v2_node_fs_vectors.ts) covers Unicode split across views, positional and sequential reads, short reads, EOF, invalid arguments and closed handles |
 | fs.watch with AbortSignal | lib/fs.js, test/parallel/test-fs-watch-abort-signal.js | [watch](../tests/v2/v2_node_fs_watch_signal.ts) checks abort before and after registration and manual close |
 | stream.isDestroyed and util.isArray | lib/internal/streams/utils.js, lib/util.js | [predicates](../tests/v2/v2_node_stream_util_predicates.ts) checks stream state, non-streams, arrays and typed arrays |
