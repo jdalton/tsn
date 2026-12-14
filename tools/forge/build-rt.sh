@@ -22,15 +22,28 @@ mkdir -p "$D"
 S=$D/stamp-$( (echo "$TSN"; echo "$defs"; echo "${TSN_FORGE_CC:-}"; command -v "$CC" || true; echo "${ARCHF[*]:-}") | hsh | cut -c1-16)
 if [ -z "${TSN_FORGE_PREBUILT:-}" ] && [ -f "$S" ]; then
   A=$(cat "$S")
-  if [ -f "$A" ] && [ -f "$A.syms" ] && [ -z "$(find "$RT" "$TSN/tools/forge/gen_shim.py" "$TSN/tools/forge/build-rt.sh" -newer "$S" ! -name '*.gcda' ! -path "$RT/prof/*" -print 2>/dev/null | head -1)" ]; then echo "$A"; exit 0; fi
+  # A tar overlay can restore old mtimes. Compare input ctime as well
+  # against the stamp's mtime. A failed scan must take the hash path.
+  if [ -f "$A" ] && [ -f "$A.syms" ] &&
+     changed=$(find "$RT" "$TSN/tools/forge/gen_shim.py" "$TSN/tools/forge/build-rt.sh" \
+       \( -newer "$S" -o -newercm "$S" \) ! -name '*.gcda' ! -path "$RT/prof/*" -print 2>/dev/null) &&
+     [ -z "$changed" ]; then echo "$A"; exit 0; fi
 fi
-St=$(mktemp "$D/stamp.XXXXXX"); trap 'rm -f "$St"' EXIT  # (made before the key is read: a file changed meanwhile is newer)
+# Preserve the start time across both the write and the atomic rename:
+# changes during hashing or compilation must invalidate the next lookup.
+St=$(mktemp -d "$D/stamp.XXXXXX"); trap 'rm -rf "$St"' EXIT
+touch "$St/start"
+stamp() {
+  echo "$1" > "$St/path"
+  touch -r "$St/start" "$St/path"
+  mv -f "$St/path" "$S"
+}
 # the key: the runtime's text, the generator, this script, the configuration (hs) and the compiler (h)
-hs=$( (cd "$RT" && find . -type f ! -name '*.gcda' ! -path './prof/*' | LC_ALL=C sort | while read -r f; do echo "$f"; cat "$f"; done; cat "$TSN/tools/forge/gen_shim.py" "$TSN/tools/forge/build-rt.sh"; echo "$defs") | hsh | cut -c1-16)
+hs=$(set -eo pipefail; (cd "$RT"; find . -type f ! -name '*.gcda' ! -path './prof/*' | LC_ALL=C sort | while read -r f; do echo "$f"; cat "$f"; done; cat "$TSN/tools/forge/gen_shim.py" "$TSN/tools/forge/build-rt.sh"; echo "$defs") | hsh | cut -c1-16)
 # a release ships the archive of the default configuration (tools/package-release.sh: <tsn>/forge-rt/): any C compiler
 # of the platform links it, so no compiler (nor python3, for the generator) is needed for it here
 P=$TSN/forge-rt/libtsn_rt-$hs.a
-if [ -z "${TSN_FORGE_CC:-}" ] && [ -z "${TSN_FORGE_PREBUILT:-}" ] && [ -f "$P" ] && [ -f "$P.syms" ]; then echo "$P" > "$St"; mv -f "$St" "$S"; echo "$P"; exit 0; fi
+if [ -z "${TSN_FORGE_CC:-}" ] && [ -z "${TSN_FORGE_PREBUILT:-}" ] && [ -f "$P" ] && [ -f "$P.syms" ]; then stamp "$P"; echo "$P"; exit 0; fi
 h=$( (echo "$hs"; $CC --version | head -1; echo "${ARCHF[*]:-}") | hsh | cut -c1-16)
 A=$D/libtsn_rt-$h.a
 if [ ! -f "$A" ]; then
@@ -56,5 +69,5 @@ fi
 if [ -n "${TSN_FORGE_PREBUILT:-}" ]; then
   mkdir -p "$TSN_FORGE_PREBUILT"; cp "$A" "$TSN_FORGE_PREBUILT/libtsn_rt-$hs.a"; cp "$A.syms" "$TSN_FORGE_PREBUILT/libtsn_rt-$hs.a.syms"
 fi
-echo "$A" > "$St"; mv -f "$St" "$S"
+stamp "$A"
 echo "$A"
