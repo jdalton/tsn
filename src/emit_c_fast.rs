@@ -34,6 +34,7 @@ pub struct Plan {
     side: FxHashSet<(u32, usize)>,
     /// C declarations (function scope) and the copies' text
     pub decls: String,
+    pub entry: String,
     pub text: String,
 }
 
@@ -482,6 +483,7 @@ impl<'a> Loop<'a> {
         let mut kinds = FxHashMap::default();
         let mut used = FxHashSet::default();
         let mut loads = 0;
+        let mut shadows = None;
         for i in self.set.iter().flat_map(|&b| &f.blocks[b as usize].insts) {
             if matches!(i.exc, LExc::To(..)) {
                 return false;
@@ -497,7 +499,16 @@ impl<'a> Loop<'a> {
                     if *k != u32::MAX && matches!(self.defs.get(o), Some(LOp::This)) => loads += 1,
                 // Exclude TaI32 (2): a Uint32 element after ToInt32 can be negative.
                 LOp::Opt(OOp::TaGet(a, index, ek, 0 | 1 | 3) | OOp::TaSet(a, index, _, ek))
-                    if *ek <= 6 && f.tys[*index as usize] == LTy::I64 => {
+                    if *ek <= 6 => {
+                    // Admit a double header index only with an integer shadow
+                    // independent of field specialization. The copy keeps its
+                    // exact entry guard and restores the double on side exits.
+                    match f.tys[*index as usize] {
+                        LTy::I64 => {}
+                        LTy::F64 if f.blocks[self.h as usize].params.contains(index)
+                            && shadows.get_or_insert_with(|| self.shadows(&[], &Default::default())).contains(index) => {}
+                        _ => return false,
+                    }
                     let Some(LOp::Opt(OOp::InstGet { slot, k, .. })) = self.defs.get(a) else { return false };
                     if kinds.insert(*slot, (*k, *ek)).is_some_and(|prev| prev != (*k, *ek)) {
                         return false;
@@ -1265,6 +1276,92 @@ pub fn plan(f: &LFunc, fr: &emit_gc::Frame, strs: &Strings, sw: &switch::Switche
     p
 }
 
+/// Check the actual view before forming its pointer, even for an empty
+/// buffer. Both initial field reads and ordinary loop re-entry use this.
+fn field_view(o: &mut String, x: &str, id: &str, ek: u32, miss: &str) {
+    let _ = writeln!(o, "  if (__builtin_expect(!tsn2p_is_ta({x}, {ek}), 0)) goto {miss};");
+    let _ = writeln!(o, "  {{ TsnTA2 *T_ = tsn2_ta({x}); if (!tsn2_is_abuf(T_->ab)) goto {miss}; const TsnAB2 *B_ = tsn2_abuf(T_->ab); \
+        if (B_->shared || B_->detached || !B_->p || T_->off > B_->len || T_->len > (B_->len - T_->off) / tsn2_ek_size[T_->ek]) goto {miss}; \
+        if (__builtin_expect(T_->len > UINT32_MAX, 0)) goto {miss}; P{id} = tsn2_ta_ptr(T_); N{id} = (uint32_t)T_->len; }}");
+}
+
+/// Extend the integer copy backwards through a straight-line, read-only
+/// method entry. A proven InstGet already requires this exact inline own
+/// data slot (including under TSN2_VERIFY). No call, mutation or allocation
+/// may intervene. Keep the original SSA results, and resume *at* a failed
+/// operation. The ordinary edge always goes through full validation again.
+fn field_entry(p: &mut Plan, l: &Loop, fr: &emit_gc::Frame, strs: &Strings, arrs: &[Arr], sh: &FxHashSet<LVal>) -> Option<FxHashSet<LVal>> {
+    let (f, g) = (l.f, &l.tag);
+    let b = &f.blocks[0];
+    let LTerm::Jump(t, args) = &b.term else { return None };
+    if *t != l.h || l.set.contains(&0) || b.insts.len() + l.defs.len() > MAX_INSTS || !b.params.is_empty() {
+        return None;
+    }
+    let mut body = String::from("  if (__builtin_expect(tsn2_pend, 0)) goto b0;\n");
+    let mut side = Vec::new();
+    let mut receivers = FxHashSet::default();
+    let mut fields = FxHashMap::default();
+    let mut views = FxHashSet::default();
+    let mut reads = FxHashSet::default();
+    for (j, i) in b.insts.iter().enumerate() {
+        if matches!(i.exc, LExc::To(..)) {
+            return None;
+        }
+        let lab = format!("s0_{j}");
+        match &i.op {
+            LOp::This => { receivers.insert(i.dst); }
+            LOp::Opt(OOp::InstGet { proven: true, o, slot, k, .. })
+                if *k != u32::MAX && receivers.contains(o) => {
+                fields.insert(i.dst, Root::ThisField { slot: *slot, key: *k });
+            }
+            LOp::Opt(OOp::TaGet(a, ix, ek @ 0..=6, 0 | 1 | 3))
+                if matches!(f.tys[*ix as usize], LTy::I64 | LTy::F64) => {
+                let root = *fields.get(a)?;
+                let n = arrs.iter().position(|v| v.root == root && v.ta == Ta::Kind(*ek))?;
+                let Root::ThisField { slot, .. } = root else { unreachable!() };
+                let id = format!("{g}_{n}");
+                if views.insert(n) {
+                    let _ = writeln!(body, "  F{g}_{slot} = {};", fr.v(*a));
+                    field_view(&mut body, fr.v(*a), &id, *ek, &lab);
+                }
+                let hoist = Hoist { id, num: true, mark: false, ta: Ta::Kind(*ek) };
+                let int = sh.contains(&i.dst).then(|| format!("J{g}_{}", i.dst));
+                // For a tagged read at an integer key the complete miss
+                // result is undefined (tsn2p_ta_get_i). Keep that result
+                // when no shadow depends on it. It proves no number fact.
+                let optional = int.is_none() && f.tys[*ix as usize] == LTy::I64 && f.tys[i.dst as usize] == LTy::V;
+                let code = elem(l, fr, i, &lab, Some(hoist), optional, None, &reads, int, false, None);
+                if optional {
+                    let _ = writeln!(body, "  if ((uint64_t){} >= N{g}_{n}) {} = TSN2_UNDEF; else {code}", fr.v(*ix), fr.v(i.dst));
+                } else {
+                    let _ = writeln!(body, "  {code}");
+                    reads.insert(i.dst);
+                }
+                side.push((0, j));
+                continue;
+            }
+            LOp::ToNumV(_) | LOp::ToNumMixV(_) | LOp::Opt(OOp::ToNumPrim(_)) => {
+                let code = other(f, fr, strs, i, &lab, &|x| reads.contains(&x));
+                let _ = writeln!(body, "  {code}");
+                side.push((0, j));
+                continue;
+            }
+            LOp::Param(_) | LOp::ConstF64(_) | LOp::BoxF64(_) | LOp::F64Bin(BinOp::Add | BinOp::Sub, ..)
+            | LOp::Opt(OOp::ConstI32(_) | OOp::Conv(..) | OOp::IntBin(..) | OOp::BitBin(..)
+                | OOp::ToI32(LTy::I32 | LTy::I64 | LTy::F64, _)) => {}
+            _ => return None,
+        }
+        inst_c(&mut body, f, fr, strs, i, false, false);
+    }
+    if views.len() != arrs.len() || views.is_empty() {
+        return None;
+    }
+    let _ = writeln!(body, "  {}goto fe{g};", copies(f, fr, *t, args));
+    p.entry = body;
+    p.side.extend(side);
+    Some(reads)
+}
+
 /// A checked live-in holds the value from *before* the edge. A shared
 /// tail may read that snapshot only if every incoming copy preserves it.
 fn preserves_source<'a>(x: LVal, mut incoming: impl Iterator<Item = EdgeCopies<'a>>) -> bool {
@@ -1296,8 +1393,11 @@ fn field_tails(p: &mut Plan, l: &Loop, fr: &emit_gc::Frame, arrs: &[Arr], sh: &F
             let [recv, get, set] = group else { unreachable!() };
             let (LOp::This, LOp::Opt(OOp::InstGet { proven: true, o, slot, k, .. }), LOp::Opt(OOp::TaSet(a, ix, x, ek))) =
                 (&recv.op, &get.op, &set.op) else { break };
-            if *o != recv.dst || *a != get.dst || *ek > 6 || f.tys[*ix as usize] != LTy::I64
-                || group.iter().any(|i| matches!(i.exc, LExc::To(..))) {
+            // elem rechecks a restored double index, without assuming
+            // that an incoming edge preserved its shadow.
+            let index = f.tys[*ix as usize] == LTy::I64
+                || (f.tys[*ix as usize] == LTy::F64 && sh.contains(ix) && f.blocks[l.h as usize].params.contains(ix));
+            if *o != recv.dst || *a != get.dst || *ek > 6 || !index || group.iter().any(|i| matches!(i.exc, LExc::To(..))) {
                 break;
             }
             let root = Root::ThisField { slot: *slot, key: *k };
@@ -1647,15 +1747,7 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
         let arr = format!("{{ TsnArr2 *A_ = (TsnArr2 *)tsn2_o({x}); if (__builtin_expect(!tsn2_arr_tagged(A_){num}, 0)) goto {miss};{mark} E{g}_{k} = tsn2_arr_buf(A_); N{g}_{k} = A_->len; }}");
         let len: String = len_sites.iter().filter(|s| s.0 == k).map(|(_, n)| format!(" || !tsn2p_talen_hit({x}, pic{})", site(f, *n))).collect();
         let blen: String = blen_sites.iter().filter(|s| s.0 == k).map(|(_, n)| format!(" || !tsn2p_blen_hit({x}, pic{})", site(f, *n))).collect();
-        // The kind check precedes this code. Validate the entire view before
-        // forming its pointer, even for an empty or detached buffer.
-        let buffer = if l.hoist_fields {
-            format!("if (!tsn2_is_abuf(T_->ab)) goto {miss}; const TsnAB2 *B_ = tsn2_abuf(T_->ab); \
-                     if (B_->shared || B_->detached || !B_->p || T_->off > B_->len || T_->len > (B_->len - T_->off) / tsn2_ek_size[T_->ek]) goto {miss}; ")
-        } else {
-            String::new()
-        };
-        let ta = format!("TsnTA2 *T_ = tsn2_ta({x}); {buffer}if (__builtin_expect(T_->len > UINT32_MAX{len}{blen}, 0)) goto {miss}; P{g}_{k} = tsn2_ta_ptr(T_); N{g}_{k} = (uint32_t)T_->len;");
+        let ta = format!("TsnTA2 *T_ = tsn2_ta({x}); if (__builtin_expect(T_->len > UINT32_MAX{len}{blen}, 0)) goto {miss}; P{g}_{k} = tsn2_ta_ptr(T_); N{g}_{k} = (uint32_t)T_->len;");
         match a.ta {
             Ta::No => {
                 let _ = writeln!(o, "  if (__builtin_expect(!tsn2_isarr({x}), 0)) goto {miss};\n  {arr}");
@@ -1667,6 +1759,10 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
             Ta::Int => {
                 let _ = writeln!(p.decls, "  uint8_t *P{g}_{k}; uint32_t K{g}_{k};");
                 let _ = writeln!(o, "  if (__builtin_expect(!tsn2p_is_int_ta({x}), 0)) goto {miss};\n  {{ {ta} K{g}_{k} = T_->ek; }}");
+            }
+            Ta::Kind(ek) if l.hoist_fields => {
+                let _ = writeln!(p.decls, "  uint8_t *P{g}_{k};");
+                field_view(o, &x, &format!("{g}_{k}"), ek, &miss);
             }
             Ta::Kind(ek) => {
                 let _ = writeln!(p.decls, "  uint8_t *P{g}_{k};");
@@ -1681,8 +1777,15 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
     for (r, a) in apart.iter().flat_map(|r| arrs.iter().filter(|a| a.num).map(move |a| (r, a))) {
         let _ = writeln!(o, "  if (__builtin_expect({} == {}, 0)) goto {miss};", rx(r), rx(&a.root));
     }
+    // Only the method entry has already initialized these integer loads.
+    // Re-entry must still validate their ordinary (possibly tagged) values.
+    let prefix = if l.hoist_fields { field_entry(p, l, fr, strs, &arrs, &sh) } else { None };
+    let checked = |v: &LVal| prefix.as_ref().is_some_and(|reads| reads.contains(v));
+    let join = o.len();
+    let mut recheck = String::new();
     for r in &nums {
-        let _ = writeln!(o, "  if (__builtin_expect(!tsn2_isnum({}), 0)) goto {miss};", rx(r));
+        let dst = if matches!(r, Root::Val(v) if checked(v)) { &mut recheck } else { &mut *o };
+        let _ = writeln!(dst, "  if (__builtin_expect(!tsn2_isnum({}), 0)) goto {miss};", rx(r));
     }
     for v in hb.params.iter().filter(|v| tagged.contains(v) && !nums.contains(&Root::Val(**v))) {
         let _ = writeln!(o, "  if (__builtin_expect(!tsn2_isnum({}), 0)) goto {miss};", fr.v(*v));
@@ -1732,6 +1835,7 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
     for &v in &js {
         let _ = writeln!(p.decls, "  int64_t J{g}_{v};");
         if hb.params.contains(&v) || !(l.defs.contains_key(&v) || l.params.contains(&v)) || l.inv_load(v) {
+            let o = if checked(&v) { &mut recheck } else { &mut *o };
             let src = if l.inv_load(v) { rx(&l.root(v).unwrap()) } else { fr.v(v).to_string() };
             let d = if f.tys[v as usize] == LTy::V { format!("tsn2_d({src})") } else { src.clone() };
             if entry_small(v) {
@@ -1741,6 +1845,9 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
                 let _ = writeln!(o, "  if (__builtin_expect({num}!tsn2p_shadow_of({d}, &J{g}_{v}) || tsn2p_jbig(J{g}_{v}), 0)) goto {miss};");
             }
         }
+    }
+    if prefix.is_some() {
+        o.insert_str(join, &format!("{recheck}fe{g}:;\n"));
     }
     if let Some((iv, acc)) = &range {
         let _ = writeln!(p.decls, "  int64_t M{g};");
@@ -2589,6 +2696,54 @@ mod tests {
         assert!(!eligible(vec![LOp::Opt(OOp::TaSet(3, 1, 4, 5))], false));
         assert!(!eligible(vec![LOp::Opt(OOp::TaGet(0, 1, 6, 0))], false));
         assert!(!eligible(vec![], true));
+    }
+
+    #[test]
+    fn field_entry_requires_proven_reads_and_an_uninterrupted_edge() {
+        let entry = |get, ek, extra, exc| {
+            let mut f = field_loop(vec![], false);
+            for (op, ty) in [(LOp::This, LTy::V), (get, LTy::V), (LOp::Opt(OOp::TaGet(7, 5, ek, 0)), LTy::V), (extra, LTy::V)] {
+                let dst = f.tys.len() as LVal;
+                f.tys.push(ty);
+                f.blocks[0].insts.push(LInst { op, dst, exc: LExc::None, src: 0 });
+            }
+            f.blocks[0].insts[4].exc = exc;
+            let mut strs = Strings::default();
+            strs.intern("data");
+            strs.intern("other");
+            plan(&f, &emit_gc::frame(&f), &strs, &switch::Switches::new(&f))
+        };
+        let ok = entry(field(6, 0), 6, LOp::This, LExc::Ret);
+        assert!(ok.entry.contains("goto fe1i;") && ok.entry.contains("goto s0_4;"));
+        assert!(ok.side.contains(&(0, 4)) && ok.text.contains("fe1i:;"));
+        assert!(ok.entry.contains(">= N1i_0) v8 = TSN2_UNDEF; else"));
+        let mut unchecked = field(6, 0);
+        if let LOp::Opt(OOp::InstGet { proven, .. }) = &mut unchecked {
+            *proven = false;
+        }
+        for bad in [
+            entry(unchecked, 6, LOp::This, LExc::Ret),
+            entry(field(0, 0), 6, LOp::This, LExc::Ret),
+            entry(field(6, 1), 6, LOp::This, LExc::Ret),
+            entry(field(6, 0), 5, LOp::This, LExc::Ret),
+            entry(field(6, 0), 6, LOp::This, LExc::To(1, vec![5])),
+            entry(field(6, 0), 6, LOp::Call(0, 6, vec![]), LExc::Ret),
+            entry(field(6, 0), 6, LOp::Opt(OOp::TaSet(7, 5, 8, 6)), LExc::Ret),
+        ] {
+            assert!(bad.entry.is_empty() && !bad.side.contains(&(0, 4)));
+        }
+    }
+
+    #[test]
+    fn field_index_needs_an_exact_shadow_on_the_back_edge() {
+        let mut f = field_loop(vec![LOp::ConstF64(0.5)], false);
+        f.tys[1] = LTy::F64;
+        f.tys[5] = LTy::F64;
+        f.tys[6] = LTy::F64;
+        f.ptys[1] = LTy::F64;
+        assert!(find(&f, &Strings::default())[0].hoist_fields);
+        f.blocks[1].term = LTerm::Jump(1, vec![5]);
+        assert!(!find(&f, &Strings::default())[0].hoist_fields);
     }
 
     #[test]

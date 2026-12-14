@@ -827,6 +827,7 @@ fn func_text(o: &mut String, f: &LFunc, strs: &Strings) {
     let fast = m.is_none() && !super::acccount::on() && !super::acccount::guard_on() && !super::esccount::on();
     let fl = if fast { fast::plan(f, &fr, strs, &sw) } else { Default::default() };
     o.push_str(&fl.decls);
+    o.push_str(&fl.entry);
     for (bi, b) in f.blocks.iter().enumerate() {
         let _ = writeln!(o, "b{bi}:;");
         let mut tested = None;
