@@ -172,7 +172,7 @@ pub fn tsn_home() -> Option<PathBuf> {
 }
 
 /// The cache directory: TSN_CACHE_DIR, else $XDG_CACHE_HOME/tsn, else ~/.cache/tsn.
-fn cache_dir() -> PathBuf {
+pub(crate) fn cache_dir() -> PathBuf {
     if let Ok(d) = std::env::var("TSN_CACHE_DIR") {
         return PathBuf::from(d);
     }

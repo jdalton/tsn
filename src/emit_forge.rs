@@ -4388,7 +4388,8 @@ pub fn object(p: &mut Program) -> Result<Vec<Vec<u8>>, String> {
     let opts = forge::CompileOptions { triple: triple(), opt_level: forge::OptLevel::O2, verify: true, fold_identical: false, ..Default::default() };
     // (a program of many functions — the ones a rebuild after an edit is slow for — in 16 shards, a smaller one whole: a
     // shard's inliner sees only its callees, bench/closures 18% slower in 16)
-    let k = std::env::var("TSN_FORGE_SHARDS").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(if fns.len() >= 20_000 { 16 } else { 0 });
+    // (at most 256: a shard is a module, a process's worth of parallel compiles)
+    let k = std::env::var("TSN_FORGE_SHARDS").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(if fns.len() >= 20_000 { 16 } else { 0 }).min(256);
     if k <= 1 {
         let m = forge_ir::try_merge_modules(fns.into_iter().map(|(_, l)| l.module).collect())?;
         crate::prof::mark("forge: modules merged");
@@ -4404,7 +4405,8 @@ pub fn object(p: &mut Program) -> Result<Vec<Vec<u8>>, String> {
         let exe = std::env::current_exe().ok().and_then(|e| std::fs::metadata(e).ok());
         format!("{:?} {:?} {}", exe.map(|m| (m.len(), m.modified().ok())), opts.triple, env!("CARGO_PKG_VERSION"))
     };
-    let dir = std::env::var_os("TSN_CACHE_DIR").map(std::path::PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".cache/tsn"))).unwrap_or_default().join("forge-obj");
+    // (the driver's cache root: an absolute directory of tsn's alone, the objects in forge-obj)
+    let dir = crate::driver::cache_dir().join("forge-obj");
     let _ = std::fs::create_dir_all(&dir);
     use rayon::prelude::*;
     let keyed: Vec<(String, Vec<Module>)> = shards
@@ -4445,11 +4447,19 @@ pub fn object(p: &mut Program) -> Result<Vec<Vec<u8>>, String> {
     if crate::prof::on() {
         eprintln!("forge: {k} shards, {hits} cached");
     }
-    // the cache keeps what a build used in the last week (opencode's shards: 340 MB a build)
+    // the cache keeps what a build used in the last week (opencode's shards: 340 MB a build); it removes only its own
+    // files, `<key>.o` and a write's `<key>.o.<pid>`
+    let ours = |n: &str| {
+        let (Some(key), Some(rest)) = (n.get(..32), n.get(32..)) else { return false };
+        key.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+            && rest.strip_prefix(".o").is_some_and(|r| r.is_empty() || r.strip_prefix('.').is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())))
+    };
     if let Ok(rd) = std::fs::read_dir(&dir) {
         let week = std::time::Duration::from_secs(7 * 24 * 3600);
         for e in rd.flatten() {
-            if e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok()).is_some_and(|age| age > week) {
+            if e.file_name().to_str().is_some_and(ours)
+                && e.file_type().is_ok_and(|t| t.is_file())
+                && e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok()).is_some_and(|age| age > week) {
                 let _ = std::fs::remove_file(e.path());
             }
         }

@@ -29,6 +29,11 @@ TSN=$(cd "$(dirname "$0")/../.." && pwd); RT=$TSN/rt
 defs=$(grep -E '^#define TSN2_[A-Z0-9_]+ 1$' "$OUTC" | awk '{ print "-D" $2 "=1" }' | LC_ALL=C sort -u | tr '\n' ' ')
 A=$("$TSN/tools/forge/build-rt.sh" $defs)
 G=${OBJ%.o}.glue.o
+# The caches across builds (the glue's object, its units', the matchers', the PCHs) are keyed by the C text, the flags'
+# words, the compiler and the target; what a flag reads (`--cc-flag -include x.h`, a -I directory) is not tracked: with
+# flags of the user's, a build keeps its objects in its own directory (no PCH).
+CCV=$( ($CC --version 2> /dev/null | head -1; uname -sm; echo "${TSN_FORGE_TRIPLE:-}") | sha | cut -c1-16)
+if [ $# = 0 ]; then XC=${TSN_CACHE_DIR:-$HOME/.cache/tsn}; else XC=$OBJ.cc; export TSN_FORGE_PCH=0; fi
 # (clang: ThinLTO, parallel at the link by itself)
 LTO=(); [ "${TSN_FORGE_LTO:-1}" = 0 ] || { [ "$OS" = Darwin ] && LTO=(-flto=thin) || LTO=(-flto); }
 # (a glue whose code only runs once, src/emit_forge.rs `glue` "tsn-forge-glue: cold": -O0, no LTO, a plain link)
@@ -61,7 +66,7 @@ if grep -q '^// tsn-forge-glue: cold$' "$OUTC"; then
     [ -f "$PD/glue.h.$X" ] && PCH=(-include "$PD/glue.h")
   fi
 fi
-KEY=$( (cat "$OUTC"; echo "$*"; echo "$A"; echo "$OPT ${LTO[*]:-}") | sha | cut -c1-40)
+KEY=$( (cat "$OUTC"; echo "$*"; echo "$A"; echo "$CCV"; echo "$OPT ${LTO[*]:-}") | sha | cut -c1-40)
 OUTD=$(dirname "$OUTC")
 cc_glue() { $CC $OPT -ffp-contract=off -g1 "-ffile-prefix-map=$OUTD=/tsn-build" ${LTO[@]+"${LTO[@]}"} ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -c -o "$G.$$" "$OUTC"; }
 glue() {
@@ -80,11 +85,11 @@ glue() {
 # on 8 cores, -O2 5.0 s, for 1.5% of its run time).
 HOTO=(); HOTJ=
 if [ -d "$OBJ.hot" ]; then
-  HC=${TSN_CACHE_DIR:-$HOME/.cache/tsn}/forge-hot; mkdir -p "$HC"
+  HC=$XC/forge-hot; mkdir -p "$HC"
   # (a large cold glue's units, cold<k>.c, src/emit_forge_hot.rs `split_cold`: its data and run-once code, -O0)
   HO=-O${TSN_FORGE_HOTOPT:-1}
-  hsalt=$( ($CC --version | head -1; echo "$HO $* -DTSN2_MULTI"; basename "$A") | sha | cut -c1-20)
-  csalt=$( ($CC --version | head -1; echo "-O0 $* -DTSN2_MULTI"; basename "$A") | sha | cut -c1-20)
+  hsalt=$( (echo "$CCV"; echo "$HO $* -DTSN2_MULTI"; basename "$A") | sha | cut -c1-20)
+  csalt=$( (echo "$CCV"; echo "-O0 $* -DTSN2_MULTI"; basename "$A") | sha | cut -c1-20)
   htodo=(); ctodo=()
   while read -r h f; do
     case ${f##*/} in
@@ -95,7 +100,7 @@ if [ -d "$OBJ.hot" ]; then
   done < <(if command -v sha1sum > /dev/null; then sha1sum "$OBJ.hot"/*.c; else shasum -a 1 "$OBJ.hot"/*.c; fi)
   # (the cache keeps what a build used in the last week: opencode's units are 400 MB a build)
   touch -c "${HOTO[@]}" 2> /dev/null || true
-  find "$HC" -name '*.o' -mtime +7 -delete 2> /dev/null || true
+  find "$HC" -maxdepth 1 -name '*.o' ! -name '*[!0-9a-f]*.o' -mtime +7 -delete 2> /dev/null || true
   # (their head, the glue's lines to its runtime #include, precompiled at their level: 0.19 s of a hot unit's 1.3 s. Not
   # TSN2_MULTI_INLINE: the runtime's functions called, not inlined — its hot helpers are `static inline` anyway — 18%
   # less compile, oxipng's run the same)
@@ -120,10 +125,10 @@ fi
 # while Forge makes its object; opencode's 4052 were 6.6 s after its glue)
 RXO=(); RXJ=
 if [ -d "$OBJ.rx" ]; then
-  C=${TSN_CACHE_DIR:-$HOME/.cache/tsn}/forge-rx; mkdir -p "$C"
+  C=$XC/forge-rx; mkdir -p "$C"
   # the key: the header the units include, the compiler and the flags (salt), then the unit (all hashed by one process: a
   # process per unit was 0.2 s of a 0.37 s link for marked's 255)
-  salt=$( ($CC --version | head -1; echo "$*"; cat "$RT/tsn2_rxm.h") | sha | cut -c1-20)
+  salt=$( (echo "$CCV"; echo "$*"; cat "$RT/tsn2_rxm.h") | sha | cut -c1-20)
   todo=()
   while read -r h f; do
     k=$salt${h:0:20}
@@ -136,8 +141,8 @@ if [ -d "$OBJ.rx" ]; then
   fi
 fi
 # (the glue's object, cached by its key: a rebuild whose glue did not change — an edit inside a function — links it again)
-GD=${TSN_CACHE_DIR:-$HOME/.cache/tsn}/forge-glue; mkdir -p "$GD"; GK=$GD/$KEY.o
-find "$GD" -name '*.o' -mtime +7 -delete 2> /dev/null || true
+GD=$XC/forge-glue; mkdir -p "$GD"; GK=$GD/$KEY.o
+find "$GD" -maxdepth 1 -name '*.o' ! -name '*[!0-9a-f]*.o' -mtime +7 -delete 2> /dev/null || true
 if [ "$(cat "$G.key" 2> /dev/null)" != "$KEY" ] && [ -f "$GK" ] && cp "$GK" "$G" 2> /dev/null; then touch -c "$GK"; echo "$KEY" > "$G.key"; fi
 if [ -f "$G" ] && [ "$(cat "$G.key" 2> /dev/null)" = "$KEY" ]; then
   if [ $ONLY = 1 ]; then [ -z "$HOTJ" ] || wait $HOTJ; [ -z "$RXJ" ] || wait $RXJ; exit 0; fi
