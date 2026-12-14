@@ -3081,7 +3081,7 @@ impl<'a> Lower<'a> {
                 self.rt(b, f, &ps, letter(dty), &[rec, vv])?
             }
             // a regular expression method with the pattern's own matcher (`+x`, rx_direct: lir_opt.rs `emit`; rt/tsn2_cold.h
-            // tsn2p_rx_*): the pattern's descriptor rx_<h> (glue data) and its one-byte matcher rx8_<h> (a unit of <obj>.rx)
+            // tsn2p_rx_*): the pattern's descriptor rx_<h> (glue data) and its one-byte matcher rx8_<h> (in a unit of <obj>.rx)
             OOp::CallNativeS(n, f, o, k, args) if f.contains("+x") && args.iter().all(|&a| self.ty(a) == LTy::V) && self.ty(*o) == LTy::V => {
                 let (f, x) = f.split_once("+x").unwrap();
                 let (g, c, h) = (i64::from(x.starts_with('g')), if x.starts_with('c') { "_c" } else { "" }, &x[1..]);
@@ -4117,17 +4117,17 @@ pub fn glue(c: &str, p: &mut Program) -> String {
             }
         }
     }
-    p.rx.clear();
+    let mut matchers = Vec::new();
     let mut rx: Option<(String, String, i32)> = None;
     let mut skip = false;
     for line in c.split_inclusive('\n') {
-        // a matcher's definition (to its closing brace): its unit, an extern prototype in its place
+        // a matcher's definition (to its closing brace): save it for a bucket, an extern prototype in its place
         if let Some((_, t, depth)) = rx.as_mut() {
             t.push_str(line);
             *depth += brace_delta(line);
             if *depth <= 0 {
                 let (name, text, _) = rx.take().unwrap();
-                p.rx.push((name, rx_unit(&text, &rxtab)));
+                matchers.push((name, text));
             }
             continue;
         }
@@ -4213,6 +4213,7 @@ pub fn glue(c: &str, p: &mut Program) -> String {
         }
         o.push_str(line);
     }
+    p.rx = rx_units(matchers, &rxtab);
     o.push_str("\n// ---- --backend=forge glue (src/emit_forge.rs) ----\n#include <stddef.h>\n");
     // no function in the glue but run-once code (main, the modules' static initializers), so
     // tools/forge/forge-cc.sh compiles it at -O0 without LTO (its compile then is mostly the runtime headers)
@@ -4319,27 +4320,48 @@ fn rx_on() -> bool {
     std::env::var("TSN_FORGE_RX").map_or(true, |v| v != "0")
 }
 
-/// A matcher's own C unit: the pure helpers (rt/tsn2_rxm.h), the runtime's stack of resumable iterations, the tables it
-/// names, its definition (hidden). A unit depends on nothing but its text and that header: tools/forge/forge-cc.sh compiles
-/// the units in parallel, cached by content (the glue's gcc time was mostly the matchers: marked 3.6 of 5.6 s).
-fn rx_unit(def: &str, tabs: &FxHashMap<&str, &str>) -> String {
+/// Pack matchers by their stable pattern hash. A new pattern changes just one
+/// bucket. Sorting within it preserves the C content key across unrelated source order changes.
+/// Keep both widths together to share the tables they reference.
+fn rx_units(matchers: Vec<(String, String)>, tabs: &FxHashMap<&str, &str>) -> Vec<(String, String)> {
+    let mut buckets = std::collections::BTreeMap::<u8, Vec<_>>::new();
+    for (name, def) in matchers {
+        let hash = name.split_once('_').and_then(|(_, h)| u64::from_str_radix(h, 16).ok()).unwrap_or_default();
+        // Related patterns can share long prefixes or suffixes of the hash. Mix before taking the high byte.
+        let key = (hash.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 56) as u8;
+        buckets.entry(key).or_default().push((name, def));
+    }
+    buckets
+        .into_iter()
+        .map(|(key, mut defs)| {
+            defs.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+            (format!("rx_{key:02x}"), rx_unit(&defs, tabs))
+        })
+        .collect()
+}
+
+/// A unit depends on just its text and tsn2_rxm.h. Emit each referenced table once before the matchers.
+fn rx_unit(defs: &[(String, String)], tabs: &FxHashMap<&str, &str>) -> String {
     let mut o = String::from("#include <stdint.h>\n#include <stdbool.h>\n#include <string.h>\n#define TSN2_FN static inline\nextern int *tsn2_rx_stk; extern int tsn2_rx_cap;\nint *tsn2_rx_grow(int need, int *cap);\nbool tsn2_rx_ieq8(const uint8_t *a, const uint8_t *b, int n, int u);\nbool tsn2_rx_ieq16(const uint16_t *a, const uint16_t *b, int n, int u);\n#include \"tsn2_rxm.h\"\n");
-    let mut used: Vec<&str> = Vec::new();
-    for (i, _) in def.match_indices("rx") {
-        let w = &def[i..];
-        let end = w.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(w.len());
-        let name = &w[..end];
-        if (i == 0 || !def.as_bytes()[i - 1].is_ascii_alphanumeric() && def.as_bytes()[i - 1] != b'_') && tabs.contains_key(name) && !used.contains(&name) {
-            used.push(name);
+    let mut used = std::collections::BTreeSet::new();
+    for (_, def) in defs {
+        for (i, _) in def.match_indices("rx") {
+            let w = &def[i..];
+            let end = w.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(w.len());
+            let name = &w[..end];
+            if (i == 0 || !def.as_bytes()[i - 1].is_ascii_alphanumeric() && def.as_bytes()[i - 1] != b'_') && tabs.contains_key(name) {
+                used.insert(name);
+            }
         }
     }
-    used.sort();
     for u in used {
         o.push_str(tabs[u]);
         o.push('\n');
     }
-    o.push_str("__attribute__((visibility(\"hidden\"))) ");
-    o.push_str(def.strip_prefix("static ").unwrap_or(def));
+    for (_, def) in defs {
+        o.push_str("__attribute__((visibility(\"hidden\"))) ");
+        o.push_str(def.strip_prefix("static ").unwrap_or(def));
+    }
     o
 }
 
@@ -4386,6 +4408,24 @@ fn shard_key(mods: &[Module], salt: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rx_buckets_share_tables_and_isolate_edits() {
+        let mut tabs = FxHashMap::default();
+        tabs.insert("rxt_a", "static const int rxt_a[] = {7};");
+        let matcher = |name: &str| (name.to_owned(), format!("static int {name}(void) {{ return rxt_a[0]; }}\n"));
+        let mut defs = vec![matcher("rx8_0001"), matcher("rx16_0001"), matcher("rx8_0000")];
+        let units = rx_units(defs.clone(), &tabs);
+        assert_eq!(units.len(), 2);
+        assert_eq!(units[1].1.matches("static const").count(), 1);
+        assert_eq!(units[1].1.matches("visibility").count(), 2);
+        defs.reverse();
+        assert_eq!(units, rx_units(defs.clone(), &tabs));
+        defs.push(matcher("rx16_0000"));
+        let edited = rx_units(defs, &tabs);
+        assert_ne!(units[0], edited[0]);
+        assert_eq!(units[1], edited[1]);
+    }
 
     #[test]
     fn shard_key_covers_module_order_data_and_target() {
