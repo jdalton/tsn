@@ -12,9 +12,24 @@
 #include <poll.h>
 #include <signal.h>
 #include <sys/wait.h>
+#include <sys/socket.h>
 #include <fcntl.h>
 
 TSN2_FN int tsn2_pipe_cloexec(int p[2]) { if (pipe(p) < 0) return -1; fcntl(p[0], F_SETFD, FD_CLOEXEC); fcntl(p[1], F_SETFD, FD_CLOEXEC); return 0; }
+// A duplex pipe for IPC (any slot) and ordinary extra stdio. The parent writes with __tsn2_sock_write.
+TSN2_FN int tsn2_socketpair_cloexec(int p[2]) {
+  if (socketpair(AF_UNIX, SOCK_STREAM, 0, p) < 0) return -1;
+  for (int i = 0; i < 2; i++) {
+    if (fcntl(p[i], F_SETFD, FD_CLOEXEC) < 0) goto fail;
+#ifdef SO_NOSIGPIPE
+    int one = 1;
+    if (setsockopt(p[i], SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one) < 0) goto fail;
+#endif
+  }
+  return 0;
+fail:
+  { int e = errno; close(p[0]); close(p[1]); errno = e; return -1; }
+}
 // an array of strings (a JS array) as a NULL-terminated malloc'd char* vector
 TSN2_FN char **tsn2_proc_strv(TsnV a) {
   uint32_t n = tsn2_isarr(a) ? ((TsnArr2 *)tsn2_o(a))->len : 0;
@@ -24,14 +39,14 @@ TSN2_FN char **tsn2_proc_strv(TsnV a) {
   return v;
 }
 TSN2_FN void tsn2_proc_freev(char **v) { for (char **p = v; *p; p++) free(*p); free(v); }
-// stdio modes per fd: 0 pipe, 1 ignore (/dev/null), 2 inherit. Returns the pid, or -errno (no child then).
+// stdio modes per fd: -1 IPC, 0 pipe, 1 ignore (/dev/null), 2 inherit. Returns the pid, or -errno (no child then).
 // fds: the parent's ends of the pipes (-1 where there is none). extra: the parent's descriptors that become the child's 3, 4, ...
 // (-1: none there).
 TSN2_FN int tsn2_spawn_core(const char *file, char **argv, char **envp, const char *dir, const int modes[3], bool detached, int fds[3], const int *extra, int nextra) {
   int pipes[3][2] = { { -1, -1 }, { -1, -1 }, { -1, -1 } };
   fds[0] = fds[1] = fds[2] = -1;
   for (int i = 0; i < 3; i++)
-    if (modes[i] == 0 && tsn2_pipe_cloexec(pipes[i]) < 0) {
+    if ((modes[i] == -1 && tsn2_socketpair_cloexec(pipes[i]) < 0) || (modes[i] == 0 && tsn2_pipe_cloexec(pipes[i]) < 0)) {
       int e = errno;
       for (int k = 0; k < i; k++) if (pipes[k][0] >= 0) { close(pipes[k][0]); close(pipes[k][1]); }
       return -e;
@@ -72,7 +87,7 @@ TSN2_FN int tsn2_spawn_core(const char *file, char **argv, char **envp, const ch
     for (int i = 0; i < nextra; i++) if (xs[i] >= 0 && xs[i] < 3 + nextra && xs[i] != 3 + i) xs[i] = fcntl(xs[i], F_DUPFD_CLOEXEC, 3 + nextra);
     for (int i = 0; i < 3; i++) {
       int fd = -1;
-      if (modes[i] == 0) fd = i == 0 ? pipes[i][0] : pipes[i][1];
+      if (modes[i] <= 0) fd = i == 0 ? pipes[i][0] : pipes[i][1];
       else if (modes[i] == 1) fd = open("/dev/null", i == 0 ? O_RDONLY : O_WRONLY);
       else if (modes[i] >= 3) fd = from[i];   // a descriptor of the parent (stdio: [fd, ...])
       if (fd >= 0) { if (fd == i) fcntl(fd, F_SETFD, 0); else dup2(fd, i); }

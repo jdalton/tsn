@@ -6,7 +6,8 @@ import { Buffer } from "./buffer.ts";
 import { constants as osConstants } from "./os.ts";
 import process from "./process.ts";
 import { pathFromFileURL } from "./internal/file_url.ts";
-import { AbortError, invalidArgType, invalidArgValue, codedRangeError, validateAbortSignal } from "./internal/errors.ts";
+import { validateObject } from "./internal/validators.ts";
+import { AbortError, codedError, codedTypeError, describeReceived, invalidArgType, invalidArgValue, codedRangeError, validateAbortSignal } from "./internal/errors.ts";
 import { EventEmitter, addAbortListener } from "./events.ts";
 import { PipeReadable, PipeWritable, SocketDuplex, uvError } from "./internal/fdstream.ts";
 
@@ -61,7 +62,7 @@ function envPairs(env: unknown): string[] {
   return out;
 }
 
-// stdio: how fds 0..2 are connected (0 pipe, 1 ignore, 2 inherit, 3 + n the parent's descriptor n)
+// stdio: how descriptors are connected (-1 IPC, 0 pipe, 1 ignore, 2 inherit, 3 + n the parent's descriptor n)
 function ioMode(v: unknown, i: number): number {
   if (v === undefined || v === null || v === "pipe" || v === "overlapped") return 0;
   if (v === "ignore") return 1;
@@ -82,8 +83,15 @@ function stdioModes(stdio: unknown, sync: boolean): number[] {
     return [m, m, m];
   }
   if (Array.isArray(stdio)) {
-    const m = [ioMode(stdio[0], 0), ioMode(stdio[1], 1), ioMode(stdio[2], 2)];
-    for (let i = 3; i < stdio.length; i++) m.push(stdio[i] === undefined || stdio[i] === null ? 1 : ioMode(stdio[i], i));
+    const m: number[] = [];
+    for (let i = 0; i < 3 || i < stdio.length; i++) {
+      const entry = stdio[i];
+      if (entry === "ipc") {
+        if (sync) throw codedError("ERR_IPC_SYNC_FORK", "IPC cannot be used with synchronous forks");
+        if (m.includes(-1)) throw codedError("ERR_IPC_ONE_PIPE", "Child process can have only one IPC pipe");
+        m.push(-1);
+      } else m.push(i >= 3 && entry == null ? 1 : ioMode(entry, i));
+    }
     if (sync && m.some((x, i) => i >= 3 && x !== 1)) notSupported("child_process spawnSync stdio beyond fd 2");
     return m;
   }
@@ -257,7 +265,7 @@ export function execFileSync(file: string, args?: unknown, options?: unknown): a
 // ---- the asynchronous API (lib/internal/child_process.js, lib/child_process.js) on the event loop ----
 // ChildProcess: pid, stdin (PipeWritable), stdout / stderr (PipeReadable), stdio, exitCode / signalCode, killed, spawnfile,
 // spawnargs; events spawn, exit, close (after exit and every output pipe closed), error. From fd 3 on a
-// pipe is a Duplex (SocketDuplex). IPC (fork, stdio "ipc"), uid / gid are not supported yet.
+// pipe is a Duplex (SocketDuplex). An IPC slot belongs to the channel and is null in stdio.
 export class ChildProcess extends EventEmitter {
   pid: number | undefined = undefined;
   stdin: PipeWritable | null = null;
@@ -268,6 +276,9 @@ export class ChildProcess extends EventEmitter {
   signalCode: string | null = null;
   killed: boolean = false;
   connected: boolean = false;
+  declare channel: Control | null | undefined;
+  declare send: (message?: unknown, handle?: unknown, options?: unknown, callback?: unknown) => boolean;
+  declare disconnect: () => void;
   spawnfile: string = "";
   spawnargs: string[] = [];
   __exited: boolean = false;
@@ -312,12 +323,130 @@ export class ChildProcess extends EventEmitter {
   unref(): void {
     if (this.__watch >= 0) __tsn2_child_ref(this.__watch, false);
   }
-  disconnect(): void {
-    notSupported("ChildProcess.disconnect (IPC)");
+}
+
+// Port of Node 24.22.2 lib/internal/child_process.js (Control, setupChannel) and
+// lib/internal/child_process/serialization.js (json). SocketDuplex supplies the non-blocking write queue,
+// the UTF-8 StringDecoder (setEncoding) and the fd watcher. The channel owns one close count, like an output pipe.
+class Control extends EventEmitter {
+  constructor(private socket: SocketDuplex) {
+    super();
   }
-  send(..._a: unknown[]): boolean {
-    return notSupported("ChildProcess.send (IPC)");
+  get fd(): number { return this.socket.__fd; }
+  ref(): void { this.socket.__setRef(true); }
+  unref(): void { this.socket.__setRef(false); }
+}
+
+function setupChannel(cp: ChildProcess, fd: number): SocketDuplex {
+  const socket = new SocketDuplex(fd);
+  cp.channel = new Control(socket);
+  cp.connected = true;
+  cp.__closesNeeded++;
+
+  // Messages arriving before the first listener wait until newListener has finished adding it.
+  let pending: unknown[] = [];
+  function onListener(event: string): void {
+    if (event !== "message" || !pending.length) return;
+    process.nextTick(() => {
+      if (!cp.listenerCount("message")) return;
+      const messages = pending;
+      pending = [];
+      for (const message of messages) cp.emit("message", message, undefined);
+    });
   }
+  cp.on("newListener", onListener);
+  function emitMessage(message: unknown): void {
+    const cmd = message !== null && typeof message === "object" ? (message as { cmd?: unknown }).cmd : undefined;
+    if (typeof cmd === "string" && cmd.length > 5 && cmd.startsWith("NODE_")) {
+      if (cmd === "NODE_HANDLE") {
+        socket.destroy(codedError("ERR_TSN_UNSUPPORTED", "child_process IPC handle transfer"));
+        return;
+      }
+      cp.emit("internalMessage", message, undefined);
+    } else if (cp.listenerCount("message")) cp.emit("message", message, undefined);
+    else pending.push(message);
+  }
+
+  // Stop accepting sends immediately. Finish an incoming partial line and flush queued writes before closing.
+  const parts: string[] = [];
+  function finish(): void {
+    socket.end(undefined, undefined, () => socket.destroy());
+  }
+  cp.disconnect = () => {
+    if (!cp.connected) {
+      cp.emit("error", codedError("ERR_IPC_DISCONNECTED", "IPC channel is already disconnected"));
+      return;
+    }
+    cp.connected = false;
+    cp.channel = null;
+    if (!parts.length) finish();
+  };
+  socket.setEncoding("utf8");
+  socket.on("data", (chunk: string) => {
+    if (!cp.connected && !parts.length) return;
+    const lines = chunk.split("\n");
+    const count = lines.length - 1;
+    if (count > 0) {
+      if (parts.length) {
+        lines[0] = parts.join("") + lines[0];
+        parts.length = 0;
+      }
+      try {
+        for (let i = 0; i < count; i++) process.nextTick(emitMessage, JSON.parse(lines[i]));
+      } catch (err) {
+        socket.destroy(err as Error);
+        return;
+      }
+      if (!cp.connected) {
+        finish();
+        return;
+      }
+    }
+    if (lines[count].length) parts.push(lines[count]);
+  });
+  socket.on("error", (err: Error & { syscall?: string; code?: string }) => {
+    // Writes report through their per-send callback. A reset on read means the child went away.
+    if (err.syscall !== "write" && err.code !== "ECONNRESET") cp.emit("error", err);
+  });
+  socket.on("close", () => {
+    cp.connected = false;
+    cp.channel = null;
+    pending = [];
+    parts.length = 0;
+    cp.removeListener("newListener", onListener);
+    cp.emit("disconnect");
+    maybeClose(cp);
+  });
+  cp.send = (message?: unknown, handle?: unknown, options?: unknown, callback?: unknown): boolean => {
+    if (typeof handle === "function") {
+      callback = handle;
+      handle = undefined;
+      options = undefined;
+    } else if (typeof options === "function") {
+      callback = options;
+      options = undefined;
+    } else if (options !== undefined) validateObject(options, "options");
+
+    const cb = typeof callback === "function" ? callback as (e: Error | null) => void : undefined;
+    if (!cp.connected) {
+      const err = codedError("ERR_IPC_CHANNEL_CLOSED", "Channel closed");
+      if (cb) process.nextTick(cb, err);
+      else process.nextTick(() => cp.emit("error", err));
+      return false;
+    }
+    if (message === undefined) throw codedTypeError("ERR_MISSING_ARGS", 'The "message" argument must be specified');
+    if (typeof message !== "string" && typeof message !== "object" && typeof message !== "number" && typeof message !== "boolean")
+      throw codedTypeError("ERR_INVALID_ARG_TYPE", 'The "message" argument must be one of type string, object, number, or boolean. ' + describeReceived(message));
+    if (handle) throw codedTypeError("ERR_INVALID_HANDLE_TYPE", "This handle type cannot be sent");
+    const swallow = (options as { swallowErrors?: boolean } | undefined)?.swallowErrors;
+    socket.write(JSON.stringify(message) + "\n", "utf8", (err) => {
+      if (err && swallow) return;
+      if (cb) cb(err ?? null);
+      else if (err) cp.emit("error", err);
+    });
+    return socket.__writeQueueSize() < 65536 * 2;
+  };
+  return socket;
 }
 
 function maybeClose(cp: ChildProcess): void {
@@ -368,13 +497,23 @@ function startChild(n: Normalized, options: Record<string, unknown>): ChildProce
   checkOptions(options);
   if (options.argv0 !== undefined && options.argv0 !== null && typeof options.argv0 !== "string") throw invalidArgType("options.argv0", "string", options.argv0);
   const modes = stdioModes(options.stdio, false);
+  const ipc = modes.indexOf(-1);
+  if (options.serialization !== undefined && options.serialization !== "json" && options.serialization !== "advanced")
+    throw invalidArgValue("options.serialization", options.serialization);
+  const env = envPairs(options.env);
+  if (ipc >= 0) {
+    if (options.serialization === "advanced") notSupported("child_process advanced IPC serialization");
+    env.push("NODE_CHANNEL_FD=" + ipc, "NODE_CHANNEL_SERIALIZATION_MODE=json");
+  }
   const cp = new ChildProcess();
   cp.spawnfile = n.file;
   cp.spawnargs = [typeof options.argv0 === "string" ? options.argv0 : n.file, ...n.args];
-  const r = __tsn2_spawn(n.file, cp.spawnargs, envPairs(options.env), typeof options.cwd === "string" ? options.cwd : "", modes, options.detached === true);
+  const r = __tsn2_spawn(n.file, cp.spawnargs, env, typeof options.cwd === "string" ? options.cwd : "", modes, options.detached === true);
   // a child that could not be started (Node: an "error" event, then "close") has its pipes too, the other ends closed
   const failed = r.length === 1 ? -r[0] : 0;
   const fds = failed === 0 ? r.slice(1) : modes.map((m, i) => (m === 0 ? __tsn2_dead_pipe(i === 0) : -1));
+  const channelFd = ipc >= 0 ? fds[ipc] : -1;
+  if (ipc >= 0) fds[ipc] = -1;
   if (fds[0] >= 0) cp.stdin = new PipeWritable(fds[0]);
   for (let i = 1; i <= 2; i++) {
     if (fds[i] < 0) continue;
@@ -396,12 +535,14 @@ function startChild(n: Normalized, options: Record<string, unknown>): ChildProce
     d.on("close", () => maybeClose(cp));
     cp.stdio.push(d);
   }
+  const channel = ipc >= 0 ? setupChannel(cp, channelFd) : null;
   if (failed !== 0) {
     process.nextTick(() => {
       cp.__exited = true;
       cp.exitCode = -failed;
       if (cp.stdin) cp.stdin.destroy();
       cp.emit("error", spawnError(failed, n.file, n.args.slice()));
+      if (channel) channel.destroy();
       process.nextTick(() => flushStdio(cp));
       maybeClose(cp);
     });

@@ -73,7 +73,7 @@ TSN2_FN TsnV __tsn2_child_watch(TsnV pidv, TsnV fn) {
 TSN2_FN TsnV __tsn2_child_ref(TsnV hv, TsnV ref) { int h = tsn2_node_int(hv); if (h >= 0) tsn2_child_ref(h, tsn2_truthy(ref)); return TSN2_UNDEF; }
 
 // ---- spawn: [pid, stdin fd, stdout fd, stderr fd, the fds of child descriptors 3, 4, ...] (-1 where there is no pipe), or [-errno] ----
-// modes per fd: 0 pipe (a socket pair from 3 on: both ways), 1 ignore, 2 inherit, 3 + n the parent's descriptor n. The parent's
+// modes per fd: -1 IPC (socket pair), 0 pipe (a socket pair from 3 on: both ways), 1 ignore, 2 inherit, 3 + n the parent's descriptor n. The parent's
 // ends are non-blocking (read and written by the loop).
 TSN2_FN TsnV __tsn2_spawn(TsnV filev, TsnV args, TsnV env, TsnV cwdv, TsnV modev, TsnV detachedv) {
   int modes[3], fds[3];
@@ -85,9 +85,8 @@ TSN2_FN TsnV __tsn2_spawn(TsnV filev, TsnV args, TsnV env, TsnV cwdv, TsnV modev
   for (int i = 0; i < nx; i++) {
     int m = (int)tsn2_tonum(tsn2_arr_get(((TsnArr2 *)tsn2_o(modev)), 3 + i)), sp[2];
     src[i] = m == 2 ? 3 + i : m >= 3 ? m - 3 : -1; end[i] = -1;
-    if (m == 0) {
-      if (xerr || socketpair(AF_UNIX, SOCK_STREAM, 0, sp) < 0) { if (!xerr) xerr = errno; continue; }
-      fcntl(sp[0], F_SETFD, FD_CLOEXEC); fcntl(sp[1], F_SETFD, FD_CLOEXEC);
+    if (m == 0 || m == -1) {
+      if (xerr || tsn2_socketpair_cloexec(sp) < 0) { if (!xerr) xerr = errno; continue; }
       end[i] = sp[0]; src[i] = sp[1];
     }
   }

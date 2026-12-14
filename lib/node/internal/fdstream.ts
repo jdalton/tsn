@@ -308,7 +308,7 @@ export class PipeWritable extends FdWritable {
   }
 }
 
-// Our end of a socket pair (a child's stdio from fd 3 on: Node gives a net.Socket there), read and written in the event loop.
+// Our end of a socket pair (extra stdio or IPC), read and written in the event loop.
 export class SocketDuplex extends Duplex {
   __fd: number;
   __watch: number = -1;
@@ -317,9 +317,21 @@ export class SocketDuplex extends Duplex {
   __off: number = 0;
   __cb: StreamCallback | null = null;
 
+  __refed: boolean = true;
+
   constructor(fd: number) {
     super({ allowHalfOpen: false });
     this.__fd = fd;
+  }
+
+  // libuv's writeQueueSize counts only bytes the OS has not taken, including any partially written chunk.
+  __writeQueueSize(): number {
+    return this.writableLength - (this.__data === null ? 0 : this.__off);
+  }
+
+  __setRef(ref: boolean): void {
+    this.__refed = ref;
+    if (this.__watch >= 0) __tsn2_io_ref(this.__watch, ref);
   }
 
   __wait(events: number): void {
@@ -332,7 +344,10 @@ export class SocketDuplex extends Duplex {
     else {
       const h = __tsn2_io_watch(this.__fd, events, (ev: number) => this.__onEvent(ev));
       if (h < 0) this.destroy(errnoException(-h, "read"));
-      else this.__watch = h;
+      else {
+        this.__watch = h;
+        if (!this.__refed) __tsn2_io_ref(h, false);
+      }
     }
   }
 
