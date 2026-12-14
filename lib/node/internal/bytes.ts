@@ -35,10 +35,14 @@ declare function __tsn2_bytes_copy(dst: unknown, ds: number, src: unknown, ss: n
 declare function __tsn2_mark_native(f: unknown): void;
 declare function __tsn2_decode(v: unknown, enc: string, fatal: boolean, bom: boolean): string;
 
+function truncIndex(value: unknown): number {
+  // Math.trunc preserves -0, but an index must map both -0 and NaN to +0.
+  return Math.trunc(Number(value)) || 0;
+}
+
 function relIndex(rel: unknown, len: number, dflt: number): number {
   if (rel === undefined) return dflt;
-  let n = Math.trunc(Number(rel));
-  if (n !== n) n = 0;
+  const n = truncIndex(rel);
   if (n < 0) return Math.max(len + n, 0);
   return Math.min(n, len);
 }
@@ -218,8 +222,7 @@ export class TypedArray {
   }
   lastIndexOf(search: unknown, fromIndex?: number): number {
     const len = this.length;
-    let k = fromIndex === undefined ? len - 1 : Math.trunc(Number(fromIndex));
-    if (k !== k) k = 0;
+    let k = fromIndex === undefined ? len - 1 : truncIndex(fromIndex);
     if (k < 0) k += len;
     for (let i = Math.min(k, len - 1); i >= 0; i--) if (this[i] === search) return i;
     return -1;
