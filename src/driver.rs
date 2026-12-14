@@ -281,6 +281,23 @@ fn generated_config(base: Option<&Path>, name: &str, own_roots: bool, own_types:
     }
 }
 
+pub(crate) fn nearest_config(p: &Path) -> Option<PathBuf> {
+    let mut d = p.parent();
+    while let Some(dir) = d {
+        let c = dir.join("tsconfig.json");
+        if c.is_file() {
+            return Some(c);
+        }
+        // Stop at the project boundary (package.json or .git) so an unrelated ancestor
+        // tsconfig (e.g. /tmp/tsconfig.json) is never picked up silently.
+        if dir.join("package.json").is_file() || dir.join(".git").exists() {
+            break;
+        }
+        d = dir.parent();
+    }
+    None
+}
+
 /// The tsconfig to compile: a tsconfig file or directory as given; for a source entry a generated one in the cache
 /// (extending the nearest tsconfig.json above the entry, else the default options). Returns its absolute path.
 pub fn project_config(arg: &str) -> Result<PathBuf, String> {
@@ -296,21 +313,7 @@ pub fn project_config(arg: &str) -> Result<PathBuf, String> {
     if !is_entry_name(&name) {
         return Ok(p); // a tsconfig file
     }
-    let mut base = None;
-    let mut d = p.parent();
-    while let Some(dir) = d {
-        let c = dir.join("tsconfig.json");
-        if c.is_file() {
-            base = Some(c);
-            break;
-        }
-        // Stop at the project boundary (package.json or .git) so an unrelated ancestor
-        // tsconfig (e.g. /tmp/tsconfig.json) is never picked up silently.
-        if dir.join("package.json").is_file() || dir.join(".git").exists() {
-            break;
-        }
-        d = dir.parent();
-    }
+    let base = nearest_config(&p);
     // The generated tsconfig lives in the cache, so the automatic `node_modules/@types` lookup (relative to the tsconfig's directory)
     // would not see the project's: name them explicitly (unless the project's tsconfig sets typeRoots itself).
     let from = base.as_ref().and_then(|b| b.parent()).or(p.parent()).map(|d| d.to_path_buf()).unwrap_or_default();
@@ -402,11 +405,22 @@ fn options_key(o: &Opts, config: &Path) -> String {
     h.hex()
 }
 
+// A generated module is valid only while no file resides at its virtual path.
+// Normal dependency paths are absolute. Keep this format in sync with compiler/ts/cache.ts.
+fn absent_file(dep: &Path) -> Option<&Path> {
+    dep.to_str()?.strip_prefix("!absent:").map(Path::new)
+}
+
 /// The fingerprint of a program: version + options + the content of every dependency (None if a dependency is gone).
 fn fingerprint(version: &str, options: &str, deps: &[PathBuf]) -> Option<String> {
     let mut h = Fnv::new();
     h.field(version.as_bytes()).field(options.as_bytes());
     for d in deps {
+        if let Some(path) = absent_file(d) {
+            if path.exists() { return None; }
+            h.field(d.to_string_lossy().as_bytes());
+            continue;
+        }
         let text = std::fs::read(d).ok()?;
         h.field(d.to_string_lossy().as_bytes()).field(hash_bytes(&text).as_bytes());
     }
@@ -708,7 +722,10 @@ fn build(o: &Opts, c: &Ctx) -> Result<Built, BuildErr> {
 /// files on disk).
 fn store(o: &Opts, c: &Ctx, tmp: &Path, prog: PathBuf, deps: Vec<PathBuf>, libs: Vec<String>, started: SystemTime) -> Result<Built, BuildErr> {
     let cache = cache_dir();
-    let changed = deps.iter().any(|d| std::fs::metadata(d).and_then(|m| m.modified()).map(|t| t > started).unwrap_or(true));
+    let changed = deps.iter().any(|d| {
+        if let Some(path) = absent_file(d) { return path.exists(); }
+        std::fs::metadata(d).and_then(|m| m.modified()).map(|t| t > started).unwrap_or(true)
+    });
     if o.cache && !changed && let Some(fp) = fingerprint(&c.version, &c.options, &deps) {
         let bindir = cache.join("bin");
         let _ = std::fs::create_dir_all(&bindir);
@@ -893,7 +910,7 @@ unsafe extern "C" {
 
 /// size + mtime of every watched file (a missing file counts as a state too).
 fn snapshot(files: &[PathBuf]) -> Vec<Option<(u64, SystemTime)>> {
-    files.iter().map(|f| std::fs::metadata(f).ok().and_then(|m| Some((m.len(), m.modified().ok()?)))).collect()
+    files.iter().map(|f| std::fs::metadata(absent_file(f).unwrap_or(f)).ok().and_then(|m| Some((m.len(), m.modified().ok()?)))).collect()
 }
 
 /// `tsn run --watch`: build and run; when a source file changes, stop the program (SIGTERM, then SIGKILL after 2 s), rebuild, rerun.
@@ -959,11 +976,10 @@ fn watch(o: &Opts, c: &Ctx) -> i32 {
     }
 }
 
-/// Called by `tsn build` when TSN_DEPFILE is set: the absolute paths of the files the program was loaded from (real files only:
-/// the bundled default libraries are part of the tsn version).
+/// Record file dependencies and virtual-path exclusions, omitting bundled libraries.
 pub fn write_depfile(names: impl Iterator<Item = String>) {
     let Ok(path) = std::env::var("TSN_DEPFILE") else { return };
-    let mut v: Vec<String> = names.filter(|n| Path::new(n).is_file()).collect();
+    let mut v: Vec<String> = names.filter(|n| n.starts_with("!absent:") || Path::new(n).is_file()).collect();
     v.sort();
     v.dedup();
     let text: String = v.iter().map(|n| format!("{n}\n")).collect();

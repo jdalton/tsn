@@ -7,9 +7,17 @@ use tsrs_checker::Checker;
 use tsrs_core::P;
 
 pub fn unsupported_syntax(c: &mut Checker, f: P<SourceFile>, rep: &mut Report) {
-    fn walk(c: &mut Checker, f: P<SourceFile>, n: P<Node>, rep: &mut Report) {
+    visit(c, f, rep, false)
+}
+
+pub fn after_legacy(c: &mut Checker, f: P<SourceFile>, rep: &mut Report) {
+    visit(c, f, rep, true)
+}
+
+fn visit(c: &mut Checker, f: P<SourceFile>, rep: &mut Report, legacy: bool) {
+    fn walk(c: &mut Checker, f: P<SourceFile>, n: P<Node>, rep: &mut Report, legacy: bool) {
         let diagnostic = match n.kind() {
-            Kind::Decorator => Some(("TSN2002", "TypeScript decorators are not supported yet. tsn skips applying them.")),
+            Kind::Decorator if !legacy => Some(("TSN2002", "TypeScript decorators are not supported yet. tsn skips applying them.")),
             Kind::NewExpression if is_worker(c, n.as_new_expression().expression) => {
                 Some(("TSN2042", "Constructing a Worker from node:worker_threads is not supported yet."))
             }
@@ -21,12 +29,12 @@ pub fn unsupported_syntax(c: &mut Checker, f: P<SourceFile>, rep: &mut Report) {
             rep.push(Diag::at(code, message.into(), f.file_name(), f.text(), start, end));
         }
         n.for_each_child(&mut |ch| {
-            walk(c, f, ch, rep);
+            walk(c, f, ch, rep, legacy);
             false
         });
     }
 
-    walk(c, f, f.as_node(), rep);
+    walk(c, f, f.as_node(), rep, legacy);
 }
 
 fn is_worker(c: &mut Checker, expr: P<Node>) -> bool {

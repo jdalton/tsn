@@ -16,7 +16,11 @@ export function dependencyList(path: string): string[] {
   return readText(path).split("\n").filter((line) => line.length > 0);
 }
 
+// Shared with src/driver.rs. A virtual JS output must not shadow a real file.
+const absent = "!absent:";
+
 function stamp(path: string): string {
+  if (path.startsWith(absent)) path = path.slice(absent.length);
   const stat = statSync(path, { throwIfNoEntry: false });
   return stat ? `${stat.size}:${stat.mtimeMs}` : "";
 }
@@ -73,7 +77,14 @@ export function cacheKey(home: string, core: string, project: string, forge: boo
 
 function fingerprint(key: string, deps: string[], project: string[]): string {
   const hash = createHash("sha256").update(key);
-  for (const file of deps) hash.update(JSON.stringify(file)).update(readFileSync(file));
+  for (const file of deps) {
+    hash.update(JSON.stringify(file));
+    if (file.startsWith(absent)) {
+      if (stamp(file)) throw new Error("Generated module path now exists");
+    } else {
+      hash.update(readFileSync(file));
+    }
+  }
   for (const file of project) {
     hash.update(JSON.stringify([file, stamp(file)]));
     if (file.endsWith(".json") && isFile(file)) hash.update(readFileSync(file));
@@ -106,9 +117,9 @@ export function store(cache: string, key: string, deps: string[], project: strin
   const bin = join(cache, "bin");
   let destination = executable;
   try {
-    if (deps.some((file) => statSync(file).mtimeMs > started)) return executable;
+    if (deps.some((file) => !file.startsWith(absent) && statSync(file).mtimeMs > started)) return executable;
     const cached = join(bin, fingerprint(key, deps, project));
-    if (deps.some((file) => statSync(file).mtimeMs > started)) return executable;
+    if (deps.some((file) => !file.startsWith(absent) && statSync(file).mtimeMs > started)) return executable;
     mkdirSync(bin, { recursive: true });
     const run = join(cache, "run");
     mkdirSync(run, { recursive: true });

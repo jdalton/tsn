@@ -548,6 +548,9 @@ pub fn discover(sources: &[P<SourceFile>]) -> Vec<(String, P<SourceFile>)> {
     while let Some((f, from_hash_ts)) = work.pop() {
         for (spec, kind) in specifiers(f) {
             let text = spec.text();
+            if crate::decorators::local_import(f.file_name(), text).is_some() {
+                continue; // already loaded as a generated project root
+            }
             let resolved = if handles(f.file_name(), text) {
                 r.resolve(dir_of(f.file_name()), text, kind).ok()
             } else if from_hash_ts && resolve::is_path_spec(text) {
@@ -709,7 +712,11 @@ impl Modules {
                 if !is_hash && checker_has_ts() {
                     continue;
                 }
-                let t = match r.resolve(dir_of(f.file_name()), text, kind) {
+                let resolved = match crate::decorators::local_import(f.file_name(), text) {
+                    Some(target) => Ok(target.into()),
+                    None => r.resolve(dir_of(f.file_name()), text, kind),
+                };
+                let t = match resolved {
                     Err(_) if is_hash && checker_has_ts() => continue,
                     Err(mut e) => {
                         e.0 = format!("v2: {} (Node's resolution)", e.0);

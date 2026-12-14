@@ -45,9 +45,17 @@ pub trait Fs {
 /// The operating system's file system.
 pub struct OsFs;
 
+// Shared by the npm resolver and the tsrs host for a single compiler invocation.
+static GENERATED_JS: std::sync::OnceLock<FxHashMap<String, String>> = std::sync::OnceLock::new();
+
+pub fn install_js(files: FxHashMap<String, String>) -> &'static FxHashMap<String, String> {
+    assert!(GENERATED_JS.set(files).is_ok());
+    GENERATED_JS.get().unwrap()
+}
+
 impl Fs for OsFs {
     fn is_file(&self, p: &Path) -> bool {
-        p.is_file()
+        p.is_file() || GENERATED_JS.get().is_some_and(|files| p.to_str().is_some_and(|name| files.contains_key(name)))
     }
     fn is_dir(&self, p: &Path) -> bool {
         p.is_dir()

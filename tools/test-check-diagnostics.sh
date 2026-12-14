@@ -82,7 +82,7 @@ reject() {
 for format in human json; do
     reject workers.ts "$format" "workers.$format"
     reject decorators.ts "$format" "decorators.$format"
-    reject legacy/tsconfig.json "$format" "parameter.$format"
+    "$tsn" check --color never --format "$format" legacy/tsconfig.json > "parameter.$format"
 done
 for target in controls.ts local.ts; do
     for format in human json; do
@@ -103,8 +103,6 @@ cases = [
      [(6, 14), (7, 1), (8, 1), (9, 1), (10, 1)], ";"),
     ("decorators", "decorators.ts", "TSN2002", "TypeScript decorators are not supported",
      [(2, 1), (4, 3), (6, 3)], None),
-    ("parameter", "legacy/parameter.ts", "TSN2002", "TypeScript decorators are not supported",
-     [(3, 15)], " "),
 ]
 for name, path, code, message, positions, delimiter in cases:
     human = Path(f"{name}.human").read_text()
@@ -127,7 +125,7 @@ for name, path, code, message, positions, delimiter in cases:
         assert f"{path}:{line}:{col}" in human, human
     print(f"PASS {path}: {len(positions)} {code} diagnostics in human and JSON")
 
-for name in ("controls", "local"):
+for name in ("controls", "local", "parameter"):
     human = Path(f"{name}.human").read_text()
     report = json.loads(Path(f"{name}.json").read_text())
     assert not human, human

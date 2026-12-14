@@ -15,6 +15,7 @@ pub mod collect;
 pub mod compile;
 #[allow(dead_code)]
 mod diag;
+mod decorators;
 mod driver;
 pub mod emit_c;
 pub mod emit_gc;
@@ -305,19 +306,50 @@ fn main_inner() {
         unsafe { std::env::set_var("TSN_NO_TYPECHECK", "1") };
     }
     prof::mark("tsconfig parsed");
-    let load = |config: tsoptions::ParsedCommandLine| {
-        let compiler_host = new_cached_fs_compiler_host(&cwd, Arc::clone(&fs), &bundled::lib_path(), None, None, None);
+    let load_with = |config: tsoptions::ParsedCommandLine, fs: &Arc<dyn FS>| {
+        let compiler_host = new_cached_fs_compiler_host(&cwd, Arc::clone(fs), &bundled::lib_path(), None, None, None);
         let mut opts = ProgramOptions::new(P::new(config), compiler_host);
         opts.single_threaded = Tristate::True;
         new_program(opts)
     };
-    let roots = config.file_names().to_vec();
-    let check_js = config.compiler_options().is_some_and(|o| o.check_js.is_true());
-    let config0 = with_package_js(config.with_file_names(roots.clone()));
+    let mut roots = config.file_names().to_vec();
+    let mut check_js = config.compiler_options().is_some_and(|o| o.check_js.is_true());
+    let mut config0 = with_package_js(config.with_file_names(roots.clone()));
+    let mut program = load_with(if check_js { config } else { config0.with_file_names(roots.clone()) }, &fs);
+    let mut original_deps = Vec::new();
+    let fs = if decorators::needed(program) {
+        // A temporary entry config must not make the cache directory the
+        // implicit source root. Preserve any explicit rootDir in the project.
+        if program.options().root_dir.is_empty()
+            && std::path::Path::new(&config_path).parent() == Some(driver::cache_dir().join("entry").as_path())
+            && let Some(base) = roots.first().and_then(|p| driver::nearest_config(std::path::Path::new(p)))
+        {
+            let mut opts = (*program.options()).clone();
+            opts.root_dir = base.parent().unwrap().to_string_lossy().to_string();
+            let mut original = config0.with_file_names(roots.clone());
+            original.parsed_config.compiler_options = Some(P::new(opts));
+            program = load_with(original, &fs);
+        }
+        let output = decorators::lower(program, &config0, host.fs.as_ref(), check).unwrap_or_else(|mut report| {
+            driver::write_depfile(program.source_files().iter().map(|f| f.file_name().to_owned()));
+            telemetry::write_child_meta("type_err", &report.codes(), None);
+            report.finish(&dopts);
+            std::process::exit(1)
+        });
+        original_deps = output.deps;
+        config0 = with_package_js(output.config);
+        roots = config0.file_names().to_vec();
+        check_js = false;
+        program = load_with(config0.with_file_names(roots.clone()), &output.fs);
+        prof::mark("legacy decorators");
+        output.fs
+    } else {
+        fs
+    };
+    let load = |config| load_with(config, &fs);
     // With checkJs, TypeScript checks the files selected by the user's project. The
     // implementation JS added for code generation can be hidden behind declarations
     // or beyond maxNodeModuleJsDepth. Keep the original program for those diagnostics.
-    let mut program = load(if check_js { config } else { config0.with_file_names(roots.clone()) });
     let js_check = check_js.then(|| {
         let files = program.source_files().iter().map(|f| (f.file_name().to_owned(), *f)).collect::<rustc_hash::FxHashMap<_, _>>();
         (program, files)
@@ -375,7 +407,7 @@ fn main_inner() {
     let strict_null = codegen_config.is_none();
     types::set_strict_null(strict_null);
     // TSN_DEPFILE (set by `tsn run`, driver.rs): the files this program was loaded from, for the content cache and --watch
-    driver::write_depfile(program.source_files().iter().map(|f| f.file_name().to_string()));
+    driver::write_depfile(program.source_files().iter().map(|f| f.file_name().to_string()).chain(original_deps));
     prof::mark("lib + npm sources added, program reloaded");
 
     let mut project_files: Vec<P<SourceFile>> = Vec::new();
