@@ -107,6 +107,87 @@ TSN2_FN TsnDesc2 tsn2_to_desc(TsnV d) {
   }
   return r;
 }
+// FromPropertyDescriptor. The defineProperty trap can observe which fields were supplied.
+TSN2_FN TsnV tsn2_from_desc(const TsnDesc2 *d) {
+  TsnObj2 *r = tsn2_new_plain(4);
+  if (d->has & TSN2_D_VAL) tsn2_obj_addkey_p(r, tsn2_dk_value, d->value);
+  if (d->has & TSN2_D_W) tsn2_obj_addkey_p(r, tsn2_dk_writable, tsn2_bool(d->w));
+  if (d->has & TSN2_D_GET) tsn2_obj_addkey_p(r, tsn2_dk_get, d->get);
+  if (d->has & TSN2_D_SET) tsn2_obj_addkey_p(r, tsn2_dk_set, d->set);
+  if (d->has & TSN2_D_E) tsn2_obj_addkey_p(r, tsn2_dk_enumerable, tsn2_bool(d->e));
+  if (d->has & TSN2_D_C) tsn2_obj_addkey_p(r, tsn2_dk_configurable, tsn2_bool(d->c));
+  return tsn2_ov(r);
+}
+
+TSN2_FN TSN2_RCOLD void tsn2_proxy_desc_error(TsnStr2 *k, const char *message) {
+  tsn2_throw_type_r(message, tsn2_str_cstr(tsn2_key_symbol(k) ? tsn2_sym_text(k) : k));
+}
+
+// Proxy [[GetOwnProperty]] and [[DefineOwnProperty]] check the target *after* the trap. cur is the
+// complete descriptor made by tsn2_own_desc. Only its own fields count, even if Object.prototype has others.
+TSN2_FN bool tsn2_proxy_check_desc(TsnStr2 *k, TsnV cur, bool ext, const TsnDesc2 *d, bool define) {
+  const char *err = NULL;
+  const char *incompatible = "'getOwnPropertyDescriptor' on proxy: trap returned descriptor for property '%s' that is incompatible with the existing property in the proxy target";
+  if (cur == TSN2_UNDEF && !ext) {
+    err = define ? "'defineProperty' on proxy: trap returned truish for adding property '%s'  to the non-extensible proxy target"
+                 : incompatible;
+  } else if (cur == TSN2_UNDEF || tsn2_getk(cur, tsn2_dk_configurable) == TSN2_TRUE) {
+    if ((d->has & TSN2_D_C) && !d->c)
+      err = define ? "'defineProperty' on proxy: trap returned truish for defining non-configurable property '%s' which is either non-existent or configurable in the proxy target"
+                   : "'getOwnPropertyDescriptor' on proxy: trap reported non-configurability for property '%s' which is either non-existent or configurable in the proxy target";
+  } else {
+    bool bad = ((d->has & TSN2_D_C) && d->c) ||
+               ((d->has & TSN2_D_E) && tsn2_bool(d->e) != tsn2_getk(cur, tsn2_dk_enumerable));
+    int w = tsn2_own_data(tsn2_o(cur), tsn2_dk_writable);
+    if (w < 0) {
+      bad |= (d->has & (TSN2_D_VAL | TSN2_D_W)) ||
+             ((d->has & TSN2_D_GET) && d->get != tsn2_getk(cur, tsn2_dk_get)) ||
+             ((d->has & TSN2_D_SET) && d->set != tsn2_getk(cur, tsn2_dk_set));
+    } else {
+      bool writable = *tsn2_slot(tsn2_o(cur), (uint32_t)w) == TSN2_TRUE;
+      if (d->has & (TSN2_D_GET | TSN2_D_SET)) bad = true;
+      if (!writable)
+        bad |= ((d->has & TSN2_D_W) && d->w) ||
+               ((d->has & TSN2_D_VAL) && !tsn2_samevalue(d->value, tsn2_getk(cur, tsn2_dk_value)));
+      if (writable && (d->has & TSN2_D_W) && !d->w)
+        err = define ? "'defineProperty' on proxy: trap returned truish for defining non-configurable property '%s' which cannot be non-writable, unless there exists a corresponding non-configurable, non-writable own property of the target object."
+                     : "'getOwnPropertyDescriptor' on proxy: trap reported non-configurable and non-writable for property '%s' which is non-configurable, writable in the proxy target";
+    }
+    if (bad)
+      err = define ? "'defineProperty' on proxy: trap returned truish for adding property '%s'  that is incompatible with the existing property in the proxy target"
+                   : incompatible;
+  }
+  if (err) tsn2_proxy_desc_error(k, err);
+  return !err;
+}
+
+TSN2_FN TsnV tsn2_proxy_trap_desc(TsnV target, TsnV handler, TsnV trap, TsnStr2 *k) {
+  TsnV result = tsn2_call(trap, handler, 2, (TsnV[]){target, tsn2_keyv(k)});
+  if (tsn2_pend) return TSN2_UNDEF;
+  if (result != TSN2_UNDEF && !tsn2_isobj(result)) {
+    tsn2_proxy_desc_error(k, "'getOwnPropertyDescriptor' on proxy: trap returned neither object nor undefined for property '%s'");
+    return TSN2_UNDEF;
+  }
+  TsnV cur = tsn2_own_desc(target, k);
+  if (tsn2_pend) return TSN2_UNDEF;
+  if (result == TSN2_UNDEF) {
+    if (cur == TSN2_UNDEF) return TSN2_UNDEF;
+    if (tsn2_getk(cur, tsn2_dk_configurable) == TSN2_FALSE)
+      tsn2_proxy_desc_error(k, "'getOwnPropertyDescriptor' on proxy: trap returned undefined for property '%s' which is non-configurable in the proxy target");
+    else if (!tsn2_is_extensible_v(target) && !tsn2_pend)
+      tsn2_proxy_desc_error(k, "'getOwnPropertyDescriptor' on proxy: trap returned undefined for property '%s' which exists in the non-extensible proxy target");
+    return TSN2_UNDEF;
+  }
+  bool ext = tsn2_is_extensible_v(target);
+  if (tsn2_pend) return TSN2_UNDEF;
+  TsnDesc2 d = tsn2_to_desc(result);
+  if (tsn2_pend) return TSN2_UNDEF;
+  // CompletePropertyDescriptor. tsn2_to_desc initialized absent fields to false or undefined.
+  d.has |= TSN2_D_E | TSN2_D_C;
+  d.has |= (d.has & (TSN2_D_GET | TSN2_D_SET)) ? TSN2_D_GET | TSN2_D_SET : TSN2_D_VAL | TSN2_D_W;
+  return tsn2_proxy_check_desc(k, cur, ext, &d, false) ? tsn2_from_desc(&d) : TSN2_UNDEF;
+}
+
 TSN2_FN void tsn2_redefine_fail(TsnStr2 *k) { tsn2_throw_type_r("Cannot redefine property: %s", tsn2_str_cstr(tsn2_key_symbol(k) ? tsn2_sym_text(k) : k)); }
 // [[DefineOwnProperty]] of an ordinary object (throws on failure: every caller is DefinePropertyOrThrow or reports false
 // itself after this returns false — `thr` false makes failures return false instead)
@@ -133,10 +214,20 @@ TSN2_FN bool tsn2_define_own(TsnV ov, TsnStr2 *k, const TsnDesc2 *d, bool thr) {
   TsnObj2 *o = tsn2_o(ov);
   if (o->hc->kind == TSN2_K_PROXY) {
     TsnProxy2 *p = (TsnProxy2 *)o;
-    bool trap = tsn2_proxy_trap(p, "defineProperty") != TSN2_UNDEF;
+    TsnV target = p->target, handler = p->handler;
+    TsnV trap = tsn2_proxy_trap(p, "defineProperty");
     if (tsn2_pend) return false;
-    if (trap) { tsn2_unsup("a Proxy 'defineProperty' trap"); return false; }
-    return tsn2_define_own(p->target, k, d, thr);
+    if (trap == TSN2_UNDEF) return tsn2_define_own(target, k, d, thr);
+    TsnV result = tsn2_call(trap, handler, 3, (TsnV[]){target, tsn2_keyv(k), tsn2_from_desc(d)});
+    if (tsn2_pend) return false;
+    if (!tsn2_truthy(result)) {
+      if (thr) tsn2_proxy_desc_error(k, "'defineProperty' on proxy: trap returned falsish for property '%s'");
+      return false;
+    }
+    TsnV cur = tsn2_own_desc(target, k);
+    if (tsn2_pend) return false;
+    bool ext = tsn2_is_extensible_v(target);
+    return !tsn2_pend && tsn2_proxy_check_desc(k, cur, ext, d, true);
   }
   if (tsn2_key_private(k)) { tsn2_unsup("defineProperty of a private name"); return false; }
   bool acc_desc = d->has & (TSN2_D_GET | TSN2_D_SET), data_desc = d->has & (TSN2_D_VAL | TSN2_D_W);
@@ -240,6 +331,24 @@ TSN2_FN bool tsn2_define_own(TsnV ov, TsnStr2 *k, const TsnDesc2 *d, bool thr) {
     tsn2_obj_addkey_a(ov, k, v, a);
   } else tsn2_def_own(ov, k, v, a);
   return true;
+}
+// OrdinarySetWithOwnDescriptor: update an existing writable data property with { value }.
+// Only a new property gets all three attributes set to true (CreateDataProperty).
+TSN2_FN bool tsn2_proxy_put_on_receiver(TsnV recv, TsnStr2 *k, TsnV v, bool thr) {
+  TsnV cur = tsn2_own_desc(recv, k);
+  if (tsn2_pend) return false;
+  TsnDesc2 d = { .has = TSN2_D_VAL, .value = v, .get = TSN2_UNDEF, .set = TSN2_UNDEF };
+  if (cur == TSN2_UNDEF) {
+    d.has |= TSN2_D_W | TSN2_D_E | TSN2_D_C;
+    d.w = d.e = d.c = true;
+  } else {
+    int w = tsn2_own_data(tsn2_o(cur), tsn2_dk_writable);
+    if (w < 0 || *tsn2_slot(tsn2_o(cur), (uint32_t)w) != TSN2_TRUE) {
+      if (thr) tsn2_redefine_fail(k);
+      return false;
+    }
+  }
+  return tsn2_define_own(recv, k, &d, thr);
 }
 TSN2_NATIVE(tsn2_object_defprop) {
   TSN2_UNUSED; TsnV o = TSN2_ARG(0);
