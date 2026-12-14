@@ -599,8 +599,17 @@ fn forge_out(c: String) -> Result<String, String> {
         let _ = ch.wait();
         return obj.map(|_| String::new());
     }
-    let obj = obj?;
-    std::fs::write(&path, obj).map_err(|e| format!("cannot write the forge object: {e}"))?;
+    let mut objs = obj?.into_iter();
+    std::fs::write(&path, objs.next().unwrap_or_default()).map_err(|e| format!("cannot write the forge object: {e}"))?;
+    // (the other shards' objects: <obj>.parts/<k>.o, linked with it by tools/forge/forge-cc.sh)
+    let mut partd = std::path::PathBuf::from(&path).into_os_string();
+    partd.push(".parts");
+    let partd = std::path::PathBuf::from(partd);
+    let _ = std::fs::remove_dir_all(&partd);
+    for (j, o) in objs.enumerate() {
+        std::fs::create_dir_all(&partd).map_err(|e| format!("cannot create {}: {e}", partd.display()))?;
+        std::fs::write(partd.join(format!("{j}.o")), o).map_err(|e| format!("cannot write a forge object: {e}"))?;
+    }
     emit_c::forge::report(&p);
     // (a glue that did not compile here compiles again at the link, which says why)
     if let Some(mut ch) = early {

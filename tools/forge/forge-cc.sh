@@ -72,6 +72,7 @@ glue() {
     cc_glue -w ${1+"$@"}
   fi
   mv -f "$G.$$" "$G"; echo "$KEY" > "$G.key"
+  { cp "$G" "$GK.$$" && mv -f "$GK.$$" "$GK"; } 2> /dev/null || rm -f "$GK.$$"
 }
 # the glue's hot units (<forge.o>.hot/*.c, src/emit_forge_hot.rs: its functions but the run-once ones, each unit with only
 # the declarations they name): optimized apart, in parallel with the glue (and Forge: the --glue run), each cached by
@@ -134,6 +135,10 @@ if [ -d "$OBJ.rx" ]; then
     RXJ=$!
   fi
 fi
+# (the glue's object, cached by its key: a rebuild whose glue did not change — an edit inside a function — links it again)
+GD=${TSN_CACHE_DIR:-$HOME/.cache/tsn}/forge-glue; mkdir -p "$GD"; GK=$GD/$KEY.o
+find "$GD" -name '*.o' -mtime +7 -delete 2> /dev/null || true
+if [ "$(cat "$G.key" 2> /dev/null)" != "$KEY" ] && [ -f "$GK" ] && cp "$GK" "$G" 2> /dev/null; then touch -c "$GK"; echo "$KEY" > "$G.key"; fi
 if [ -f "$G" ] && [ "$(cat "$G.key" 2> /dev/null)" = "$KEY" ]; then
   if [ $ONLY = 1 ]; then [ -z "$HOTJ" ] || wait $HOTJ; [ -z "$RXJ" ] || wait $RXJ; exit 0; fi
   GLUE=
@@ -150,4 +155,5 @@ LIBS=$(bash "$TSN/tools/v2-libs.sh" "$OUTC")
 if [ ${#LTO[@]} != 0 ]; then
   if [ "$OS" = Darwin ]; then LTO=(-O2 -ffp-contract=off -g1 -w -flto=thin ${1+"$@"}); else LTO=(-O2 -ffp-contract=off -g1 -w -flto="$NCPU" ${1+"$@"}); fi
 fi
-exec $CC ${LTO[@]+"${LTO[@]}"} -o "$EXE" "$G" "$OBJ" ${HOTO[@]+"${HOTO[@]}"} ${RXO[@]+"${RXO[@]}"} "$A" $LIBS -lm $GC
+PARTS=(); [ -d "$OBJ.parts" ] && PARTS=("$OBJ.parts"/*.o)
+exec $CC ${LTO[@]+"${LTO[@]}"} -o "$EXE" "$G" "$OBJ" ${PARTS[@]+"${PARTS[@]}"} ${HOTO[@]+"${HOTO[@]}"} ${RXO[@]+"${RXO[@]}"} "$A" $LIBS -lm $GC
