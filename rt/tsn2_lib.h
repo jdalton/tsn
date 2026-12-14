@@ -125,7 +125,11 @@ TSN2_FNS TsnV tsn2_toprim(TsnV v, int hint) {
   TsnStr2 *order[2] = { hint == 2 ? k_toString : k_valueOf, hint == 2 ? k_valueOf : k_toString };
   for (int i = 0; i < 2; i++) {
     TsnV m = tsn2_getk(v, order[i]);
-    if (tsn2_isfn(m)) { TsnV r = tsn2_call(m, v, 0, NULL); if (!tsn2_isobj(r)) return r; }
+    if (tsn2_pend) return TSN2_UNDEF;
+    if (!tsn2_iscallable(m)) continue;
+    TsnV r = tsn2_call(m, v, 0, NULL);
+    if (tsn2_pend) return TSN2_UNDEF;
+    if (!tsn2_isobj(r)) return r;
   }
   tsn2_throw_type_r("%s", "Cannot convert object to primitive value");
   return TSN2_UNDEF;

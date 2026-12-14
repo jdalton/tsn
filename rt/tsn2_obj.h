@@ -404,6 +404,7 @@ TSN2_FN TsnV tsn2_proxy_call(TsnObj2 *p, TsnV this_, int argc, const TsnV *argv)
 TSN2_FN TsnV tsn2_proxy_construct(TsnObj2 *p, int argc, const TsnV *argv, TsnV nt);
 TSN2_FN TsnV tsn2_proxy_getproto(TsnObj2 *p);
 TSN2_FN void tsn2_proxy_delete_strict(TsnObj2 *p, TsnStr2 *k);
+typedef enum { TSN2_KEYS_STRINGS, TSN2_KEYS_ALL, TSN2_KEYS_REFLECT } TsnOwnKeys2;
 // the proxy internal methods as the rest of the runtime reaches them: set by tsn2_proxy_grp (tsn2_proxy.h), which the
 // program's main calls only when it may make a proxy (src/emit_c.rs group_inits), so no proxy exists while they are unset
 typedef struct {
@@ -416,7 +417,7 @@ typedef struct {
   TsnV (*getproto)(TsnObj2 *p);
   bool (*del)(TsnObj2 *p, TsnStr2 *k);
   void (*delete_strict)(TsnObj2 *p, TsnStr2 *k);
-  TsnV (*own_keys_x)(TsnObj2 *p, bool syms);
+  TsnV (*own_keys_x)(TsnObj2 *p, TsnOwnKeys2 mode);
   int (*own_prop_enum)(TsnObj2 *p, TsnStr2 *k);
   TsnV (*enum_own)(TsnV v, int kind);
   bool (*isext)(TsnObj2 *p);

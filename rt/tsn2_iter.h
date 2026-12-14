@@ -117,7 +117,7 @@ TSN2_FN TsnV tsn2_toprim_exotic(TsnV v, int hint, bool *done) {
   TsnV m = tsn2_getk(v, tsn2_sym(tsn2_symtoprim_v)); if (tsn2_pend) { *done = true; return TSN2_UNDEF; }
   if (tsn2_nullish(m)) return TSN2_UNDEF;
   *done = true;
-  if (!tsn2_isfn(m)) { tsn2_bad_cb(m); return TSN2_UNDEF; }
+  if (!tsn2_iscallable(m)) { tsn2_bad_cb(m); return TSN2_UNDEF; }
   TsnV h = tsn2_cs(hint == 0 ? "default" : hint == 1 ? "number" : "string");
   TsnV r = tsn2_call(m, v, 1, &h); if (tsn2_pend) return TSN2_UNDEF;
   if (tsn2_isobj(r)) { tsn2_raise(TSN2_E_TYPE, "Cannot convert object to primitive value"); return TSN2_UNDEF; }

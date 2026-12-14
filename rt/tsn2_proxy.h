@@ -267,24 +267,30 @@ TSN2_FN TsnV tsn2_ord_own_keys(TsnObj2 *o) {
   if (__builtin_expect(tsn2_v8k_maybe(o), 0)) return tsn2_v8_order(o, r);   // a built-in object: V8's order (tsn2_ownkeys.h)
   return r;
 }
-TSN2_FN TsnV tsn2_own_keys(TsnV v);
-// Keep symbol keys in the same list when processing property descriptors or spreading a proxy.
-TSN2_FN TsnV tsn2_all_own_keys(TsnV v) {
+// Preserve the caller's key selection across every transparent proxy. A namespace
+// has no Symbol.toStringTag slot, so Reflect.ownKeys cannot return its full list.
+TSN2_FN TsnV tsn2_own_keys_mode(TsnV v, TsnOwnKeys2 mode) {
   TsnObj2 *o = tsn2_o(v);
-  if (o->hc->kind == TSN2_K_PROXY) return tsn2_pxh.own_keys_x(o, true);
-  TsnV r = tsn2_own_keys(v);
+  if (o->hc->kind == TSN2_K_PROXY) return tsn2_pxh.own_keys_x(o, mode);
+  if (o->hc->kind == TSN2_K_MODNS) {
+    if (mode == TSN2_KEYS_REFLECT) return tsn2_unsup("Reflect.ownKeys of a module namespace object (Symbol.toStringTag)");
+    return tsn2_modns_own_keys(o);
+  }
+  TsnV r = tsn2_ord_own_keys(o);
+  if (mode == TSN2_KEYS_STRINGS) return r;
   for (uint32_t i = 0; i < o->hc->nkeys; i++)
     if (tsn2_key_symbol(o->hc->keys[i])) tsn2_arr_push1(r, tsn2_symv(o->hc->keys[i]));
   return r;
 }
-// The ownKeys trap's list: strings and symbols (the usual trap is `ownKeys(t) { return Reflect.ownKeys(t) }`: vue, mobx,
-// immer). syms: with the symbols (Reflect.ownKeys, spread); else the string keys only.
-TSN2_FN TsnV tsn2_proxy_own_keys_x(TsnObj2 *o, bool syms) {
+TSN2_FN TsnV tsn2_all_own_keys(TsnV v) { return tsn2_own_keys_mode(v, TSN2_KEYS_ALL); }
+TSN2_FN TsnV tsn2_own_keys(TsnV v) { return tsn2_own_keys_mode(v, TSN2_KEYS_STRINGS); }
+// The ownKeys trap's list may contain both strings and symbols.
+TSN2_FN TsnV tsn2_proxy_own_keys_x(TsnObj2 *o, TsnOwnKeys2 mode) {
   TsnProxy2 *p = (TsnProxy2 *)o;
   TsnV target = p->target, handler = p->handler;
   TsnV trap = tsn2_proxy_trap(p, "ownKeys");
   if (tsn2_pend) return tsn2_new_arr(0, NULL);
-  if (trap == TSN2_UNDEF) return syms ? tsn2_all_own_keys(target) : tsn2_own_keys(target);
+  if (trap == TSN2_UNDEF) return tsn2_own_keys_mode(target, mode);
   TsnV r = tsn2_call(trap, handler, 1, &target);
   if (tsn2_pend) return tsn2_new_arr(0, NULL);
   if (!tsn2_isobj(r)) { tsn2_throw_type_r("%s", "CreateListFromArrayLike called on non-object"); return tsn2_new_arr(0, NULL); }
@@ -311,16 +317,10 @@ TSN2_FN TsnV tsn2_proxy_own_keys_x(TsnObj2 *o, bool syms) {
       if (!found) return tsn2_unsup("a Proxy 'ownKeys' trap invariant violation (TypeError)"), tsn2_new_arr(0, NULL);
     }
   TsnV out = tsn2_new_arr(0, NULL);
-  for (uint32_t i = 0; i < ((TsnArr2 *)tsn2_o(r))->len; i++) { TsnV x = tsn2_arr_get((TsnArr2 *)tsn2_o(r), i); if (syms || tsn2_isstr(x)) tsn2_arr_push1(out, x); }
+  for (uint32_t i = 0; i < ((TsnArr2 *)tsn2_o(r))->len; i++) { TsnV x = tsn2_arr_get((TsnArr2 *)tsn2_o(r), i); if (mode != TSN2_KEYS_STRINGS || tsn2_isstr(x)) tsn2_arr_push1(out, x); }
   return out;
 }
-TSN2_FN TsnV tsn2_proxy_own_keys(TsnObj2 *o) { return tsn2_proxy_own_keys_x(o, false); }
-// [[OwnPropertyKeys]] (string keys) of any object, as a new array
-TSN2_FN TsnV tsn2_own_keys(TsnV v) {
-  TsnObj2 *o = tsn2_o(v);
-  if (o->hc->kind == TSN2_K_MODNS) return tsn2_modns_own_keys(o);
-  return o->hc->kind == TSN2_K_PROXY ? tsn2_pxh.own_keys_x(o, false) : tsn2_ord_own_keys(o);
-}
+TSN2_FN TsnV tsn2_proxy_own_keys(TsnObj2 *o) { return tsn2_proxy_own_keys_x(o, TSN2_KEYS_STRINGS); }
 TSN2_FN TsnV tsn2_proxy_trap_desc(TsnV target, TsnV handler, TsnV trap, TsnStr2 *k);
 // [[GetOwnProperty]] reduced to what the callers need: 0 absent, 1 present non-enumerable, 2 present enumerable
 TSN2_FN int tsn2_own_prop_enum(TsnV v, TsnStr2 *k);
@@ -487,8 +487,7 @@ TSN2_NATIVE(tsn2_reflect_has) {
 TSN2_NATIVE(tsn2_reflect_ownkeys) {
   TSN2_UNUSED; TsnObj2 *o = tsn2_reflect_target(TSN2_ARG(0), "ownKeys");
   if (!o) return TSN2_UNDEF;
-  if (o->hc->kind == TSN2_K_MODNS) return tsn2_unsup("Reflect.ownKeys of a module namespace object (Symbol.toStringTag)");
-  return tsn2_all_own_keys(tsn2_ov(o));
+  return tsn2_own_keys_mode(tsn2_ov(o), TSN2_KEYS_REFLECT);
 }
 TSN2_NATIVE(tsn2_reflect_getproto) {
   TSN2_UNUSED; TsnObj2 *o = tsn2_reflect_target(TSN2_ARG(0), "getPrototypeOf"); if (!o) return TSN2_UNDEF;
