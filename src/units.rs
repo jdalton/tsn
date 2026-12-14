@@ -460,34 +460,75 @@ fn prepare_mir(mods: &[hir::Module], inits: &[hir::DeclId], opts: predict::Opts,
     super::assume::insert(&mut funcs);
     // opt seal: the program's patches of built-ins in plain sight (src/predict_seal.rs), for the solve and main
     predict::seal::set_table(if opts.seal { &funcs[..] } else { &[] });
-    let (mut preds, mut frozen) = predict::predict_keep(&funcs, inits, opts, &resolved);
-    super::types::report(&funcs, &preds);
-    super::reach_report::report(&funcs, inits, &preds)?;
-    if super::types::drop_proven(&mut funcs, &preds) {
-        (preds, frozen) = predict::predict_keep(&funcs, inits, opts, &resolved);
-    }
+    let need_early_preds = std::env::var_os("TSN_V2_TYPES_STATS").is_some()
+        || std::env::var_os("TSN_V2_REACH").is_some_and(|v| !v.is_empty())
+        || super::types::may_drop_proven();
+    let (mut preds, frozen) = if opts.any() && opts.inline && opts.calls && !need_early_preds {
+        // Fast path: solve once, run callback specialization directly against solved facts, incrementally update
+        // only the specialized copies and their callers, then run `finish_keep` once before inlining.
+        match predict::solve_only(&funcs, inits, opts, &resolved) {
+            Err(over) => (over, None),
+            Ok(mut fz) => {
+                let (copies, changed_callers) = super::inline::specialize_with(&mut funcs, &|fs, fi, _, fv| fz.direct_call_target(fs, opts, fi, fv));
+                if !copies.is_empty() {
+                    for (o, c) in &copies {
+                        if let Some(&m) = owner.get(o) {
+                            owner.insert(*c, m);
+                        }
+                    }
+                    match predict::update_specialized(&funcs, fz, &copies, &changed_callers, &resolved) {
+                        Ok(fz2) => {
+                            fz = fz2;
+                            predict::finish_keep(&funcs, fz, inits, opts, &resolved)
+                        }
+                        Err(over) => (over, None),
+                    }
+                } else {
+                    predict::finish_keep(&funcs, fz, inits, opts, &resolved)
+                }
+            }
+        }
+    } else {
+        let (mut preds, mut frozen) = predict::predict_keep(&funcs, inits, opts, &resolved);
+        super::types::report(&funcs, &preds);
+        super::reach_report::report(&funcs, inits, &preds)?;
+        if super::types::drop_proven(&mut funcs, &preds) {
+            preds.funcs = rustc_hash::FxHashMap::default();
+            preds.clones = Vec::new();
+            drop(frozen.take());
+            (preds, frozen) = predict::predict_keep(&funcs, inits, opts, &resolved);
+        }
+        if opts.inline && opts.calls {
+            let (copies, changed_callers) = super::inline::specialize_with(&mut funcs, &|fs, fi, dst, _| match preds.funcs.get(&fs[fi].id).and_then(|p| p.insts.get(&dst)) {
+                Some(predict::IPred::Direct(d)) => Some(*d),
+                _ => None,
+            });
+            if !copies.is_empty() {
+                for (o, c) in &copies {
+                    if let Some(&m) = owner.get(o) {
+                        owner.insert(*c, m);
+                    }
+                }
+                preds.funcs = rustc_hash::FxHashMap::default();
+                preds.clones = Vec::new();
+                (preds, frozen) = match frozen.take() {
+                    Some(fz) => match predict::update_specialized(&funcs, fz, &copies, &changed_callers, &resolved) {
+                        Ok(fz2) => predict::finish_keep(&funcs, fz2, inits, opts, &resolved),
+                        Err(over) => (over, None),
+                    },
+                    None => predict::predict_keep(&funcs, inits, opts, &resolved),
+                };
+            }
+        }
+        (preds, frozen)
+    };
     // inlining (src/inline.rs): proven small callees copied into their callers, then the program is predicted again
     // (incrementally from the facts before inlining: predict_inc.rs)
     let mut inlined: Vec<String> = Vec::new();
-    let mut calls = std::mem::take(&mut preds.calls);
-    let mut repeated = preds.repeated.take();
-    let mut loop_callees = preds.loop_callees.take();
+    let calls = std::mem::take(&mut preds.calls);
+    let repeated = preds.repeated.take();
+    let loop_callees = preds.loop_callees.take();
     if opts.inline && opts.calls {
-        // callback specialization (src/inline_spec.rs): copies of large higher-order functions per callback, predicted
-        // again (a full solve: the incremental one below starts from facts about this function set) so the inlining
-        // below sees their direct callback calls
-        let copies = super::inline::specialize(&mut funcs, &preds);
-        if !copies.is_empty() {
-            for (o, c) in &copies {
-                if let Some(&m) = owner.get(o) {
-                    owner.insert(*c, m);
-                }
-            }
-            (preds, frozen) = predict::predict_keep(&funcs, inits, opts, &resolved);
-            calls = std::mem::take(&mut preds.calls);
-            repeated = preds.repeated.take();
-            loop_callees = preds.loop_callees.take();
-        }
         let kept = cold_proto_g(&mut preds, &funcs, false, repeated.as_ref(), loop_callees.as_ref(), opts.pic);
         let ids: Vec<hir::DeclId> = funcs.iter().map(|f| f.id).collect();
         let (f2, done, prov) = super::inline::inline_program(funcs, &preds);
@@ -510,6 +551,9 @@ fn prepare_mir(mods: &[hir::Module], inits: &[hir::DeclId], opts: predict::Opts,
         funcs = f2;
         inlined = done;
         if !inlined.is_empty() {
+            // Free pre-inline predictions before allocating post-inline predictions to reduce peak RSS.
+            preds.funcs = rustc_hash::FxHashMap::default();
+            preds.clones = Vec::new();
             preds = match frozen {
                 Some(fz) => predict::predict_again(&funcs, inits, fz, &prov, opts, &resolved),
                 None => predict::predict(&funcs, inits, opts, &resolved),

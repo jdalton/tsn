@@ -12,6 +12,9 @@ use super::*;
 
 /// Find the groups of `f` (literals not already scalar-replaced) and record them in `insts`. Returns how many.
 pub(super) fn sr_phis(f: &mir::Func, uses: &FxHashMap<ValId, Vec<(&Op, ValId)>>, insts: &mut BTreeMap<ValId, IPred>) -> usize {
+    if f.blocks.iter().all(|b| b.params.is_empty()) {
+        return 0;
+    }
     let nb = f.blocks.len();
     // definitions: value → (block, index) of its instruction
     let mut def: FxHashMap<ValId, (usize, usize)> = FxHashMap::default();

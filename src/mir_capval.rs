@@ -24,6 +24,7 @@
 //! so the store dominates a block X ≠ B only when B dominates X and no instruction of B before the store has a handler edge.
 use super::hir::DeclId;
 use super::mir::{self, Exc, Func, Op, Term, ValId};
+use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 /// statistics (TSN_V2_STATS): cells, fixed cells, slots by value, closure sites passing a value
@@ -323,8 +324,29 @@ pub fn run(funcs: &mut [Func]) -> Stats {
         .filter_map(|i| if let Op::MakeClosure(d, _) = &i.op { Some(*d) } else { None })
         .collect();
     let open = |f: &Func| f.ncaptures > 0 && !f.is_init && !init_made.contains(&f.id);
-    let doms: Vec<Option<Dom>> = funcs.iter().map(|f| (!f.is_init).then(|| Dom::new(f))).collect();
-    let envs: Vec<FxHashMap<ValId, usize>> = funcs.iter().map(env_cells).collect();
+    let doms: Vec<Option<Dom>> = funcs
+        .par_iter()
+        .map(|f| {
+            if f.is_init {
+                return None;
+            }
+            let (mut has_cell, mut has_mc) = (false, false);
+            for b in &f.blocks {
+                for i in &b.insts {
+                    match i.op {
+                        Op::NewCell(_) => has_cell = true,
+                        Op::MakeClosure(..) => has_mc = true,
+                        _ => {}
+                    }
+                    if has_cell && has_mc {
+                        return Some(Dom::new(f));
+                    }
+                }
+            }
+            None
+        })
+        .collect();
+    let envs: Vec<FxHashMap<ValId, usize>> = funcs.par_iter().map(env_cells).collect();
     // Slot k of G is by value when every `MakeClosure(G, ..)` passes there a fixed cell's final value, or (a nested
     // capture) the EnvCell value of a slot by value of the function making the closure, and G only loads the slot or hands
     // it on that way. Optimistic: every slot starts as a candidate, and a candidate that fails either test drops out until
@@ -332,39 +354,49 @@ pub fn run(funcs: &mut [Func]) -> Stats {
     let mut cand: FxHashSet<(DeclId, usize)> =
         funcs.iter().filter(|f| open(f)).flat_map(|f| (0..(f.ncaptures as usize).min(32)).map(move |k| (f.id, k))).collect();
     let (ro, per) = loop {
-        let ro: FxHashMap<DeclId, Vec<bool>> = funcs.iter().filter(|f| open(f)).map(|f| (f.id, ro_slots(f, &cand))).collect();
+        let ro: FxHashMap<DeclId, Vec<bool>> = funcs.par_iter().filter(|f| open(f)).map(|f| (f.id, ro_slots(f, &cand))).collect();
         // per function: its fixed cells; per (callee, slot): every site passes a final value
+        let per_res: Vec<(Option<FxHashMap<ValId, Cell>>, Vec<((DeclId, usize), bool)>)> = funcs
+            .par_iter()
+            .enumerate()
+            .map(|(fi, f)| {
+                let mut local_ok: Vec<((DeclId, usize), bool)> = Vec::new();
+                if f.is_init {
+                    for i in f.blocks.iter().flat_map(|b| b.insts.iter()) {
+                        if let Op::MakeClosure(d, args) = &i.op {
+                            for k in 0..args.len() {
+                                local_ok.push(((*d, k), false));
+                            }
+                        }
+                    }
+                    return (None, local_ok);
+                }
+                let (_, cells) = fixed_cells(f, &ro);
+                let dom = doms[fi].as_ref();
+                let fro = ro.get(&f.id);
+                for (bi, b) in f.blocks.iter().enumerate() {
+                    for (ii, i) in b.insts.iter().enumerate() {
+                        if let Op::MakeClosure(d, args) = &i.op {
+                            for (k, a) in args.iter().enumerate() {
+                                let good = k < 32
+                                    && (cells.get(a).is_some_and(|c| value_at(dom.expect("capval: dom for cell+closure fn"), c, (bi, ii)).is_some())
+                                        || envs[fi].get(a).is_some_and(|&j| cand.contains(&(f.id, j)) && fro.is_some_and(|r| r[j])));
+                                local_ok.push(((*d, k), good));
+                            }
+                        }
+                    }
+                }
+                (Some(cells), local_ok)
+            })
+            .collect();
         let mut per: Vec<Option<FxHashMap<ValId, Cell>>> = Vec::with_capacity(funcs.len());
         let mut ok: FxHashMap<(DeclId, usize), bool> = FxHashMap::default();
-        for (fi, f) in funcs.iter().enumerate() {
-            if f.is_init {
-                per.push(None);
-                for i in f.blocks.iter().flat_map(|b| b.insts.iter()) {
-                    if let Op::MakeClosure(d, args) = &i.op {
-                        for k in 0..args.len() {
-                            ok.insert((*d, k), false);
-                        }
-                    }
-                }
-                continue;
+        for (cells, local_ok) in per_res {
+            per.push(cells);
+            for (key, good) in local_ok {
+                let e = ok.entry(key).or_insert(true);
+                *e = *e && good;
             }
-            let (_, cells) = fixed_cells(f, &ro);
-            let dom = doms[fi].as_ref().expect("capval: a dominator tree per function");
-            let fro = ro.get(&f.id);
-            for (bi, b) in f.blocks.iter().enumerate() {
-                for (ii, i) in b.insts.iter().enumerate() {
-                    if let Op::MakeClosure(d, args) = &i.op {
-                        for (k, a) in args.iter().enumerate() {
-                            let good = k < 32
-                                && (cells.get(a).is_some_and(|c| value_at(dom, c, (bi, ii)).is_some())
-                                    || envs[fi].get(a).is_some_and(|&j| cand.contains(&(f.id, j)) && fro.is_some_and(|r| r[j])));
-                            let e = ok.entry((*d, k)).or_insert(true);
-                            *e = *e && good;
-                        }
-                    }
-                }
-            }
-            per.push(Some(cells));
         }
         let next: FxHashSet<(DeclId, usize)> =
             cand.iter().copied().filter(|&(d, k)| ok.get(&(d, k)).copied().unwrap_or(false) && ro.get(&d).is_some_and(|r| r[k])).collect();

@@ -85,14 +85,14 @@ fn param_roots(f: &Func) -> FxHashMap<ValId, u32> {
 }
 
 /// The parameters `f` calls at a call its predictions left generic.
-fn called_params(f: &Func, preds: &Predictions) -> Vec<u32> {
-    let p = preds.funcs.get(&f.id);
+fn called_params(funcs: &[Func], fi: usize, direct: &dyn Fn(&[Func], usize, ValId, ValId) -> Option<DeclId>) -> Vec<u32> {
+    let f = &funcs[fi];
     let roots = param_roots(f);
     let mut out = Vec::new();
     for b in &f.blocks {
         for i in &b.insts {
             if let Op::Call(fv, _, _) = &i.op
-                && !matches!(p.and_then(|p| p.insts.get(&i.dst)), Some(IPred::Direct(_)))
+                && direct(funcs, fi, i.dst, *fv).is_none()
                 && let Some(&n) = roots.get(fv)
                 && !out.contains(&n)
             {
@@ -117,9 +117,19 @@ fn copyable(f: &Func) -> bool {
 
 /// Make the copies and redirect the call sites. Returns (original, copy) per copy made.
 pub fn specialize(funcs: &mut Vec<Func>, preds: &Predictions) -> Vec<(DeclId, DeclId)> {
+    specialize_with(funcs, &|fs, fi, dst, _| match preds.funcs.get(&fs[fi].id).and_then(|p| p.insts.get(&dst)) {
+        Some(IPred::Direct(d)) => Some(*d),
+        _ => None,
+    })
+    .0
+}
+
+/// Same as `specialize`, using a direct-call query closure instead of a full `Predictions` table.
+/// Also returns the sorted list of caller function indices whose MIR was modified.
+pub fn specialize_with(funcs: &mut Vec<Func>, direct: &dyn Fn(&[Func], usize, ValId, ValId) -> Option<DeclId>) -> (Vec<(DeclId, DeclId)>, Vec<u32>) {
     // debugging aid: TSN_V2_CALLBACK_COPIES=0 makes none
     if std::env::var("TSN_V2_CALLBACK_COPIES").is_ok_and(|v| v == "0") {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
     let mut fidx: FxHashMap<DeclId, usize> = FxHashMap::default();
     for (i, f) in funcs.iter().enumerate() {
@@ -130,11 +140,11 @@ pub fn specialize(funcs: &mut Vec<Func>, preds: &Predictions) -> Vec<(DeclId, De
     let mut copies: FxHashMap<(usize, Vec<Option<DeclId>>), DeclId> = FxHashMap::default();
     let mut per_fn: FxHashMap<usize, usize> = FxHashMap::default();
     let mut made: Vec<(DeclId, DeclId)> = Vec::new();
+    let mut changed_callers: Vec<u32> = Vec::new();
     let mut new_funcs: Vec<Func> = Vec::new();
     let mut added = 0usize;
     let n = funcs.len();
     for ci in 0..n {
-        let p = preds.funcs.get(&funcs[ci].id);
         let mut def: FxHashMap<ValId, DeclId> = FxHashMap::default();
         for b in &funcs[ci].blocks {
             for i in &b.insts {
@@ -146,9 +156,12 @@ pub fn specialize(funcs: &mut Vec<Func>, preds: &Predictions) -> Vec<(DeclId, De
         let mut redirect: Vec<(ValId, DeclId)> = Vec::new();
         for b in &funcs[ci].blocks {
             for i in &b.insts {
-                let (d, args, call) = match (&i.op, p.and_then(|p| p.insts.get(&i.dst))) {
-                    (Op::CallDirect(d, a), _) => (*d, a, false),
-                    (Op::Call(_, _, a), Some(IPred::Direct(d))) => (*d, a, true),
+                let (d, args, call) = match &i.op {
+                    Op::CallDirect(d, a) => (*d, a, false),
+                    Op::Call(fv, _, a) => match direct(funcs, ci, i.dst, *fv) {
+                        Some(d) => (d, a, true),
+                        None => continue,
+                    },
                     _ => continue,
                 };
                 let Some(&hi) = fidx.get(&d) else { continue };
@@ -159,7 +172,7 @@ pub fn specialize(funcs: &mut Vec<Func>, preds: &Predictions) -> Vec<(DeclId, De
                 if call && funcs[hi].blocks.iter().any(|b| b.insts.iter().any(|i| matches!(i.op, Op::This))) {
                     continue;
                 }
-                let cp = called.entry(hi).or_insert_with(|| called_params(&funcs[hi], preds)).clone();
+                let cp = called.entry(hi).or_insert_with(|| called_params(funcs, hi, direct)).clone();
                 let key: Vec<Option<DeclId>> = cp.iter().map(|&k| args.get(k as usize).and_then(|a| def.get(a).copied())).collect();
                 if key.iter().all(Option::is_none) {
                     continue;
@@ -189,6 +202,7 @@ pub fn specialize(funcs: &mut Vec<Func>, preds: &Predictions) -> Vec<(DeclId, De
         if redirect.is_empty() {
             continue;
         }
+        changed_callers.push(ci as u32);
         let r: FxHashMap<ValId, DeclId> = redirect.into_iter().collect();
         for b in funcs[ci].blocks.iter_mut() {
             for i in b.insts.iter_mut() {
@@ -203,5 +217,5 @@ pub fn specialize(funcs: &mut Vec<Func>, preds: &Predictions) -> Vec<(DeclId, De
         }
     }
     funcs.extend(new_funcs);
-    made
+    (made, changed_callers)
 }

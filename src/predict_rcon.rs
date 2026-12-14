@@ -138,11 +138,10 @@ fn param_layout(g: &G, a: &AV) -> Option<(Vec<String>, usize)> {
     if a.top || a.objs.is_empty() {
         return None;
     }
-    let inst_class: FxHashMap<u32, u32> = g.cls.inst_of.iter().map(|(&c, &i)| (i, c)).collect();
     let mut pre: Option<Vec<String>> = None;
     let mut cap = contract::CAP_MAX;
     for &o in &a.objs {
-        let ks: Vec<String> = match (&g.sites[o as usize], inst_class.get(&o)) {
+        let ks: Vec<String> = match (&g.sites[o as usize], g.cls.class_of_inst.get(&o)) {
             // (a class's constructors get capacity layout + 1, predict_contract.rs `need`)
             (_, Some(&c)) => contract::layout_of(g, c)?.into_iter().take_while(|k| !k.starts_with(['\u{1}', '\u{2}'])).collect(),
             (SiteKind::Obj(Some(sh), _), _) if lit_keys_ok(&sh.keys) => {

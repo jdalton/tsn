@@ -117,7 +117,8 @@ pub fn count() -> bool {
 
 /// TSN_V2_PSPEC_WHY=1: each candidate function's kinds on stderr
 fn why() -> bool {
-    std::env::var("TSN_V2_PSPEC_WHY").is_ok_and(|v| v == "1")
+    static W: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *W.get_or_init(|| std::env::var("TSN_V2_PSPEC_WHY").is_ok_and(|v| v == "1"))
 }
 
 fn max_insts() -> usize {
@@ -133,8 +134,11 @@ pub(super) fn kinds(g: &G, declared: &BTreeMap<DeclId, Vec<u8>>, hinted: &dyn Fn
         return Vec::new();
     }
     // (with what an unknown call in a loop may run: `this._scan(...)` reaches the escaped functions)
-    let hot = super::hot::repeated(g, !setting("TSN_V2_PSPEC_HOT", "pspec_hot").is_some_and(|v| v == "strict"));
-    let ints = if m.int { int_params(g) } else { Vec::new() };
+    let strict = setting("TSN_V2_PSPEC_HOT", "pspec_hot").is_some_and(|v| v == "strict");
+    let (hot, ints) = rayon::join(
+        || super::hot::repeated(g, !strict),
+        || if m.int { int_params(g) } else { Vec::new() },
+    );
     let mut out = Vec::new();
     for (fi, f) in g.funcs.iter().enumerate() {
         if f.nparams == 0
@@ -370,7 +374,6 @@ fn int_params(g: &G) -> Vec<Vec<bool>> {
             st[t as usize][i] = true;
         }
     }
-    let defs: Vec<Vec<Option<&mir::Inst>>> = g.funcs.iter().map(def_table).collect();
     let mut phis: Vec<Option<FxHashMap<ValId, Vec<Option<ValId>>>>> = vec![None; nf];
     loop {
         let mut changed = false;
@@ -384,7 +387,7 @@ fn int_params(g: &G) -> Vec<Vec<bool>> {
                 let ok = a.get(i).is_some_and(|&v| {
                     let ph = phis[c as usize].get_or_insert_with(|| phi_inputs(&g.funcs[c as usize]));
                     let mut seen = FxHashSet::default();
-                    is_int(g, c, v, &defs[c as usize], ph, &st, &mut seen, 0)
+                    is_int(g, c, v, ph, &st, &mut seen, 0)
                 });
                 if !ok {
                     st[t as usize][i] = false;
@@ -434,7 +437,7 @@ fn phi_inputs(f: &mir::Func) -> FxHashMap<ValId, Vec<Option<ValId>>> {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn is_int(g: &G, fi: u32, v: ValId, defs: &[Option<&mir::Inst>], phis: &FxHashMap<ValId, Vec<Option<ValId>>>, st: &[Vec<bool>], seen: &mut FxHashSet<ValId>, depth: u32) -> bool {
+fn is_int(g: &G, fi: u32, v: ValId, phis: &FxHashMap<ValId, Vec<Option<ValId>>>, st: &[Vec<bool>], seen: &mut FxHashSet<ValId>, depth: u32) -> bool {
     let av = &g.vals[fi as usize][v as usize];
     if av.only_num() && av.num.is_i32() {
         return true;
@@ -442,17 +445,17 @@ fn is_int(g: &G, fi: u32, v: ValId, defs: &[Option<&mir::Inst>], phis: &FxHashMa
     if depth > 12 {
         return false;
     }
-    let Some(i) = defs[v as usize] else {
+    let Some(i) = g.def_inst(fi, v) else {
         // a block parameter: every input (a cycle counts as int: the other inputs decide)
         if !seen.insert(v) {
             return true;
         }
         return match phis.get(&v) {
-            Some(ins) => !ins.is_empty() && ins.iter().all(|x| x.is_some_and(|x| is_int(g, fi, x, defs, phis, st, seen, depth + 1))),
+            Some(ins) => !ins.is_empty() && ins.iter().all(|x| x.is_some_and(|x| is_int(g, fi, x, phis, st, seen, depth + 1))),
             None => false,
         };
     };
-    let rec = |x: ValId, seen: &mut FxHashSet<ValId>| is_int(g, fi, x, defs, phis, st, seen, depth + 1);
+    let rec = |x: ValId, seen: &mut FxHashSet<ValId>| is_int(g, fi, x, phis, st, seen, depth + 1);
     match &i.op {
         Op::Const(Const::Num(c)) => c.fract() == 0.0 && *c >= -2147483648.0 && *c <= 2147483647.0 && !(*c == 0.0 && c.is_sign_negative()),
         Op::Bin(BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor | BinOp::Shl | BinOp::Shr, ..) => true,

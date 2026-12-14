@@ -172,14 +172,14 @@ pub(super) fn math_int(k: &str, args: &[AV], quot: Option<(AV, f64)>) -> Option<
 impl G<'_> {
     /// The global a value of function `fi` is read from (`Op::Global`), when `v` is defined by one
     pub(super) fn global_name(&self, fi: u32, v: ValId) -> Option<&str> {
-        self.funcs[fi as usize].blocks.iter().flat_map(|b| b.insts.iter()).find(|i| i.dst == v).and_then(|i| match &i.op {
+        self.def_inst(fi, v).and_then(|i| match &i.op {
             Op::Global(n) => Some(n.as_str()),
             _ => None,
         })
     }
     /// the string constant value `v` of function `fi` is, when it is one
     pub(super) fn const_str(&self, fi: u32, v: ValId) -> Option<String> {
-        self.funcs[fi as usize].blocks.iter().flat_map(|b| b.insts.iter()).find(|i| i.dst == v).and_then(|i| match &i.op {
+        self.def_inst(fi, v).and_then(|i| match &i.op {
             Op::Const(Const::Str(s)) => Some(s.clone()),
             _ => None,
         })

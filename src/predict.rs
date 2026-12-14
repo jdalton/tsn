@@ -30,7 +30,7 @@ mod sr;
 mod lib;
 #[path = "predict_inc.rs"]
 mod inc;
-pub use inc::{Frozen, predict_again};
+pub use inc::{Frozen, finish_keep, predict_again, solve_only, update_specialized};
 #[path = "predict_modvar.rs"]
 mod modvar;
 #[path = "predict_class.rs"]
@@ -1002,6 +1002,27 @@ const OBJ_PROTO_KEYS: &[&str] = &[
     "__lookupSetter__",
 ];
 
+fn inh_debug_val() -> Option<&'static str> {
+    static V: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    V.get_or_init(|| std::env::var("TSN_V2_INH_DEBUG").ok()).as_deref()
+}
+fn ic_why_on() -> bool {
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var_os("TSN_V2_IC_WHY").is_some())
+}
+fn cha_why_on() -> bool {
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var_os("TSN_V2_CHA_WHY").is_some())
+}
+fn bigdbg_on() -> bool {
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var_os("TSN_V2_BIGDBG").is_some())
+}
+fn primdbg_on() -> bool {
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var_os("TSN_V2_PRIMDBG").is_some())
+}
+
 /// `TSN_V2_OPT=<name>=off`: a rule turned off for A/B (fslot: predict_class.rs `finst_slot`, REPORT-v2slow §13)
 pub(super) fn off_by(name: &str) -> bool {
     static M: std::sync::OnceLock<String> = std::sync::OnceLock::new();
@@ -1024,10 +1045,17 @@ struct G<'a> {
     keys: Vec<String>,
     key_ix: FxHashMap<String, u32>,
     nodes: Vec<AV>,
+    node_keys: Vec<NK>,
     nid: FxHashMap<NK, u32>,
     readers: Vec<Vec<u32>>,
     site_nodes: Vec<Vec<u32>>,
     vals: Vec<Vec<AV>>,
+    /// per function, per ValId: `(block_idx, inst_idx)` of defining instruction, or `(u32::MAX, 0)` for block params
+    def_loc: Vec<Vec<(u32, u32)>>,
+    /// per function: cached reverse postorder (`lir::rpo`)
+    rpos: Vec<Option<Vec<usize>>>,
+    /// lazy whole-program index for `predict_inh.rs` (`mod_stores`, `mod_loads`, `call_directs`)
+    inh_idx: std::sync::OnceLock<inh::InhIndex>,
     /// per function, the values nothing reads (`unread_values`): a Top result of one keeps no sites (they would escape for
     /// nothing)
     unread: Vec<Vec<bool>>,
@@ -1143,6 +1171,19 @@ struct G<'a> {
 impl<'a> G<'a> {
     /// elements kinds: an array-literal site whose arrays can be allocated with double elements and never leave them (it
     /// never escapes, so every store into it is seen, and every value stored is a number)
+    fn shrink_for_finish(&mut self) {
+        self.reader_set = FxHashSet::default();
+        self.readers = Vec::new();
+        self.brefs = Vec::new();
+        self.rpos = Vec::new();
+        self.ro = Vec::new();
+        self.ro_alias = Vec::new();
+        self.tonly = Vec::new();
+        self.unread = Vec::new();
+        self.inh_idx = std::sync::OnceLock::new();
+        self.param_strs = FxHashMap::default();
+        self.proto_uses = FxHashMap::default();
+    }
     fn f64_site(&self, s: u32) -> bool {
         self.opts.ek
             && self.lit_arr[s as usize]
@@ -1160,12 +1201,22 @@ impl<'a> G<'a> {
         self.key_ix.insert(k.to_string(), self.keys.len() as u32 - 1);
         self.keys.len() as u32 - 1
     }
+    #[inline]
+    pub(super) fn def_inst(&self, fi: u32, v: ValId) -> Option<&'a mir::Inst> {
+        let &(bi, ii) = self.def_loc.get(fi as usize)?.get(v as usize)?;
+        if bi == u32::MAX {
+            None
+        } else {
+            Some(&self.funcs[fi as usize].blocks[bi as usize].insts[ii as usize])
+        }
+    }
     fn node(&mut self, k: NK) -> u32 {
         if let Some(&n) = self.nid.get(&k) {
             return n;
         }
         let n = self.nodes.len() as u32;
         self.nodes.push(AV::default());
+        self.node_keys.push(k);
         self.readers.push(Vec::new());
         self.nid.insert(k, n);
         match k {
@@ -1223,11 +1274,33 @@ impl<'a> G<'a> {
             return; // (sealed at run time)
         }
         if let NK::Inh(ki) = k
-            && std::env::var_os("TSN_V2_INH_DEBUG").is_some()
+            && inh_debug_val().is_some()
         {
             self.inh_debug(ki);
         }
         let n = self.node(k);
+        let ro_at = match k {
+            NK::Param(f, i) => Some((f, i)),
+            NK::Env(f, n) => Some((f, self.funcs[f as usize].nparams + n)), // (a by-value slot: predict_ro.rs)
+            _ => None,
+        };
+        // Fast no-op check before cloning `self.nodes[n]`: avoids allocating/cloning `AV` when `v` adds no new facts.
+        {
+            let cur = &self.nodes[n as usize];
+            if cur.top && v.objs.is_empty() && (!v.ext || cur.ext) {
+                return;
+            }
+            if ro_at.is_none()
+                && !cur.top
+                && !v.top
+                && (!v.ext || cur.ext)
+                && (v.prim & !cur.prim == 0)
+                && (v.prim & P_NUM == 0 || cur.num == v.num || (!cur.num.int && !v.num.int))
+                && v.objs.iter().all(|s| cur.objs.binary_search(s).is_ok())
+            {
+                return;
+            }
+        }
         let mut t = self.nodes[n as usize].clone();
         let first = t.is_empty();
         // a read-only parameter of an escaped function (unknown callers: Top) keeps the literal sites the program passes it
@@ -1239,11 +1312,6 @@ impl<'a> G<'a> {
         // by-value environment slot of a closure likewise, `NK::Env`)
         roots::ro_debug(self, k, &t, v); // (TSN_V2_RODBG)
         let mut vv = None;
-        let ro_at = match k {
-            NK::Param(f, i) => Some((f, i)),
-            NK::Env(f, n) => Some((f, self.funcs[f as usize].nparams + n)), // (a by-value slot: predict_ro.rs)
-            _ => None,
-        };
         if let Some((f, i)) = ro_at
             && let Some(Some(keys)) = self.ro[f as usize].get(i as usize).cloned()
             && (matches!(k, NK::Param(..)) && self.fn_esc[f as usize] || t.top || v.top || ({
@@ -1308,7 +1376,8 @@ impl<'a> G<'a> {
         self.nodes[n as usize] = t;
         if ch {
             self.grew += 1;
-            for r in self.readers[n as usize].clone() {
+            for ri in 0..self.readers[n as usize].len() {
+                let r = self.readers[n as usize][ri];
                 self.enqueue(r);
             }
             if let (NK::This(f), true) = (k, first) {
@@ -1405,7 +1474,8 @@ impl<'a> G<'a> {
         }
         self.leak[s as usize] = true;
         self.grew += 1;
-        for n in self.site_nodes[s as usize].clone() {
+        for si in 0..self.site_nodes[s as usize].len() {
+            let n = self.site_nodes[s as usize][si];
             let v = self.nodes[n as usize].clone();
             self.escape(&v);
         }
@@ -1515,19 +1585,19 @@ impl<'a> G<'a> {
             }
         }
         // Track property definitions / prototype mutations that could hit an escaped TypedArray or DataView instance.
-        if let Some(m) = k {
+        if let Some(m) = k
+            && matches!(m, "defineProperty" | "__defineGetter__" | "__defineSetter__" | "defineProperties" | "setPrototypeOf" | "assign" | "set")
+        {
             let target = if m.starts_with("__define") { Some(this) } else { args.first() };
-            let call_info = self.funcs[self.cur as usize].blocks.get(self.cur_blk).and_then(|b| {
-                b.insts.iter().find(|i| i.dst == self.cur_dst).and_then(|i| match &i.op {
-                    Op::CallMethod(r, _, xs, _) => Some((*r, xs.clone())),
-                    _ => None,
-                })
+            let call_info = self.def_inst(self.cur, self.cur_dst).and_then(|i| match &i.op {
+                Op::CallMethod(r, _, xs, _) => Some((*r, xs.clone())),
+                _ => None,
             });
             let hits_ta = target.is_some_and(|t| {
                 let is_global_or_proto = call_info.as_ref().is_some_and(|(_, xs)| {
                     xs.first().is_some_and(|&x| {
                         self.global_name(self.cur, x).is_some_and(|n| matches!(n, "globalThis" | "global" | "window" | "self"))
-                            || self.funcs[self.cur as usize].blocks.iter().flat_map(|b| b.insts.iter()).any(|ins| ins.dst == x && matches!(&ins.op, Op::GetProp(_, pk) if pk == "prototype"))
+                            || self.def_inst(self.cur, x).is_some_and(|ins| matches!(&ins.op, Op::GetProp(_, pk) if pk == "prototype"))
                     })
                 });
                 !is_global_or_proto && (t.top || t.objs.iter().any(|s| self.cls.ta_elems.contains_key(s) || self.cls.dv_sites.contains(s)))
@@ -1575,7 +1645,7 @@ impl<'a> G<'a> {
             target.is_some_and(|t| t.top)
         };
         // (TSN_V2_INH_DEBUG=roots: a leaked definer is not followed, so that every other root shows; the output is unsound)
-        let leak = !self.read(NK::Inh(INH_LEAK)).is_empty() && std::env::var("TSN_V2_INH_DEBUG").map_or(true, |v| v != "roots");
+        let leak = !self.read(NK::Inh(INH_LEAK)).is_empty() && inh_debug_val() != Some("roots");
         // (closed world: a call `define_known` modeled, `o.defineProperty(t, k, d)` / `o.set(t, k, v)`, is that call)
         let leak = leak && !(self.def_known && self.opts.closed) && !(self.opts.closed && self.callee_builtin());
         if !args.is_empty() && (named || leak) {
@@ -1605,12 +1675,13 @@ impl<'a> G<'a> {
             roots::esc_debug(self, s); // (TSN_V2_ESCDBG)
             self.unsealed[s as usize] = true;
             self.grew += 1;
-            for n in self.site_nodes[s as usize].clone() {
-                for r in self.readers[n as usize].clone() {
+            for si in 0..self.site_nodes[s as usize].len() {
+                let n = self.site_nodes[s as usize][si];
+                for ri in 0..self.readers[n as usize].len() {
+                    let r = self.readers[n as usize][ri];
                     self.enqueue(r);
                 }
-                let c = self.nodes[n as usize].objs.clone();
-                self.escape_stack.extend(c);
+                self.escape_stack.extend(self.nodes[n as usize].objs.iter().copied());
             }
             if let Some(&c) = self.cls.finst.get(&s) {
                 // an instance of a constructor function: its [[Prototype]] is what `F.prototype` holds (predict_class.rs
@@ -3870,8 +3941,10 @@ impl<'a> G<'a> {
             a.only_num() && a.num.int && a.num.lo > -1.0
         }
     }
-    fn instanceof_branch_truth(&self, fi: u32, defs: &[Option<&mir::Inst>], c: ValId) -> Option<bool> {
-        let (x, y, pol) = instanceof_test(defs, c)?;
+    fn instanceof_branch_truth(&self, fi: u32, c: ValId) -> Option<bool> {
+        let f = &self.funcs[fi as usize];
+        let loc = &self.def_loc[fi as usize];
+        let (x, y, pol) = instanceof_test_loc(f, loc, c)?;
         let xv = self.vals[fi as usize].get(x as usize).filter(|a| !a.is_empty())?;
         if xv.top {
             return None;
@@ -4012,7 +4085,7 @@ impl<'a> G<'a> {
         self.cur = fi;
         let funcs = self.funcs;
         let f = &funcs[fi as usize];
-        let order = super::lir::rpo(f);
+        let order = self.rpos[fi as usize].take().unwrap_or_else(|| super::lir::rpo(f));
         if self.opts.narrow && self.brefs[fi as usize].is_none() {
             self.brefs[fi as usize] = Some(block_refs(f, &order));
         }
@@ -4023,7 +4096,6 @@ impl<'a> G<'a> {
         if !entered.is_empty() {
             entered[0] = true;
         }
-        let defs: Vec<Option<&mir::Inst>> = if prune { def_table(f) } else { Vec::new() };
         loop {
             let mut changed = false;
             for &bi in &order {
@@ -4038,7 +4110,7 @@ impl<'a> G<'a> {
                     // operands dominate it), so it produces nothing and has no effect. This makes every transfer function
                     // monotone (they are not at ∅: `num_of(∅)` is any number), so the fixpoint is the least one whatever
                     // the worklist order (design §3.4 rule 5; docs/REPORT-v2pi.md §14)
-                    if operands(&i.op).iter().any(|&x| self.vals[fi as usize][x as usize].is_empty()) {
+                    if any_operand(&i.op, |x| self.vals[fi as usize][x as usize].is_empty()) {
                         continue;
                     }
                     let mut r = self.transfer(fi, i);
@@ -4106,8 +4178,8 @@ impl<'a> G<'a> {
                 // normal, exception and resume edges (handler parameters get the values live at the throw); a branch the
                 // solve decides enters one side only
                 let skip = match &b.term {
-                    Term::Branch(c, bt, _, be, _) if prune && bt != be => match branch_truth(&self.vals[fi as usize], &self.sites, &defs, *c, 0)
-                        .or_else(|| self.instanceof_branch_truth(fi, &defs, *c))
+                    Term::Branch(c, bt, _, be, _) if prune && bt != be => match branch_truth_loc(&self.vals[fi as usize], &self.sites, f, &self.def_loc[fi as usize], *c, 0)
+                        .or_else(|| self.instanceof_branch_truth(fi, *c))
                     {
                         Some(true) => Some(*be),
                         Some(false) => Some(*bt),
@@ -4163,6 +4235,7 @@ impl<'a> G<'a> {
                 break;
             }
         }
+        self.rpos[fi as usize] = Some(order);
     }
 
     /// Run the worklist to the fixpoint; false when the work budget ran out first (the facts are then incomplete).
@@ -4207,38 +4280,34 @@ impl<'a> G<'a> {
     }
 }
 
-/// The defining instruction of each value of `f` (block parameters: None).
-fn def_table(f: &mir::Func) -> Vec<Option<&mir::Inst>> {
-    let mut def: Vec<Option<&mir::Inst>> = vec![None; f.tys.len()];
-    for b in &f.blocks {
-        for i in &b.insts {
-            def[i.dst as usize] = Some(i);
-        }
+#[inline]
+fn inst_at<'a>(f: &'a mir::Func, loc: &[(u32, u32)], v: ValId) -> Option<&'a mir::Inst> {
+    let &(bi, ii) = loc.get(v as usize)?;
+    if bi == u32::MAX {
+        None
+    } else {
+        Some(&f.blocks[bi as usize].insts[ii as usize])
     }
-    def
 }
 
-/// Whether a value used as a branch condition is always true / always false by the facts (None: either, or no fact yet).
-/// Truthiness of undefined / null (falsy) and of objects (truthy), `!`, and `===` / `==` / `!==` / `!=` whose outcome the
-/// operands' kinds decide (undefined or null against values that cannot be them; undefined against undefined).
-fn branch_truth(vals: &[AV], sites: &[SiteKind], defs: &[Option<&mir::Inst>], c: ValId, depth: u32) -> Option<bool> {
-    let av = |x: ValId| vals.get(x as usize).filter(|a| !a.is_empty());
+fn branch_truth_loc(vals: &[AV], sites: &[SiteKind], f: &mir::Func, loc: &[(u32, u32)], c: ValId, depth: u32) -> Option<bool> {
+    let av = |v: ValId| vals.get(v as usize).filter(|a| !a.is_empty());
     let cv = av(c)?;
     if cv.top || depth > 8 {
         return None;
     }
-    if !cv.objs.is_empty() && cv.prim == 0 {
+    if cv.prim == 0 && !cv.objs.is_empty() {
         return Some(true);
     }
     if cv.objs.is_empty() && cv.prim & !(P_UNDEF | P_NULL) == 0 {
         return Some(false);
     }
-    match defs.get(c as usize).copied().flatten().map(|i| &i.op) {
+    match inst_at(f, loc, c).map(|i| &i.op) {
         Some(Op::Const(mir::Const::Bool(b))) => Some(*b),
-        Some(Op::Truthy(x)) => branch_truth(vals, sites, defs, *x, depth + 1),
-        Some(Op::Unary(UnOp::Not, x)) => branch_truth(vals, sites, defs, *x, depth + 1).map(|b| !b),
+        Some(Op::Truthy(x)) => branch_truth_loc(vals, sites, f, loc, *x, depth + 1),
+        Some(Op::Unary(UnOp::Not, x)) => branch_truth_loc(vals, sites, f, loc, *x, depth + 1).map(|b| !b),
         Some(Op::Bin(op @ (BinOp::StrictEq | BinOp::StrictNe | BinOp::LooseEq | BinOp::LooseNe), x, y)) => {
-            if let Some(eq) = typeof_truth(vals, sites, defs, *x, *y).or_else(|| typeof_truth(vals, sites, defs, *y, *x)) {
+            if let Some(eq) = typeof_truth_loc(vals, sites, f, loc, *x, *y).or_else(|| typeof_truth_loc(vals, sites, f, loc, *y, *x)) {
                 return Some(if matches!(op, BinOp::StrictEq | BinOp::LooseEq) { eq } else { !eq });
             }
             let (a, b) = (av(*x)?, av(*y)?);
@@ -4250,16 +4319,9 @@ fn branch_truth(vals: &[AV], sites: &[SiteKind], defs: &[Option<&mir::Inst>], c:
     }
 }
 
-/// `typeof v` (the value `t`) against the string constant `k`, decided by what `v` can be: feature tests of things the
-/// program fixes (`typeof Int32Array === "function"`: the class of a built-in module, `typeof cb == "function"` of a
-/// closure, `typeof x === "undefined"` of a value that never is) leave one arm, which the solve then does not enter —
-/// bcryptjs's tables are Int32Arrays and nothing else once the plain-array arm is gone (REPORT-v2slow §5).
-/// "function": true when every object `v` may be is a function object of the program (closures, class constructors) and
-/// it is no primitive; false when it is no object at all. A primitive's name: true when `v` is only that, false when it
-/// cannot be that. (No answer for "object" as true, for symbols, or while nothing is known of `v`.)
-fn typeof_truth(vals: &[AV], sites: &[SiteKind], defs: &[Option<&mir::Inst>], t: ValId, k: ValId) -> Option<bool> {
-    let Some(Op::Unary(UnOp::Typeof, v)) = defs.get(t as usize).copied().flatten().map(|i| &i.op) else { return None };
-    let Some(Op::Const(mir::Const::Str(name))) = defs.get(k as usize).copied().flatten().map(|i| &i.op) else { return None };
+fn typeof_truth_loc(vals: &[AV], sites: &[SiteKind], f: &mir::Func, loc: &[(u32, u32)], t: ValId, k: ValId) -> Option<bool> {
+    let Some(Op::Unary(UnOp::Typeof, v)) = inst_at(f, loc, t).map(|i| &i.op) else { return None };
+    let Some(Op::Const(mir::Const::Str(name))) = inst_at(f, loc, k).map(|i| &i.op) else { return None };
     let a = vals.get(*v as usize).filter(|a| !a.is_empty() && !a.top)?;
     let prim = a.prim & P_ALL;
     let bit = match name.as_str() {
@@ -4284,6 +4346,22 @@ fn typeof_truth(vals: &[AV], sites: &[SiteKind], defs: &[Option<&mir::Inst>], t:
     } else {
         None
     }
+}
+
+fn instanceof_test_loc(f: &mir::Func, loc: &[(u32, u32)], mut c: ValId) -> Option<(ValId, ValId, bool)> {
+    let mut pol = true;
+    for _ in 0..4 {
+        match inst_at(f, loc, c).map(|i| &i.op) {
+            Some(Op::Truthy(x)) => c = *x,
+            Some(Op::Unary(UnOp::Not, x)) => {
+                pol = !pol;
+                c = *x;
+            }
+            Some(Op::Bin(BinOp::InstanceOf, x, y)) => return Some((*x, *y, pol)),
+            _ => return None,
+        }
+    }
+    None
 }
 
 /// `a === b` (`a == b` when loose) decided by kinds when `a` is only undefined / null.
@@ -4321,11 +4399,12 @@ enum Order {
 }
 
 fn worklist_order() -> Order {
-    match std::env::var("TSN_V2_PREDICT_ORDER").as_deref() {
+    static O: std::sync::OnceLock<Order> = std::sync::OnceLock::new();
+    *O.get_or_init(|| match std::env::var("TSN_V2_PREDICT_ORDER").as_deref() {
         Ok("rev") => Order::Rev,
         Ok("fifo") => Order::Fifo,
         _ => Order::Default,
-    }
+    })
 }
 
 /// Work budget of the whole-program solve, in evaluated instructions per MIR instruction (`predict`).
@@ -5058,8 +5137,16 @@ pub fn predict_keep(funcs: &[mir::Func], inits: &[DeclId], opts: Opts, hints: &s
     };
     let (g, mut p) = hinted_finish(g, opts, hints);
     p.calls = calls::init_calls(&g, inits);
-    p.repeated = Some(hot::repeated(&g, std::env::var("TSN_V2_HOT").is_ok_and(|v| v == "strict")));
-    p.loop_callees = Some(hot::loop_callees(&g));
+    let strict = std::env::var("TSN_V2_HOT").is_ok_and(|v| v == "strict");
+    if !strict
+        && let Some(sc) = g.ctr_scan.get()
+    {
+        p.repeated = Some(sc.hot.clone());
+        p.loop_callees = Some(sc.lc.clone());
+    } else {
+        p.repeated = Some(hot::repeated(&g, strict));
+        p.loop_callees = Some(hot::loop_callees(&g));
+    }
     (p, Some(inc::freeze(g)))
 }
 
@@ -5118,6 +5205,8 @@ fn solve_program<'a>(funcs: &'a [mir::Func], inits: &[DeclId], opts: Opts, assum
     }
     let lib = lib::lib_table(funcs, &fidx, &site_at);
     let (fresh_cjs_gets, fresh_cjs_loads) = fresh_cjs_gets_of(funcs, &fidx, &site_at);
+    let rets = ro::ret_params(funcs);
+    let ret_k = ro::ret_consts(funcs, &rets);
     let mut g = G {
         opts,
         funcs,
@@ -5128,15 +5217,19 @@ fn solve_program<'a>(funcs: &'a [mir::Func], inits: &[DeclId], opts: Opts, assum
         keys: Vec::new(),
         key_ix: FxHashMap::default(),
         nodes: Vec::new(),
+        node_keys: Vec::new(),
         nid: FxHashMap::default(),
         readers: Vec::new(),
         site_nodes: vec![Vec::new(); ns],
         vals: funcs.iter().map(|f| vec![AV::default(); f.tys.len()]).collect(),
+        def_loc: funcs.par_iter().map(build_def_loc).collect(),
+        rpos: vec![None; nf],
+        inh_idx: std::sync::OnceLock::new(),
         unread: unread_values(funcs),
-        args_local: funcs.iter().map(args_local_info).collect(),
+        args_local: funcs.par_iter().map(args_local_info).collect(),
         fresh_cjs_gets,
         fresh_cjs_loads,
-        cond_wraps: funcs.iter().map(cond_wrap_of).collect(),
+        cond_wraps: funcs.par_iter().map(cond_wrap_of).collect(),
         cond_wrap_sites: FxHashMap::default(),
         fproto_shared: FxHashSet::default(),
         tonly: Vec::new(),
@@ -5149,8 +5242,8 @@ fn solve_program<'a>(funcs: &'a [mir::Func], inits: &[DeclId], opts: Opts, assum
         ro: Vec::new(),
         ro_alias: Vec::new(),
         num_keys: (0, Vec::new()),
-        rets: ro::ret_params(funcs),
-        ret_k: ro::ret_consts(funcs, &ro::ret_params(funcs)),
+        rets,
+        ret_k,
         prog_strs: inh::prog_strs(funcs),
         ek_gen: FxHashSet::default(),
         leak: vec![false; ns],
@@ -5230,9 +5323,8 @@ fn solve_program<'a>(funcs: &'a [mir::Func], inits: &[DeclId], opts: Opts, assum
             }
         }
     }
-    (g.ro, g.ro_alias) = ro::ro_program(funcs, &fidx, opts);
-    g.tonly = ro::test_only(funcs, &fidx, &g.ro, &g.rets);
-    g.initialized = initialized_mod_vars(funcs, &fidx, inits, &vec![Vec::new(); nf + 1], None);
+    (g.ro, g.ro_alias, g.tonly) = ro::ro_program_full(funcs, &fidx, &g.rets, opts);
+    g.initialized = initialized_mod_vars(funcs, &fidx, inits, &vec![Vec::new(); nf + 1], None, None);
     let mut queued_all = false;
     let mut rounds = 0;
     loop {
@@ -5251,7 +5343,8 @@ fn solve_program<'a>(funcs: &'a [mir::Func], inits: &[DeclId], opts: Opts, assum
             }
             continue;
         }
-        let holds = initialized_mod_vars(funcs, &fidx, inits, &callee_edges(&g), Some(&g));
+        let ce = callee_edges(&g);
+        let holds = initialized_mod_vars(funcs, &fidx, inits, &ce, Some(&g), Some(&g.initialized));
         let mut dropped: Vec<DeclId> = g.initialized.iter().filter(|d| !holds.contains(d)).copied().collect();
         if dropped.is_empty() {
             break;
@@ -5279,7 +5372,15 @@ fn solve_program<'a>(funcs: &'a [mir::Func], inits: &[DeclId], opts: Opts, assum
 
 /// AGO hints (a dry run of each hinted function with the hinted parameter kinds gives its clone's values), then the
 /// predictions.
-fn hinted_finish<'a>(mut g: G<'a>, opts: Opts, hints: &super::hints::Resolved) -> (G<'a>, Predictions) {
+fn hinted_finish<'a>(g: G<'a>, opts: Opts, hints: &super::hints::Resolved) -> (G<'a>, Predictions) {
+    hinted_finish_inner(g, opts, hints, true)
+}
+
+fn hinted_finish_drop(g: G<'_>, opts: Opts, hints: &super::hints::Resolved) -> Predictions {
+    hinted_finish_inner(g, opts, hints, false).1
+}
+
+fn hinted_finish_inner<'a>(mut g: G<'a>, opts: Opts, hints: &super::hints::Resolved, keep_g: bool) -> (G<'a>, Predictions) {
     let funcs = g.funcs;
     let mut dry_runs: Vec<(u32, Vec<u8>, Vec<AV>, bool)> = Vec::new();
     let mut notes: Vec<String> = hints.ignored.clone();
@@ -5358,6 +5459,9 @@ fn hinted_finish<'a>(mut g: G<'a>, opts: Opts, hints: &super::hints::Resolved) -
             dry_runs.push((fi, kinds2, vals, true));
         }
     }
+    if !keep_g {
+        g.shrink_for_finish();
+    }
     let mut p = finish(&g, opts, &dry_runs);
     // receiver-contract clones (predict_rcon.rs; not of lib's functions)
     p.rcon_stats = rcon::clones(&g, &mut p.funcs, &mut p.clones, &hints.lib);
@@ -5370,29 +5474,40 @@ fn hinted_finish<'a>(mut g: G<'a>, opts: Opts, hints: &super::hints::Resolved) -
 /// and not loaded by a function that an earlier module init may call; or stored by the end of an init, and loaded only by functions
 /// that the code run so far does not name (those of modules that run later). Within the init itself, loads after the store.
 /// `callees`: call graph edges per function (`callee_edges`; index = number of functions: unknown code).
-fn initialized_mod_vars(funcs: &[mir::Func], fidx: &FxHashMap<DeclId, u32>, inits: &[DeclId], callees: &[Vec<u32>], solved: Option<&G>) -> FxHashSet<DeclId> {
+fn initialized_mod_vars(funcs: &[mir::Func], fidx: &FxHashMap<DeclId, u32>, inits: &[DeclId], callees: &[Vec<u32>], solved: Option<&G>, filter: Option<&FxHashSet<DeclId>>) -> FxHashSet<DeclId> {
     let mut out = FxHashSet::default();
     let makers = modvar::sole_makers(funcs, fidx);
     let mut seen = vec![false; funcs.len() + 1];
     let first = modvar::first_named(funcs, fidx, inits);
-    // stores per variable: which functions store it
-    let mut storers: FxHashMap<DeclId, FxHashSet<u32>> = FxHashMap::default();
+    let init_set: FxHashSet<u32> = inits.iter().filter_map(|id| fidx.get(id).copied()).collect();
+    // variables stored per init function, and loader functions per variable
+    let mut stored_by: FxHashMap<u32, FxHashSet<DeclId>> = FxHashMap::default();
     let mut loaders: FxHashMap<DeclId, FxHashSet<u32>> = FxHashMap::default();
     let mut in_eval_mods: FxHashSet<DeclId> = FxHashSet::default();
     for (fi, f) in funcs.iter().enumerate() {
+        let fi = fi as u32;
+        let is_init = init_set.contains(&fi);
         for b in &f.blocks {
             for i in &b.insts {
                 match &i.op {
                     Op::StoreModVar(d, _) => {
-                        storers.entry(*d).or_default().insert(fi as u32);
+                        if is_init && filter.is_none_or(|flt| flt.contains(d)) {
+                            stored_by.entry(fi).or_default().insert(*d);
+                        }
                     }
                     Op::LoadModVar(d) => {
-                        loaders.entry(*d).or_default().insert(fi as u32);
+                        if filter.is_none_or(|flt| flt.contains(d)) {
+                            loaders.entry(*d).or_default().insert(fi);
+                        }
                     }
                     Op::EvalMods(steps) => {
                         for s in steps {
-                            storers.entry(s.flag).or_default().insert(fi as u32);
-                            loaders.entry(s.flag).or_default().insert(fi as u32);
+                            if is_init && filter.is_none_or(|flt| flt.contains(&s.flag)) {
+                                stored_by.entry(fi).or_default().insert(s.flag);
+                            }
+                            if filter.is_none_or(|flt| flt.contains(&s.flag)) {
+                                loaders.entry(s.flag).or_default().insert(fi);
+                            }
                             in_eval_mods.insert(s.func);
                         }
                     }
@@ -5401,40 +5516,47 @@ fn initialized_mod_vars(funcs: &[mir::Func], fidx: &FxHashMap<DeclId, u32>, init
             }
         }
     }
+    let mut rctx = solved.map(|_| modvar::ReachCtx::new(funcs, callees.len()));
     for (k, id) in inits.iter().enumerate() {
         let Some(&ii) = fidx.get(id) else { continue };
-        let f = &funcs[ii as usize];
-        let (early, at_entry) = early_stores(f);
-        let at_return = modvar::stored_at_return(f, &at_entry);
-        let static_only = !in_eval_mods.contains(id);
-        // stored by this init (other functions may store it too: a store never makes a later load see undefined)
-        let mine: Vec<DeclId> = storers.iter().filter(|(_, st)| st.contains(&ii)).map(|(d, _)| *d).collect();
-        for d in mine {
-            let mut reached_before: Option<Vec<bool>> = None;
-            let ok = loaders.get(&d).is_none_or(|ls| {
-                ls.iter().all(|&l| {
-                    if l == ii {
-                        // loads in the init itself: after the store on every path
-                        load_after_store(&funcs[l as usize], &at_entry, d)
-                    } else if (early.contains(&d) || makers.get(&l) == Some(&ii) && modvar::made_after_store(f, &at_entry, d, funcs[l as usize].id)) && !(seen[l as usize] && first[l as usize] < k as u32)
-                        || at_return.contains(&d) && first[l as usize] > k as u32
-                    {
-                        true
-                    } else if at_return.contains(&d) && static_only && !(seen[l as usize] && first[l as usize] < k as u32) {
-                        match solved {
-                            None => true, // optimistic round 0 (re-checked against solved call graph)
-                            Some(g) => {
-                                let rb = reached_before.get_or_insert_with(|| modvar::reach_before_store(g, ii, &at_entry, d, callees));
-                                !rb[l as usize]
+        if let Some(mine) = stored_by.get(&ii) {
+            let f = &funcs[ii as usize];
+            let (early, at_entry) = early_stores(f);
+            let at_return = modvar::stored_at_return(f, &at_entry);
+            let static_only = !in_eval_mods.contains(id);
+            let mut init_callees: Option<modvar::InitInstCallees> = None;
+            for &d in mine {
+                let mut computed_rb = false;
+                let ok = loaders.get(&d).is_none_or(|ls| {
+                    ls.iter().all(|&l| {
+                        if l == ii {
+                            // loads in the init itself: after the store on every path
+                            load_after_store(&funcs[l as usize], &at_entry, d)
+                        } else if (early.contains(&d) || makers.get(&l) == Some(&ii) && modvar::made_after_store(f, &at_entry, d, funcs[l as usize].id)) && !(seen[l as usize] && first[l as usize] < k as u32)
+                            || at_return.contains(&d) && first[l as usize] > k as u32
+                        {
+                            true
+                        } else if at_return.contains(&d) && static_only && !(seen[l as usize] && first[l as usize] < k as u32) {
+                            match solved {
+                                None => true, // optimistic round 0 (re-checked against solved call graph)
+                                Some(g) => {
+                                    let ctx = rctx.as_mut().unwrap();
+                                    if !computed_rb {
+                                        let ic = init_callees.get_or_insert_with(|| ctx.build_init_callees(g, ii, &at_entry));
+                                        ctx.compute_before_store(f, &at_entry, ic, d, callees);
+                                        computed_rb = true;
+                                    }
+                                    !ctx.is_reached(l, callees)
+                                }
                             }
+                        } else {
+                            false
                         }
-                    } else {
-                        false
-                    }
-                })
-            });
-            if ok {
-                out.insert(d);
+                    })
+                });
+                if ok {
+                    out.insert(d);
+                }
             }
         }
         // the functions this init may reach run before the next init
@@ -5739,6 +5861,7 @@ fn finish(g: &G, opts: Opts, dry_runs: &[(u32, Vec<u8>, Vec<AV>, bool)]) -> Pred
         _ => {}
     }
     let func_pred = |fi: u32, avs: &[AV], sig: Sig, generic: bool| func_pred(g, fi, avs, sig, &sigs, &names, &co, opts, generic);
+    contract::prewarm(g);
     // (a contract whose failed check runs the generic body: that body's predictions too, `FuncPred::ctr_generic`, predict_rcon.rs)
     let two = contract::mode() == 1 && contract::on_fail_generic();
     let per: Vec<(FuncPred, Stats)> = (0..g.funcs.len())
@@ -5846,41 +5969,52 @@ fn finish(g: &G, opts: Opts, dry_runs: &[(u32, Vec<u8>, Vec<AV>, bool)]) -> Pred
     }
     // hinted clones
     let mut clones = Vec::new();
-    let mut built = Vec::new();
-    let lcs = if dry_runs.iter().any(|d| d.3) { hot::loop_callees(g) } else { FxHashSet::default() };
-    for (fi, kinds, vals, auto) in dry_runs {
-        let f = &g.funcs[*fi as usize];
-        let orig_sig = &sigs[*fi as usize];
-        let params = (0..f.nparams as usize)
-            .map(|i| {
-                if kinds[i] == 0 {
-                    return orig_sig.params[i];
-                }
-                let av = f.blocks.iter().flat_map(|b| b.insts.iter()).find(|x| matches!(x.op, Op::Param(n) if n as usize == i)).map(|x| vals[x.dst as usize].clone()).unwrap_or_default();
-                sig_rep(&av, opts)
-            })
-            .collect();
-        let mut ret = AV::default();
-        for b in &f.blocks {
-            if let Term::Return(x) = b.term {
-                ret.join(&vals[x as usize]);
-            }
-        }
-        let sig = Sig { params, ret: if ret.is_empty() { orig_sig.ret } else { sig_rep(&ret, opts) } };
-        // (a hinted clone has no contract where a failed check would run the generic body: the clone is that body's copy)
-        let (pred, _) = func_pred(*fi, vals, sig.clone(), contract::mode() == 1 && contract::on_fail_generic());
-        let pay = if *auto {
-            // (against the body the clone is a copy of: the generic one where the function has a contract — a contract's
-            // predictions differ from the clone's everywhere without the clone being any better: pi got 74 such clones)
-            match funcs.get(&f.id).and_then(|o| pspec::pays(f, o.ctr_generic.as_deref().unwrap_or(o), &pred, lcs.contains(&f.id))) {
-                Some(p) => Some(p),
-                None => continue,
-            }
+    let lcs_owned;
+    let lcs: &FxHashSet<DeclId> = if dry_runs.iter().any(|d| d.3) {
+        if let Some(sc) = g.ctr_scan.get() {
+            &sc.lc
         } else {
-            None
-        };
-        built.push((*fi, kinds, sig, pred, *auto, pay));
-    }
+            lcs_owned = hot::loop_callees(g);
+            &lcs_owned
+        }
+    } else {
+        lcs_owned = FxHashSet::default();
+        &lcs_owned
+    };
+    let generic_clone = contract::mode() == 1 && contract::on_fail_generic();
+    let built: Vec<_> = dry_runs
+        .par_iter()
+        .filter_map(|(fi, kinds, vals, auto)| {
+            let f = &g.funcs[*fi as usize];
+            let orig_sig = &sigs[*fi as usize];
+            let params = (0..f.nparams as usize)
+                .map(|i| {
+                    if kinds[i] == 0 {
+                        return orig_sig.params[i];
+                    }
+                    let av = f.blocks.iter().flat_map(|b| b.insts.iter()).find(|x| matches!(x.op, Op::Param(n) if n as usize == i)).map(|x| vals[x.dst as usize].clone()).unwrap_or_default();
+                    sig_rep(&av, opts)
+                })
+                .collect();
+            let mut ret = AV::default();
+            for b in &f.blocks {
+                if let Term::Return(x) = b.term {
+                    ret.join(&vals[x as usize]);
+                }
+            }
+            let sig = Sig { params, ret: if ret.is_empty() { orig_sig.ret } else { sig_rep(&ret, opts) } };
+            // (a hinted clone has no contract where a failed check would run the generic body: the clone is that body's copy)
+            let (pred, _) = func_pred(*fi, vals, sig.clone(), generic_clone);
+            let pay = if *auto {
+                // (against the body the clone is a copy of: the generic one where the function has a contract — a contract's
+                // predictions differ from the clone's everywhere without the clone being any better: pi got 74 such clones)
+                Some(funcs.get(&f.id).and_then(|o| pspec::pays(f, o.ctr_generic.as_deref().unwrap_or(o), &pred, lcs.contains(&f.id)))?)
+            } else {
+                None
+            };
+            Some((*fi, kinds, sig, pred, *auto, pay))
+        })
+        .collect();
     // (declared / int32 clones: the best within the program's budget)
     let keep = pspec::select(&built.iter().map(|b| b.5).collect::<Vec<_>>());
     for (k, (fi, kinds, sig, pred, auto, _)) in built.into_iter().enumerate() {
@@ -5984,9 +6118,9 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
     let mut term_used: FxHashSet<ValId> = FxHashSet::default();
     for b in &f.blocks {
         for i in &b.insts {
-            for o in operands(&i.op) {
+            for_each_operand(&i.op, |o| {
                 uses.entry(o).or_default().push((&i.op, i.dst));
-            }
+            });
         }
         match &b.term {
             Term::Jump(_, a) => term_used.extend(a.iter().copied()),
@@ -6244,7 +6378,7 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
                     insts.insert(i.dst, IPred::NewArrF64);
                 }
                 Op::Global(n) if opts.pin && g.global_fixed_ro(n) && pins::GLOBALS.contains(&n.as_str()) => {
-                    pins::add(n.clone());
+                    pins::add_str(n);
                     insts.insert(i.dst, IPred::GPin);
                 }
                 Op::Call(fv, _, _) if opts.calls && opts.pin && g.global_direct(fi, *fv, None).is_some() => {
@@ -6265,7 +6399,7 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
                         st.direct += 1;
                     } else if fa.top
                         && callg_on()
-                        && let Some(t) = phi_closure(fm, *fv).and_then(|d| g.funcs.iter().position(|x| x.id == d)).map(|t| t as u32)
+                        && let Some(t) = phi_closure(fm, *fv).and_then(|d| g.fidx.get(&d).copied())
                         && {
                             let x = &g.funcs[t as usize];
                             !x.rest && !is_gen(x) && matches!(x.kind, FnKind::Normal | FnKind::Arrow | FnKind::Method) && !g.lib.by_func.contains_key(&t)
@@ -6454,7 +6588,7 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
                             insts.insert(i.dst, IPred::Direct(d));
                             callee_sigs.insert(d, sigs[t as usize].clone());
                             st.direct += 1;
-                            if std::env::var_os("TSN_V2_CHA_WHY").is_some() {
+                            if cha_why_on() {
                                 eprintln!("cha-direct\t{}\tv{}\t{k}\tvalue\tncap {}\tprim {:#x}", f.name, i.dst, g.funcs[t as usize].ncaptures, a.prim);
                             }
                             // proof rule (b): the method load is pure, and the target needs no environment
@@ -6491,7 +6625,7 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
                         insts.insert(i.dst, IPred::Direct(d));
                         callee_sigs.insert(d, sigs[t as usize].clone());
                         st.direct += 1;
-                        if std::env::var_os("TSN_V2_CHA_WHY").is_some() {
+                        if cha_why_on() {
                             eprintln!("cha-direct\t{}\tv{}\t{k}\tcands\tncap {}\tprim {:#x}\tliteral {}", f.name, i.dst, g.funcs[t as usize].ncaptures, a.prim, a.objs.iter().any(|&s| !(g.cls.inst.contains(&s) || g.cls.class.contains_key(&s))));
                         }
                         // (the load is then only the test of the receiver: class instances / prototypes / classes whose
@@ -6546,7 +6680,11 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
                 (Op::LoadMethod(o, _), _) if math_loads.contains(&i.dst) => Some(*o),
                 _ => None,
             };
-            other_uses.extend(operands(&i.op).into_iter().filter(|v| Some(*v) != recv));
+            for_each_operand(&i.op, |v| {
+                if Some(v) != recv {
+                    other_uses.insert(v);
+                }
+            });
         }
     }
     for b in &f.blocks {
@@ -6602,11 +6740,11 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
                             callee_sigs.insert(d, sigs[t as usize].clone());
                         }
                         None => {
-                            if std::env::var_os("TSN_V2_IC_WHY").is_some() {
+                            if ic_why_on() {
                                 eprintln!("v2 ic-why: {} .{}: recv {:?}", g.funcs[fi as usize].name, k, avs[*o as usize]);
                             }
                             insts.insert(i.dst, IPred::ProtoIC);
-                            if std::env::var_os("TSN_V2_CHA_WHY").is_some() {
+                            if cha_why_on() {
                                 eprintln!("cha-why\t{}\tv{}\t{k}\t{}", f.name, i.dst, class::method_why(g, &avs[*o as usize], k));
                             }
                         }
@@ -6718,7 +6856,7 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
     } else {
         Default::default()
     };
-    if std::env::var_os("TSN_V2_BIGDBG").is_some() {
+    if bigdbg_on() {
         for i in f.blocks.iter().flat_map(|b| b.insts.iter()) {
             if let Op::Bin(op, x, y) = &i.op {
                 let d = |x: ValId| { let b = &avs[x as usize]; format!("{}{:x}", if b.top { "T" } else if !b.objs.is_empty() { "O" } else { "p" }, b.prim) };
@@ -6728,7 +6866,7 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
             }
         }
     }
-    if std::env::var_os("TSN_V2_PRIMDBG").is_some() {
+    if primdbg_on() {
         for i in f.blocks.iter().flat_map(|b| b.insts.iter()) {
             let (o, k, args): (ValId, &str, Vec<ValId>) = match &i.op {
                 Op::CallMethod(o, k, a, _) => (*o, k.as_str(), a.clone()),
@@ -7242,7 +7380,7 @@ fn unread_values(funcs: &[mir::Func]) -> Vec<Vec<bool>> {
                 for i in &b.insts {
                     match &i.op {
                         Op::StoreModVar(d, _) if !loaded.contains(d) => {}
-                        op => operands(op).iter().for_each(&mut used),
+                        op => for_each_operand(op, |x| used(&x)),
                     }
                     if let mir::Exc::To(_, a) = &i.exc {
                         a.iter().for_each(&mut used);
@@ -7264,6 +7402,110 @@ fn unread_values(funcs: &[mir::Func]) -> Vec<Vec<bool>> {
             un
         })
         .collect()
+}
+
+fn build_def_loc(f: &mir::Func) -> Vec<(u32, u32)> {
+    let mut loc = vec![(u32::MAX, 0u32); f.tys.len()];
+    for (bi, b) in f.blocks.iter().enumerate() {
+        for (ii, i) in b.insts.iter().enumerate() {
+            if let Some(slot) = loc.get_mut(i.dst as usize) {
+                *slot = (bi as u32, ii as u32);
+            }
+        }
+    }
+    loc
+}
+
+#[inline]
+pub fn any_operand(op: &Op, mut f: impl FnMut(ValId) -> bool) -> bool {
+    match op {
+        Op::Const(_) | Op::Param(_) | Op::LoadModVar(_) | Op::EvalMods(_) | Op::EnvCell(_) | Op::EnvVal(_) | Op::FuncObj(_) | Op::This | Op::NewTarget | Op::Global(_) | Op::RegExpLit(..) | Op::CatchValue | Op::ResumeKind | Op::ResumeVal => false,
+        Op::DelegateIter(x)
+        | Op::Unary(_, x)
+        | Op::Truthy(x)
+        | Op::ToNum(x)
+        | Op::ToStr(x)
+        | Op::TypeChk(x, _)
+        | Op::IsNullish(x)
+        | Op::StoreModVar(_, x)
+        | Op::NewCell(x)
+        | Op::LoadCell(x)
+        | Op::GetProp(x, _)
+        | Op::LoadMethod(x, _) => f(*x),
+        Op::Bin(_, a, b) | Op::GetElem(a, b) | Op::SetProp(a, _, b) | Op::StoreCell(a, b) | Op::LoadMethodElem(a, b) => f(*a) || f(*b),
+        Op::DelegateStep(a, b, c) | Op::SetElem(a, b, c) => f(*a) || f(*b) || f(*c),
+        Op::CallDirect(_, xs) | Op::Builtin(_, xs) | Op::NewArr(xs) | Op::MakeClosure(_, xs) | Op::Class(_, xs) | Op::Prim(_, xs) | Op::Native(_, xs) | Op::NewObj(_, xs) => xs.iter().copied().any(f),
+        Op::Call(fv, t, xs) => f(*fv) || f(*t) || xs.iter().copied().any(f),
+        Op::Construct(fv, xs, nt, _) => f(*fv) || xs.iter().copied().any(&mut f) || f(*nt),
+        Op::CallMethod(o, _, xs, m) => f(*o) || xs.iter().copied().any(&mut f) || m.is_some_and(f),
+        Op::CallMethodElem(o, k, xs, m) => f(*o) || f(*k) || xs.iter().copied().any(&mut f) || m.is_some_and(f),
+    }
+}
+
+#[inline]
+pub fn for_each_operand(op: &Op, mut f: impl FnMut(ValId)) {
+    match op {
+        Op::Const(_) | Op::Param(_) | Op::LoadModVar(_) | Op::EvalMods(_) | Op::EnvCell(_) | Op::EnvVal(_) | Op::FuncObj(_) | Op::This | Op::NewTarget | Op::Global(_) | Op::RegExpLit(..) | Op::CatchValue | Op::ResumeKind | Op::ResumeVal => {}
+        Op::DelegateIter(x)
+        | Op::Unary(_, x)
+        | Op::Truthy(x)
+        | Op::ToNum(x)
+        | Op::ToStr(x)
+        | Op::TypeChk(x, _)
+        | Op::IsNullish(x)
+        | Op::StoreModVar(_, x)
+        | Op::NewCell(x)
+        | Op::LoadCell(x)
+        | Op::GetProp(x, _)
+        | Op::LoadMethod(x, _) => f(*x),
+        Op::Bin(_, a, b) | Op::GetElem(a, b) | Op::SetProp(a, _, b) | Op::StoreCell(a, b) | Op::LoadMethodElem(a, b) => {
+            f(*a);
+            f(*b);
+        }
+        Op::DelegateStep(a, b, c) | Op::SetElem(a, b, c) => {
+            f(*a);
+            f(*b);
+            f(*c);
+        }
+        Op::CallDirect(_, xs) | Op::Builtin(_, xs) | Op::NewArr(xs) | Op::MakeClosure(_, xs) | Op::Class(_, xs) | Op::Prim(_, xs) | Op::Native(_, xs) | Op::NewObj(_, xs) => {
+            for &x in xs {
+                f(x);
+            }
+        }
+        Op::Call(fv, t, xs) => {
+            f(*fv);
+            f(*t);
+            for &x in xs {
+                f(x);
+            }
+        }
+        Op::Construct(fv, xs, nt, _) => {
+            f(*fv);
+            for &x in xs {
+                f(x);
+            }
+            f(*nt);
+        }
+        Op::CallMethod(o, _, xs, m) => {
+            f(*o);
+            for &x in xs {
+                f(x);
+            }
+            if let Some(m) = *m {
+                f(m);
+            }
+        }
+        Op::CallMethodElem(o, k, xs, m) => {
+            f(*o);
+            f(*k);
+            for &x in xs {
+                f(x);
+            }
+            if let Some(m) = *m {
+                f(m);
+            }
+        }
+    }
 }
 
 pub fn operands(op: &Op) -> Vec<ValId> {

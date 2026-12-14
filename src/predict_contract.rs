@@ -322,9 +322,23 @@ pub(super) struct Scan {
     /// the same for an unknown object (every class): the first few places
     layout_any: Vec<String>,
     /// the functions a loop may run (predict_hot.rs): only they get contracts (a check costs code; REPORT-v2pi §29)
-    hot: FxHashSet<DeclId>,
+    pub(super) hot: FxHashSet<DeclId>,
     /// the functions a loop calls directly (predict_hot.rs `loop_callees`): one more unit of static heat for their calls
-    lc: FxHashSet<DeclId>,
+    pub(super) lc: FxHashSet<DeclId>,
+    /// reverse index of `parent(g, c)`: parent class site → direct child class sites
+    children: FxHashMap<u32, Vec<u32>>,
+    /// reverse index of `g.cls.proto_meth`: method function → key name
+    proto_meth_by_fn: FxHashMap<u32, String>,
+    /// reverse index of `g.cls.class`: constructor function → min class site
+    class_by_ctor: FxHashMap<u32, u32>,
+    /// reverse index of private methods: closure function → unique class site (`priv_method_class`)
+    priv_method_class: FxHashMap<u32, u32>,
+}
+
+pub(super) fn prewarm(g: &G) {
+    if mode() != 0 {
+        let _ = g.ctr_scan.get_or_init(|| scan_program(g));
+    }
 }
 
 fn scan<R>(g: &G, f: impl FnOnce(&Scan) -> R) -> R {
@@ -338,10 +352,10 @@ fn scan<R>(g: &G, f: impl FnOnce(&Scan) -> R) -> R {
 /// The class sites whose instances / prototype the program hands to Object.create / setPrototypeOf / `__proto__`, with
 /// their ancestors (`Scan::dynamic`).
 pub(super) fn dynamic_classes(g: &G) -> FxHashSet<u32> {
-    let inst_class: FxHashMap<u32, u32> = g.cls.inst_of.iter().map(|(&c, &i)| (i, c)).collect();
+    let inst_class = &g.cls.class_of_inst;
     let mut marked: Vec<u32> = Vec::new();
     for (fi, f) in g.funcs.iter().enumerate() {
-        let def: FxHashMap<ValId, &Op> = f.blocks.iter().flat_map(|b| b.insts.iter()).map(|i| (i.dst, &i.op)).collect();
+        let fi_u = fi as u32;
         let mut mark = |x: ValId| {
             for &o in g.vals[fi].get(x as usize).map_or(&[][..], |a| a.objs.as_slice()) {
                 if let Some(&c) = g.cls.proto_class.get(&o).or(inst_class.get(&o)) {
@@ -349,7 +363,7 @@ pub(super) fn dynamic_classes(g: &G) -> FxHashSet<u32> {
                 }
             }
             // `C.prototype` whose value the solve lost (an escaped class): the class itself
-            if let Some(Op::GetProp(c, k)) = def.get(&x)
+            if let Some(Op::GetProp(c, k)) = g.def_inst(fi_u, x).map(|i| &i.op)
                 && k == "prototype"
             {
                 for &o in g.vals[fi].get(*c as usize).map_or(&[][..], |a| a.objs.as_slice()) {
@@ -410,7 +424,7 @@ fn by_name() -> bool {
 
 /// the object sites a [[Get]] / [[Set]] of a method of class site c (or of a method c's instances inherit) may land on:
 /// the prototypes and instances of c's chain, its ancestors and every class extending it
-fn chain_objs(g: &G, c: u32) -> FxHashSet<u32> {
+fn chain_objs(g: &G, sc: &Scan, c: u32) -> FxHashSet<u32> {
     let mut cs: FxHashSet<u32> = FxHashSet::default();
     let mut x = Some(c);
     for _ in 0..16 {
@@ -418,15 +432,17 @@ fn chain_objs(g: &G, c: u32) -> FxHashSet<u32> {
         cs.insert(y);
         x = parent(g, y);
     }
-    for &c2 in g.cls.class.keys() {
-        let mut x = Some(c2);
-        for _ in 0..16 {
-            let Some(y) = x else { break };
-            if y == c {
-                cs.insert(c2);
-                break;
+    let mut st: Vec<(u32, u8)> = vec![(c, 0)];
+    while let Some((cur, d)) = st.pop() {
+        if d >= 16 {
+            continue;
+        }
+        if let Some(ch) = sc.children.get(&cur) {
+            for &c2 in ch {
+                if cs.insert(c2) {
+                    st.push((c2, d + 1));
+                }
             }
-            x = parent(g, y);
         }
     }
     let mut out = FxHashSet::default();
@@ -442,7 +458,7 @@ fn chain_objs(g: &G, c: u32) -> FxHashSet<u32> {
 }
 
 /// key k is read (or written) on an object that may be a prototype / instance of class site c's chain
-fn touches(m: &FxHashMap<String, Recv>, g: &G, k: &str, c: u32) -> bool {
+fn touches(m: &FxHashMap<String, Recv>, g: &G, sc: &Scan, k: &str, c: u32) -> bool {
     match m.get(k) {
         None => false,
         Some(None) => true,
@@ -450,15 +466,60 @@ fn touches(m: &FxHashMap<String, Recv>, g: &G, k: &str, c: u32) -> bool {
             if os.is_empty() {
                 return false;
             }
-            let ch = chain_objs(g, c);
+            let ch = chain_objs(g, sc, c);
             os.iter().any(|o| ch.contains(o))
         }
     }
 }
 
 fn scan_program(g: &G) -> Scan {
-    let mut sc = Scan { written: FxHashMap::default(), read: FxHashMap::default(), dynamic: FxHashSet::default(), proxy: false, layout_mut: FxHashSet::default(), layout_any: Vec::new(), hot: super::hot::repeated(g, false), lc: super::hot::loop_callees(g) };
-    let inst_class: FxHashMap<u32, u32> = g.cls.inst_of.iter().map(|(&c, &i)| (i, c)).collect();
+    let mut children: FxHashMap<u32, Vec<u32>> = FxHashMap::default();
+    let mut class_by_ctor: FxHashMap<u32, u32> = FxHashMap::default();
+    let mut pmc: FxHashMap<u32, Option<u32>> = FxHashMap::default();
+    for (&c, &(ct, _)) in &g.cls.class {
+        class_by_ctor.entry(ct).and_modify(|x| *x = (*x).min(c)).or_insert(c);
+        if let Some(p) = parent(g, c) {
+            children.entry(p).or_default().push(c);
+        }
+        let f = &g.funcs[ct as usize];
+        for i in f.blocks.iter().flat_map(|b| b.insts.iter()) {
+            if let Op::Class(mir::ClassOp::PrivAdd { method: true, .. }, xs) = &i.op
+                && let Some(a) = g.vals[ct as usize].get(xs[2] as usize)
+            {
+                for &o in &a.objs {
+                    if let SiteKind::Closure(fi) = g.sites[o as usize] {
+                        let e = pmc.entry(fi).or_insert(Some(c));
+                        if a.objs.len() != 1 || *e != Some(c) {
+                            *e = None;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let priv_method_class: FxHashMap<u32, u32> = pmc.into_iter().filter_map(|(fi, c)| c.map(|c| (fi, c))).collect();
+    let mut proto_meth_by_fn: FxHashMap<u32, String> = FxHashMap::default();
+    for ((_, k), &fi) in &g.cls.proto_meth {
+        proto_meth_by_fn.entry(fi).or_insert_with(|| k.clone());
+    }
+    let ((hot, lc), mut sc) = rayon::join(
+        || rayon::join(|| super::hot::repeated(g, false), || super::hot::loop_callees(g)),
+        || {
+            let mut sc = Scan {
+                written: FxHashMap::default(),
+                read: FxHashMap::default(),
+                dynamic: FxHashSet::default(),
+                proxy: false,
+                layout_mut: FxHashSet::default(),
+                layout_any: Vec::new(),
+                hot: FxHashSet::default(),
+                lc: FxHashSet::default(),
+                children,
+                proto_meth_by_fn,
+                class_by_ctor,
+                priv_method_class,
+            };
+    let inst_class = &g.cls.class_of_inst;
     let mut marked: Vec<u32> = Vec::new();
     // reads from a built-in prototype (`Object.prototype.toString.call(x)`): no class's prototype or instance, unless the
     // program writes that global
@@ -467,37 +528,61 @@ fn scan_program(g: &G) -> Scan {
     // (names written as a property by name — `globalThis.Object = X` — or by a defining call's string argument)
     let mut gw: FxHashSet<String> = FxHashSet::default();
     const BUILTIN: [&str; 14] = ["Object", "Array", "Function", "String", "Number", "Boolean", "Symbol", "BigInt", "Error", "RegExp", "Date", "Map", "Set", "Promise"];
+    let mut used: Vec<bool> = Vec::new();
     for (fi, f) in g.funcs.iter().enumerate() {
-        let mut strs: FxHashMap<ValId, &str> = FxHashMap::default();
-        let defs: FxHashMap<ValId, &Op> = f.blocks.iter().flat_map(|b| b.insts.iter()).map(|i| (i.dst, &i.op)).collect();
+        let fi_u = fi as u32;
+        let def_op = |x: ValId| g.def_inst(fi_u, x).map(|i| &i.op);
         let builtin_proto = |o: ValId| -> Option<&str> {
-            let Some(Op::GetProp(x, p)) = defs.get(&o) else { return None };
-            let Some(Op::Global(n)) = defs.get(x) else { return None };
+            let Some(Op::GetProp(x, p)) = def_op(o) else { return None };
+            let Some(Op::Global(n)) = def_op(*x) else { return None };
             (p == "prototype" && BUILTIN.contains(&n.as_str())).then_some(n.as_str())
         };
-        let mut used: FxHashSet<ValId> = FxHashSet::default();
-        // (`o.m?.()` / `o?.m()`: GetProp then Call(m, o, args), a method call on o like CallMethod — not m read as a value)
-        let getrecv: FxHashMap<ValId, ValId> = f.blocks.iter().flat_map(|b| b.insts.iter()).filter_map(|i| if let Op::GetProp(o, _) = &i.op { Some((i.dst, *o)) } else { None }).collect();
+        used.clear();
+        used.resize(f.tys.len(), false);
+        let by_name_flag = by_name();
+        let on_fail_gen = on_fail_generic();
         for b in &f.blocks {
             for i in &b.insts {
-                if let Op::Const(mir::Const::Str(x)) = &i.op {
-                    strs.insert(i.dst, x);
-                }
-                if matches!(&i.op, Op::Global(n) if n == "Proxy") && !on_fail_generic() {
+                if matches!(&i.op, Op::Global(n) if n == "Proxy") && !on_fail_gen {
                     sc.proxy = true;
                 }
                 match &i.op {
-                    Op::Call(m, t, args) if !by_name() && getrecv.get(m) == Some(t) && m != t && !args.contains(m) => {
-                        used.insert(*t);
-                        used.extend(args.iter().copied());
+                    Op::Call(m, t, args)
+                        if !by_name_flag
+                            && matches!(def_op(*m), Some(Op::GetProp(o, _)) if o == t)
+                            && m != t
+                            && !args.contains(m) =>
+                    {
+                        if let Some(u) = used.get_mut(*t as usize) {
+                            *u = true;
+                        }
+                        for &a in args {
+                            if let Some(u) = used.get_mut(a as usize) {
+                                *u = true;
+                            }
+                        }
                     }
                     // (an inlined call's guard compares the loaded method with its target: not a read of it as a value)
                     Op::Native(n, _) if n.starts_with(crate::inline::FNIS) || n.starts_with(crate::mir_yieldstar::GENIS) => {}
-                    op => used.extend(operands(op)),
+                    op => for_each_operand(op, |x| {
+                        if let Some(u) = used.get_mut(x as usize) {
+                            *u = true;
+                        }
+                    }),
                 }
             }
-            used.extend(mir::edges(b).into_iter().flat_map(|(_, a)| a.to_vec()));
-            used.extend(term_uses(&b.term));
+            for (_, a) in mir::edges(b) {
+                for &x in a {
+                    if let Some(u) = used.get_mut(x as usize) {
+                        *u = true;
+                    }
+                }
+            }
+            for x in term_uses(&b.term) {
+                if let Some(u) = used.get_mut(x as usize) {
+                    *u = true;
+                }
+            }
         }
         let mut mark = |x: ValId| {
             for &o in g.vals[fi].get(x as usize).map_or(&[][..], |a| a.objs.as_slice()) {
@@ -524,7 +609,7 @@ fn scan_program(g: &G) -> Scan {
         };
         for i in f.blocks.iter().flat_map(|b| b.insts.iter()) {
             match &i.op {
-                Op::Construct(c, args, _, _) if matches!(defs.get(c), Some(Op::Global(n)) if n == "Proxy") => {
+                Op::Construct(c, args, _, _) if matches!(def_op(*c), Some(Op::Global(n)) if n == "Proxy") => {
                     if let Some(&t) = args.first() {
                         lm(t, "proxy-target", &mut sc);
                     }
@@ -541,11 +626,11 @@ fn scan_program(g: &G) -> Scan {
             // `Reflect.apply(o[k], x, a)`): its class's methods may run on any `this`
             let applied = match &i.op {
                 Op::CallMethod(fv, m, _, _) if matches!(m.as_str(), "call" | "apply" | "bind") => Some(*fv),
-                Op::CallMethod(r, m, args, _) if m == "apply" && matches!(defs.get(r), Some(Op::Global(n)) if n == "Reflect") => args.first().copied(),
+                Op::CallMethod(r, m, args, _) if m == "apply" && matches!(def_op(*r), Some(Op::Global(n)) if n == "Reflect") => args.first().copied(),
                 _ => None,
             };
             if let Some(fv) = applied
-                && let Some(Op::GetElem(o, _) | Op::LoadMethodElem(o, _)) = defs.get(&fv)
+                && let Some(Op::GetElem(o, _) | Op::LoadMethodElem(o, _)) = def_op(fv)
             {
                 lm(*o, "computed-method-applied", &mut sc);
                 match recv(*o) {
@@ -567,13 +652,13 @@ fn scan_program(g: &G) -> Scan {
             // lru-cache lose every contract to lib's computed reads), so there only the reads applied to another `this`
             // count (above), and any use of the global `Proxy`
             if let Op::GetElem(o, k) = &i.op
-                && used.contains(&i.dst)
+                && used.get(i.dst as usize).copied().unwrap_or(false)
             {
                 let ka = g.vals[fi].get(*k as usize);
                 let numeric = ka.is_some_and(|a| !a.top && a.objs.is_empty() && a.prim & !P_NUM == 0);
-                match defs.get(k) {
+                match def_op(*k) {
                     Some(Op::Const(mir::Const::Str(key))) => add_recv(&mut sc.read, key, recv(*o)),
-                    _ if numeric || by_name() => {}
+                    _ if numeric || by_name_flag => {}
                     _ => match {
                         lm(*o, "computed-read", &mut sc);
                         recv(*o)
@@ -600,12 +685,12 @@ fn scan_program(g: &G) -> Scan {
                         mark(*v);
                     }
                 }
-                Op::GetProp(o, k) if used.contains(&i.dst) => {
+                Op::GetProp(o, k) if used.get(i.dst as usize).copied().unwrap_or(false) => {
                     if recv(*o).is_none() && keydbg(k) {
                         eprintln!("contract key {k}: read as a value from an unknown receiver in {}: {:?}", f.name, i.op);
                     }
                     match builtin_proto(*o) {
-                        Some(n) if recv(*o).is_none() && !by_name() => builtin_reads.push((k.clone(), n.to_string())),
+                        Some(n) if recv(*o).is_none() && !by_name_flag => builtin_reads.push((k.clone(), n.to_string())),
                         _ => add_recv(&mut sc.read, k, recv(*o)),
                     }
                 }
@@ -613,20 +698,20 @@ fn scan_program(g: &G) -> Scan {
                 Op::Prim(Prim::LitProto, xs) => xs.iter().for_each(|&a| mark(a)),
                 Op::Class(mir::ClassOp::DefineMethod { .. }, _) | Op::GetProp(..) | Op::Const(_) => {}
                 // (a comparison's operands go nowhere: `id === "process"` writes no key)
-                Op::Bin(crate::hir::BinOp::Lt | crate::hir::BinOp::Le | crate::hir::BinOp::Gt | crate::hir::BinOp::Ge | crate::hir::BinOp::StrictEq | crate::hir::BinOp::StrictNe | crate::hir::BinOp::LooseEq | crate::hir::BinOp::LooseNe | crate::hir::BinOp::InstanceOf | crate::hir::BinOp::In, _, _) if !by_name() => {}
+                Op::Bin(crate::hir::BinOp::Lt | crate::hir::BinOp::Le | crate::hir::BinOp::Gt | crate::hir::BinOp::Ge | crate::hir::BinOp::StrictEq | crate::hir::BinOp::StrictNe | crate::hir::BinOp::LooseEq | crate::hir::BinOp::LooseNe | crate::hir::BinOp::InstanceOf | crate::hir::BinOp::In, _, _) if !by_name_flag => {}
                 op => {
                     let defining = matches!(op, Op::CallMethod(_, m, _, _) if matches!(m.as_str(), "defineProperty" | "defineProperties" | "set" | "assign" | "__defineSetter__" | "__defineGetter__"));
-                    for x in operands(op) {
-                        if defining && let Some(s) = strs.get(&x) {
-                            gw.insert(s.to_string());
-                        }
-                        if let Some(s) = strs.get(&x) {
+                    for_each_operand(op, |x| {
+                        if let Some(Op::Const(mir::Const::Str(s))) = def_op(x) {
+                            if defining {
+                                gw.insert(s.clone());
+                            }
                             if keydbg(s) {
                                 eprintln!("contract key {s}: a string operand in {}: {:?}", f.name, op);
                             }
                             add_recv(&mut sc.written, s, None);
                         }
-                    }
+                    });
                 }
             }
         }
@@ -646,6 +731,11 @@ fn scan_program(g: &G) -> Scan {
             marked.push(p);
         }
     }
+    sc
+        },
+    );
+    sc.hot = hot;
+    sc.lc = lc;
     sc
 }
 
@@ -682,7 +772,7 @@ pub(super) fn provable(g: &G, fi: u32) -> Result<(), String> {
 
 /// the method `this.m()` reaches from class site c: unique (no subclass of c defines `m` on its prototype)
 fn cha(g: &G, c: u32, m: &str) -> Option<u32> {
-    if m == "constructor" || scan(g, |s| touches(&s.written, g, m, c)) {
+    if m == "constructor" || scan(g, |s| touches(&s.written, g, s, m, c)) {
         return None;
     }
     // a subclass (statically extending c, at any depth) that defines m
@@ -777,14 +867,14 @@ fn analyze_why(g: &G, fi: u32) -> &'static str {
             None => return "not-a-class-method",
         },
     };
-    let key = g.cls.proto_meth.iter().find(|(_, x)| **x == fi).map(|((_, k), _)| k.clone());
+    let key = scan(g, |s| s.proto_meth_by_fn.get(&fi).cloned());
     if scan(g, |s| s.dynamic.contains(&c)) {
         return "class-dynamic";
     }
-    if scan(g, |s| key.as_ref().is_some_and(|k| touches(&s.read, g, k, c))) {
+    if scan(g, |s| key.as_ref().is_some_and(|k| touches(&s.read, g, s, k, c))) {
         return if scan(g, |s| key.as_ref().is_some_and(|k| matches!(s.read.get(k), Some(None)))) { "method-read-as-value(any)" } else { "method-read-as-value(own)" };
     }
-    if scan(g, |s| key.as_ref().is_some_and(|k| touches(&s.written, g, k, c))) {
+    if scan(g, |s| key.as_ref().is_some_and(|k| touches(&s.written, g, s, k, c))) {
         return if scan(g, |s| key.as_ref().is_some_and(|k| matches!(s.written.get(k), Some(None)))) { "method-written(any)" } else { "method-written(own)" };
     }
     if g.cls.class.get(&c).is_none() {
@@ -815,10 +905,14 @@ pub(super) fn analyze_assumed(g: &G, fi: u32, this_class: Option<u32>, _params: 
         (None, None) => priv_method_class(g, fi)?,
     };
     // (a method read as a value may run on any `this`; a class whose prototype / instances other objects inherit from)
-    let key = g.cls.proto_meth.iter().find(|(_, x)| **x == fi).map(|((_, k), _)| k.clone());
     // (the receivers that matter: those of the class fi is a method of, and of the assumed class when that is another)
     let mc = g.cls.method_class.get(&fi).copied().unwrap_or(c);
-    if scan(g, |s| s.dynamic.contains(&c) || key.is_some_and(|k| [c, mc].iter().any(|&x| touches(&s.read, g, &k, x) || touches(&s.written, g, &k, x)))) {
+    if scan(g, |s| {
+        s.dynamic.contains(&c)
+            || s.proto_meth_by_fn
+                .get(&fi)
+                .is_some_and(|k| [c, mc].iter().any(|&x| touches(&s.read, g, s, k, x) || touches(&s.written, g, s, k, x)))
+    }) {
         return None;
     }
     let &(ct, _) = g.cls.class.get(&c)?;
@@ -910,7 +1004,7 @@ pub(super) fn apply(g: &G, fi: u32, insts: &mut BTreeMap<ValId, IPred>, pure_loa
     let f = &g.funcs[fi as usize];
     // (count mode too: it counts what on would do, with the same inline capacity)
     if g.cls.init.contains_key(&fi)
-        && let Some((&c, _)) = g.cls.class.iter().filter(|(_, v)| v.0 == fi).min_by_key(|(c, _)| **c)
+        && let Some(c) = scan(g, |s| s.class_by_ctor.get(&fi).copied())
     {
         let want = (need(g, c) as u32).min(CAP_MAX as u32);
         return (want > f.inst_hint.clamp(4, CAP_MAX as u32)).then(|| Contract { name: f.name.clone(), keys: Vec::new(), writes: Vec::new(), methods: Vec::new(), trusted: Vec::new(), apply: false, cap: Some(want), noinl: Vec::new(), on_fail: OnFail::Throw });
@@ -1058,22 +1152,7 @@ fn term_uses(t: &Term) -> Vec<ValId> {
 
 /// a private method (`#m() {}`): the class whose constructor adds it (PrivAdd { method: true } of exactly this function)
 fn priv_method_class(g: &G, fi: u32) -> Option<u32> {
-    let mut found = None;
-    for (&c, &(ct, _)) in &g.cls.class {
-        let f = &g.funcs[ct as usize];
-        for i in f.blocks.iter().flat_map(|b| b.insts.iter()) {
-            if let Op::Class(mir::ClassOp::PrivAdd { method: true, .. }, xs) = &i.op
-                && let Some(a) = g.vals[ct as usize].get(xs[2] as usize)
-                && a.objs.iter().any(|&o| g.sites[o as usize] == SiteKind::Closure(fi))
-            {
-                if a.objs.len() != 1 || found.is_some_and(|x| x != c) {
-                    return None;
-                }
-                found = Some(c);
-            }
-        }
-    }
-    found
+    scan(g, |s| s.priv_method_class.get(&fi).copied())
 }
 
 /// The largest inline capacity of an instance (rt/tsn2_class.h tsn2_inst_cap; tsn2_contract.h, lir_contract.rs rely

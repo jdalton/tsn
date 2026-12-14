@@ -31,6 +31,41 @@ pub(super) fn num_text(k: &str) -> bool {
     first.is_ascii_digit() || first == b'-' || first == b'.' || last.is_ascii_digit() || k.starts_with("NaN") || k.starts_with("Infinity") || k.ends_with("NaN") || k.ends_with("Infinity")
 }
 
+/// Whole-program indices for `predict_inh.rs`, built lazily once per solve (and reset after inlining):
+/// eliminates O(program_size) scans in `const_strs`, `proto_src(LoadModVar)`, and `val_escapes(StoreModVar)`.
+pub(super) struct InhIndex {
+    pub mod_stores: FxHashMap<DeclId, Vec<(u32, ValId)>>,
+    pub mod_loads: FxHashMap<DeclId, Vec<(u32, ValId)>>,
+    pub func_escaped_ref: FxHashSet<DeclId>,
+    pub call_directs: FxHashMap<DeclId, Vec<(u32, ValId)>>,
+}
+
+impl InhIndex {
+    pub(super) fn build(funcs: &[mir::Func]) -> Self {
+        let mut mod_stores: FxHashMap<DeclId, Vec<(u32, ValId)>> = FxHashMap::default();
+        let mut mod_loads: FxHashMap<DeclId, Vec<(u32, ValId)>> = FxHashMap::default();
+        let mut func_escaped_ref: FxHashSet<DeclId> = FxHashSet::default();
+        let mut call_directs: FxHashMap<DeclId, Vec<(u32, ValId)>> = FxHashMap::default();
+        for (gi, g) in funcs.iter().enumerate() {
+            let gi = gi as u32;
+            for b in &g.blocks {
+                for i in &b.insts {
+                    match &i.op {
+                        Op::StoreModVar(d, y) => mod_stores.entry(*d).or_default().push((gi, *y)),
+                        Op::LoadModVar(d) => mod_loads.entry(*d).or_default().push((gi, i.dst)),
+                        Op::CallDirect(d, _) => call_directs.entry(*d).or_default().push((gi, i.dst)),
+                        Op::MakeClosure(d, _) | Op::FuncObj(d) => {
+                            func_escaped_ref.insert(*d);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        Self { mod_stores, mod_loads, func_escaped_ref, call_directs }
+    }
+}
+
 impl G<'_> {
     /// the constant strings value `v` of function `fi` may be: a constant, or a parameter of a function that is only
     /// called directly (`f(...)`, not escaped, never made a value) with constants there (depth 1)
@@ -38,7 +73,7 @@ impl G<'_> {
         if let Some(s) = self.const_str(fi, v) {
             return Some(vec![s]);
         }
-        let p = self.funcs[fi as usize].blocks.iter().flat_map(|b| b.insts.iter()).find(|i| i.dst == v).and_then(|i| match i.op {
+        let p = self.def_inst(fi, v).and_then(|i| match i.op {
             Op::Param(p) => Some(p),
             _ => None,
         })?;
@@ -49,26 +84,30 @@ impl G<'_> {
             return r.clone();
         }
         let id = self.funcs[fi as usize].id;
-        let mut out: Option<Vec<String>> = Some(Vec::new());
-        'all: for (gi, g) in self.funcs.iter().enumerate() {
-            for i in g.blocks.iter().flat_map(|b| b.insts.iter()) {
-                match &i.op {
-                    Op::CallDirect(d, args) if *d == id => match args.get(p as usize).and_then(|&a| self.const_str(gi as u32, a)) {
-                        Some(s) => out.as_mut().unwrap().push(s),
+        let idx = self.inh_idx.get_or_init(|| InhIndex::build(self.funcs));
+        let mut out: Option<Vec<String>> = if idx.func_escaped_ref.contains(&id) {
+            None
+        } else {
+            let mut acc = Vec::new();
+            let mut ok = true;
+            if let Some(sites) = idx.call_directs.get(&id) {
+                for &(gi, dst) in sites {
+                    let arg = self.def_inst(gi, dst).and_then(|i| match &i.op {
+                        Op::CallDirect(_, args) => args.get(p as usize).copied(),
+                        _ => None,
+                    });
+                    match arg.and_then(|a| self.const_str(gi, a)) {
+                        Some(s) => acc.push(s),
                         None => {
-                            out = None;
-                            break 'all;
+                            ok = false;
+                            break;
                         }
-                    },
-                    Op::MakeClosure(d, _) | Op::FuncObj(d) if *d == id => {
-                        out = None;
-                        break 'all;
                     }
-                    _ => {}
                 }
             }
-        }
-        let out = out.filter(|v| !v.is_empty()).map(|mut v| {
+            ok.then_some(acc)
+        };
+        let out = out.take().filter(|v| !v.is_empty()).map(|mut v| {
             v.sort();
             v.dedup();
             v
@@ -93,7 +132,7 @@ impl G<'_> {
     /// the receiver `o` (function `fi`) of `o.set(...)` may be the Reflect object: read from the global here, or Reflect
     /// went anywhere as a value (`INH_REFLECT`), or an unknown read may have found it by name (`INH_LEAK`, `o[k]`)
     pub(super) fn may_be_reflect(&mut self, fi: u32, o: ValId) -> bool {
-        let direct = self.funcs[fi as usize].blocks.iter().flat_map(|b| b.insts.iter()).find(|i| i.dst == o).is_some_and(|i| match &i.op {
+        let direct = self.def_inst(fi, o).is_some_and(|i| match &i.op {
             Op::Global(n) => n == "Reflect",
             Op::GetProp(_, k) => k == "Reflect",
             _ => false,
@@ -223,7 +262,7 @@ impl G<'_> {
     }
     /// `v` of function `fi` is `Symbol.x` for a well-known x, or `Symbol.for(s)` ("for"), Symbol the intact global: x
     pub(super) fn wk_symbol(&mut self, fi: u32, v: ValId) -> Option<&'static str> {
-        let (o, k) = self.funcs[fi as usize].blocks.iter().flat_map(|b| b.insts.iter()).find(|i| i.dst == v).and_then(|i| match &i.op {
+        let (o, k) = self.def_inst(fi, v).and_then(|i| match &i.op {
             Op::GetProp(o, k) => Some((*o, k.clone())),
             // `Symbol.for(s)`: a registered symbol (Symbol.for is non-writable only by convention: it is a key of Symbol)
             Op::CallMethod(o, k, _, _) if k == "for" => Some((*o, k.clone())),
@@ -429,7 +468,7 @@ impl G<'_> {
         })
     }
     fn def_op(&self, fi: u32, v: ValId) -> Option<Op> {
-        self.funcs[fi as usize].blocks.iter().flat_map(|b| b.insts.iter()).find(|i| i.dst == v).map(|i| i.op.clone())
+        self.def_inst(fi, v).map(|i| i.op.clone())
     }
     /// the instruction being evaluated (a write to an unknown receiver, an unknown call) changes no built-in prototype
     /// and no global name: none of its operands may be one (an operand that may be a built-in global object, Math, a
@@ -616,11 +655,8 @@ impl G<'_> {
             None => self.param_args(fi, x).is_some_and(|xs| xs.into_iter().any(|a| a != x && self.proto_src_depth(fi, a))),
             // a module variable a source was stored in (`val_escapes` followed its reads)
             Some(Op::LoadModVar(d)) => {
-                let stores: Vec<(u32, ValId)> = self.funcs.iter().enumerate().flat_map(|(gi, g)| g.blocks.iter().flat_map(|b| b.insts.iter()).filter_map(move |i| match &i.op {
-                    Op::StoreModVar(e, y) if *e == d => Some((gi as u32, *y)),
-                    _ => None,
-                })).collect();
-                stores.into_iter().any(|(gi, y)| !matches!(self.def_op(gi, y), Some(Op::LoadModVar(_))) && self.proto_src(gi, y))
+                let stores: Vec<(u32, ValId)> = self.inh_idx.get_or_init(|| InhIndex::build(self.funcs)).mod_stores.get(&d).cloned().unwrap_or_default();
+                stores.into_iter().any(|(gi, y)| !matches!(self.def_inst(gi, y).map(|i| &i.op), Some(Op::LoadModVar(_))) && self.proto_src(gi, y))
             }
             _ => false,
         }
@@ -637,7 +673,7 @@ impl G<'_> {
         if *t as usize != bi || *e as usize == bi {
             return false;
         }
-        let def = |x: ValId| f.blocks.iter().flat_map(|b| b.insts.iter()).find(|i| i.dst == x).map(|i| &i.op);
+        let def = |x: ValId| self.def_inst(fi, x).map(|i| &i.op);
         let c = match def(*c) {
             Some(Op::Truthy(x)) => *x,
             _ => *c,
@@ -749,7 +785,8 @@ impl G<'_> {
         let loads: Vec<(u32, ValId)> = if bad || mods.is_empty() {
             Vec::new()
         } else {
-            self.funcs.iter().enumerate().flat_map(|(gi, g)| g.blocks.iter().flat_map(|b| b.insts.iter()).filter(|i| matches!(&i.op, Op::LoadModVar(d) if mods.contains(d))).map(move |i| (gi as u32, i.dst))).collect()
+            let idx = self.inh_idx.get_or_init(|| InhIndex::build(self.funcs));
+            mods.iter().flat_map(|d| idx.mod_loads.get(d).into_iter().flat_map(|v| v.iter().copied())).collect()
         };
         let bad = bad || params.contains(&ValId::MAX) || loads.into_iter().any(|(gi, l)| self.val_escapes(gi, l, calls)) || params.into_iter().any(|p| self.val_escapes(fi, p, calls));
         self.proto_uses.insert((fi, v), bad);

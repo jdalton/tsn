@@ -50,7 +50,7 @@ fn add(keys: &mut Vec<String>, k: &str) {
 /// constructor, a module's init, or returns its rest parameter): a call of f gives that argument back.
 pub(super) fn ret_params(funcs: &[mir::Func]) -> Vec<Option<u32>> {
     funcs
-        .iter()
+        .par_iter()
         .map(|f| {
             if is_gen(f) || f.is_init || !matches!(f.kind, FnKind::Normal | FnKind::Arrow | FnKind::Method) {
                 return None;
@@ -93,8 +93,8 @@ fn ret_const(f: &mir::Func, x: ValId) -> Option<AV> {
 /// what the functions `ret_params` names return besides their parameter: the constants of their other returns
 pub(super) fn ret_consts(funcs: &[mir::Func], rets: &[Option<u32>]) -> Vec<AV> {
     funcs
-        .iter()
-        .zip(rets)
+        .par_iter()
+        .zip(rets.par_iter())
         .map(|(f, r)| {
             let mut v = AV::default();
             if r.is_some() {
@@ -116,6 +116,7 @@ fn uses(f: &mir::Func, fidx: &FxHashMap<DeclId, u32>, funcs: &[mir::Func], rets:
     let np = f.nparams as usize;
     let ncap = f.ncaptures as usize;
     let mut pv: FxHashMap<ValId, usize> = FxHashMap::default();
+    let mut direct_pv: FxHashSet<ValId> = FxHashSet::default();
     let mut conflict: FxHashSet<usize> = FxHashSet::default();
     let mut conflict_phi: FxHashSet<ValId> = FxHashSet::default();
     let mut globals: FxHashMap<ValId, &str> = FxHashMap::default();
@@ -128,9 +129,11 @@ fn uses(f: &mir::Func, fidx: &FxHashMap<DeclId, u32>, funcs: &[mir::Func], rets:
             }
             Op::Param(n) if (*n as usize) < np => {
                 pv.insert(i.dst, *n as usize);
+                direct_pv.insert(i.dst);
             }
             Op::EnvVal(k) if (*k as usize) < ncap => {
                 pv.insert(i.dst, np + *k as usize);
+                direct_pv.insert(i.dst);
             }
             Op::EnvCell(k) if (*k as usize) < ncap => cell_slot[*k as usize] = true,
             Op::Global(g) => {
@@ -331,7 +334,11 @@ fn uses(f: &mir::Func, fidx: &FxHashMap<DeclId, u32>, funcs: &[mir::Func], rets:
     }
     // (the values that are one of ours, other than the Param / EnvVal ops themselves: what `G` drops the kept-out
     // literals from with the parameter)
-    let alias = pv.into_iter().filter(|(x, n)| !conflict.contains(n) && !conflict_phi.contains(x) && !f.blocks.iter().flat_map(|b| b.insts.iter()).any(|i| i.dst == *x && matches!(i.op, Op::Param(_) | Op::EnvVal(_)))).map(|(x, n)| (x, n as u32)).collect();
+    let alias = pv
+        .into_iter()
+        .filter(|(x, n)| !conflict.contains(n) && !conflict_phi.contains(x) && !direct_pv.contains(x))
+        .map(|(x, n)| (x, n as u32))
+        .collect();
     (u, alias)
 }
 
@@ -406,10 +413,9 @@ fn undef_params(funcs: &[mir::Func], fidx: &FxHashMap<DeclId, u32>) -> FxHashSet
 /// made there, a by-value captured function (`env_fns`), or a block parameter all of whose incoming values are such
 /// (an incoming parameter every call leaves undefined, `undef_params`, does not count: `p = p === undefined ? () => {} : p`).
 pub(super) fn static_callees(funcs: &[mir::Func], fidx: &FxHashMap<DeclId, u32>) -> Vec<FxHashMap<ValId, u32>> {
-    let env = env_fns(funcs, fidx);
-    let undef = undef_params(funcs, fidx);
+    let (env, undef) = rayon::join(|| env_fns(funcs, fidx), || undef_params(funcs, fidx));
     funcs
-        .iter()
+        .par_iter()
         .enumerate()
         .map(|(fi, f)| {
             let def: FxHashMap<ValId, &Op> = f.blocks.iter().flat_map(|b| b.insts.iter()).map(|i| (i.dst, &i.op)).collect();
@@ -479,22 +485,54 @@ pub(super) fn static_callees(funcs: &[mir::Func], fidx: &FxHashMap<DeclId, u32>)
 
 /// The read-only parameters of every function of the program (None: not read-only), with the keys read of each
 /// (`ANY` / `NAT_*` entries as above). TSN_V2_OPT=-roparam: none.
+pub(super) fn ro_program_full(
+    funcs: &[mir::Func],
+    fidx: &FxHashMap<DeclId, u32>,
+    rets: &[Option<u32>],
+    opts: Opts,
+) -> (Vec<Vec<Option<Vec<String>>>>, Vec<Alias>, Vec<Vec<bool>>) {
+    if !opts.roparam {
+        let ro: Vec<Vec<Option<Vec<String>>>> = funcs.iter().map(|f| vec![None; (f.nparams + f.ncaptures) as usize]).collect();
+        let tonly = test_only(funcs, fidx, &ro, rets);
+        return (ro, vec![Alias::default(); funcs.len()], tonly);
+    }
+    // (does the program name Symbol.hasInstance anywhere: else `x instanceof C` runs no code of the program with x)
+    let hasinst = funcs.par_iter().any(|f| {
+        f.blocks.iter().flat_map(|b| b.insts.iter()).any(|i| match &i.op {
+            Op::GetProp(_, k) | Op::SetProp(_, k, _) | Op::CallMethod(_, k, _, _) => k.contains("hasInstance"),
+            Op::Const(mir::Const::Str(k)) => k.contains("hasInstance"),
+            _ => false,
+        })
+    });
+    let sc = static_callees(funcs, fidx);
+    // (twice: the second time a computed-key read whose result the first summaries show only tested is `ANY_T`)
+    let (u1, a1): (Vec<_>, Vec<_>) = funcs.par_iter().enumerate().map(|(fi, f)| uses(f, fidx, funcs, rets, fi, hasinst, &sc[fi], None)).unzip();
+    let (ro1, _) = ro_fix((u1, a1));
+    let tonly1 = test_only_with_sc(funcs, fidx, &ro1, rets, &sc);
+    let (u2, a2): (Vec<_>, Vec<_>) = funcs.par_iter().enumerate().map(|(fi, f)| uses(f, fidx, funcs, rets, fi, hasinst, &sc[fi], tonly1.get(fi))).unzip();
+    let (ro2, alias2) = ro_fix((u2, a2));
+    let tonly2 = test_only_with_sc(funcs, fidx, &ro2, rets, &sc);
+    (ro2, alias2, tonly2)
+}
+
 pub(super) fn ro_program(funcs: &[mir::Func], fidx: &FxHashMap<DeclId, u32>, opts: Opts) -> (Vec<Vec<Option<Vec<String>>>>, Vec<Alias>) {
     if !opts.roparam {
         return (funcs.iter().map(|f| vec![None; (f.nparams + f.ncaptures) as usize]).collect(), vec![Alias::default(); funcs.len()]);
     }
     let rets = ret_params(funcs);
-    // (does the program name Symbol.hasInstance anywhere: else `x instanceof C` runs no code of the program with x)
-    let hasinst = funcs.iter().flat_map(|f| f.blocks.iter().flat_map(|b| b.insts.iter())).any(|i| match &i.op {
-        Op::GetProp(_, k) | Op::SetProp(_, k, _) | Op::CallMethod(_, k, _, _) => k.contains("hasInstance"),
-        Op::Const(mir::Const::Str(k)) => k.contains("hasInstance"),
-        _ => false,
+    let hasinst = funcs.par_iter().any(|f| {
+        f.blocks.iter().flat_map(|b| b.insts.iter()).any(|i| match &i.op {
+            Op::GetProp(_, k) | Op::SetProp(_, k, _) | Op::CallMethod(_, k, _, _) => k.contains("hasInstance"),
+            Op::Const(mir::Const::Str(k)) => k.contains("hasInstance"),
+            _ => false,
+        })
     });
     let sc = static_callees(funcs, fidx);
-    // (twice: the second time a computed-key read whose result the first summaries show only tested is `ANY_T`)
-    let (ro1, _) = ro_fix(funcs.iter().enumerate().map(|(fi, f)| uses(f, fidx, funcs, &rets, fi, hasinst, &sc[fi], None)).unzip());
-    let tonly = test_only(funcs, fidx, &ro1, &rets);
-    ro_fix(funcs.iter().enumerate().map(|(fi, f)| uses(f, fidx, funcs, &rets, fi, hasinst, &sc[fi], tonly.get(fi))).unzip())
+    let (u1, a1): (Vec<_>, Vec<_>) = funcs.par_iter().enumerate().map(|(fi, f)| uses(f, fidx, funcs, &rets, fi, hasinst, &sc[fi], None)).unzip();
+    let (ro1, _) = ro_fix((u1, a1));
+    let tonly = test_only_with_sc(funcs, fidx, &ro1, &rets, &sc);
+    let (u2, a2): (Vec<_>, Vec<_>) = funcs.par_iter().enumerate().map(|(fi, f)| uses(f, fidx, funcs, &rets, fi, hasinst, &sc[fi], tonly.get(fi))).unzip();
+    ro_fix((u2, a2))
 }
 
 /// The greatest fixpoint of the summaries over the direct calls.
@@ -504,7 +542,7 @@ fn ro_fix((mut u, alias): (Vec<Vec<Use>>, Vec<Alias>)) -> (Vec<Vec<Option<Vec<St
         let mut changed = false;
         for fi in 0..u.len() {
             for i in 0..u[fi].len() {
-                if !u[fi][i].ok {
+                if !u[fi][i].ok || u[fi][i].calls.is_empty() {
                     continue;
                 }
                 let calls = u[fi][i].calls.clone();
@@ -543,9 +581,19 @@ fn ro_fix((mut u, alias): (Vec<Vec<Use>>, Vec<Alias>)) -> (Vec<Vec<Option<Vec<St
 /// reaching unknown code (predict.rs `get_elem`: a computed-key read leaks nothing when its result is only tested).
 pub(super) fn test_only(funcs: &[mir::Func], fidx: &FxHashMap<DeclId, u32>, ro: &[Vec<Option<Vec<String>>>], rets: &[Option<u32>]) -> Vec<Vec<bool>> {
     let sc = static_callees(funcs, fidx);
+    test_only_with_sc(funcs, fidx, ro, rets, &sc)
+}
+
+fn test_only_with_sc(
+    funcs: &[mir::Func],
+    fidx: &FxHashMap<DeclId, u32>,
+    ro: &[Vec<Option<Vec<String>>>],
+    rets: &[Option<u32>],
+    sc: &[FxHashMap<ValId, u32>],
+) -> Vec<Vec<bool>> {
     let tests_only = |g: u32, j: usize| ro.get(g as usize).and_then(|r| r.get(j)).is_some_and(|k| k.as_ref().is_some_and(|ks| ks.iter().all(|k| k.starts_with('\0') && k != ANY && k != ANY_T)));
     funcs
-        .iter()
+        .par_iter()
         .enumerate()
         .map(|(fi, f)| {
             let n = f.tys.len();
@@ -558,11 +606,11 @@ pub(super) fn test_only(funcs: &[mir::Func], fidx: &FxHashMap<DeclId, u32>, ro: 
                     {
                         *x = true;
                     }
-                    for x in operands(&i.op) {
+                    for_each_operand(&i.op, |x| {
                         if let Some(u) = used.get_mut(x as usize) {
                             *u = true;
                         }
-                    }
+                    });
                 }
             }
             let isn = |x: &ValId| nullish.get(*x as usize).copied().unwrap_or(false);
@@ -775,11 +823,10 @@ impl G<'_> {
         if !self.read(NK::Inh(INH_ALL)).is_empty() || !self.read(NK::Inh(INH_ACC)).is_empty() {
             return false;
         }
-        let cs: Vec<u32> = self.cls.inst_of.iter().filter(|&(_, &i)| i == s).map(|(&c, _)| c).collect();
-        if cs.is_empty() {
+        let Some(&c0) = self.cls.class_of_inst.get(&s) else {
             return false;
-        }
-        for c0 in cs {
+        };
+        for c0 in [c0] {
             let mut c = c0;
             for _ in 0..64 {
                 let Some(&(ct, p)) = self.cls.class.get(&c) else { return false };

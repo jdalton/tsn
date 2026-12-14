@@ -55,7 +55,7 @@ impl G<'_> {
         if self.cur_dst == ValId::MAX {
             return None;
         }
-        self.funcs[self.cur as usize].blocks.iter().flat_map(|b| b.insts.iter()).find(|i| i.dst == self.cur_dst).map(|i| i.op.clone())
+        self.def_inst(self.cur, self.cur_dst).map(|i| i.op.clone())
     }
     /// value `v` of the function being evaluated is a key that names no array index and not `length` (a constant string,
     /// or one of the constants every direct caller passes)
@@ -70,7 +70,7 @@ impl G<'_> {
         }
         // `Symbol.x` of a well-known x, `Symbol.for(s)`, `Symbol(s)`: Symbol the built-in binding (pinned; its own keys are
         // non-writable or never written: global_fixed)
-        let wk = match self.funcs[fi as usize].blocks.iter().flat_map(|b| b.insts.iter()).find(|i| i.dst == v).map(|i| &i.op) {
+        let wk = match self.def_inst(fi, v).map(|i| &i.op) {
             Some(Op::GetProp(o, k)) if inh::WELL_KNOWN.contains(&k.as_str()) => self.global_name(fi, *o) == Some("Symbol"),
             // `Symbol.for(s)`, `Symbol(s)`: a symbol
             Some(Op::CallMethod(o, k, ..)) if k == "for" => self.global_name(fi, *o) == Some("Symbol"),
@@ -89,8 +89,7 @@ impl G<'_> {
         if inh::GLOBAL_OBJ.contains(&self.global_name(fi, t).unwrap_or("")) {
             return true;
         }
-        let f = &self.funcs[fi as usize];
-        let g = match f.blocks.iter().flat_map(|b| b.insts.iter()).find(|i| i.dst == t).map(|i| &i.op) {
+        let g = match self.def_inst(fi, t).map(|i| &i.op) {
             Some(Op::GetProp(o, k)) if k == "prototype" => self.global_name(fi, *o).map(str::to_string),
             _ => None,
         };
@@ -99,9 +98,9 @@ impl G<'_> {
     /// value `d` of the function being evaluated is an object literal `{ value?, writable: true, enumerable?, configurable:
     /// true }`: as a descriptor it leaves an element a plain data property
     fn integ_plain_desc(&self, d: ValId) -> bool {
-        let f = &self.funcs[self.cur as usize];
-        let Some(Op::NewObj(keys, vals)) = f.blocks.iter().flat_map(|b| b.insts.iter()).find(|i| i.dst == d).map(|i| &i.op) else { return false };
-        let is_true = |v: ValId| f.blocks.iter().flat_map(|b| b.insts.iter()).any(|i| i.dst == v && matches!(i.op, Op::Const(Const::Bool(true))));
+        let fi = self.cur;
+        let Some(Op::NewObj(keys, vals)) = self.def_inst(fi, d).map(|i| &i.op) else { return false };
+        let is_true = |v: ValId| matches!(self.def_inst(fi, v).map(|i| &i.op), Some(Op::Const(Const::Bool(true))));
         let at = |k: &str| keys.iter().position(|x| x == k);
         keys.iter().all(|k| matches!(k.as_str(), "value" | "writable" | "enumerable" | "configurable"))
             && at("writable").is_some_and(|j| is_true(vals[j]))

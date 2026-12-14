@@ -87,6 +87,10 @@ pub(super) struct Tab {
     pub finit_helpers: FxHashSet<(u32, u32)>,
     /// function → all its closure sites (`SiteKind::Closure(f)`)
     pub fn_sites: FxHashMap<u32, Vec<u32>>,
+    /// reverse index of `inst_of`: instance site → min class site (O(1) lookup)
+    pub class_of_inst: FxHashMap<u32, u32>,
+    /// reverse index of `fctor`: constructor function → instance sites (O(1) lookup)
+    pub fctor_by_fn: FxHashMap<u32, Vec<u32>>,
 }
 
 #[derive(Clone, Default, Debug)]
@@ -126,6 +130,7 @@ pub(super) fn fctor_sites(funcs: &[mir::Func], fidx: &FxHashMap<DeclId, u32>, si
         let inst = sites.len() as u32;
         sites.push(SiteKind::Obj(None, Vec::new()));
         t.fctor.insert(c, (f, p, inst));
+        t.fctor_by_fn.entry(f).or_default().push(inst);
         t.fproto.insert(p, c);
         t.finst.insert(inst, c);
         if !t.finit.contains_key(&f) {
@@ -435,6 +440,7 @@ pub(super) fn sites(funcs: &[mir::Func], fidx: &FxHashMap<DeclId, u32>, sites: &
                         sites.push(SiteKind::Obj(None, Vec::new()));
                         t.inst.insert(inst);
                         t.inst_of.insert(c, inst);
+                        t.class_of_inst.entry(inst).and_modify(|x| *x = (*x).min(c)).or_insert(c);
                         t.class.insert(c, (ct, p));
                         if f.is_init && once.get_or_insert_with(|| acyclic(f))[bi] {
                             t.once.insert(c);
@@ -1325,8 +1331,13 @@ fn new_inst_esc(g: &G, fv: &AV, esc_ok: bool) -> Option<(u32, Vec<String>)> {
 /// instances that the generic construct allocated without keys (the init prefix adds them).
 /// A write (`write`) is no proof on an instance site that may be frozen, sealed or made non-extensible (`G::integ`): its
 /// keys stay where they are, but a write of them may throw.
+fn fslot_why() -> Option<&'static str> {
+    static W: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    W.get_or_init(|| std::env::var("TSN_V2_FSLOT_WHY").ok()).as_deref()
+}
+
 pub(super) fn inst_slot(g: &G, fi: u32, o: &AV, k: &str, write: bool) -> Option<(u32, u32, bool)> {
-    if std::env::var("TSN_V2_FSLOT_WHY").is_ok_and(|w| w == k) {
+    if fslot_why() == Some(k) {
         eprintln!("fslot-q: .{k} in {} top={} prim={} objs={:?} finst={:?}", g.funcs[fi as usize].name, o.top, o.prim, o.objs, o.objs.iter().map(|s| g.cls.finst.contains_key(s)).collect::<Vec<_>>());
     }
     if !o.top && o.prim == 0 && !o.objs.is_empty() && o.objs.iter().all(|s| g.cls.finst.contains_key(s)) {
@@ -1335,7 +1346,7 @@ pub(super) fn inst_slot(g: &G, fi: u32, o: &AV, k: &str, write: bool) -> Option<
     if o.top || o.prim != 0 || o.objs.is_empty() || !o.objs.iter().all(|s| g.cls.inst.contains(s)) {
         return None;
     }
-    let class_of = |s: u32| g.cls.inst_of.iter().filter(|&(_, &i)| i == s).map(|(&c, _)| c).min();
+    let class_of = |s: u32| g.cls.class_of_inst.get(&s).copied();
     if g.opts.proofs && !g.cls.init.contains_key(&fi) {
         let mut slot: Option<u32> = None;
         let all = o.objs.iter().all(|&s| match inst_keys_proven(g, s).filter(|_| !(write && g.integ.contains(&s))).and_then(|keys| keys.iter().position(|x| x == k)) {
@@ -1402,7 +1413,7 @@ fn finst_slot(g: &G, fi: u32, o: &AV, k: &str, write: bool) -> Option<(u32, u32,
 fn finst_keys_proven(g: &G, s: u32) -> Option<(u32, Vec<String>)> {
     let r = finst_keys_proven_(g, s);
     if let Err(why) = &r
-        && std::env::var_os("TSN_V2_FSLOT_WHY").is_some()
+        && fslot_why().is_some()
     {
         let f = g.cls.finst.get(&s).and_then(|c| g.cls.fctor.get(c)).map(|x| g.funcs[x.0 as usize].name.clone()).unwrap_or_default();
         eprintln!("fslot: s{s} ({f}): {why}");
@@ -1473,7 +1484,7 @@ pub(super) fn inst_keys_proven(g: &G, s: u32) -> Option<Vec<String>> {
     if !g.opts.proofs || g.esc[s as usize] {
         return None;
     }
-    let c0 = g.cls.inst_of.iter().filter(|&(_, &i)| i == s).map(|(&c, _)| c).min()?;
+    let c0 = *g.cls.class_of_inst.get(&s)?;
     let mut r = Peek(g);
     if !chain_closed(&mut r, c0, 0) || objproto_acc(&mut r) {
         return None;
@@ -1810,6 +1821,12 @@ fn construct(g: &mut G, fi: u32, fv: AV, avs: Vec<AV>, ntv: AV, sup: bool) -> AV
     if fv.top || fv.prim & !P_UNDEF != 0 || !fv.objs.iter().all(|s| callable(g, s) || inert(g, s)) {
         return bail(g, None);
     }
+    // Subscribe to escape of any inert site we filtered out (`G::escape` wakes readers of `site_nodes[s]`).
+    for &s in &fv.objs {
+        if !callable(g, &s) {
+            let _ = g.read(NK::Dyn(s));
+        }
+    }
     let fv = AV { objs: fv.objs.iter().copied().filter(|s| callable(g, s)).collect(), ..fv };
     if fv.objs.is_empty() {
         return AV::default();
@@ -2058,30 +2075,30 @@ pub(super) fn fctor_cap(g: &G, f: u32) -> Option<u32> {
     if !g.opts.fctor {
         return None;
     }
-    let filled = |k: NK| g.nid.get(&k).is_some_and(|&n| !g.nodes[n as usize].is_empty());
-    let init_keys = g.cls.finit.get(&f);
     let mut best = g.funcs[f as usize].inst_hint;
-    for (_, &(cf, _, inst)) in &g.cls.fctor {
-        if cf != f {
-            continue;
-        }
+    let Some(insts) = g.cls.fctor_by_fn.get(&f) else {
+        return Some(best);
+    };
+    let init_keys = g.cls.finit.get(&f);
+    for &inst in insts {
         let mut n_written = 0usize;
-        let mut total = 0usize;
-        for (k, &ki) in &g.key_ix {
-            if k == "__proto__" || is_priv(k) {
-                continue;
-            }
-            if filled(NK::Field(inst, ki)) {
-                n_written += 1;
-                total += 1;
-            } else if init_keys.is_some_and(|ks| ks.iter().any(|x| x == k)) {
-                total += 1;
+        let mut seen: FxHashSet<&str> = FxHashSet::default();
+        for &n in &g.site_nodes[inst as usize] {
+            if let NK::Field(s, ki) = g.node_keys[n as usize]
+                && s == inst
+                && !g.nodes[n as usize].is_empty()
+            {
+                let k = g.keys[ki as usize].as_str();
+                if k != "__proto__" && !is_priv(k) && seen.insert(k) {
+                    n_written += 1;
+                }
             }
         }
         if n_written > 0 {
+            let mut total = n_written;
             if let Some(ks) = init_keys {
                 for k in ks {
-                    if k != "__proto__" && !is_priv(k) && !g.key_ix.contains_key(k) {
+                    if k != "__proto__" && !is_priv(k) && seen.insert(k.as_str()) {
                         total += 1;
                     }
                 }

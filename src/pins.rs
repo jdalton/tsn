@@ -15,7 +15,7 @@
 //! The set of pins a build used is collected here while the solve runs; main pins exactly those (paths from the global
 //! object: `Math`, `Math.floor`, `String.prototype.indexOf`).
 use std::collections::BTreeSet;
-use std::sync::Mutex;
+use std::sync::RwLock;
 
 /// Global bindings that may be pinned: defined by the C runtime before any module runs, never by a lib module
 /// (nodelib::GLOBALS are not here). The runtime has a variable for each (`tsn2_gp_<name>`, rt/tsn2_gwatch.h): a read of a
@@ -31,16 +31,26 @@ pub const STR_METHODS: &[&str] = &[
     "replaceAll", "search", "slice", "split", "startsWith", "substr", "substring", "toLowerCase", "toString", "toUpperCase", "trim", "trimEnd", "trimStart", "valueOf",
 ];
 
-static USED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+static USED: RwLock<BTreeSet<String>> = RwLock::new(BTreeSet::new());
 
 /// the solve relied on `path` (a global binding, or `<global>.<key>`, or `<global>.prototype.<key>`)
 pub fn add(path: String) {
-    USED.lock().unwrap().insert(path);
+    if USED.read().unwrap().contains(path.as_str()) {
+        return;
+    }
+    USED.write().unwrap().insert(path);
+}
+
+pub fn add_str(path: &str) {
+    if USED.read().unwrap().contains(path) {
+        return;
+    }
+    USED.write().unwrap().insert(path.to_string());
 }
 
 /// the C main pins (rt/tsn2_gwatch.h): one call per pinned path, globals first (their variables are set from them)
 pub fn main_c() -> String {
-    let used = USED.lock().unwrap();
+    let used = USED.read().unwrap();
     if used.is_empty() {
         return String::new();
     }

@@ -282,6 +282,12 @@ pub fn file_on(f: P<SourceFile>) -> bool {
 
 /// Release builds: remove the proven checks (the value replaces the result), so that the code is the one without types; true
 /// when any was (the predictions are then those of the program before).
+pub fn may_drop_proven() -> bool {
+    super::assume::mode() == super::assume::M::On
+        || matches!(mode(), Mode::On | Mode::Trust)
+        || std::env::var("TSN_V2_TYPES").is_ok_and(|v| v == "resolve")
+}
+
 pub fn drop_proven(funcs: &mut [mir::Func], preds: &Predictions) -> bool {
     if super::assume::mode() == super::assume::M::On && !matches!(mode(), Mode::On | Mode::Trust) {
         return super::assume::drop_proven(funcs, preds);

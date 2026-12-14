@@ -27,7 +27,7 @@ use rustc_hash::FxHashMap;
 pub(super) mod fold;
 #[path = "inline_spec.rs"]
 mod spec;
-pub use spec::specialize;
+pub use spec::{specialize, specialize_with};
 
 /// Largest callee (instructions + blocks, after its own inlining) copied into a caller.
 pub const MAX_CALLEE: usize = 48;
