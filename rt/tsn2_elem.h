@@ -341,8 +341,8 @@ static inline bool tsn2p_haskc_hit(const TsnHC2 *h, const TsnStr2 *s, const TsnH
   if (e->res >= 2) { tsn2_has_last.k = s; tsn2_has_last.h = h; tsn2_has_last.off = e->off; tsn2_has_last.j = (uint32_t)(e->res - 2); }
   return e->res != 0;
 }
+// tsn2p_has_kc has already checked that kv is a string and o is an object.
 TSN2_FN __attribute__((noinline)) bool tsn2p_has_kc_slow(TsnV o, TsnV kv, TsnHasKC2 **cp) {
-  if (!tsn2_isstr(kv) || !tsn2_isobj(o)) return tsn2_has(o, kv);
   TsnStr2 *s = tsn2_s(kv);
   TsnStr2 *key = s->interned ? s : tsn2_intern_str(s);
   TsnObj2 *p = tsn2_o(o);
@@ -379,8 +379,10 @@ TSN2_FN __attribute__((noinline)) bool tsn2p_has_kc_slow(TsnV o, TsnV kv, TsnHas
   return found != 0;
 }
 TSN2_FN __attribute__((noinline)) bool tsn2p_has_kc(TsnV o, TsnV kv, TsnHasKC2 **cp) {
+  // Only strings use the site cache. Send other keys straight to HasProperty.
+  if (!tsn2_isstr(kv) || !tsn2_isobj(o)) return tsn2_has(o, kv);
   TsnHasKC2 *c = *cp;
-  if (__builtin_expect(c != NULL && tsn2_isstr(kv) && tsn2_isobj(o), 1)) {
+  if (__builtin_expect(c != NULL, 1)) {
     TsnStr2 *s = tsn2_intern_cached(tsn2_s(kv));
     if (__builtin_expect(s != NULL, 1)) {
       TsnHC2 *h = tsn2_o(o)->hc;

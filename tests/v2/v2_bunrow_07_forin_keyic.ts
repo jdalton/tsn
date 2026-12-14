@@ -275,3 +275,29 @@ function copyViaForIn(src: any, schema: any): any {
   }
   console.log("9 kinded:", pt.x, pt.y);
 }
+
+// 10. Switch key kinds at a single site after populating its string cache.
+{
+  const sym = Symbol("key");
+  const other = Symbol("key");
+  let conversions = 0, getters = 0, traps = 0;
+  const proto: any = Object.defineProperty({}, sym, {
+    configurable: true,
+    get() { getters++; throw new Error("unexpected getter"); },
+  });
+  const obj = Object.create(proto);
+  obj.key = undefined;
+  obj[0] = 1;
+  const converted = { [Symbol.toPrimitive]() { conversions++; return sym; } };
+  const bad = { [Symbol.toPrimitive]() { conversions++; throw new RangeError(); } };
+  const proxy = new Proxy({}, { has(_, k) { traps++; return k === sym; } });
+  const keys: any[] = ["key", "key", "key", sym, other, 0, 1, converted, bad, sym, "key", "key", sym];
+  const targets: any[] = [obj, obj, obj, obj, obj, obj, obj, obj, obj, proxy, null, obj, obj];
+  const seen: string[] = [];
+  for (let i = 0; i < keys.length; i++) {
+    if (i === keys.length - 1) delete proto[sym];
+    try { seen.push(keys[i] in targets[i] ? "yes" : "no"); }
+    catch (e: any) { seen.push(e.name); }
+  }
+  console.log("10 mixed", seen.join(","), conversions, getters, traps);
+}
