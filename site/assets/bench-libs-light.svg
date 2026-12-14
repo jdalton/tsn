@@ -38,18 +38,18 @@
   <rect x="1" y="1" width="958" height="220" rx="0" fill="url(#glow-libs-light)" />
   <title>Elapsed time on 28 unchanged npm libraries, in milliseconds</title>
   <text x="26" y="37" text-anchor="start" class="sans" font-size="23" font-weight="750" fill="#141517">Runtime on 28 unchanged npm libraries</text>
-  <text x="933" y="35" text-anchor="end" class="mono" font-size="13" font-weight="600" fill="#A15C07">tsn  98742a82</text>
+  <text x="933" y="35" text-anchor="end" class="mono" font-size="13" font-weight="600" fill="#A15C07">tsn v0.4.1 (aaf80ee4)</text>
   <text x="26" y="61" text-anchor="start" class="sans" font-size="13" font-weight="500" fill="#52525B">Best of five fresh processes, including startup  ·  Linux x86-64  ·  C -O2  ·  No runtime PGO  ·  Node 24.22.2  ·  Bun 1.4.4</text>
   <rect x="26" y="82" width="442" height="73" fill="#FFFFFF" stroke="#E5DFD3" />
-  <text x="42" y="113" text-anchor="start" class="sans" font-size="24" font-weight="750" fill="#A15C07">0.66×</text>
+  <text x="42" y="113" text-anchor="start" class="sans" font-size="24" font-weight="750" fill="#A15C07">0.65×</text>
   <text x="42" y="138" text-anchor="start" class="sans" font-size="12" font-weight="500" fill="#52525B">Node time, geometric mean</text>
-  <text x="270" y="113" text-anchor="start" class="sans" font-size="23" font-weight="750" fill="#141517">27 / 28</text>
+  <text x="270" y="113" text-anchor="start" class="sans" font-size="23" font-weight="750" fill="#141517">28 / 28</text>
   <text x="270" y="138" text-anchor="start" class="sans" font-size="12" font-weight="500" fill="#52525B">Faster than Node</text>
   <rect x="492" y="82" width="442" height="73" fill="#FFFFFF" stroke="#E5DFD3" />
   <text x="508" y="113" text-anchor="start" class="sans" font-size="24" font-weight="750" fill="#A15C07">0.83×</text>
   <text x="508" y="138" text-anchor="start" class="sans" font-size="12" font-weight="500" fill="#52525B">Bun time, geometric mean</text>
-  <text x="736" y="113" text-anchor="start" class="sans" font-size="23" font-weight="750" fill="#141517">21 / 28</text>
-  <text x="736" y="138" text-anchor="start" class="sans" font-size="12" font-weight="500" fill="#52525B">Faster than Bun  ·  1 tied</text>
+  <text x="736" y="113" text-anchor="start" class="sans" font-size="23" font-weight="750" fill="#141517">22 / 28</text>
+  <text x="736" y="138" text-anchor="start" class="sans" font-size="12" font-weight="500" fill="#52525B">Faster than Bun</text>
   <text x="26" y="185" text-anchor="start" class="sans" font-size="15" font-weight="700" fill="#141517">tsn time as a share of Node time</text>
   <text x="934" y="185" text-anchor="end" class="sans" font-size="12" font-weight="500" fill="#52525B">Shorter bars are faster. The vertical line marks parity with Node.</text>
   <text x="26" y="215" text-anchor="start" class="sans" font-size="11.5" font-weight="600" fill="#52525B">Library</text>
@@ -58,154 +58,154 @@
   <text x="404" y="215" text-anchor="end" class="sans" font-size="11.5" font-weight="600" fill="#52525B">Node</text>
   <text x="466" y="215" text-anchor="end" class="sans" font-size="11.5" font-weight="600" fill="#52525B">Bun</text>
   <text x="26" y="239" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">noble-curves</text>
-  <rect x="144" y="230" width="41.94" height="8" fill="#D97706" />
-  <text x="343" y="239" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">250</text>
-  <text x="404" y="239" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">760</text>
-  <text x="466" y="239" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">252</text>
-  <text x="26" y="261" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">ms</text>
-  <rect x="144" y="252" width="43.40" height="8" fill="#D97706" />
-  <text x="343" y="261" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">32</text>
-  <text x="404" y="261" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">94</text>
-  <text x="466" y="261" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">57</text>
-  <text x="26" y="283" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">mitt</text>
-  <rect x="144" y="274" width="45.27" height="8" fill="#D97706" />
-  <text x="343" y="283" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">60</text>
-  <text x="404" y="283" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">169</text>
+  <rect x="144" y="230" width="44.92" height="8" fill="#D97706" />
+  <text x="343" y="239" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">256</text>
+  <text x="404" y="239" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">775</text>
+  <text x="466" y="239" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">286</text>
+  <text x="26" y="261" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">mitt</text>
+  <rect x="144" y="252" width="47.95" height="8" fill="#D97706" />
+  <text x="343" y="261" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">61</text>
+  <text x="404" y="261" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">173</text>
+  <text x="466" y="261" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">68</text>
+  <text x="26" y="283" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">ms</text>
+  <rect x="144" y="274" width="49.19" height="8" fill="#D97706" />
+  <text x="343" y="283" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">34</text>
+  <text x="404" y="283" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">94</text>
   <text x="466" y="283" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">61</text>
-  <text x="26" y="305" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">destr</text>
-  <rect x="144" y="296" width="54.79" height="8" fill="#D97706" />
-  <text x="343" y="305" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">52</text>
-  <text x="404" y="305" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">121</text>
-  <text x="466" y="305" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">65</text>
-  <text x="26" y="327" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">path-to-regexp</text>
-  <rect x="144" y="318" width="57.25" height="8" fill="#D97706" />
-  <text x="343" y="327" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">119</text>
-  <text x="404" y="327" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">265</text>
-  <text x="466" y="327" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">176</text>
+  <text x="26" y="305" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">path-to-regexp</text>
+  <rect x="144" y="296" width="57.40" height="8" fill="#D97706" />
+  <text x="343" y="305" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">111</text>
+  <text x="404" y="305" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">263</text>
+  <text x="466" y="305" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">176</text>
+  <text x="26" y="327" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">destr</text>
+  <rect x="144" y="318" width="58.93" height="8" fill="#D97706" />
+  <text x="343" y="327" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">52</text>
+  <text x="404" y="327" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">120</text>
+  <text x="466" y="327" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">65</text>
   <text x="26" y="349" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">ufo</text>
-  <rect x="144" y="340" width="63.75" height="8" fill="#D97706" />
-  <text x="343" y="349" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">118</text>
-  <text x="404" y="349" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">236</text>
+  <rect x="144" y="340" width="64.87" height="8" fill="#D97706" />
+  <text x="343" y="349" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">114</text>
+  <text x="404" y="349" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">239</text>
   <text x="466" y="349" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">171</text>
   <text x="26" y="371" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">smol-toml</text>
-  <rect x="144" y="362" width="67.74" height="8" fill="#D97706" />
-  <text x="343" y="371" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">212</text>
-  <text x="404" y="371" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">399</text>
-  <text x="466" y="371" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">212</text>
+  <rect x="144" y="362" width="70.52" height="8" fill="#D97706" />
+  <text x="343" y="371" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">210</text>
+  <text x="404" y="371" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">405</text>
+  <text x="466" y="371" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">207</text>
   <text x="26" y="393" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">minimatch</text>
-  <rect x="144" y="384" width="75.60" height="8" fill="#D97706" />
-  <text x="343" y="393" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">657</text>
-  <text x="404" y="393" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,108</text>
-  <text x="466" y="393" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">776</text>
-  <text x="26" y="415" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">highlight.js</text>
-  <rect x="144" y="406" width="77.68" height="8" fill="#D97706" />
-  <text x="343" y="415" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">661</text>
-  <text x="404" y="415" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,085</text>
-  <text x="466" y="415" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">782</text>
+  <rect x="144" y="384" width="76.11" height="8" fill="#D97706" />
+  <text x="343" y="393" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">629</text>
+  <text x="404" y="393" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,124</text>
+  <text x="466" y="393" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">788</text>
+  <text x="26" y="415" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">jsonc-parser</text>
+  <rect x="144" y="406" width="80.12" height="8" fill="#D97706" />
+  <text x="343" y="415" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">152</text>
+  <text x="404" y="415" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">258</text>
+  <text x="466" y="415" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">231</text>
   <text x="26" y="437" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">superstruct</text>
-  <rect x="144" y="428" width="80.44" height="8" fill="#D97706" />
-  <text x="343" y="437" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">928</text>
-  <text x="404" y="437" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,471</text>
-  <text x="466" y="437" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">891</text>
-  <text x="26" y="459" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">jsonc-parser</text>
-  <rect x="144" y="450" width="80.47" height="8" fill="#D97706" />
-  <text x="343" y="459" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">154</text>
-  <text x="404" y="459" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">244</text>
-  <text x="466" y="459" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">238</text>
+  <rect x="144" y="428" width="83.07" height="8" fill="#D97706" />
+  <text x="343" y="437" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">929</text>
+  <text x="404" y="437" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,521</text>
+  <text x="466" y="437" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">918</text>
+  <text x="26" y="459" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">highlight.js</text>
+  <rect x="144" y="450" width="84.53" height="8" fill="#D97706" />
+  <text x="343" y="459" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">675</text>
+  <text x="404" y="459" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,086</text>
+  <text x="466" y="459" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">762</text>
   <text x="26" y="481" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">scule</text>
-  <rect x="144" y="472" width="88.40" height="8" fill="#D97706" />
-  <text x="343" y="481" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">156</text>
-  <text x="404" y="481" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">225</text>
-  <text x="466" y="481" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">194</text>
+  <rect x="144" y="472" width="93.65" height="8" fill="#D97706" />
+  <text x="343" y="481" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">157</text>
+  <text x="404" y="481" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">228</text>
+  <text x="466" y="481" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">191</text>
   <text x="26" y="503" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">uuid</text>
-  <rect x="144" y="494" width="90.17" height="8" fill="#D97706" />
-  <text x="343" y="503" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">814</text>
-  <text x="404" y="503" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,151</text>
-  <text x="466" y="503" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,065</text>
+  <rect x="144" y="494" width="94.72" height="8" fill="#D97706" />
+  <text x="343" y="503" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">810</text>
+  <text x="404" y="503" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,163</text>
+  <text x="466" y="503" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,084</text>
   <text x="26" y="525" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">noble-hashes</text>
-  <rect x="144" y="516" width="90.95" height="8" fill="#D97706" />
-  <text x="343" y="525" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">1,468</text>
-  <text x="404" y="525" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">2,058</text>
-  <text x="466" y="525" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">2,590</text>
-  <path d="M 271.50 224 v 309" stroke="#6F6B63" stroke-dasharray="2 2"/>
+  <rect x="144" y="516" width="96.13" height="8" fill="#D97706" />
+  <text x="343" y="525" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">1,466</text>
+  <text x="404" y="525" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">2,074</text>
+  <text x="466" y="525" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">2,616</text>
+  <path d="M 280.00 224 v 309" stroke="#6F6B63" stroke-dasharray="2 2"/>
   <text x="492" y="215" text-anchor="start" class="sans" font-size="11.5" font-weight="600" fill="#52525B">Library</text>
   <text x="748" y="215" text-anchor="end" class="sans" font-size="11.5" font-weight="600" fill="#52525B">tsn / Node</text>
   <text x="809" y="215" text-anchor="end" class="sans" font-size="11.5" font-weight="600" fill="#52525B">tsn</text>
   <text x="870" y="215" text-anchor="end" class="sans" font-size="11.5" font-weight="600" fill="#52525B">Node</text>
   <text x="932" y="215" text-anchor="end" class="sans" font-size="11.5" font-weight="600" fill="#52525B">Bun</text>
   <text x="492" y="239" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">fflate</text>
-  <rect x="610" y="230" width="93.46" height="8" fill="#D97706" />
-  <text x="809" y="239" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">9,798</text>
-  <text x="870" y="239" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">13,367</text>
-  <text x="932" y="239" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">13,473</text>
-  <text x="492" y="261" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">partial-json</text>
-  <rect x="610" y="252" width="96.85" height="8" fill="#D97706" />
-  <text x="809" y="261" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">1,210</text>
-  <text x="870" y="261" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,593</text>
-  <text x="932" y="261" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,196</text>
-  <text x="492" y="283" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">date-fns</text>
-  <rect x="610" y="274" width="96.87" height="8" fill="#D97706" />
-  <text x="809" y="283" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">446</text>
-  <text x="870" y="283" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">587</text>
-  <text x="932" y="283" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">428</text>
-  <text x="492" y="305" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">minisearch</text>
-  <rect x="610" y="296" width="97.04" height="8" fill="#D97706" />
-  <text x="809" y="305" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">5,380</text>
-  <text x="870" y="305" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">7,069</text>
-  <text x="932" y="305" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">6,645</text>
-  <text x="492" y="327" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">yaml</text>
-  <rect x="610" y="318" width="99.01" height="8" fill="#D97706" />
-  <text x="809" y="327" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">1,039</text>
-  <text x="870" y="327" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,338</text>
-  <text x="932" y="327" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">999</text>
-  <text x="492" y="349" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">htmlparser2</text>
-  <rect x="610" y="340" width="100.24" height="8" fill="#D97706" />
-  <text x="809" y="349" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">342</text>
-  <text x="870" y="349" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">435</text>
-  <text x="932" y="349" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">473</text>
-  <text x="492" y="371" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">marked</text>
-  <rect x="610" y="362" width="101.79" height="8" fill="#D97706" />
-  <text x="809" y="371" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">1,140</text>
-  <text x="870" y="371" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,428</text>
-  <text x="932" y="371" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,575</text>
-  <text x="492" y="393" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">ulid</text>
-  <rect x="610" y="384" width="104.71" height="8" fill="#D97706" />
-  <text x="809" y="393" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">556</text>
-  <text x="870" y="393" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">677</text>
-  <text x="932" y="393" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">828</text>
-  <text x="492" y="415" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">colord</text>
-  <rect x="610" y="406" width="109.10" height="8" fill="#D97706" />
-  <text x="809" y="415" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">172</text>
-  <text x="870" y="415" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">201</text>
-  <text x="932" y="415" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">212</text>
-  <text x="492" y="437" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">entities</text>
-  <rect x="610" y="428" width="113.80" height="8" fill="#D97706" />
-  <text x="809" y="437" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">108</text>
-  <text x="870" y="437" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">121</text>
-  <text x="932" y="437" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">113</text>
-  <text x="492" y="459" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">lru-cache</text>
-  <rect x="610" y="450" width="115.48" height="8" fill="#D97706" />
-  <text x="809" y="459" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">394</text>
-  <text x="870" y="459" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">435</text>
-  <text x="932" y="459" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">587</text>
-  <text x="492" y="481" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">fuse.js</text>
-  <rect x="610" y="472" width="123.59" height="8" fill="#D97706" />
-  <text x="809" y="481" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">316</text>
-  <text x="870" y="481" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">326</text>
-  <text x="932" y="481" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">379</text>
-  <text x="492" y="503" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">valibot</text>
-  <rect x="610" y="494" width="124.89" height="8" fill="#D97706" />
-  <text x="809" y="503" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">287</text>
-  <text x="870" y="503" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">293</text>
-  <text x="932" y="503" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">216</text>
-  <text x="492" y="525" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">p-queue</text>
-  <rect x="610" y="516" width="136.00" height="8" fill="#C94A3E" />
-  <text x="809" y="525" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">800</text>
-  <text x="870" y="525" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">750</text>
-  <text x="932" y="525" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">689</text>
-  <path d="M 737.50 224 v 309" stroke="#6F6B63" stroke-dasharray="2 2"/>
+  <rect x="610" y="230" width="99.09" height="8" fill="#D97706" />
+  <text x="809" y="239" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">9,561</text>
+  <text x="870" y="239" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">13,123</text>
+  <text x="932" y="239" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">13,626</text>
+  <text x="492" y="261" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">yaml</text>
+  <rect x="610" y="252" width="103.24" height="8" fill="#D97706" />
+  <text x="809" y="261" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">1,018</text>
+  <text x="870" y="261" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,341</text>
+  <text x="932" y="261" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,073</text>
+  <text x="492" y="283" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">partial-json</text>
+  <rect x="610" y="274" width="104.15" height="8" fill="#D97706" />
+  <text x="809" y="283" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">1,223</text>
+  <text x="870" y="283" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,597</text>
+  <text x="932" y="283" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,211</text>
+  <text x="492" y="305" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">date-fns</text>
+  <rect x="610" y="296" width="104.62" height="8" fill="#D97706" />
+  <text x="809" y="305" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">450</text>
+  <text x="870" y="305" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">585</text>
+  <text x="932" y="305" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">431</text>
+  <text x="492" y="327" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">htmlparser2</text>
+  <rect x="610" y="318" width="108.80" height="8" fill="#D97706" />
+  <text x="809" y="327" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">348</text>
+  <text x="870" y="327" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">435</text>
+  <text x="932" y="327" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">448</text>
+  <text x="492" y="349" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">minisearch</text>
+  <rect x="610" y="340" width="108.96" height="8" fill="#D97706" />
+  <text x="809" y="349" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">5,307</text>
+  <text x="870" y="349" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">6,624</text>
+  <text x="932" y="349" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">5,313</text>
+  <text x="492" y="371" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">ulid</text>
+  <rect x="610" y="362" width="112.52" height="8" fill="#D97706" />
+  <text x="809" y="371" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">556</text>
+  <text x="870" y="371" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">672</text>
+  <text x="932" y="371" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">782</text>
+  <text x="492" y="393" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">marked</text>
+  <rect x="610" y="384" width="112.67" height="8" fill="#D97706" />
+  <text x="809" y="393" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">1,159</text>
+  <text x="870" y="393" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,399</text>
+  <text x="932" y="393" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">1,463</text>
+  <text x="492" y="415" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">p-queue</text>
+  <rect x="610" y="406" width="118.26" height="8" fill="#D97706" />
+  <text x="809" y="415" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">720</text>
+  <text x="870" y="415" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">828</text>
+  <text x="932" y="415" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">705</text>
+  <text x="492" y="437" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">colord</text>
+  <rect x="610" y="428" width="118.75" height="8" fill="#D97706" />
+  <text x="809" y="437" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">179</text>
+  <text x="870" y="437" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">205</text>
+  <text x="932" y="437" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">217</text>
+  <text x="492" y="459" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">entities</text>
+  <rect x="610" y="450" width="122.62" height="8" fill="#D97706" />
+  <text x="809" y="459" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">110</text>
+  <text x="870" y="459" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">122</text>
+  <text x="932" y="459" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">115</text>
+  <text x="492" y="481" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">valibot</text>
+  <rect x="610" y="472" width="122.63" height="8" fill="#D97706" />
+  <text x="809" y="481" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">266</text>
+  <text x="870" y="481" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">295</text>
+  <text x="932" y="481" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">218</text>
+  <text x="492" y="503" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">lru-cache</text>
+  <rect x="610" y="494" width="129.28" height="8" fill="#D97706" />
+  <text x="809" y="503" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">404</text>
+  <text x="870" y="503" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">425</text>
+  <text x="932" y="503" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">507</text>
+  <text x="492" y="525" text-anchor="start" class="sans" font-size="12.5" font-weight="500" fill="#141517">fuse.js</text>
+  <rect x="610" y="516" width="130.38" height="8" fill="#D97706" />
+  <text x="809" y="525" text-anchor="end" class="mono" font-size="12" font-weight="600" fill="#A15C07">325</text>
+  <text x="870" y="525" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">339</text>
+  <text x="932" y="525" text-anchor="end" class="mono" font-size="12" font-weight="400" fill="#141517">370</text>
+  <path d="M 746.00 224 v 309" stroke="#6F6B63" stroke-dasharray="2 2"/>
   <path d="M 26 547 H 934" stroke="#CFC7B6"/>
   <text x="26" y="577" text-anchor="start" class="sans" font-size="13" font-weight="650" fill="#141517">Full suite of 41 programs</text>
-  <text x="305" y="577" text-anchor="start" class="sans" font-size="13" font-weight="500" fill="#52525B">0.67× Node time  ·  faster on 39 of 41</text>
-  <text x="635" y="577" text-anchor="start" class="sans" font-size="13" font-weight="500" fill="#52525B">0.84× Bun time  ·  faster on 32 of 41</text>
+  <text x="305" y="577" text-anchor="start" class="sans" font-size="13" font-weight="500" fill="#52525B">0.66× Node time  ·  faster on 40 of 41</text>
+  <text x="635" y="577" text-anchor="start" class="sans" font-size="13" font-weight="500" fill="#52525B">0.83× Bun time  ·  faster on 32 of 41</text>
 </svg>

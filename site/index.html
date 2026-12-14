@@ -568,8 +568,8 @@
         </div>
         <div class="kpi hi">
           <div class="k-label mono">28 unchanged npm libraries</div>
-          <div class="k-val">27/28 beat Node</div>
-          <div class="k-sub">0.66× Node · 0.83× Bun · geomean time</div>
+          <div class="k-val">28/28 beat Node</div>
+          <div class="k-sub">0.65× Node · 0.83× Bun · geomean time</div>
         </div>
         <div class="kpi">
           <div class="k-label mono">Hello World (--strip PIE)</div>
@@ -595,10 +595,10 @@
 
       <div class="chart-stack">
         <div class="chart-card" id="libraries">
-          <img data-svg="bench-libs" src="/assets/bench-libs-dark.svg" alt="tsn ran faster than Node on 27 of 28 unchanged npm libraries and faster than Bun on 21. The table below lists individual times." />
+          <img data-svg="bench-libs" src="/assets/bench-libs-dark.svg" alt="tsn ran faster than Node on all 28 unchanged npm libraries and faster than Bun on 22. The table below lists individual times." />
           <div class="chart-foot">
-            <span>Commit <code>98742a82</code> · C -O2 · Best of five runs including startup · Matching stdout</span>
-            <a href="https://github.com/typenoon/tsn/blob/main/bench/results/libtable-2026-12-14.txt" target="_blank" rel="noreferrer">Raw timings ↗</a>
+            <span>Built from the v0.4.1 tag (<code>aaf80ee4</code>) · C -O2 · No runtime PGO · Best of five including startup</span>
+            <a href="https://github.com/typenoon/tsn/blob/main/bench/results/libtable-2026-12-14-v041.txt" target="_blank" rel="noreferrer">Raw timings ↗</a>
           </div>
           <details class="timings" id="library-timings">
             <summary>Explore all 41 timings</summary>
@@ -613,7 +613,7 @@
                 <select id="lib-ref">
                   <option value="node">Node 24.22.2</option>
                   <option value="bun">Bun 1.4.4</option>
-                  <option value="before">tsn before changes (498ec1ef)</option>
+                  <option value="before">Earlier tsn (cb3b11e7)</option>
                 </select>
               </label>
             </div>
@@ -624,8 +624,8 @@
                 <tbody id="lib-rows"></tbody>
               </table>
             </div>
-            <p>p-queue took 800 ms compared with 750 ms on Node. Long-running loops can rank differently.</p>
-            <p>The full suite adds strbench and 12 variants. The valibot, ufo and path-to-regexp <code>-ago</code> entries repeat the original inputs because their hint files were absent. Each column uses the shortest of five runs. Small differences can vary between runs.</p>
+            <p>Both runs used the same dedicated Linux x86-64 host. On p-queue, tsn went from 761 ms in the <a href="https://github.com/typenoon/tsn/blob/main/bench/results/libtable-2026-12-14-cb3b11e7-repeat.txt" target="_blank" rel="noreferrer">earlier run</a> to 720 ms in v0.4.1, Node from 811 to 828 ms and Bun from 712 to 705 ms. Across all 41 programs, elapsed time fell by 0.95% for tsn, 0.45% for Node and 1.31% for Bun by geometric mean. These separate runs cannot isolate the effect of compiler changes.</p>
+            <p>The full suite adds strbench and 12 variants. The valibot, ufo and path-to-regexp <code>-ago</code> entries repeat the original inputs because their hint files were absent. Each column uses the shortest of five fresh processes. The runner compares final stdout with Node byte for byte. Long-running loops can rank differently.</p>
           </details>
           <details class="timings" id="workloads">
             <summary>8 more workloads · Fresh process vs. warm execution</summary>
@@ -893,7 +893,7 @@ curl -fsSL https://tsn.build/llms.txt</pre>
     </div>
   </footer>
 
-  <script type="application/json" id="library-data">[{"name":"highlight.js","tsn":661,"node":1085,"bun":782,"upstream":true,"before":655},{"name":"date-fns","tsn":446,"node":587,"bun":428,"upstream":true,"before":445},{"name":"fflate","tsn":9798,"node":13367,"bun":13473,"upstream":true,"before":11335},{"name":"lru-cache","tsn":394,"node":435,"bun":587,"upstream":true,"before":392},{"name":"minimatch","tsn":657,"node":1108,"bun":776,"upstream":true,"before":653},{"name":"mitt","tsn":60,"node":169,"bun":61,"upstream":true,"before":58},{"name":"noble-curves","tsn":250,"node":760,"bun":252,"upstream":true,"before":256},{"name":"noble-hashes","tsn":1468,"node":2058,"bun":2590,"upstream":true,"before":1475},{"name":"partial-json","tsn":1210,"node":1593,"bun":1196,"upstream":true,"before":1228},{"name":"uuid","tsn":814,"node":1151,"bun":1065,"upstream":true,"before":817},{"name":"yaml","tsn":1039,"node":1338,"bun":999,"upstream":true,"before":1040},{"name":"colord","tsn":172,"node":201,"bun":212,"upstream":true,"before":174},{"name":"destr","tsn":52,"node":121,"bun":65,"upstream":true,"before":53},{"name":"entities","tsn":108,"node":121,"bun":113,"upstream":true,"before":114},{"name":"fuse.js","tsn":316,"node":326,"bun":379,"upstream":true,"before":322},{"name":"htmlparser2","tsn":342,"node":435,"bun":473,"upstream":true,"before":360},{"name":"jsonc-parser","tsn":154,"node":244,"bun":238,"upstream":true,"before":148},{"name":"minisearch","tsn":5380,"node":7069,"bun":6645,"upstream":true,"before":5219},{"name":"ms","tsn":32,"node":94,"bun":57,"upstream":true,"before":33},{"name":"p-queue","tsn":800,"node":750,"bun":689,"upstream":true,"before":881},{"name":"path-to-regexp","tsn":119,"node":265,"bun":176,"upstream":true,"before":118},{"name":"scule","tsn":156,"node":225,"bun":194,"upstream":true,"before":158},{"name":"smol-toml","tsn":212,"node":399,"bun":212,"upstream":true,"before":218},{"name":"ufo","tsn":118,"node":236,"bun":171,"upstream":true,"before":117},{"name":"ulid","tsn":556,"node":677,"bun":828,"upstream":true,"before":567},{"name":"valibot","tsn":287,"node":293,"bun":216,"upstream":true,"before":299},{"name":"marked","tsn":1140,"node":1428,"bun":1575,"upstream":true,"before":1115},{"name":"superstruct","tsn":928,"node":1471,"bun":891,"upstream":true,"before":991},{"name":"strbench","tsn":191,"node":215,"bun":223,"upstream":false,"before":191},{"name":"fuse.js-hinted","tsn":312,"node":329,"bun":355,"upstream":false,"before":313},{"name":"path-to-regexp-hinted","tsn":119,"node":266,"bun":170,"upstream":false,"before":122},{"name":"ufo-hinted","tsn":109,"node":237,"bun":165,"upstream":false,"before":111},{"name":"fuse.js-perf","tsn":305,"node":327,"bun":310,"upstream":false,"before":309},{"name":"colord-perf","tsn":149,"node":184,"bun":155,"upstream":false,"before":143},{"name":"ufo-perf","tsn":108,"node":232,"bun":161,"upstream":false,"before":110},{"name":"valibot-perf","tsn":276,"node":290,"bun":201,"upstream":false,"before":290},{"name":"colord-ago","tsn":173,"node":199,"bun":215,"upstream":false,"before":172},{"name":"valibot-ago","tsn":288,"node":288,"bun":220,"upstream":false,"before":297},{"name":"minimatch-ago","tsn":628,"node":1083,"bun":767,"upstream":false,"before":641},{"name":"ufo-ago","tsn":116,"node":239,"bun":168,"upstream":false,"before":120},{"name":"path-to-regexp-ago","tsn":119,"node":265,"bun":178,"upstream":false,"before":120}]</script>
+  <script type="application/json" id="library-data">[{"name":"highlight.js","tsn":675,"node":1086,"bun":762,"upstream":true,"before":668},{"name":"date-fns","tsn":450,"node":585,"bun":431,"upstream":true,"before":445},{"name":"fflate","tsn":9561,"node":13123,"bun":13626,"upstream":true,"before":9469},{"name":"lru-cache","tsn":404,"node":425,"bun":507,"upstream":true,"before":403},{"name":"minimatch","tsn":629,"node":1124,"bun":788,"upstream":true,"before":625},{"name":"mitt","tsn":61,"node":173,"bun":68,"upstream":true,"before":60},{"name":"noble-curves","tsn":256,"node":775,"bun":286,"upstream":true,"before":258},{"name":"noble-hashes","tsn":1466,"node":2074,"bun":2616,"upstream":true,"before":1466},{"name":"partial-json","tsn":1223,"node":1597,"bun":1211,"upstream":true,"before":1220},{"name":"uuid","tsn":810,"node":1163,"bun":1084,"upstream":true,"before":809},{"name":"yaml","tsn":1018,"node":1341,"bun":1073,"upstream":true,"before":999},{"name":"colord","tsn":179,"node":205,"bun":217,"upstream":true,"before":177},{"name":"destr","tsn":52,"node":120,"bun":65,"upstream":true,"before":52},{"name":"entities","tsn":110,"node":122,"bun":115,"upstream":true,"before":115},{"name":"fuse.js","tsn":325,"node":339,"bun":370,"upstream":true,"before":322},{"name":"htmlparser2","tsn":348,"node":435,"bun":448,"upstream":true,"before":355},{"name":"jsonc-parser","tsn":152,"node":258,"bun":231,"upstream":true,"before":155},{"name":"minisearch","tsn":5307,"node":6624,"bun":5313,"upstream":true,"before":5464},{"name":"ms","tsn":34,"node":94,"bun":61,"upstream":true,"before":34},{"name":"p-queue","tsn":720,"node":828,"bun":705,"upstream":true,"before":761},{"name":"path-to-regexp","tsn":111,"node":263,"bun":176,"upstream":true,"before":114},{"name":"scule","tsn":157,"node":228,"bun":191,"upstream":true,"before":156},{"name":"smol-toml","tsn":210,"node":405,"bun":207,"upstream":true,"before":210},{"name":"ufo","tsn":114,"node":239,"bun":171,"upstream":true,"before":114},{"name":"ulid","tsn":556,"node":672,"bun":782,"upstream":true,"before":562},{"name":"valibot","tsn":266,"node":295,"bun":218,"upstream":true,"before":266},{"name":"marked","tsn":1159,"node":1399,"bun":1463,"upstream":true,"before":1145},{"name":"superstruct","tsn":929,"node":1521,"bun":918,"upstream":true,"before":1108},{"name":"strbench","tsn":188,"node":214,"bun":220,"upstream":false,"before":190},{"name":"fuse.js-hinted","tsn":321,"node":321,"bun":348,"upstream":false,"before":328},{"name":"path-to-regexp-hinted","tsn":113,"node":267,"bun":176,"upstream":false,"before":113},{"name":"ufo-hinted","tsn":105,"node":238,"bun":175,"upstream":false,"before":107},{"name":"fuse.js-perf","tsn":308,"node":315,"bun":301,"upstream":false,"before":310},{"name":"colord-perf","tsn":149,"node":185,"bun":156,"upstream":false,"before":149},{"name":"ufo-perf","tsn":103,"node":229,"bun":161,"upstream":false,"before":104},{"name":"valibot-perf","tsn":270,"node":288,"bun":202,"upstream":false,"before":277},{"name":"colord-ago","tsn":176,"node":198,"bun":209,"upstream":false,"before":183},{"name":"valibot-ago","tsn":264,"node":293,"bun":225,"upstream":false,"before":266},{"name":"minimatch-ago","tsn":619,"node":1086,"bun":748,"upstream":false,"before":624},{"name":"ufo-ago","tsn":116,"node":236,"bun":169,"upstream":false,"before":113},{"name":"path-to-regexp-ago","tsn":113,"node":271,"bun":173,"upstream":false,"before":113}]</script>
   <script>
     const libScope = document.getElementById("lib-scope");
     const libRef = document.getElementById("lib-ref");

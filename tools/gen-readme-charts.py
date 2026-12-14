@@ -95,7 +95,7 @@ def esc(s: str) -> str:
     )
 
 
-LIBTABLE = RESULTS / "libtable-2026-12-14.txt"
+LIBTABLE = RESULTS / "libtable-2026-12-14-v041.txt"
 
 
 def parse_libtable(path=LIBTABLE):
@@ -281,7 +281,7 @@ def gen_libs_dashboard(theme_name: str, th: dict[str, str]) -> str:
         out.append(f'  <text x="{x}" y="{y}" text-anchor="{anchor}" class="{font}" font-size="{size}" font-weight="{weight}" fill="{th[color]}">{esc(str(value))}</text>')
 
     label(26, 37, "Runtime on 28 unchanged npm libraries", size=23, weight=750)
-    label(933, 35, "tsn  98742a82", "accent_text", 13, 600, True, True)
+    label(933, 35, LIBTABLE.read_text().splitlines()[0].removeprefix("# "), "accent_text", 13, 600, True, True)
     label(26, 61, "Best of five fresh processes, including startup  ·  Linux x86-64  ·  C -O2  ·  No runtime PGO  ·  Node 24.22.2  ·  Bun 1.4.4", "muted", 13)
     for i, (runtime, title) in enumerate([("node", "Node"), ("bun", "Bun")]):
         x = 26 + 466 * i
@@ -837,7 +837,7 @@ def gen_realworld_dashboard(theme_name: str, th: dict[str, str]) -> str:
 def sync_site_timings():
     """Embed the same measurements for the accessible HTML table."""
     rows = parse_libtable()
-    old = {r["name"]: r for r in parse_libtable(RESULTS / "libtable-2026-12-14-base.txt")}
+    old = {r["name"]: r for r in parse_libtable(RESULTS / "libtable-2026-12-14-cb3b11e7-repeat.txt")}
     names = {r["name"] for r in upstream(rows)}
     for row in rows:
         row["upstream"] = row["name"] in names

@@ -24,7 +24,7 @@ Write expressive TypeScript — without paying the JavaScript VM runtime tax or 
 
 - **Fast zero-LLVM native builds.** Default `tsn build` (powered by `0xtlt/forge`, precompiled runtime headers, and parallel content-cached hot units) compiles `hello.ts` in **0.36 s** (`13 ms` cached re-run), `marked` in **0.43 s** warm (`2.68 s` cold), and `oxipng-ts` in **2.30 s** cached (**4.07 s** cold) with near-`--release` runtime speed.
 - **Sub-MB, sub-ms native executables — with PIE/ASLR kept on.** `tsn build --release --strip hello.ts -o hello` emits a **0.61 MB** (Debian) / **0.77 MB** (Ubuntu 26.04) stripped Hello World PIE binary (**86× smaller** than Bun 1.5 canary AoT's 66.0 MB, **32× smaller** than `bun --trim`'s 24.7 MB on the same host) that boots in **0.87 ms** (**5.9× faster** than Bun AoT, **48× faster** than Node 24).
-- **Runtime on unchanged npm libraries.** At [`98742a82`](https://github.com/typenoon/tsn/commit/98742a82), native binaries took **0.66× Node's time** and **0.83× Bun's time** on [28 unchanged npm libraries](#library-timings), by geometric mean. They finished faster on 27 of 28 against Node and 21 of 28 against Bun. Each measurement includes startup.
+- **Runtime on unchanged npm libraries.** With tsn built from the [v0.4.1 tag](https://github.com/typenoon/tsn/commit/aaf80ee4), native binaries ran faster than Node on [all 28 libraries](#library-timings) and faster than Bun on 22. Including startup, tsn took **0.65× Node's time** and **0.83× Bun's time** by geometric mean.
 - **Compiles real-world Node projects as they are — with zero-config `node:*`.** Prebuilt releases bundle `@types/node` so standalone ESM `.ts` scripts (`import.meta.url`, top-level `await`, `node:fs`/`node:http`/`node:sqlite`) work in an empty directory with zero `tsconfig.json`. `tsn` compiles unmodified **OpenCode v2.5.1 Server** (198K LOC, Effect 4.1, Drizzle ORM, 77 SQLite migrations, 986 npm pkgs) with **0 source edits** (`3.46×` faster boot & `−36%` peak RSS vs Node 24, `2.76×` faster boot vs Bun 1.5, **10/10** REST + SQLite parity) and unmodified [`pi` coding agent](bench/results/pitable-2026-12-13.txt) (**40/40** e2e parity, **0.10×** CPU time, **0.31×** peak RSS vs Node).
 - **Built for both humans and AI coding agents.** Deterministic JSON diagnostics (`tsn check --format json`), static specialization auditing (`tsn audit --format json`, zero `gcc`), built-in `tsn explain TSNxxxx` rewrite guides, and two installable [Agent Skills](skills/).
 
@@ -59,26 +59,26 @@ Every chart below is generated from committed raw result files in [bench/results
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/bench-libs-dark.svg">
-  <img alt="tsn ran faster than Node on 27 of 28 libraries and faster than Bun on 21. Lower elapsed time is better." src="docs/assets/bench-libs-light.svg" width="100%">
+  <img alt="tsn ran faster than Node on all 28 libraries and faster than Bun on 22. Lower elapsed time is better." src="docs/assets/bench-libs-light.svg" width="100%">
 </picture>
 
-The compiler keeps lookup tables local to nested loops, avoids allocating suspension frames for async functions that never pause, and handles two object shapes inline on property reads. Here are five examples in milliseconds. The last two columns come from the same run as the new compiler.
+We built tsn from the v0.4.1 tag (`aaf80ee4`) and ran it on the same dedicated Linux x86-64 host as an earlier build (`cb3b11e7`). The table shows elapsed milliseconds. The Node and Bun columns come from the v0.4.1 run.
 
-| Library | [Before](bench/results/libtable-2026-12-14-base.txt) | [After](bench/results/libtable-2026-12-14.txt) | Change | Node | Bun |
+| Library | [Earlier tsn](bench/results/libtable-2026-12-14-cb3b11e7-repeat.txt) | [tsn v0.4.1](bench/results/libtable-2026-12-14-v041.txt) | Change | Node | Bun |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| fflate | 11,335 | 9,798 | −13.6% | 13,367 | 13,473 |
-| p-queue | 881 | 800 | −9.2% | 750 | 689 |
-| valibot | 299 | 287 | −4.0% | 293 | 216 |
-| MiniSearch | 5,219 | 5,380 | +3.1% | 7,069 | 6,645 |
-| jsonc-parser | 148 | 154 | +4.1% | 244 | 238 |
+| fflate | 9,469 | 9,561 | +1.0% | 13,123 | 13,626 |
+| p-queue | 761 | 720 | −5.4% | 828 | 705 |
+| valibot | 266 | 266 | 0.0% | 295 | 218 |
+| MiniSearch | 5,464 | 5,307 | −2.9% | 6,624 | 5,313 |
+| jsonc-parser | 155 | 152 | −1.9% | 258 | 231 |
 
-**p-queue is the remaining loss against Node.** Its time fell by 81 ms, while Node's fell by 85 ms. Across all 41 programs, elapsed time fell by 1.6% for tsn, 1.8% for Node and 2.9% for Bun by geometric mean. Small differences can vary between runs.
+**Times vary between runs.** On p-queue, tsn went from 761 to 720 ms, Node from 811 to 828 ms and Bun from 712 to 705 ms. Across all 41 programs, elapsed time fell by 0.95% for tsn, 0.45% for Node and 1.31% for Bun by geometric mean. These separate runs cannot isolate the effect of compiler changes.
 
-We compared `498ec1ef` and `98742a82` on one Linux x86-64 host. The benchmark uses the C backend at `-O2` with `RTPGO=0`. It takes the shortest elapsed time of five fresh processes, including startup. Node 24.22.2 and Bun 1.4.4 run the same bundle. The runner compares final stdout byte for byte with Node. Long-running loops can rank differently.
+The benchmark uses the C backend at `-O2` with `RTPGO=0`. Each column reports the shortest elapsed time of five fresh processes, including startup. Node 24.22.2 and Bun 1.4.4 run the same bundle. The runner compares the final stdout of tsn and Bun byte for byte with Node. Long-running loops can rank differently.
 
-[Explore all 41 programs](https://tsn.build/#libraries) · [Raw timings](bench/results/libtable-2026-12-14.txt) · [Runner](tools/v2-libbench.sh)
+[Explore all 41 programs](https://tsn.build/#libraries) · [Raw timings](bench/results/libtable-2026-12-14-v041.txt) · [Runner](tools/v2-libbench.sh)
 
-The full suite also includes `strbench` and 12 variants. It measured **0.67× Node time** (39 faster, one tie, one slower) and **0.84× Bun time** (32 faster, one tie, eight slower). Three variants (`valibot-ago`, `ufo-ago`, `path-to-regexp-ago`) repeated their original inputs because hint files were absent. We use the 28 library trees verified by `tools/libs-pristine.py check` for the headline. All counts and geometric means use the original milliseconds.
+The full suite also includes `strbench` and 12 variants. It measured **0.66× Node time** (40 faster, one tie at 321 ms on `fuse.js-hinted`) and **0.83× Bun time** (32 faster, nine slower). Three variants (`valibot-ago`, `ufo-ago`, `path-to-regexp-ago`) repeated their original inputs because hint files were absent. We use the 28 library trees verified by `tools/libs-pristine.py check` for the headline. All counts and geometric means use the original milliseconds.
 
 **[Eight application workloads](bench/workloads/)** use a compiler built from the v0.4.1 tag (`aaf80ee4`). Including startup, tsn had a lower median than both Node and Bun on 7 of 8 workloads. After warm-up, tsn took less time than Node on 6 of 8 workloads and less than Bun on 4 of 8. The warm telemetry result was close (61.96 ms for tsn and 62.16 ms for Node). For 2,880 document edits, the warm medians were 28.77 ms for tsn, 32.04 ms for Node and 22.69 ms for Bun.
 

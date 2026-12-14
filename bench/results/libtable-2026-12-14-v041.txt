@@ -1,0 +1,104 @@
+# tsn v0.4.1 (aaf80ee4)
+# 2026-12-14 · Linux x86-64 · same dedicated host for both source builds · C -O2
+# TSN_LIBS_V1_UPSTREAM=1 TSN_BENCH_OFFICIAL=1 RUNS=5 RTPGO=0 bash tools/v2-libbench.sh
+# Each column reports the minimum elapsed milliseconds across five fresh processes, including startup.
+# Node and Bun run the same bundle. The runner compares final stdout from tsn and Bun with Node.
+# The first 28 rows use unchanged upstream libraries. The rest are strbench and 12 variants.
+# Three -ago inputs repeat their originals because hint files were missing (see warnings).
+# The next two lines give the source revision and SHA-256 of the compiler used.
+aaf80ee49b7b2c6f49507eaafaf01186fba131f2
+e21d8ee5cbc983e16f2d6dfc4ce53d396e5752d89f01ab65ba50d8b3e3035452  target/release/tsn
+libs-pristine: 28 library trees are the recorded upstream sources
+warning: no AGO hints for valibot-ago in libs-hinted/valibot/ago, running unchanged source
+warning: no AGO hints for ufo-ago in libs-hinted/ufo/ago, running unchanged source
+warning: no AGO hints for path-to-regexp-ago in libs-hinted/path-to-regexp/ago, running unchanged source
+bun 1.4.4  node v24.22.2
+program                           tsn     node      bun tsn/node  tsn/bun      .text
+highlight.js                      675     1086      762     0.62     0.89    1448718
+date-fns                          450      585      431     0.77     1.04    1368126
+fflate                           9561    13123    13626     0.73     0.70    1585326
+lru-cache                         404      425      507     0.95     0.80    1726398
+minimatch                         629     1124      788     0.56     0.80    1435934
+mitt                               61      173       68     0.35     0.90     598222
+noble-curves                      256      775      286     0.33     0.90    2412622
+noble-hashes                     1466     2074     2616     0.71     0.56    1920958
+partial-json                     1223     1597     1211     0.77     1.01     638622
+uuid                              810     1163     1084     0.70     0.75    1446078
+yaml                             1018     1341     1073     0.76     0.95    4448462
+colord                            179      205      217     0.87     0.82     854334
+destr                              52      120       65     0.43     0.80     629150
+entities                          110      122      115     0.90     0.96    1018398
+fuse.js                           325      339      370     0.96     0.88    1934558
+htmlparser2                       348      435      448     0.80     0.78    1314110
+jsonc-parser                      152      258      231     0.59     0.66     854830
+minisearch                       5307     6624     5313     0.80     1.00    1350574
+ms                                 34       94       61     0.36     0.56     670110
+p-queue                           720      828      705     0.87     1.02    1583950
+path-to-regexp                    111      263      176     0.42     0.63     819118
+scule                             157      228      191     0.69     0.82     695774
+smol-toml                         210      405      207     0.52     1.01    1827246
+ufo                               114      239      171     0.48     0.67    1480238
+ulid                              556      672      782     0.83     0.71    1393726
+valibot                           266      295      218     0.90     1.22    2028446
+marked                           1159     1399     1463     0.83     0.79    1544494
+superstruct                       929     1521      918     0.61     1.01     900862
+strbench                          188      214      220     0.88     0.85     592974
+fuse.js-hinted                    321      321      348     1.00     0.92    1917230
+path-to-regexp-hinted             113      267      176     0.42     0.64     752670
+ufo-hinted                        105      238      175     0.44     0.60    1482558
+fuse.js-perf                      308      315      301     0.98     1.02    1916446
+colord-perf                       149      185      156     0.81     0.96     865534
+ufo-perf                          103      229      161     0.45     0.64    1484318
+valibot-perf                      270      288      202     0.94     1.34    2023790
+colord-ago                        176      198      209     0.89     0.84     854334
+valibot-ago                       264      293      225     0.90     1.17    2028446
+minimatch-ago                     619     1086      748     0.57     0.83    1435934
+ufo-ago                           116      236      169     0.49     0.69    1480238
+path-to-regexp-ago                113      271      173     0.42     0.65     819118
+geomean tsn/node 0.66 (41; 0 slower than Node), tsn/bun 0.83 (41; 9 slower than Bun)
+bun vs node: bun faster on 30, slower on 11
+profile: colord-ago none (24be6d13726e)
+profile: colord none (24be6d13726e)
+profile: colord-perf none (24be6d13726e)
+profile: date-fns none (cb96c913e620)
+profile: destr none (24be6d13726e)
+profile: entities none (24be6d13726e)
+profile: fflate none (24be6d13726e)
+profile: fuse.js-hinted none (24be6d13726e)
+profile: fuse.js none (24be6d13726e)
+profile: fuse.js-perf none (24be6d13726e)
+profile: highlight.js none (24be6d13726e)
+profile: htmlparser2 none (24be6d13726e)
+profile: jsonc-parser none (24be6d13726e)
+profile: lru-cache none (24be6d13726e)
+profile: marked none (24be6d13726e)
+profile: minimatch-ago none (24be6d13726e)
+profile: minimatch none (24be6d13726e)
+profile: minisearch none (24be6d13726e)
+profile: mitt none (24be6d13726e)
+profile: ms none (24be6d13726e)
+profile: noble-curves none (cb96c913e620)
+profile: noble-hashes none (cb96c913e620)
+profile: partial-json none (24be6d13726e)
+profile: path-to-regexp-ago none (24be6d13726e)
+profile: path-to-regexp-hinted none (24be6d13726e)
+profile: path-to-regexp none (24be6d13726e)
+profile: p-queue none (24be6d13726e)
+profile: scule none (24be6d13726e)
+profile: smol-toml none (5ccbd20f108b)
+profile: strbench none (24be6d13726e)
+profile: superstruct none (24be6d13726e)
+profile: ufo-ago none (24be6d13726e)
+profile: ufo-hinted none (24be6d13726e)
+profile: ufo none (24be6d13726e)
+profile: ufo-perf none (24be6d13726e)
+profile: ulid none (cb96c913e620)
+profile: uuid none (cb96c913e620)
+profile: valibot-ago none (e08183056508)
+profile: valibot none (e08183056508)
+profile: valibot-perf none (e08183056508)
+profile: yaml none (cb96c913e620)
+# 28 programs vs Node from ms — 28 faster, 0 tied, 0 slower, geometric mean 0.652788
+# 28 programs vs Bun from ms — 22 faster, 0 tied, 6 slower, geometric mean 0.828905
+# 41 programs vs Node from ms — 40 faster, 1 tied, 0 slower, geometric mean 0.657026
+# 41 programs vs Bun from ms — 32 faster, 0 tied, 9 slower, geometric mean 0.830212
