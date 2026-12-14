@@ -860,7 +860,7 @@ TSN2_FN void tsn2_date_inspect(TsnSB2 *out, TsnObj2 *o) {
 TSN2_FN TSN2_RCOLD void tsn2_date_init(void) {
   TsnObj2 *p = tsn2_date_proto = tsn2_new_plain(32);
   tsn2_date_root = tsn2_hc_newroot(1, TSN2_K_DATE, p);
-#define TSN2_DATE_M(nm) tsn2_defn(p, #nm, tsn2_datep_##nm)
+#define TSN2_DATE_M(nm) (tsn2_defn)(p, #nm, tsn2_datep_##nm)
   TSN2_DATE_M(toString); TSN2_DATE_M(toDateString); TSN2_DATE_M(toTimeString); TSN2_DATE_M(toISOString); TSN2_DATE_M(toUTCString);
   TSN2_DATE_M(getDate); TSN2_DATE_M(setDate); TSN2_DATE_M(getDay); TSN2_DATE_M(getFullYear); TSN2_DATE_M(setFullYear);
   TSN2_DATE_M(getHours); TSN2_DATE_M(setHours); TSN2_DATE_M(getMilliseconds); TSN2_DATE_M(setMilliseconds);
@@ -876,9 +876,9 @@ TSN2_FN TSN2_RCOLD void tsn2_date_init(void) {
 #undef TSN2_DATE_M
   tsn2_defv(p, "toGMTString", tsn2_getc(tsn2_ov(p), "toUTCString"), TSN2_A_NOENUM);   // the same function object (Annex B)
   TsnV c = tsn2_native_ctor("Date", tsn2_date_call, tsn2_date_construct);
-  tsn2_defn(tsn2_o(c), "now", tsn2_date_now);
-  tsn2_defn(tsn2_o(c), "parse", tsn2_date_parse);
-  tsn2_defn(tsn2_o(c), "UTC", tsn2_date_utc);
+  (tsn2_defn)(tsn2_o(c), "now", tsn2_date_now);
+  (tsn2_defn)(tsn2_o(c), "parse", tsn2_date_parse);
+  (tsn2_defn)(tsn2_o(c), "UTC", tsn2_date_utc);
   tsn2_defv(tsn2_o(c), "prototype", tsn2_ov(p), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
   tsn2_defv(p, "constructor", c, TSN2_A_NOENUM);
   tsn2_defv(tsn2_global, "Date", c, TSN2_A_NOENUM);

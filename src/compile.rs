@@ -416,6 +416,9 @@ pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -> 
     // TSN_V2_SPLIT=<dir>: the program as one C file per module in <dir> + its Makefile (emit_c_split.rs); the
     // returned text (TSN_OUT) is its main.c
     emit_c::DYN_GLOBAL.store(all.iter().any(|f| dyn_global(f.text())), std::sync::atomic::Ordering::Relaxed);
+    let scan = crate::strip_scan::scan(c, &all);
+    emit_c::DYN_MEMBER.store(scan.dynamic, std::sync::atomic::Ordering::Relaxed);
+    *emit_c::METHOD_NAMES.lock().unwrap() = Some(scan.names);
     let c = match std::env::var_os("TSN_V2_SPLIT").filter(|d| !d.is_empty()) {
         Some(dir) => write_split(std::path::Path::new(&dir), &units, &module_vars, &inits, esm, &owner, &mods, opts, &img, &calls, &all)?,
         None => wasm::append(lir_opt::prelude(opts, emit_c::link(&units, &module_vars, &inits, esm, &emit_c::fnsrc::Table::new(&mods), &img)), &all)?,

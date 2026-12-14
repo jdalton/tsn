@@ -527,8 +527,8 @@ TSN2_NATIVE(tsn2_strp_localecompare) {
 // the case-mapping group (src/emit_c.rs group_inits): the methods that need the Unicode case tables
 TSN2_FN TSN2_RCOLD void tsn2_case_grp(void) {
   TsnObj2 *p = tsn2_string_proto;
-  tsn2_defn(p, "toUpperCase", tsn2_strp_toupper); tsn2_defn(p, "toLowerCase", tsn2_strp_tolower);
-  tsn2_defn(p, "toLocaleUpperCase", tsn2_strp_tolocaleupper); tsn2_defn(p, "toLocaleLowerCase", tsn2_strp_tolocalelower);
+  (tsn2_defn)(p, "toUpperCase", tsn2_strp_toupper); (tsn2_defn)(p, "toLowerCase", tsn2_strp_tolower);
+  (tsn2_defn)(p, "toLocaleUpperCase", tsn2_strp_tolocaleupper); (tsn2_defn)(p, "toLocaleLowerCase", tsn2_strp_tolocalelower);
 }
 TSN2_FN TsnObj2 *tsn2_string_ctor_init(void) {
   TsnObj2 *p = tsn2_string_proto;

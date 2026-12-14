@@ -1486,7 +1486,7 @@ TSN2_FN TSN2_RCOLD void tsn2_math_grp(void) {
   tsn2_defv(m, "PI", tsn2_num(3.141592653589793), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
   tsn2_defv(m, "SQRT1_2", tsn2_num(0.7071067811865476), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
   tsn2_defv(m, "SQRT2", tsn2_num(1.4142135623730951), TSN2_A_NOENUM | TSN2_A_RO | TSN2_A_NOCONF);
-#define TSN2_DEFM(nm) tsn2_defn(m, #nm, tsn2_math_##nm)
+#define TSN2_DEFM(nm) (tsn2_defn)(m, #nm, tsn2_math_##nm)
   TSN2_DEFM(abs); TSN2_DEFM(floor); TSN2_DEFM(ceil); TSN2_DEFM(trunc); TSN2_DEFM(sign); TSN2_DEFM(sqrt); TSN2_DEFM(cbrt);
   TSN2_DEFM(sin); TSN2_DEFM(cos); TSN2_DEFM(tan); TSN2_DEFM(asin); TSN2_DEFM(acos); TSN2_DEFM(atan); TSN2_DEFM(atan2);
   TSN2_DEFM(sinh); TSN2_DEFM(cosh); TSN2_DEFM(tanh); TSN2_DEFM(asinh); TSN2_DEFM(acosh); TSN2_DEFM(atanh);
@@ -1531,7 +1531,7 @@ TSN2_FN void tsn2_init_protos(void) {
   tsn2_defn(tsn2_array_proto, "flat", tsn2_arr_flat);
   tsn2_defn(tsn2_array_proto, "toString", tsn2_arr_tostring);
   // indexOf with fromIndex replaces the slice's version
-  *tsn2_slot(tsn2_array_proto, (uint32_t)tsn2_hc_find(tsn2_array_proto->hc, tsn2_iname("indexOf"))) = tsn2_closure(tsn2_arr_indexof2, "indexOf", 0, NULL); tsn2_wb_range(tsn2_array_proto, 1 + tsn2_array_proto->hc->cap);
+  if (tsn2_mp_tsn2_arr_indexof) { *tsn2_slot(tsn2_array_proto, (uint32_t)tsn2_hc_find(tsn2_array_proto->hc, tsn2_iname("indexOf"))) = tsn2_closure(tsn2_arr_indexof2, "indexOf", 0, NULL); tsn2_wb_range(tsn2_array_proto, 1 + tsn2_array_proto->hc->cap); }
   tsn2_defn(tsn2_number_proto, "toString", tsn2_numproto_tostring);
   tsn2_defn(tsn2_number_proto, "toFixed", tsn2_numproto_tofixed);
   tsn2_defn(tsn2_number_proto, "toExponential", tsn2_unsup_toexp);
