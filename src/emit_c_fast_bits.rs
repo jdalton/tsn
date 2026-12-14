@@ -36,6 +36,29 @@ fn is_bit(op: &LOp) -> bool {
     matches!(op, LOp::Rt(n, _) if self::op(n, "", "").is_some())
 }
 
+/// Integer negation loses the sign of -0. Follow boxing and unboxing to
+/// the actual consumers, including uses after a side exit. Conservatively
+/// treat passing a value to a block parameter like returning it.
+fn sign_sensitive_reads(f: &LFunc) -> FxHashSet<LVal> {
+    let mut copies = FxHashMap::default();
+    let mut work = exc::reads_where(f, |i| match &i.op {
+        LOp::BoxF64(a) | LOp::ToNumV(a) | LOp::ToNumMixV(a) | LOp::Opt(OOp::ToNumPrim(a) | OOp::Unbox(LTy::F64, a)) => {
+            copies.insert(i.dst, *a);
+            false
+        }
+        LOp::TruthyV(_) | LOp::TruthyF64(_) | LOp::F64Cmp(..) | LOp::VCmp(..) | LOp::F64BitNot(_)
+        | LOp::Opt(OOp::ToI32(..) | OOp::StrictEqNum(..) | OOp::MathFn("tsn2p_clz32" | "fabs", _) | OOp::MathFn2("tsn2p_imul", ..)) => false,
+        op => !is_bit(op),
+    });
+    let mut sensitive = FxHashSet::default();
+    while let Some(v) = work.pop() {
+        if sensitive.insert(v) && let Some(&a) = copies.get(&v) {
+            work.push(a);
+        }
+    }
+    sensitive
+}
+
 /// what the shadows of loop variables may be
 const VAR: i64 = 1 << 51;
 /// a sum of integers up to this is exact
@@ -198,6 +221,7 @@ impl Loop<'_> {
         if seeds.is_empty() && pairs.is_empty() {
             return Default::default();
         }
+        let sign_sensitive = std::cell::LazyCell::new(|| sign_sensitive_reads(f));
         // the candidates, and what each is computed from
         let mut edges: FxHashMap<LVal, Vec<LVal>> = FxHashMap::default();
         for (t, args) in self.set.iter().flat_map(|&b| succ(&f.blocks[b as usize].term)).filter(|(t, _)| self.set.contains(t)) {
@@ -215,6 +239,7 @@ impl Loop<'_> {
             }
             let op = *self.defs.get(&v)?;
             match op {
+                LOp::F64Neg(_) | LOp::Rt("tsn2_neg_v", _) if sign_sensitive.contains(&v) => None,
                 LOp::Rt(..) if is_bit(op) => Some(vec![]),
                 LOp::Opt(OOp::MathFn("tsn2p_clz32", _) | OOp::MathFn2("tsn2p_imul", ..)) => Some(vec![]),
                 LOp::Opt(OOp::MathFn("fabs", a)) | LOp::F64Neg(a) => Some(vec![self.canon(*a)]),

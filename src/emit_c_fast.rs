@@ -904,17 +904,6 @@ impl<'a> Loop<'a> {
         }
     }
 
-    fn jbase(&self, v: LVal) -> LVal {
-        let v = self.canon(v);
-        match self.defs.get(&v) {
-            Some(LOp::F64Bin(BinOp::Add | BinOp::Sub, a, b)) if self.int_const(*b).is_some() => self.jbase(*a),
-            Some(LOp::F64Bin(BinOp::Add, a, b)) if self.int_const(*a).is_some() => self.jbase(*b),
-            Some(LOp::BoxF64(a) | LOp::ToNumV(a) | LOp::ToNumMixV(a) | LOp::Opt(OOp::ToNumPrim(a))) => self.jbase(*a),
-            Some(LOp::Rt(n, xs)) if matches!(*n, "tsn2_tonumeric" | "tsn2_inc_v" | "tsn2_dec_v") => self.jbase(xs[0]),
-            _ => v,
-        }
-    }
-
     /// the copied blocks on every way from the header `d` (of the copy or of a loop in it) back to it
     fn always_in(&self, d: u32) -> Vec<u32> {
         if d == self.h {
@@ -1424,12 +1413,11 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
         }
         if let Some(pi) = hb.params.iter().position(|&p| p == v) {
             let mut saw = false;
-            for (bi, bl) in f.blocks.iter().enumerate() {
-                if l.set.contains(&(bi as u32)) {
-                    continue;
-                }
+            // The ordinary copy also jumps here after a slow iteration. Only a
+            // literal self-copy preserves the proof without checking its source.
+            for bl in &f.blocks {
                 for (t, args) in succ(&bl.term) {
-                    if t == h {
+                    if t == h && args[pi] != v {
                         saw = true;
                         if !small_init_val(f, &all_defs, args[pi], 0) {
                             return false;
@@ -1482,18 +1470,18 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
     // header parameters that index an array on every turn, or are monotone counters bounded by a guard: no per-turn `tsn2p_jbig`
     let bounded = |d: u32| -> FxHashSet<LVal> {
         let always = l.always_in(d);
-        let mut res: FxHashSet<LVal> = always
+        let indexed: FxHashSet<LVal> = always
             .iter()
             .flat_map(|&b| &f.blocks[b as usize].insts)
             .filter_map(|i| access(&i.op))
             .filter(|(a, k)| arr_of(&arrs, *a).is_some() && sh.contains(&l.canon(*k)))
-            .map(|(_, k)| l.jbase(k))
+            .map(|(_, k)| l.jlin(k))
+            .filter_map(|(v, off)| (off.unsigned_abs() <= 1 << 40).then_some(v))
             .collect();
+        let narrow = |x: LVal| l.int_const(x).is_some() || l.lenof(x).is_some();
         let inv_small = |x: LVal| -> bool {
             let x = l.canon(x);
-            l.int_const(x).is_some_and(|k| k.abs() <= (1i64 << 40))
-                || l.lenof(x).is_some()
-                || (sh.contains(&x) && (l.inv.contains(&x) || l.inv_load(x) || !(l.defs.contains_key(&x) || l.params.contains(&x))))
+            narrow(x) || (sh.contains(&x) && (l.inv.contains(&x) || l.inv_load(x) || !(l.defs.contains_key(&x) || l.params.contains(&x))))
         };
         // blocks that can reach `d` without passing through `h` (for inner loop `d != h`)
         let in_sub = |target: u32| -> bool {
@@ -1520,37 +1508,35 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
             }
             false
         };
-        let dparams = &f.blocks[d as usize].params;
-        for (pi, &v) in dparams.iter().enumerate() {
-            if !sh.contains(&v) || res.contains(&v) {
+        let mut res = FxHashSet::default();
+        let incoming: Vec<_> = l.set.iter().flat_map(|&src| succ(&f.blocks[src as usize].term)).filter_map(|(t, args)| (t == d).then_some(args)).collect();
+        for (pi, &v) in f.blocks[d as usize].params.iter().enumerate() {
+            if !sh.contains(&v) {
                 continue;
             }
-            // Classify incoming edges to `d` from within the copy: monotone step (+ or -) plus bounded entry edges (for inner loops).
-            let mut dir: i8 = 0; // 1 = inc, -1 = dec
-            let mut ok_edges = true;
-            let mut saw_step = false;
-            for &src in &l.set {
-                let is_back = d == h || in_sub(src);
-                for (t, args) in succ(&f.blocks[src as usize].term) {
-                    if t != d {
-                        continue;
-                    }
-                    let a = args[pi];
-                    let (r, off) = l.jlin(a);
-                    if r == v && off.abs() <= 1024 {
-                        if off > 0 {
-                            if dir == -1 { ok_edges = false; } else { dir = 1; saw_step = true; }
-                        } else if off < 0 {
-                            if dir == 1 { ok_edges = false; } else { dir = -1; saw_step = true; }
-                        }
-                    } else if !is_back && inv_small(a) {
-                        // entry into inner loop from outer loop with a value already <= VAR
-                    } else {
-                        ok_edges = false;
-                    }
+            // Every incoming value must be independently bounded (including
+            // inner-loop initializers) or a small step from this counter.
+            let (mut lo, mut hi) = (0, 0);
+            let steps = incoming.iter().all(|args| {
+                let a = args[pi];
+                if inv_small(a) {
+                    return true;
                 }
+                let (r, off) = l.jlin(a);
+                lo = lo.min(off);
+                hi = hi.max(off);
+                r == v && off.unsigned_abs() <= 1024
+            });
+            if !steps {
+                continue;
             }
-            if !ok_edges || !saw_step || dir == 0 {
+            // On a completed turn the checked index v + offset fits in
+            // uint32_t. Even after the step, |v| <= 2^32 + 2^40 + 1024.
+            if indexed.contains(&v) || (lo == 0 && hi == 0) {
+                res.insert(v);
+                continue;
+            }
+            if lo < 0 && hi > 0 {
                 continue;
             }
             // Check that some block in `always` exits the loop unless `v` stays bounded on the continuing side.
@@ -1575,13 +1561,17 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
                 };
                 let check = |op: BinOp, a: LVal, b: LVal| -> bool {
                     let (ra, oa) = l.jlin(a);
-                    if ra != v {
+                    if ra != v || !inv_small(b) {
                         return false;
                     }
-                    if dir == 1 {
-                        matches!(op, BinOp::Lt | BinOp::Le) && oa >= 0 && inv_small(b)
+                    // The next turn can use v before testing it. A length or
+                    // small constant leaves room for any allowed step. For a
+                    // bound as large as 2^51, the guard must cover the whole
+                    // step (a strict integer comparison covers one unit).
+                    if hi > 0 {
+                        matches!(op, BinOp::Lt | BinOp::Le) && oa >= 0 && (narrow(b) || oa >= hi - i64::from(op == BinOp::Lt))
                     } else {
-                        matches!(op, BinOp::Gt | BinOp::Ge) && oa <= 0 && inv_small(b)
+                        matches!(op, BinOp::Gt | BinOp::Ge) && oa <= 0 && (narrow(b) || oa <= lo + i64::from(op == BinOp::Gt))
                     }
                 };
                 let flip = |op: BinOp| match op {

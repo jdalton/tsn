@@ -176,9 +176,14 @@ pub(crate) fn operands(f: &LFunc, op: &LOp) -> Vec<LVal> {
 
 /// Every LIR value an operation, an edge or a terminator reads.
 pub(crate) fn reads(f: &LFunc) -> Vec<LVal> {
+    reads_where(f, |_| true)
+}
+
+/// Include all edge and terminator arguments, but only selected operations.
+pub(super) fn reads_where(f: &LFunc, mut include: impl FnMut(&LInst) -> bool) -> Vec<LVal> {
     let mut out = Vec::new();
     for b in &f.blocks {
-        out.extend(b.insts.iter().flat_map(|i| operands(f, &i.op)));
+        out.extend(b.insts.iter().filter(|i| include(i)).flat_map(|i| operands(f, &i.op)));
         out.extend(succs(b).into_iter().flat_map(|(_, a)| a));
         match &b.term {
             LTerm::Branch(v, ..) | LTerm::Return(v) | LTerm::Yield(v, _) | LTerm::Await(v, _) | LTerm::Throw(v, ..) => out.push(*v),
