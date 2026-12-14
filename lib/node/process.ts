@@ -534,7 +534,23 @@ export function nextTick(callback: (...args: any[]) => void, ...args: any[]): vo
   else __tsn2_next_tick(callback, args.slice());
 }
 
+// Node 24, lib/internal/process/per_thread.js. Symbol hooks have priority
+// even when a truthy non-function shadows the legacy method.
+export function ref(value: any): void {
+  if (value == null) return;
+  const fn = value[Symbol.for("nodejs.ref")] || value.ref;
+  if (typeof fn === "function") Reflect.apply(fn, value, []);
+}
+
+export function unref(value: any): void {
+  if (value == null) return;
+  const fn = value[Symbol.for("nodejs.unref")] || value.unref;
+  if (typeof fn === "function") Reflect.apply(fn, value, []);
+}
+
 const process = {
+  ref: ref,
+  unref: unref,
   argv: argv,
   argv0: argv0,
   execPath: execPath,
