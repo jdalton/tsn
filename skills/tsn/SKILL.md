@@ -29,8 +29,9 @@ description: Compile, type-check, debug, and optimize TypeScript/Node projects i
    tsn run --watch <entry.ts>                       # recompile & rerun on change
    tsn build <entry.ts> -o <output-binary>          # fast standalone native binary (Forge)
    tsn build --release <entry.ts> -o <output-bin>   # C -O2 optimized binary (use for benchmarks/prod)
+   tsn build --release --strip <entry.ts> -o <out>  # + stripped: the smallest binary (README's sizes)
    ```
-   Note: prebuilt releases ship precompiled runtime objects + bundled `@types/node` so single-file `node:*` scripts work out of the box in an empty directory; re-running an unchanged program is an instant content-hash cache hit (~3 ms).
+   Note: prebuilt releases ship precompiled runtime objects + bundled `@types/node` so single-file `node:*` scripts work out of the box in an empty directory, where a standalone `.ts` file is an ES module (`import.meta.url`, `import.meta.dirname`, top-level `await`); re-running an unchanged program is an instant content-hash cache hit (~3 ms).
 
 4. **Inspect generated C** (for debugging or profiling):
    ```bash
@@ -64,6 +65,7 @@ When passing a `tsconfig.json` or directory (`tsn check .`), include `"types": [
   {"version":1,"diagnostics":[...],"errors":0,"warnings":0,"omitted":0}
   ```
   Each diagnostic item carries `code`, `severity`, `file`, `line`, `col`, `end`, `message`, and optional `reason`, `help`, `docs`, and `fix` (exact text replacements when available). Apply exact `fix` edits first, then re-run `tsn check`.
+- **`TSN1010` (`__dirname`, `__filename`)** (TypeScript files only; a `.js` file Node runs as CommonJS keeps them): tsn has no CommonJS wrapper. Use `path.dirname(fileURLToPath(import.meta.url))` or `import.meta.dirname` (`tsn explain TSN1010`).
 - **Closed-world runtime boundaries (`eval`, `new Function`, runtime-computed `import()`)**:
   - To avoid breaking third-party npm packages that contain unreachable dynamic feature probes, `eval`, `new Function`, and runtime-computed `import()` compile cleanly and throw `EvalError` or `ERR_TSN_UNSUPPORTED` only if executed at runtime. Replace executed dynamic calls with static `import` maps or explicit dispatch tables (`tsn explain TSN1003` / `TSN1006`).
   - Built-in prototypes and globals (except `process` and `console`) are sealed unless visibly patched at top level or built with `TSN_V2_OPT=-seal`.

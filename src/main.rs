@@ -1,7 +1,8 @@
 //! tsn: ahead-of-time TypeScript-to-C compiler.
 use std::sync::Arc;
 
-use tsrs_ast::SourceFile;
+use tsrs_ast::{Kind, Node, SourceFile};
+use tsrs_checker::Checker;
 use tsrs_compiler::{Context, Program, ProgramOptions, new_cached_fs_compiler_host, new_program};
 use tsrs_core::{P, Tristate, tspath};
 use tsrs_tsoptions::{self as tsoptions, ParseConfigHost};
@@ -157,8 +158,11 @@ fn main_inner() {
             println!("Type-check and verify ahead-of-time compilation without invoking the C compiler.");
             println!("Exit codes: 0 = ok, 1 = diagnostics, 2 = CLI/config/internal error.");
         } else {
-            println!("usage: tsn build [--no-cache] [--cc-flag F]... [-v] <entry.ts | tsconfig.json | dir> -o <executable>");
+            println!("usage: tsn build [--no-cache] [--release] [--strip] [--cc-flag F]... [--backend c|forge] [-v] <entry.ts | tsconfig.json | dir> -o <executable>");
             println!("       tsn build [--format json|human] <entry.ts | tsconfig.json | dir>   (emit C to $TSN_OUT or out.c)");
+            println!("  --release   the C backend, optimized by the C compiler (slower to build, smaller and faster to run)");
+            println!("  --strip     strip the executable after linking (needs `strip` on PATH; the smallest binaries)");
+            println!("  --backend B c or forge (the default where Forge is available: Forge object code, built with cargo feature `forge`)");
         }
         std::process::exit(0);
     }
@@ -396,6 +400,35 @@ fn main_inner() {
     }
     hir::set_id_roots(&tspath::get_directory_path(&config_path));
     let mut handle = program.get_type_checker(&Context::default());
+    // Node's CommonJS wrapper names do not exist for a TypeScript file: tsn runs every file as an ES module (src/hir_cjs.rs binds
+    // them only in a .js file Node runs as CommonJS), so `__dirname` / `__filename` are a ReferenceError at run time — while
+    // @types/node's global declaration lets them pass the checker. Report them here, where the checker tells a global from a
+    // declaration of the file itself (TSN1010).
+    let mut rep = diag::Report::new();
+    for &f in &project_files {
+        // (a JavaScript file of a package is Node's: npm.rs decides its format, and hir_cjs.rs binds the CommonJS wrapper's names
+        // in one Node runs as CommonJS)
+        if !nodelib::is_lib_file(f) && !npm::is_js(f) {
+            cjs_wrapper_globals(&mut handle, f, &mut rep);
+        }
+    }
+    if rep.errors() > 0 {
+        let codes = rep.codes();
+        telemetry::write_child_meta("type_err", &codes, None);
+        telemetry::send(&telemetry::Event {
+            cmd: cmd_name,
+            outcome: "type_err",
+            ok: false,
+            ms: started.elapsed().as_millis() as u64,
+            diags: &codes,
+            libs: &[],
+            cache_hit: None,
+            ice_loc: None,
+            quiet_notice,
+        });
+        rep.finish(&dopts);
+        std::process::exit(1);
+    }
     let entry = roots.iter().find_map(|r| project_files.iter().copied().find(|f| f.file_name() == *r)).unwrap_or(project_files[0]);
     match compile::build(&mut handle, entry, program.source_files()) {
         Ok(c) => {
@@ -445,6 +478,52 @@ fn main_inner() {
             std::process::exit(1);
         }
     }
+}
+
+/// TSN1010: `__dirname` / `__filename` in a TypeScript file (one of `files`, a source file of the program). The checker resolves
+/// them to `@types/node`'s global declaration (it declares both unconditionally, for CommonJS code), but a tsn program has no
+/// CommonJS wrapper: the read is a ReferenceError at run time. `import.meta.url` / `import.meta.dirname` is the ES module way and
+/// type-checks in the same place. Reads of a `declare let`-style ambient name outside the standard library are left alone (a host
+/// that really provides one, e.g. a global the program declares), and a declaration in the file itself shadows the global.
+fn cjs_wrapper_globals(c: &mut Checker, f: P<SourceFile>, rep: &mut diag::Report) {
+    /// The name is the property being read (`x.__dirname`) or declared (`const __dirname`), not a free read of it.
+    fn a_name(p: P<Node>, n: P<Node>) -> bool {
+        match p.kind() {
+            Kind::PropertyAccessExpression => p.as_property_access_expression().name == n,
+            Kind::PropertyAssignment | Kind::PropertySignature | Kind::MethodDeclaration | Kind::PropertyDeclaration | Kind::GetAccessor | Kind::SetAccessor => p.name() == Some(n),
+            _ => false,
+        }
+    }
+    fn walk(c: &mut Checker, f: P<SourceFile>, n: P<Node>, rep: &mut diag::Report) {
+        if n.kind() == Kind::Identifier
+            && matches!(n.text(), "__dirname" | "__filename")
+            && !n.parent().is_some_and(|p| a_name(p, n))
+            && !shadowed(c, n)
+        {
+            let name = n.text();
+            let start = diag::skip_trivia(f.text(), n.pos().source_offset().unwrap_or(0) as usize);
+            let end = start + name.len();
+            rep.push(diag::Diag::at(
+                "TSN1010",
+                format!("`{name}` is not defined in an ES module: tsn has no CommonJS wrapper. Use `path.dirname(fileURLToPath(import.meta.url))` (or `import.meta.dirname` / `import.meta.filename`) instead."),
+                f.file_name(),
+                f.text(),
+                start,
+                end,
+            ));
+        }
+        // (false: keep visiting the siblings; true would stop the walk)
+        n.for_each_child(&mut |ch| {
+            walk(c, f, ch, rep);
+            false
+        });
+    }
+    /// Declared by this file (a local, a parameter, an import) rather than by a declaration file's global.
+    fn shadowed(c: &mut Checker, n: P<Node>) -> bool {
+        let Some(sym) = c.get_symbol_at_location_exported(n) else { return false };
+        !sym.declarations().iter().all(|&d| tsrs_ast::get_source_file_of_node(d).is_some_and(|f| f.is_declaration_file()))
+    }
+    walk(c, f, f.as_node(), rep);
 }
 
 /// A package's own JavaScript source in node_modules (`.js` / `.mjs` / `.cjs`).

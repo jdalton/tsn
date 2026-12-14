@@ -55,16 +55,13 @@ detect_target() {
   case "$os" in
     Linux)  os_norm="linux" ;;
     Darwin) os_norm="darwin" ;;
-    *)      die "unsupported OS: $os (supported: Linux x86_64, macOS Apple Silicon)" ;;
+    *)      die "unsupported OS: $os (supported: Linux x86_64/arm64, macOS Apple Silicon)" ;;
   esac
   case "$arch" in
     x86_64|amd64)  arch_norm="x86_64" ;;
     arm64|aarch64) arch_norm="aarch64" ;;
     *)             die "unsupported architecture: $arch" ;;
   esac
-  if [ "$os_norm" = "linux" ] && [ "$arch_norm" != "x86_64" ]; then
-    die "prebuilt Linux archives are currently x86_64 only (got $arch_norm); set TSN_FROM_SOURCE=1 to build from source"
-  fi
   if [ "$os_norm" = "darwin" ] && [ "$arch_norm" != "aarch64" ]; then
     die "prebuilt macOS archives are currently Apple Silicon (arm64) only (got $arch_norm); set TSN_FROM_SOURCE=1 to build from source"
   fi

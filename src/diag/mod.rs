@@ -274,6 +274,14 @@ impl Diag {
         Diag { code: format!("TS{code}"), sev: Sev::Error, span, message, reason: None, help: None, fix: vec![], notes: vec![], orig: None }
     }
 
+    /// A tsn diagnostic (code TSNxxxx) positioned at a byte range of a file, from a check of tsn's own (main.rs): the code's docs
+    /// entry supplies the "Why:" / "Rewrite:" lines exactly as for a compiler message the catalog recognised.
+    pub fn at(code: &str, message: String, file: &str, text: &str, start: usize, end: usize) -> Diag {
+        set_file_text(file, text);
+        let (reason, help) = catalog::code_info(code).map(|(_, r, h)| (r, h)).unwrap_or((None, None));
+        Diag { code: code.to_string(), sev: Sev::Error, span: span_bytes(file, start, end), message, reason, help, fix: vec![], notes: vec![], orig: None }
+    }
+
     /// A performance diagnostic (codegen/perfdiag.rs): severity note, positioned by a marker.
     pub fn perf(code: &str, message: String, help: String, marker: &str) -> Diag {
         let (_, inner, outer) = strip_positions(marker);

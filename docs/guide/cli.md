@@ -25,6 +25,9 @@ Sources: `USAGE` and `main` in `src/driver.rs`, and the dispatch at the top of `
 | `-o <file>` | (`build`) Write the executable instead of running it. |
 | `--watch`, `-w` | (`run`) Rebuild and rerun when a source file changes. |
 | `--no-cache` | Always rebuild. |
+| `--release` | The C backend, optimized by the C compiler: slower to build, smaller and faster to run. |
+| `--strip` | (`build`) Strip the executable after linking (`strip -x` on macOS, `strip` on Linux). A missing `strip` is a warning: the executable is complete, only larger. |
+| `--backend c\|forge` | The code generator. The default is Forge where it is available (Linux x86_64/arm64, macOS arm64); `--release` always builds with the C backend. |
 | `--cc-flag <F>` | Pass `F` to the C compiler. Can be repeated. |
 | `--format json` | Diagnostics as JSON. |
 | `--max-errors <N>` | Print at most N diagnostics. The default is 200, and 0 means no limit (`src/diag/mod.rs`). |

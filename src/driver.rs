@@ -17,8 +17,12 @@
 //! forces a rebuild.
 //!
 //! An entry `.ts` file is turned into a generated tsconfig in the cache: it extends the nearest `tsconfig.json` above the entry when
-//! there is one (so the project's compiler options apply), otherwise it uses the defaults the test suites use
-//! (`strict`, `target: esnext`, `module: nodenext`).
+//! there is one (so the project's compiler options apply), otherwise it uses tsn's own defaults: `strict`, `target: esnext` and the
+//! ES module options (`module: esnext`, `moduleResolution: bundler`, `moduleDetection: force`), so a standalone script is an ES
+//! module — `import.meta.url` and top-level `await` type-check and run with no tsconfig.json at all (as in Node 24, which
+//! autodetects ESM for such a file). Node's CommonJS wrapper names
+//! (`__dirname`, `__filename`) do not exist in a tsn program, so `tsn check` reports them (TSN1010) instead of compiling a program
+//! that throws a ReferenceError at run time.
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -68,18 +72,20 @@ struct Opts {
     forge: bool,
     /// `--backend` given: a Forge failure is an error, not a fallback to C
     forge_explicit: bool,
+    /// `--strip`: run `strip` on the executable `tsn build -o` writes (a smaller binary; the README's headline sizes)
+    strip: bool,
     project: String,
     prog_args: Vec<String>,
 }
 
-const USAGE: &str = "usage: tsn run [--watch] [--no-cache] [--release] [--cc-flag F]... [--backend c|forge] [--format json] [--max-errors N] [-v] <entry.ts | tsconfig.json | dir> [--] [args...]\n       tsn build [--no-cache] [--release] [--cc-flag F]... [--backend c|forge] [-v] <entry.ts | tsconfig.json | dir> -o <executable>\n  (default backend: forge, fast to build, where available; --release: the C backend, optimized by the C compiler)";
+const USAGE: &str = "usage: tsn run [--watch] [--no-cache] [--release] [--cc-flag F]... [--backend c|forge] [--format json] [--max-errors N] [-v] <entry.ts | tsconfig.json | dir> [--] [args...]\n       tsn build [--no-cache] [--release] [--strip] [--cc-flag F]... [--backend c|forge] [-v] <entry.ts | tsconfig.json | dir> -o <executable>\n  (default backend: forge, fast to build, where available; --release: the C backend, optimized by the C compiler)";
 
 /// Forge's object code is wired up for Linux x86_64 / arm64 and macOS arm64 (src/emit_forge.rs `triple`;
 /// tools/forge/forge-cc.sh); elsewhere the C backend builds the program
 const FORGE_PLATFORM: bool = cfg!(feature = "forge") && cfg!(any(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")), all(target_os = "macos", target_arch = "aarch64")));
 
 fn parse(args: &[String], is_run: bool) -> Result<Opts, String> {
-    let mut o = Opts { cache: true, watch: false, out: None, cc_flags: vec![], verbose: false, diag_args: vec![], forge: false, forge_explicit: false, project: String::new(), prog_args: vec![] };
+    let mut o = Opts { cache: true, watch: false, out: None, cc_flags: vec![], verbose: false, diag_args: vec![], forge: false, forge_explicit: false, strip: false, project: String::new(), prog_args: vec![] };
     let (mut backend, mut release) = (None, false);
     let mut i = 0;
     while i < args.len() {
@@ -97,6 +103,9 @@ fn parse(args: &[String], is_run: bool) -> Result<Opts, String> {
             "--no-cache" => o.cache = false,
             "-v" | "--verbose" => o.verbose = true,
             "--release" => release = true,
+            // (`tsn build -o` writes the executable; `tsn run` has no file of the user's to strip: the cached binary stays as it is)
+            "--strip" if !is_run => o.strip = true,
+            "--strip" => return Err("--strip writes the executable: use `tsn build --strip <entry.ts> -o <executable>`".into()),
             "--backend=c" => backend = Some(false),
             "--backend=forge" => backend = Some(true),
             "--backend" => {
@@ -232,10 +241,35 @@ fn bundled_types_root_at(home: &Path) -> Option<PathBuf> {
     d.join("node/index.d.ts").is_file().then_some(d)
 }
 
-/// Whether the generated tsconfig takes the bundled Node types: only when the project configures no type roots and no `types`
-/// of its own, and nothing above the entry already provides `node` (its own `node_modules/@types/node` always wins).
-fn want_bundled_node(own_roots: bool, own_types: bool, types: &[String]) -> bool {
-    !own_roots && !own_types && !types.iter().any(|t| t == "\"node\"")
+/// Whether the generated tsconfig takes the bundled Node types: whenever the project picks no type roots of its own and nothing
+/// above the entry already provides `@types/node` (a project's own copy always wins: it is found by the scan, so "node" is then in
+/// `types`). A project that names `types` itself keeps its own list: the bundled root only makes `"types": ["node"]` resolvable
+/// instead of a TS2591 that asks the user to add what the project already set (the `types` list still decides what is included, so
+/// a project with, say, `"types": ["jest"]` is unaffected by the extra root).
+fn want_bundled_node(own_roots: bool, types: &[String]) -> bool {
+    !own_roots && !types.iter().any(|t| t == "\"node\"")
+}
+
+/// The text of the generated tsconfig for an entry `.ts` file: it extends `base` (the nearest `tsconfig.json` above the entry) when
+/// there is one, else the defaults (strict, esnext, ES module: see the module comment). `roots` / `types` are the type roots and
+/// inclusion list found for the entry (the project's `node_modules/@types` chain, the bundled Node types); the project's own
+/// `typeRoots` or `types` are never written over.
+fn generated_config(base: Option<&Path>, name: &str, own_roots: bool, own_types: bool, roots: &[String], types: &[String]) -> String {
+    let mut type_roots = if own_roots || roots.is_empty() { String::new() } else { format!(", \"typeRoots\": [{}]", roots.join(", ")) };
+    if !own_types && !own_roots && !types.is_empty() {
+        type_roots.push_str(&format!(", \"types\": [{}]", types.join(", ")));
+    }
+    match base {
+        Some(b) => format!(
+            "{{ \"extends\": {}, \"compilerOptions\": {{ \"noEmit\": true{type_roots} }}, \"files\": [{}], \"include\": [] }}\n",
+            json_str(&b.to_string_lossy()),
+            json_str(name)
+        ),
+        None => format!(
+            "{{ \"compilerOptions\": {{ \"strict\": true, \"target\": \"esnext\", \"module\": \"esnext\", \"moduleResolution\": \"bundler\", \"moduleDetection\": \"force\", \"allowImportingTsExtensions\": true, \"noEmit\": true{type_roots} }}, \"files\": [{}] }}\n",
+            json_str(name)
+        ),
+    }
 }
 
 /// The tsconfig to compile: a tsconfig file or directory as given; for an entry `.ts` file a generated one in the cache
@@ -296,27 +330,13 @@ pub fn project_config(arg: &str) -> Result<PathBuf, String> {
     // <tsn home>/types so that `node:fs`, `process`, `Buffer` & co. type-check with no setup at all. Appended last, so a
     // project's own @types/node (found by the scan above: "node" is then in `types`) always wins; a project with only e.g.
     // @types/jest gets both.
-    if want_bundled_node(own_roots, own_types, &types)
+    if want_bundled_node(own_roots, &types)
         && let Some(r) = tsn_home().and_then(|h| bundled_types_root_at(&h))
     {
         roots.push(json_str(&r.to_string_lossy()));
         types.push(json_str("node"));
     }
-    let mut type_roots = if own_roots || roots.is_empty() { String::new() } else { format!(", \"typeRoots\": [{}]", roots.join(", ")) };
-    if !own_types && !own_roots && !types.is_empty() {
-        type_roots.push_str(&format!(", \"types\": [{}]", types.join(", ")));
-    }
-    let text = match &base {
-        Some(b) => format!(
-            "{{ \"extends\": {}, \"compilerOptions\": {{ \"noEmit\": true{type_roots} }}, \"files\": [{}], \"include\": [] }}\n",
-            json_str(&b.to_string_lossy()),
-            json_str(&name)
-        ),
-        None => format!(
-            "{{ \"compilerOptions\": {{ \"strict\": true, \"target\": \"esnext\", \"module\": \"nodenext\", \"allowImportingTsExtensions\": true, \"noEmit\": true{type_roots} }}, \"files\": [{}] }}\n",
-            json_str(&name)
-        ),
-    };
+    let text = generated_config(base.as_deref(), &name, own_roots, own_types, &roots, &types);
     let dir = cache_dir().join("entry");
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let path = dir.join(format!("{}.tsconfig.json", &hash_bytes(text.as_bytes())[..20]));
@@ -435,6 +455,81 @@ struct BuildErr {
     ice_loc: Option<String>,
 }
 
+/// The C compiler the link scripts run (tools/v2-rtpgo-cc.sh, tools/forge/forge-cc.sh): `TSN_FORGE_CC` for the Forge backend (a
+/// cross compiler for a `TSN_FORGE_TRIPLE` build), `CC` for the C backend on macOS, `gcc` on Linux.
+fn c_compiler(forge: bool) -> String {
+    let env = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
+    if forge {
+        if let Some(cc) = env("TSN_FORGE_CC") {
+            return cc;
+        }
+        return if cfg!(target_os = "macos") { "cc".into() } else { "gcc".into() };
+    }
+    if cfg!(target_os = "macos") { env("CC").unwrap_or_else(|| "clang".into()) } else { "gcc".into() }
+}
+
+fn is_executable(p: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt as _;
+    std::fs::metadata(p).map(|m| m.permissions().mode() & 0o111 != 0).unwrap_or(false)
+}
+
+/// The program `prog` can be run: a path (with a `/`) as given, else the first name match in $PATH.
+fn find_prog(prog: &str) -> Option<PathBuf> {
+    if prog.contains('/') {
+        let p = PathBuf::from(prog);
+        return (p.is_file() && is_executable(&p)).then_some(p);
+    }
+    let paths = std::env::var_os("PATH")?;
+    std::env::split_paths(&paths).map(|d| d.join(prog)).find(|p| p.is_file() && is_executable(p))
+}
+
+/// Whether the compiler runs at all (`<cc> --version`): a missing or broken toolchain is an environment problem, told apart from a
+/// C compiler that rejects the generated code (which would be a tsn bug).
+fn compiler_runs(cc: &str) -> bool {
+    Command::new(cc).arg("--version").output().is_ok_and(|o| o.status.success())
+}
+
+/// Whether a library the program's link set names is shipped with this installation but missing from it (a partial install).
+/// `tsn2-link: icu` / `icuseg` is `icu/`, `net` / `sqlite` is `net/` (tools/v2-libs.sh); a cross build (`TSN_FORGE_TRIPLE`) keeps
+/// them under `<triple>/release`.
+fn missing_runtime_lib(home: &Path, libs: &[String]) -> Option<(PathBuf, &'static str, &'static str)> {
+    // (the crate whose build produces it: `cd icu|net && cargo build --release`)
+    let rel = if let Some(t) = std::env::var_os("TSN_FORGE_TRIPLE").filter(|t| !t.is_empty()) { format!("{}/release", t.to_string_lossy()) } else { "release".into() };
+    let sets: [(&[&str], &str, &str); 2] = [
+        (&["icu", "icuseg"], "icu", "Intl's locale-sensitive methods, Intl.Segmenter included"),
+        (&["net", "sqlite"], "net", "node:tls, node:sqlite and fetch's transport"),
+    ];
+    for (names, dir, what) in sets {
+        if libs.iter().any(|l| names.contains(&l.as_str())) {
+            let crate_dir = home.join(dir).join("target");
+            let p = crate_dir.join(&rel).join(format!("libtsn_{dir}.a"));
+            if !p.is_file() {
+                return Some((p, what, dir));
+            }
+        }
+    }
+    None
+}
+
+/// `--strip`: strip the executable just written (`strip -x` on macOS, `strip` on Linux). A missing or failing `strip` is a warning,
+/// not a failed build: the executable is complete, only larger.
+fn strip_exe(out: &str) {
+    let Some(strip) = find_prog("strip") else {
+        eprintln!("tsn: --strip: no `strip` on PATH (binutils / Apple's command line tools); {out} is not stripped");
+        return;
+    };
+    let mut cmd = Command::new(&strip);
+    if cfg!(target_os = "macos") {
+        // -x: remove the local symbols only (a full strip of a Mach-O binary removes what the dynamic loader needs)
+        cmd.arg("-x");
+    }
+    match cmd.arg(out).status() {
+        Ok(s) if s.success() => {}
+        Ok(s) => eprintln!("tsn: --strip: `strip` failed on {out} ({}); the executable is not stripped", s.code().map(|c| format!("exit code {c}")).unwrap_or_else(|| "killed by a signal".into())),
+        Err(e) => eprintln!("tsn: --strip: cannot run {strip:?}: {e}; {out} is not stripped"),
+    }
+}
+
 /// Compile + link. On failure the compiler's / C compiler's messages have already gone to stderr; returns the dependency list
 /// (for --watch) when the compiler got as far as loading the program.
 fn build(o: &Opts, c: &Ctx) -> Result<Built, BuildErr> {
@@ -452,6 +547,25 @@ fn build(o: &Opts, c: &Ctx) -> Result<Built, BuildErr> {
     let out_c = tmp.join("out.c");
     let depfile = tmp.join("deps");
     let metafile = tmp.join("tmeta");
+    // a C compiler the link needs but this machine does not have is an environment problem, not a bug in tsn: say which program
+    // is missing before the compile, instead of failing in the link with "a tsn bug: please report it"
+    let mut compilers = vec![c_compiler(o.forge)];
+    if o.forge && c_compiler(o.forge) != c_compiler(false) {
+        compilers.push(c_compiler(false)); // the fallback to the C backend when Forge cannot link
+    }
+    for cc in &compilers {
+        if find_prog(cc).is_none() {
+            let how = match cc.as_str() {
+                c if Some(c) == std::env::var("TSN_FORGE_CC").ok().as_deref() => " (from TSN_FORGE_CC)",
+                c if cfg!(target_os = "macos") && Some(c) == std::env::var("CC").ok().as_deref() => " (from CC)",
+                _ => "",
+            };
+            let hint = if cfg!(target_os = "macos") { "install Apple's command line tools with `xcode-select --install`" } else { "install one with e.g. `sudo apt install build-essential` (Debian/Ubuntu) or the equivalent for your distribution" };
+            eprintln!("tsn: no C compiler: `{cc}`{how} is not on PATH. tsn compiles and links the program's C with the system C compiler,");
+            eprintln!("     and a prebuilt tsn installation does not ship one: {hint}, then run the command again.");
+            return Err(BuildErr { code: 2, deps: vec![], outcome: "cc_err".into(), diags: vec![], ice_loc: None });
+        }
+    }
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("tsn"));
     let tty_prog = !o.verbose && !o.diag_args.windows(2).any(|w| w[0] == "--format" && w[1] == "json") && std::io::IsTerminal::is_terminal(&std::io::stderr());
     if o.verbose {
@@ -517,6 +631,14 @@ fn build(o: &Opts, c: &Ctx) -> Result<Built, BuildErr> {
         return cleanup(st.code().unwrap_or(2).clamp(1, 2), deps, outcome, diags, ice_loc);
     }
     let libs = crate::telemetry::link_sets_from_file(&out_c);
+    // the program needs one of the optional static libraries the release ships (icu/, net/): a partial installation says so with the
+    // library's path, instead of a link failure that reads like a compiler bug (tools/v2-libs.sh prints the same advice)
+    if let Some((p, what, dir)) = missing_runtime_lib(&c.home, &libs) {
+        eprintln!("tsn: {}: missing, and this program needs it ({what}).", p.display());
+        eprintln!("     The tsn installation is incomplete: reinstall it with `curl -fsSL https://tsn.build/install.sh | sh` to restore the");
+        eprintln!("     shipped libraries, or build them in a source checkout with `tools/remote-build.sh --all` (`cd {dir} && cargo build --release`).");
+        return Err(BuildErr { code: 2, deps, outcome: "cc_err".into(), diags: vec![], ice_loc: None });
+    }
     let prog = tmp.join("prog");
     // tools/v2-rtpgo-cc.sh compiles the program with the prebuilt profile-optimized runtime unit of its configuration when a
     // profile is shipped for it (rt/prof/, the object cached under ~/.cache/tsn/rtpgo), else as one file with the runtime's headers.
@@ -546,11 +668,19 @@ fn build(o: &Opts, c: &Ctx) -> Result<Built, BuildErr> {
             return build(&Opts { forge: false, forge_explicit: true, ..o.clone() }, c);
         }
         Ok(_) => {
+            // an installed C compiler that cannot even print its version is a broken toolchain, not a tsn bug (a wrapper that
+            // exits 1 on everything, a half-installed compiler): say that, and keep "please report it" for generated code it rejects
+            let cc = c_compiler(forge);
+            if !compiler_runs(&cc) {
+                eprintln!("tsn: the C compiler `{cc}` does not work on this machine (`{cc} --version` fails): fix the C toolchain");
+                eprintln!("     (e.g. reinstall gcc / build-essential or Apple's command line tools) and run the command again.");
+                return cleanup(2, deps, "cc_err".into(), vec![], None);
+            }
             eprintln!("tsn: the C compiler failed on the generated code (a tsn bug: please report it with the program); generated C kept at {}", out_c.display());
             return Err(BuildErr { code: 2, deps, outcome: "cc_err".into(), diags: vec![], ice_loc: None });
         }
         Err(e) => {
-            eprintln!("tsn: cannot run the C compiler: {e}");
+            eprintln!("tsn: cannot run the C compiler driver (bash {}): {e}", c.home.join("tools").display());
             return cleanup(2, deps, "cc_err".into(), vec![], None);
         }
     }
@@ -630,7 +760,12 @@ pub fn main(args: &[String]) -> i32 {
     let is_run = args[1] == "run";
     let cmd_name = if is_run { "run" } else { "build" };
     if args.len() < 3 || args[2] == "--help" || args[2] == "-h" {
-        println!("{USAGE}\n\n  --watch     rebuild and rerun when a source file changes\n  --no-cache  always rebuild\n  --cc-flag F pass F to the C compiler\n  --backend B c (default) or forge (Forge object code; built with cargo feature `forge`)\n  -v          say what the driver does\nCache: $TSN_CACHE_DIR or ~/.cache/tsn (executables by content fingerprint; at most 64 kept)");
+        let flags = if is_run {
+            "  --watch     rebuild and rerun when a source file changes\n  --no-cache  always rebuild\n  --release   the C backend, optimized by the C compiler (slower to build, smaller and faster to run)\n  --cc-flag F pass F to the C compiler\n  --backend B c or forge (the default where Forge is available: Forge object code, built with cargo feature `forge`)\n  -v          say what the driver does\n"
+        } else {
+            "  --no-cache  always rebuild\n  --release   the C backend, optimized by the C compiler (slower to build, smaller and faster to run)\n  --strip     strip the executable after linking (needs `strip`; the smallest binaries)\n  --cc-flag F pass F to the C compiler\n  --backend B c or forge (the default where Forge is available: Forge object code, built with cargo feature `forge`)\n  -v          say what the driver does\n"
+        };
+        println!("{USAGE}\n\n{flags}Cache: $TSN_CACHE_DIR or ~/.cache/tsn (executables by content fingerprint; at most 64 kept)");
         return if args.len() < 3 { 2 } else { 0 };
     }
     let o = match parse(&args[2..], is_run) {
@@ -653,6 +788,9 @@ pub fn main(args: &[String]) -> i32 {
         return match obtain(&o, &c) {
             Ok(b) => match std::fs::copy(&b.exe, &out) {
                 Ok(_) => {
+                    if o.strip {
+                        strip_exe(&out);
+                    }
                     if o.verbose {
                         eprintln!("tsn: wrote {out}");
                     }
@@ -822,16 +960,37 @@ mod tests {
     #[test]
     fn bundled_node_types_used_only_without_the_project_s_own() {
         // a fresh directory: no type roots, nothing to include
-        assert!(want_bundled_node(false, false, &[]));
+        assert!(want_bundled_node(false, &[]));
         // the project's own @types/node (with or without other packages): found by the scan, so "node" is there already
-        assert!(!want_bundled_node(false, false, &quoted(&["node"])));
-        assert!(!want_bundled_node(false, false, &quoted(&["jest", "node"])));
+        assert!(!want_bundled_node(false, &quoted(&["node"])));
+        assert!(!want_bundled_node(false, &quoted(&["jest", "node"])));
         // @types/jest but no @types/node: both, the bundled one last
-        assert!(want_bundled_node(false, false, &quoted(&["jest"])));
-        // the tsconfig decides: it sets typeRoots or types itself
-        assert!(!want_bundled_node(true, false, &quoted(&["jest"])));
-        assert!(!want_bundled_node(false, true, &quoted(&["jest"])));
-        assert!(!want_bundled_node(true, true, &[]));
+        assert!(want_bundled_node(false, &quoted(&["jest"])));
+        // the tsconfig decides where types come from itself
+        assert!(!want_bundled_node(true, &quoted(&["jest"])));
+        assert!(!want_bundled_node(true, &[]));
+    }
+
+    #[test]
+    fn project_types_node_still_gets_the_bundled_type_root() {
+        // `{"types": ["node"]}` with no `typeRoots` and no `node_modules/@types/node`: the bundled root makes the project's own
+        // list resolvable (TS2591 said "add 'node' to the types field" to a project that had it), and the list is not overridden
+        let bundled = quoted(&["/opt/tsn/types/node_modules/@types"]);
+        let t = generated_config(None, "/p/app.ts", false, true, &bundled, &quoted(&["node"]));
+        assert!(t.contains(&format!("\"typeRoots\": [{}]", bundled[0])), "{t}");
+        assert!(!t.contains("\"types\":"), "the project's own types list must not be written over: {t}");
+        // a standalone .ts file is an ES module (moduleDetection: force), so `import.meta` and top-level `await` type-check with no
+        // tsconfig.json at all
+        assert!(t.contains("\"module\": \"esnext\", \"moduleResolution\": \"bundler\", \"moduleDetection\": \"force\""), "{t}");
+        assert!(t.contains("\"allowImportingTsExtensions\": true") && !t.contains("nodenext"), "{t}");
+        // a project that sets typeRoots stays in charge: no root of ours is appended
+        let t = generated_config(None, "/p/app.ts", true, false, &[], &[]);
+        assert!(!t.contains("typeRoots") && !t.contains("\"types\":"), "{t}");
+        // extending a project's tsconfig: only the entry and the roots, never its module options
+        let base = Path::new("/p/tsconfig.json");
+        let t = generated_config(Some(base), "/p/app.ts", false, false, &bundled, &quoted(&["node"]));
+        assert!(t.contains(&format!("\"extends\": \"{}\"", base.display())), "{t}");
+        assert!(t.contains(&format!("\"typeRoots\": [{}], \"types\": [\"node\"]", bundled[0])) && !t.contains("\"module\""), "{t}");
     }
 
     #[test]

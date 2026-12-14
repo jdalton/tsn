@@ -13,10 +13,12 @@ tsn uses tsrs (the Rust port of the TypeScript 7 checker) to read `tsconfig.json
   - When none was found, it uses these defaults:
 
     ```json
-    { "compilerOptions": { "strict": true, "target": "esnext", "module": "nodenext", "noEmit": true }, "files": ["<entry>"] }
+    { "compilerOptions": { "strict": true, "target": "esnext", "module": "esnext", "moduleResolution": "bundler", "moduleDetection": "force", "allowImportingTsExtensions": true, "noEmit": true }, "files": ["<entry>"] }
     ```
 
-  - Because the generated config lives in the cache, it also names the `node_modules/@types` directories found above the project (`typeRoots`) and the packages in them (`types`). It skips this when the project's own `tsconfig.json` sets `typeRoots` or `types`.
+    `module: esnext` + `moduleDetection: force` mean a standalone script is an **ES module**, as Node 24 treats a `.ts`/`.mts` file: `import.meta.url`, `import.meta.dirname` and top-level `await` type-check with no `tsconfig.json` at all, and `import … from "node:fs"` and `./other.ts` keep working (`moduleResolution: bundler` + `allowImportingTsExtensions`). There is no CommonJS wrapper, so `__dirname` / `__filename` are not defined and `tsn check` reports them (`TSN1010`) instead of letting the program fail with a `ReferenceError`.
+
+  - Because the generated config lives in the cache, it also names the `node_modules/@types` directories found above the project (`typeRoots`) and the packages in them (`types`). The bundled `@types/node` comes last, so the project's own copy always wins. A project `tsconfig.json` that sets `typeRoots` itself keeps tsn out of it; one that sets `types` keeps its own list (tsn never writes over it) and still gets the bundled root, which is what makes `"types": ["node"]` without `typeRoots` resolve against the bundled copy instead of failing with `TS2591` (a list that does not name `node` is unaffected: `types` decides what is included).
 
 ## The entry module
 

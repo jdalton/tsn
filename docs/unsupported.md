@@ -87,6 +87,13 @@ After:  `try { … } catch { /* pure TypeScript path */ }`
 Before: `console.log(e.stack);`
 After:  `console.log(`${e.name}: ${e.message}`);`
 
+## TSN1010 — Node's CommonJS wrapper names (`__dirname`, `__filename`)
+**What:** a TypeScript file that reads `__dirname` or `__filename`.
+**Why:** Node defines both in the CommonJS wrapper function it puts around a CommonJS file; tsn runs every file as an ES module (there is no wrapping function), so the name is undefined at run time. `@types/node` declares them globally, so the type checker alone accepts them.
+**Rewrite:** derive the path from the module URL: `path.dirname(fileURLToPath(import.meta.url))`, or `import.meta.dirname` / `import.meta.filename`.
+Before: `const here = __dirname;`
+After:  `import path from "node:path"; import { fileURLToPath } from "node:url"; const here = path.dirname(fileURLToPath(import.meta.url));`
+
 ## TSN2001 — extending a built-in class
 **What:** `class X extends Uint8Array / Promise / Array / Map …` in a form tsn does not support yet.
 **Why:** built-in objects have fixed native layouts; a subclass would need the layout and every built-in method to be generic over it.
