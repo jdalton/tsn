@@ -2,7 +2,8 @@ import { createRequire } from "node:module";
 import probe from "entry";
 
 probe();
-const resolve = createRequire(import.meta.url).resolve;
+const entry = createRequire(import.meta.url).resolve("entry");
+const resolve = createRequire(entry).resolve;
 for (const spec of [".hidden/tool", "..hidden/tool"]) {
   console.log("dynamic", spec, resolve(spec).split("/").slice(-3).join("/"));
   try {
