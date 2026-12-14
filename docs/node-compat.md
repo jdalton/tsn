@@ -59,4 +59,16 @@ Multiple read buffers use a temporary byte buffer and one native read, so peak t
 
 In CommonJS, `const resolve = require.resolve` keeps the calling module's directory even after the function is passed to another file. Resolution returns a path or a builtin name. It does not execute JavaScript from disk. The [alias test](../tests/v2/v2_compat_77_resolver_binding/) covers reassignment through a second reference to the same loader. Modules that only call `require.resolve` directly with string literals keep compile-time resolution. Calls with options and `resolve.paths` remain outside this support.
 
-The [with-cookies-next example at v16.5.1](https://github.com/vercel/next.js/tree/v16.5.1/examples/with-cookies-next) exposed both entry selection and detached resolution. We ran `NEXT_PRIVATE_STANDALONE=1 node node_modules/next/dist/bin/next build --webpack` on Node 24.22.2 and tested `tsn build server.js -o native` in the generated standalone directory with a separate tsconfig enabling `skipLibCheck`. Full framework startup still depends on CommonJS loader behavior and derived constructors. Compiling individual handlers or rendering a React component exercises only part of that path.
+[Package export errors](../tests/v2/v2_npm_18_require_exports/) occur at the CommonJS call site. For example, a library can catch `ERR_PACKAGE_PATH_NOT_EXPORTED` when an optional entry is absent from the export map, then load another literal specifier. A null target blocks subsequent conditions. If a selected target names a missing file, the call throws `MODULE_NOT_FOUND`. [Feature probes](../tests/v2/v2_compat_78_loader_probe/) such as `typeof require.someExtension` inspect the wrapper function.
+
+### Module cache
+
+A direct `require.cache[key]` read can return the module record of a compiled CommonJS file, including its current exports during a circular load. An unloaded file has no entry. The [cache tests](../tools/test-cjs-cache.sh) exercise identity, keys with conversion side effects, replacement of exports, and failed initialization.
+
+The compiler cannot expose an enumerable, mutable loader table. `tsn check` reports unsupported direct uses such as `Object.values(require.cache)` or deleting an entry. Native builds throw `ERR_TSN_UNSUPPORTED` if execution reaches those operations. Reads are also restricted when the wrapper passes `require` as a value, when using `createRequire`, and for JSON and ES module records. Do not rely on complete `module.parent` or `module.children` relationships.
+
+### Testing a framework entry
+
+The [with-cookies-next example at v16.5.1](https://github.com/vercel/next.js/tree/v16.5.1/examples/with-cookies-next) exposed the entry selection and loader cases above, as well as [a derived constructor that calls super inside an arrow](../tests/v2/v2_syn_32_arrow_super/). We ran `NEXT_PRIVATE_STANDALONE=1 node node_modules/next/dist/bin/next build --webpack` on Node 24.22.2 and tested `tsn build server.js -o native` in the generated standalone directory with a separate tsconfig enabling `skipLibCheck`.
+
+The generated server compiles with Forge. Startup stops when Next.js tries to intercept `Module.prototype.require`, before it can serve requests. Separately, `tsn check` reports that the development cache helper enumerates cached modules. A separate static HTTP entry can exercise individual handlers and rendered page content without testing framework routing, client hydration or the standalone loader.
