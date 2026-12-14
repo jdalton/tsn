@@ -145,13 +145,20 @@ impl Lower<'_> {
             // ++x.p / --x[k]: the property (as for a read)
             Kind::PrefixUnaryExpression if matches!(e.k, EK::Update { .. }) => match member_key(n.as_prefix_unary_expression().operand) {
                 Some(k) => k,
+                None if super::AUDIT_LOCS.load(std::sync::atomic::Ordering::Relaxed) => n,
                 None => return e,
             },
             // x.p++: V8 reports the store at the end of the target (assignments: binary in hir.rs)
             Kind::PostfixUnaryExpression => match member_end(n.as_postfix_unary_expression().operand) {
                 Some(off) => return self.at_end(off, e),
+                None if super::AUDIT_LOCS.load(std::sync::atomic::Ordering::Relaxed) => n,
                 None => return e,
             },
+            Kind::PrefixUnaryExpression | Kind::ObjectLiteralExpression | Kind::ArrayLiteralExpression | Kind::ArrowFunction | Kind::FunctionExpression
+                if super::AUDIT_LOCS.load(std::sync::atomic::Ordering::Relaxed) =>
+            {
+                n
+            }
             _ => return e,
         };
         self.at_off(at, e)

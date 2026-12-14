@@ -10,6 +10,7 @@ use tsrs_vfs::{FS, bundled::embed as bundled, osvfs};
 
 pub mod acccount;
 pub mod assume;
+pub mod audit;
 pub mod collect;
 pub mod compile;
 #[allow(dead_code)]
@@ -107,10 +108,11 @@ fn main_inner() {
         println!("       tsn build <entry.ts | tsconfig.json | dir> -o <executable>              write an executable");
         println!("       tsn build <entry.ts | tsconfig.json | dir>                              write the C (TSN_OUT, default out.c)");
         println!("       tsn check <entry.ts | tsconfig.json | dir>                              type check and verify compilation");
+        println!("       tsn audit [options] <entry.ts | tsconfig.json | dir>                    audit LIR for type-divergence & deopts");
         println!("       tsn explain [<code> | --list]                                           explain a diagnostic code");
         println!("       tsn report --title <summary> [options]                                  submit an explicit bug/perf report");
         println!("       tsn --version                                                           print version");
-        println!("\nrun `tsn run --help` for driver options; opt out of anonymous telemetry with TSN_NO_TELEMETRY=1 or DO_NOT_TRACK=1");
+        println!("\nrun `tsn run --help` or `tsn audit --help` for options; opt out of anonymous telemetry with TSN_NO_TELEMETRY=1 or DO_NOT_TRACK=1");
         std::process::exit(0);
     }
     // `tsn run <entry>` / `tsn build <entry> -o <exe>`: the one-command driver (driver.rs); runs `tsn build <tsconfig>` as a child
@@ -150,6 +152,25 @@ fn main_inner() {
         });
         std::process::exit(rc);
     }
+    // `tsn audit`: analyze compiled MIR/LIR/specialization facts without invoking gcc
+    let audit_opts: Option<audit::Opts> = if args.get(1).is_some_and(|a| a == "audit") {
+        match audit::Opts::parse(&args[2..]) {
+            Ok(audit::ParseResult::Help) => {
+                println!("{}", audit::USAGE);
+                std::process::exit(0);
+            }
+            Ok(audit::ParseResult::Run(o)) => {
+                args = vec![args[0].clone(), "build".into(), o.target.clone()];
+                Some(o)
+            }
+            Err(e) => {
+                eprintln!("{e}\n\n{}", audit::USAGE);
+                std::process::exit(2);
+            }
+        }
+    } else {
+        None
+    };
     // `tsn check`: type check + full compiler pipeline without writing C
     let check = args.get(1).is_some_and(|a| a == "check");
     if args.len() >= 3 && matches!(args[1].as_str(), "build" | "check") && (args[2] == "--help" || args[2] == "-h") {
@@ -166,12 +187,17 @@ fn main_inner() {
         }
         std::process::exit(0);
     }
-    let cmd_name: &'static str = if check { "check" } else { "build" };
+    let cmd_name: &'static str = if audit_opts.is_some() { "audit" } else if check { "check" } else { "build" };
     if check {
         args[1] = "build".into();
     }
-    let dopts = diag::Opts::take(&mut args, cmd_name);
+    let dopts = if let Some(ref ao) = audit_opts {
+        diag::Opts { format: ao.format, max: 200, color: ao.color, stdout: true, verb: "audit" }
+    } else {
+        diag::Opts::take(&mut args, cmd_name)
+    };
     let quiet_notice = dopts.format == diag::Format::Json;
+    let audit_project_root = audit_opts.as_ref().map(|ao| infer_project_root(&ao.target));
     if args.get(1).is_some_and(|a| a == "build") {
         // a compiler crash is an internal error (exit 2), reported like any diagnostic
         let json = dopts.format == diag::Format::Json;
@@ -218,8 +244,9 @@ fn main_inner() {
         eprintln!("       tsn build <entry.ts | tsconfig.json | dir> -o <executable>              write an executable");
         eprintln!("       tsn build <entry.ts | tsconfig.json | dir>                              write the C (TSN_OUT, default out.c)");
         eprintln!("       tsn check <entry.ts | tsconfig.json | dir>                              type check and verify compilation");
+        eprintln!("       tsn audit [options] <entry.ts | tsconfig.json | dir>                    audit LIR for type-divergence & deopts");
         eprintln!("       tsn explain [<code> | --list]                                           explain a diagnostic code");
-        eprintln!("run `tsn run --help` for the driver options");
+        eprintln!("run `tsn run --help` or `tsn audit --help` for options");
         std::process::exit(2);
     }
     let fs: Arc<dyn FS> = Arc::new(bundled::wrap_fs(osvfs::fs()));
@@ -260,7 +287,7 @@ fn main_inner() {
             quiet_notice,
         });
         r.finish(&dopts);
-        std::process::exit(if check { 2 } else { 1 });
+        std::process::exit(if check || audit_opts.is_some() { 2 } else { 1 });
     }
     let mut config = with_package_js(config.unwrap());
     // tsconfig "noCheck": true is TSN_NO_TYPECHECK=1 written in the project: the program is built even when the checker reports
@@ -430,6 +457,53 @@ fn main_inner() {
         std::process::exit(1);
     }
     let entry = roots.iter().find_map(|r| project_files.iter().copied().find(|f| f.file_name() == *r)).unwrap_or(project_files[0]);
+    if let Some(ref ao) = audit_opts {
+        let root = audit_project_root.as_deref().unwrap_or("");
+        match compile::audit(&mut handle, entry, program.source_files(), root, ao) {
+            Ok(report) => {
+                match ao.format {
+                    diag::Format::Json => print!("{}", report.to_json()),
+                    diag::Format::Human => print!("{}", report.to_human(ao.color)),
+                }
+                telemetry::send(&telemetry::Event {
+                    cmd: cmd_name,
+                    outcome: "ok",
+                    ok: true,
+                    ms: started.elapsed().as_millis() as u64,
+                    diags: &[],
+                    libs: &[],
+                    cache_hit: None,
+                    ice_loc: None,
+                    quiet_notice,
+                });
+                std::process::exit(0);
+            }
+            Err(e) => {
+                let d = diag::Diag::from_compiler(&e, diag::Sev::Error);
+                let codes = vec![d.code.clone()];
+                telemetry::write_child_meta("unsupported", &codes, None);
+                telemetry::send(&telemetry::Event {
+                    cmd: cmd_name,
+                    outcome: "unsupported",
+                    ok: false,
+                    ms: started.elapsed().as_millis() as u64,
+                    diags: &codes,
+                    libs: &[],
+                    cache_hit: None,
+                    ice_loc: None,
+                    quiet_notice,
+                });
+                if dopts.format == diag::Format::Json {
+                    let mut rep = diag::Report::new();
+                    rep.push(d);
+                    rep.finish(&dopts);
+                } else {
+                    eprintln!("error {}: {e}", d.code);
+                }
+                std::process::exit(1);
+            }
+        }
+    }
     match compile::build(&mut handle, entry, program.source_files()) {
         Ok(c) => {
             let libs = telemetry::link_sets_from_c(&c);
@@ -548,6 +622,28 @@ fn with_package_js(config: tsoptions::ParsedCommandLine) -> tsoptions::ParsedCom
     let mut config = config;
     config.parsed_config.compiler_options = Some(P::new(opts));
     config
+}
+
+/// Infer a clean project root directory for `tsn audit` relative path display.
+fn infer_project_root(target: &str) -> String {
+    let p = std::path::Path::new(target);
+    let abs = if p.is_absolute() {
+        p.to_path_buf()
+    } else {
+        std::env::current_dir().map(|c| c.join(p)).unwrap_or_else(|_| p.to_path_buf())
+    };
+    let start = if abs.is_dir() { abs } else { abs.parent().unwrap_or(&abs).to_path_buf() };
+    let mut cur = start.as_path();
+    for _ in 0..8 {
+        if cur.join("tsconfig.json").is_file() || cur.join("package.json").is_file() {
+            return cur.to_string_lossy().to_string();
+        }
+        match cur.parent() {
+            Some(up) => cur = up,
+            None => break,
+        }
+    }
+    start.to_string_lossy().to_string()
 }
 
 /// The project's own source files (excluding declaration files, node_modules non-JS, and default libraries).

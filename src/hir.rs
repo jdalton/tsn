@@ -60,6 +60,10 @@ pub mod fnvar;
 pub mod src;
 pub use pattern::Prim;
 
+/// When enabled (only during `tsn audit`), attach source positions to binary/unary/literal/closure expressions too so
+/// every LIR audit finding carries an exact `file:line:col`. Off during normal builds (zero codegen/cache impact).
+pub static AUDIT_LOCS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Declaration identity: content-addressed (file + declaration offset), independent of traversal order.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
 pub struct DeclId(pub u64);
@@ -1613,6 +1617,7 @@ impl<'c> Lower<'c> {
         // a property store: V8 reports it at the end of the target (`o.p| = v`)
         Ok(match exc::member_end(b.left) {
             Some(off) if matches!(&e.k, EK::Assign(Place::Prop(..), ..)) => self.at_end(off, e),
+            _ if AUDIT_LOCS.load(std::sync::atomic::Ordering::Relaxed) => self.at_off(n, e),
             _ => e,
         })
     }

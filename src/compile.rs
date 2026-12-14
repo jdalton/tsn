@@ -1,6 +1,6 @@
 //! tsn compiler pipeline (docs/architecture-v2.md, docs/design-v2-ir.md). HIR → MIR → LIR → C.
 use super::{
-    acccount, collect, emit_c, fncount, gaps, gaps_stub, hints, hir, lir_opt, modeval, nodelib, npm, predict, resolve,
+    acccount, audit, collect, emit_c, fncount, gaps, gaps_stub, hints, hir, lir_opt, modeval, nodelib, npm, predict, resolve,
     units, wasm,
 };
 
@@ -173,9 +173,20 @@ fn dynamic_target(c: &mut Checker, lib: &nodelib::Lib, npm: &npm::Modules, f: P<
     }
 }
 
-/// Compile the program whose entry module is `entry` to C text.
-/// `files`: the program's source files (the built-in modules' implementations are found among them, see nodelib.rs).
-pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -> Result<String, String> {
+struct PreparedHir {
+    order: Vec<P<SourceFile>>,
+    all: Vec<P<SourceFile>>,
+    npm: std::sync::Arc<npm::Modules>,
+    cyclic_all: rustc_hash::FxHashSet<String>,
+    mods: Vec<hir::Module>,
+    inits: Vec<hir::DeclId>,
+    refused: Option<String>,
+    opts: predict::Opts,
+    hint_files: hints::Hints,
+    pool: rayon::ThreadPool,
+}
+
+fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -> Result<PreparedHir, String> {
     collect::install_panic_capture();
     let mut lib = nodelib::Lib::new(files);
     let mut npm = npm::Modules::new(c, files);
@@ -401,6 +412,28 @@ pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -> 
     // the parallel stages recurse on expression depth like the lowering does on the main thread (whose stack is
     // COMPILER_STACK): their workers get large stacks too (virtual memory; pi's MIR overflowed the 2 MB default)
     let pool = rayon::ThreadPoolBuilder::new().stack_size(V2_WORKER_STACK).build().map_err(|e| format!("cannot start the v2 worker threads: {e}"))?;
+    Ok(PreparedHir { order, all, npm, cyclic_all, mods, inits, refused, opts, hint_files, pool })
+}
+
+/// Analyze the program's compiled MIR/LIR/specialization facts for `tsn audit` (no C emission or gcc invocation).
+pub fn audit(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>], project_root: &str, audit_opts: &audit::Opts) -> Result<audit::AuditReport, String> {
+    struct ResetLocs;
+    impl Drop for ResetLocs {
+        fn drop(&mut self) {
+            hir::AUDIT_LOCS.store(false, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+    hir::AUDIT_LOCS.store(true, std::sync::atomic::Ordering::Relaxed);
+    let _reset = ResetLocs;
+    let PreparedHir { mods, inits, opts, hint_files, pool, .. } = prepare_hir(c, entry, files)?;
+    let lir = pool.install(|| units::audit_lir(&mods, &inits, opts, &hint_files))?;
+    Ok(audit::analyze(&mods, &lir, project_root, audit_opts))
+}
+
+/// Compile the program whose entry module is `entry` to C text.
+/// `files`: the program's source files (the built-in modules' implementations are found among them, see nodelib.rs).
+pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -> Result<String, String> {
+    let PreparedHir { order, all, npm, cyclic_all, mods, inits, refused, opts, hint_files, pool } = prepare_hir(c, entry, files)?;
     // static modules (modeval.rs); TSN_V2_STATIC=0 turns them off. TSN_V2_MODULE_INIT=strict (design §10.4): Node's order
     // exactly; by default a module of an import cycle may be static too (deviation D1, docs/deviations.md)
     let id_of = |f: &P<SourceFile>| if npm.is_cjs(*f) { hir::cjs::esm_id(f.file_name()) } else { hir::init_id(f.file_name()) };

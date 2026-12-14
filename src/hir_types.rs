@@ -428,7 +428,9 @@ impl Lower<'_> {
             return self.wrap(n, kind, t, extra, e);
         }
         // (the properties of an object that `as` gave its type are no more trusted than it)
-        let object = kind == TK::As && matches!(e.k, EK::Read(_) | EK::Loc(..));
+        let object = kind == TK::As
+            && !matches!(&e.k, EK::Loc(_, x) if matches!(x.k, EK::Object(_) | EK::Array(_) | EK::Func(_) | EK::Bin(..) | EK::Unary(..) | EK::Logical { .. } | EK::Nullish(..) | EK::Seq(..) | EK::Assign(..) | EK::LogicalAssign { .. }))
+            && matches!(e.k, EK::Read(_) | EK::Loc(..));
         if tf_of(t).is_none() && !t.flags().intersects(TypeFlags::Any | TypeFlags::Unknown) && !object {
             return e;
         }

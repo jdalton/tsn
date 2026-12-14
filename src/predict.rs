@@ -888,6 +888,8 @@ pub struct Predictions {
     /// %GeneratorPrototype%'s iteration protocol (`next`, `throw`, `return`, `Symbol.iterator`) has no unknown writes or
     /// `INH_ALL` patches (mir_yieldstar.rs)
     pub gen_proto_intact: bool,
+    /// receiver-contract clone budget statistics (predict_rcon.rs; reported by `tsn audit`)
+    pub rcon_stats: rcon::BudgetStats,
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -4949,7 +4951,7 @@ pub fn predict(funcs: &[mir::Func], inits: &[DeclId], opts: Opts, hints: &super:
 }
 
 fn no_predictions(notes: Vec<String>) -> Predictions {
-    Predictions { funcs: FxHashMap::default(), clones: Vec::new(), stats: Stats::default(), hint_notes: notes, calls: FxHashMap::default(), repeated: None, loop_callees: None, objproto_acc_all: true, objproto_acc_keys: FxHashSet::default(), gen_proto_intact: false }
+    Predictions { funcs: FxHashMap::default(), clones: Vec::new(), stats: Stats::default(), hint_notes: notes, calls: FxHashMap::default(), repeated: None, loop_callees: None, objproto_acc_all: true, objproto_acc_keys: FxHashSet::default(), gen_proto_intact: false, rcon_stats: rcon::BudgetStats::default() }
 }
 
 fn over_budget(g: &G, notes: Vec<String>) -> Predictions {
@@ -5321,7 +5323,7 @@ fn hinted_finish<'a>(mut g: G<'a>, opts: Opts, hints: &super::hints::Resolved) -
     }
     let mut p = finish(&g, opts, &dry_runs);
     // receiver-contract clones (predict_rcon.rs; not of lib's functions)
-    rcon::clones(&g, &mut p.funcs, &mut p.clones, &hints.lib);
+    p.rcon_stats = rcon::clones(&g, &mut p.funcs, &mut p.clones, &hints.lib);
     p.stats.hints_ignored = notes.iter().filter(|n| !n.contains("specialized for")).count();
     p.hint_notes = notes;
     (g, p)
@@ -5841,7 +5843,7 @@ fn finish(g: &G, opts: Opts, dry_runs: &[(u32, Vec<u8>, Vec<AV>, bool)]) -> Pred
                 node_av(NK::Inh(ki)).is_empty() && node_av(NK::Inh(ki | INH_ACC_BIT)).is_empty()
             })
         });
-    Predictions { funcs, clones, stats, hint_notes: Vec::new(), calls: FxHashMap::default(), repeated: None, loop_callees: None, objproto_acc_all, objproto_acc_keys, gen_proto_intact }
+    Predictions { funcs, clones, stats, hint_notes: Vec::new(), calls: FxHashMap::default(), repeated: None, loop_callees: None, objproto_acc_all, objproto_acc_keys, gen_proto_intact, rcon_stats: rcon::BudgetStats::default() }
 }
 
 /// `o[k](...)` the solve models as an element read and a call (`transfer`), LIR as one (IPred::Arr): every receiver an

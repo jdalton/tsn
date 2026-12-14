@@ -166,16 +166,36 @@ struct Cand {
     recv: Vec<(u32, Vec<String>, FxHashSet<ValId>, usize)>,
 }
 
+/// Receiver-contract clone budget statistics (reported by `tsn audit`).
+#[derive(Clone, Debug, Default)]
+pub struct BudgetStats {
+    pub rcon_clones: usize,
+    pub rcon_insts_used: usize,
+    pub rcon_insts_budget: usize,
+    pub rcon_dropped: usize,
+    pub rcon_dropped_fns: Vec<String>,
+    pub contract_two_clones: usize,
+    pub contract_two_insts_used: usize,
+    pub contract_two_insts_budget: usize,
+    pub contract_two_dropped: usize,
+    pub contract_two_dropped_fns: Vec<String>,
+}
+
 /// Receiver-contract clones of the hot functions (`finish`): the clone's predictions are fi's with the receivers' key
 /// accesses proven at their slots.
-pub(super) fn clones(g: &G, funcs: &mut FxHashMap<DeclId, FuncPred>, out: &mut Vec<HintClone>, lib: &std::collections::BTreeSet<DeclId>) {
+pub(super) fn clones(g: &G, funcs: &mut FxHashMap<DeclId, FuncPred>, out: &mut Vec<HintClone>, lib: &std::collections::BTreeSet<DeclId>) -> BudgetStats {
+    let mut stats = BudgetStats {
+        rcon_insts_budget: budget(),
+        contract_two_insts_budget: two_cfg("TSN_V2_CONTRACT_TWO_BUDGET", "contract_two_budget", 4000),
+        ..Default::default()
+    };
     if contract::mode() != 1 {
-        return;
+        return stats;
     }
-    generic_contracts(g, funcs, out);
+    generic_contracts(g, funcs, out, &mut stats);
     let (m_this, m_param) = mode();
     if !(m_this || m_param) {
-        return;
+        return stats;
     }
     let owners = if m_this { literal_owners(g) } else { FxHashMap::default() };
     let mut picked: Vec<(u32, usize, usize, BTreeMap<ValId, IPred>, Vec<RconRecv>, bool)> = Vec::new();
@@ -310,15 +330,21 @@ pub(super) fn clones(g: &G, funcs: &mut FxHashMap<DeclId, FuncPred>, out: &mut V
     // few accesses is not worth its copy; pi's .text)
     picked.sort_by(|a, b| (b.1 * a.2).cmp(&(a.1 * b.2)).then(a.0.cmp(&b.0)));
     let mut spent = 0usize;
+    let rcon_cap = budget();
     for (fi, weight, n, insts, recv, _) in picked {
         let f = &g.funcs[fi as usize];
-        if spent + n > budget() {
+        if spent + n > rcon_cap {
             if why_on() {
                 eprintln!("rcon {}: over the budget ({spent} + {n} instructions, weight {weight})", f.name);
+            }
+            stats.rcon_dropped += 1;
+            if stats.rcon_dropped_fns.len() < 12 {
+                stats.rcon_dropped_fns.push(f.name.clone());
             }
             continue;
         }
         spent += n;
+        stats.rcon_clones += 1;
         if why_on() {
             eprintln!("rcon {}: clone", f.name);
         }
@@ -333,6 +359,8 @@ pub(super) fn clones(g: &G, funcs: &mut FxHashMap<DeclId, FuncPred>, out: &mut V
         orig.rcon = Some(Rcon { id, recv, count: count(), trusted: false });
         out.push(HintClone { orig: f.id, id, pred: cp });
     }
+    stats.rcon_insts_used = spent;
+    stats
 }
 
 /// The §11 `this` contracts with a generic fallback (2026-12-09): a function whose contract applies gets its contract
@@ -340,7 +368,7 @@ pub(super) fn clones(g: &G, funcs: &mut FxHashMap<DeclId, FuncPred>, out: &mut V
 /// contract, `FuncPred::ctr_generic`; the contract keeps only what MIR inlining reads, `noinl`). Its entry checks the
 /// contract (layout, methods) and calls the clone; a `this` that fails runs the generic body (cold). A function that already
 /// has a hinted clone gets only the generic body.
-fn generic_contracts(g: &G, funcs: &mut FxHashMap<DeclId, FuncPred>, out: &mut Vec<HintClone>) {
+fn generic_contracts(g: &G, funcs: &mut FxHashMap<DeclId, FuncPred>, out: &mut Vec<HintClone>, stats: &mut BudgetStats) {
     let all = setting("TSN_V2_CONTRACT_TWO", "contract_two").as_deref() == Some("all");
     let why = std::env::var("TSN_V2_CONTRACT_TWO_WHY").is_ok_and(|v| v == "1");
     // two bodies (contract body + cold generic body) by benefit density, within a budget (2026-12-09): the benefit is
@@ -413,20 +441,29 @@ fn generic_contracts(g: &G, funcs: &mut FxHashMap<DeclId, FuncPred>, out: &mut V
     let dens = two_cfg("TSN_V2_CONTRACT_TWO_DENS", "contract_two_dens", 5);
     // (4000 / rcon 700 without lib's functions, 12-10 R16: pi's .text +97 KB over the throwing contracts; of the 12 library
     // workloads only htmlparser2 needs more than 2100 (3953: 3500 leaves out handlers it runs per token, 1.13))
-    let mut left = two_cfg("TSN_V2_CONTRACT_TWO_BUDGET", "contract_two_budget", 4000);
+    let cap = two_cfg("TSN_V2_CONTRACT_TWO_BUDGET", "contract_two_budget", 4000);
+    let mut left = cap;
     let mut two: FxHashSet<u32> = FxHashSet::default();
     for &(fi, n, w, hinted, hot) in &cand {
-        let take = all || hinted || w * 100 >= dens * n && n <= left;
+        let dense_enough = w * 100 >= dens * n;
+        let take = all || hinted || (dense_enough && n <= left);
         if take {
             two.insert(fi);
+            stats.contract_two_clones += 1;
             if !all && !hinted {
                 left -= n;
+            }
+        } else if dense_enough && n > left {
+            stats.contract_two_dropped += 1;
+            if stats.contract_two_dropped_fns.len() < 12 {
+                stats.contract_two_dropped_fns.push(g.funcs[fi as usize].name.clone());
             }
         }
         if why {
             eprintln!("v2 two: {} size={n} w={w} hot={hot} hinted={hinted} two={take} lib={} provable={:?}", g.funcs[fi as usize].name, lib_fn(&g.funcs[fi as usize]), contract::provable(g, fi));
         }
     }
+    stats.contract_two_insts_used = cap - left;
     for (fi, f) in g.funcs.iter().enumerate() {
         let Some(p) = funcs.get_mut(&f.id) else { continue };
         let Some(generic) = p.ctr_generic.take() else { continue };

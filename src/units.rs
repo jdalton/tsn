@@ -271,8 +271,9 @@ fn decode(b: &[u8]) -> Option<Unit> {
     (at == b.len()).then_some(Unit { id, name, nparams, construct, plain_ctor, inst_hint, length, ptys, rty, shapes, mods, strings, lines, text, entry_text, assumed, mod_seqs, fnsyms })
 }
 
-/// heat: 0 no loop runs the function, 1 a loop may, 2 a loop calls it directly (predict_hot.rs)
-fn compile_fn(f: &mir::Func, p: &FuncPred, nothrow: &Nothrow, heat: u8) -> Result<Unit, String> {
+/// Lower one MIR function to optimized LIR (before C emission / verification).
+/// `heat`: 0 no loop runs the function, 1 a loop may, 2 a loop calls it directly (predict_hot.rs)
+fn lower_fn(f: &mir::Func, p: &FuncPred, nothrow: &Nothrow, heat: u8) -> (lir::LFunc, lir::Strings) {
     let mut strs = lir::Strings::default();
     let mut l = lir::LFunc { once: heat == 0, loop_callee: heat == 2, ..lir::specialize(f, &mut strs, p, nothrow) };
     // a hot function's patterns (its literals, what its sites are predicted to work on) also get their matchers for
@@ -301,6 +302,12 @@ fn compile_fn(f: &mir::Func, p: &FuncPred, nothrow: &Nothrow, heat: u8) -> Resul
             }
         }
     }
+    (l, strs)
+}
+
+/// heat: 0 no loop runs the function, 1 a loop may, 2 a loop calls it directly (predict_hot.rs)
+fn compile_fn(f: &mir::Func, p: &FuncPred, nothrow: &Nothrow, heat: u8) -> Result<Unit, String> {
+    let (mut l, strs) = lower_fn(f, p, nothrow, heat);
     let assumed = super::lir_verify::check(&l).map_err(|e| match f.locs.first() {
         Some(x) => format!("{e}\n  in {}:{}:{}", x.url, x.line, x.col),
         None => e,
@@ -343,11 +350,36 @@ fn deep_pool() -> &'static rayon::ThreadPool {
     POOL.get_or_init(|| rayon::ThreadPoolBuilder::new().stack_size(1 << 30).thread_name(|i| format!("tsn-v2-{i}")).build().expect("v2: thread pool"))
 }
 
-/// Lower the HIR modules' functions to C units, in parallel. Prints cache statistics when $TSN_V2_STATS is set.
-/// `inits`: the module init functions in evaluation order. `opts`: the optimizations (TSN_V2_OPT); `hint_files`: AGO hints.
-/// Also returns the module (index into `mods`) each function and module variable comes from (split emission,
-/// emit_c_split.rs; a hinted clone belongs to its original's module), and what emit_c_layout.rs orders the code by.
-pub fn units(mods: &[hir::Module], inits: &[hir::DeclId], opts: predict::Opts, hint_files: &hints::Hints, mut cycles: super::modeval::Cycles) -> Result<(Vec<Unit>, Vec<hir::DeclId>, rustc_hash::FxHashMap<hir::DeclId, usize>, super::modeval::Image, super::emit_c::layout::Calls), String> {
+/// One function lowered to LIR for `tsn audit`.
+pub struct AuditFunc {
+    pub lir: lir::LFunc,
+    pub strs: lir::Strings,
+    pub module: usize,
+    /// `Some(orig_id)` when this function is a specialized `(hinted)` / receiver-contract clone.
+    pub clone_of: Option<hir::DeclId>,
+}
+
+/// Whole-program LIR and specialization stats for `tsn audit` (no C emission or linking).
+pub struct AuditLir {
+    pub funcs: Vec<AuditFunc>,
+    pub hinted_clones: usize,
+    pub rcon_stats: predict::rcon::BudgetStats,
+}
+
+struct PreparedMir {
+    funcs: Vec<mir::Func>,
+    module_vars: Vec<hir::DeclId>,
+    owner: rustc_hash::FxHashMap<hir::DeclId, usize>,
+    preds: predict::Predictions,
+    nothrow: Nothrow,
+    repeated: Option<rustc_hash::FxHashSet<hir::DeclId>>,
+    loop_callees: Option<rustc_hash::FxHashSet<hir::DeclId>>,
+    inlined: Vec<String>,
+    layout: super::emit_c::layout::Calls,
+    resolved: hints::Resolved,
+}
+
+fn prepare_mir(mods: &[hir::Module], inits: &[hir::DeclId], opts: predict::Opts, hint_files: &hints::Hints) -> Result<PreparedMir, String> {
     let mut resolved = hints::resolve(hint_files, mods);
     if !super::heat::on("spec") {
         resolved.by_func.clear();
@@ -518,8 +550,6 @@ pub fn units(mods: &[hir::Module], inits: &[hir::DeclId], opts: predict::Opts, h
             }
         }
     }
-    let none: Vec<FuncPred> = funcs.iter().map(FuncPred::none).collect();
-    let dir = cache_dir();
     // the throws summary (decision §8.1): whole program, before the per-function stage
     let nothrow = mir::nothrow_funcs(&funcs, &|f, i| super::lir_pure::mir_pure_prog(&preds, f, i));
     crate::prof::mark("v2: throws summary");
@@ -531,6 +561,71 @@ pub fn units(mods: &[hir::Module], inits: &[hir::DeclId], opts: predict::Opts, h
         super::re_pred::set_texts(texts);
         crate::prof::mark("v2: init patterns");
     }
+    for c in &preds.clones {
+        super::heat::alias(c.id, c.orig);
+    }
+    Ok(PreparedMir { funcs, module_vars, owner, preds, nothrow, repeated, loop_callees, inlined, layout, resolved })
+}
+
+/// Lower the HIR modules' functions to optimized LIR for `tsn audit` (skips C emission, unit cache, modeval, and Forge).
+pub fn audit_lir(mods: &[hir::Module], inits: &[hir::DeclId], opts: predict::Opts, hint_files: &hints::Hints) -> Result<AuditLir, String> {
+    let prep = prepare_mir(mods, inits, opts, hint_files)?;
+    let PreparedMir { funcs, owner, preds, nothrow, repeated, loop_callees, .. } = prep;
+    let none: Vec<FuncPred> = funcs.iter().map(FuncPred::none).collect();
+    let once = |d: hir::DeclId| repeated.as_ref().is_some_and(|r| !r.contains(&d));
+    let heat = |d: hir::DeclId| {
+        let st = super::heat::static_func(!once(d), loop_callees.as_ref().is_some_and(|r| r.contains(&d)));
+        super::heat::record_static(d, st);
+        match super::heat::func(d, st).0 {
+            super::heat::Heat::Cold => 0,
+            super::heat::Heat::Warm => 1,
+            super::heat::Heat::Hot => 2,
+        }
+    };
+    let mut out: Vec<AuditFunc> = funcs
+        .par_iter()
+        .zip(none.par_iter())
+        .map(|(f, n)| {
+            let (l, strs) = lower_fn(f, preds.funcs.get(&f.id).unwrap_or(n), &nothrow, heat(f.id));
+            AuditFunc { lir: l, strs, module: owner.get(&f.id).copied().unwrap_or(0), clone_of: None }
+        })
+        .collect();
+    let clones: Vec<(mir::Func, &FuncPred, u8, hir::DeclId, usize)> = preds
+        .clones
+        .iter()
+        .filter_map(|c| {
+            funcs.iter().find(|f| f.id == c.orig).map(|f| {
+                (
+                    mir::Func { id: c.id, name: f.name.clone(), ..f.clone() },
+                    &c.pred,
+                    heat(c.orig),
+                    c.orig,
+                    owner.get(&c.orig).copied().unwrap_or(0),
+                )
+            })
+        })
+        .collect();
+    out.extend(
+        clones
+            .par_iter()
+            .map(|(f, p, h, orig, m)| {
+                let (l, strs) = lower_fn(f, p, &nothrow, *h);
+                AuditFunc { lir: l, strs, module: *m, clone_of: Some(*orig) }
+            })
+            .collect::<Vec<_>>(),
+    );
+    crate::prof::mark("v2: audit LIR lowered");
+    Ok(AuditLir { funcs: out, hinted_clones: preds.clones.len(), rcon_stats: preds.rcon_stats })
+}
+
+/// Lower the HIR modules' functions to C units, in parallel. Prints cache statistics when $TSN_V2_STATS is set.
+/// `inits`: the module init functions in evaluation order. `opts`: the optimizations (TSN_V2_OPT); `hint_files`: AGO hints.
+/// Also returns the module (index into `mods`) each function and module variable comes from (split emission,
+/// emit_c_split.rs; a hinted clone belongs to its original's module), and what emit_c_layout.rs orders the code by.
+pub fn units(mods: &[hir::Module], inits: &[hir::DeclId], opts: predict::Opts, hint_files: &hints::Hints, mut cycles: super::modeval::Cycles) -> Result<(Vec<Unit>, Vec<hir::DeclId>, rustc_hash::FxHashMap<hir::DeclId, usize>, super::modeval::Image, super::emit_c::layout::Calls), String> {
+    let PreparedMir { funcs, module_vars, mut owner, preds, nothrow, repeated, loop_callees, inlined, layout, resolved } = prepare_mir(mods, inits, opts, hint_files)?;
+    let none: Vec<FuncPred> = funcs.iter().map(FuncPred::none).collect();
+    let dir = cache_dir();
     let once = |d: hir::DeclId| repeated.as_ref().is_some_and(|r| !r.contains(&d));
     // the static estimate, or the hint (src/heat.rs; TSN_V2_AGO=-heat: static only)
     let heat = |d: hir::DeclId| {
@@ -542,9 +637,6 @@ pub fn units(mods: &[hir::Module], inits: &[hir::DeclId], opts: predict::Opts, h
             super::heat::Heat::Hot => 2,
         }
     };
-    for c in &preds.clones {
-        super::heat::alias(c.id, c.orig);
-    }
     let units: Vec<Result<(Unit, bool), String>> = funcs.par_iter().zip(none.par_iter()).map(|(f, n)| unit(f, preds.funcs.get(&f.id).unwrap_or(n), dir.as_ref(), &nothrow, heat(f.id))).collect();
     let errs: Vec<&String> = units.iter().filter_map(|u| u.as_ref().err()).collect();
     if !errs.is_empty() {
