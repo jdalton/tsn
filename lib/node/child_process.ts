@@ -348,7 +348,7 @@ function setupChannel(cp: ChildProcess, fd: number): SocketDuplex {
   function onListener(event: string): void {
     if (event !== "message" || !pending.length) return;
     process.nextTick(() => {
-      if (!cp.listenerCount("message")) return;
+      if (!cp.channel || !cp.listenerCount("message")) return;
       const messages = pending;
       pending = [];
       for (const message of messages) cp.emit("message", message, undefined);
@@ -367,10 +367,23 @@ function setupChannel(cp: ChildProcess, fd: number): SocketDuplex {
     else pending.push(message);
   }
 
-  // Stop accepting sends immediately. Finish an incoming partial line and flush queued writes before closing.
+  // Node's JSON IPC does not wait for the peer to drain outstanding writes on disconnect.
+  // The socket close notification can come later, after cancelled writes have completed.
   const parts: string[] = [];
+  let disconnected = false;
+  function onDisconnect(): void {
+    if (disconnected) return;
+    disconnected = true;
+    cp.connected = false;
+    cp.channel = null;
+    pending = [];
+    parts.length = 0;
+    cp.removeListener("newListener", onListener);
+    cp.emit("disconnect");
+  }
   function finish(): void {
-    socket.end(undefined, undefined, () => socket.destroy());
+    socket.destroy();
+    onDisconnect();
   }
   cp.disconnect = () => {
     if (!cp.connected) {
@@ -379,7 +392,7 @@ function setupChannel(cp: ChildProcess, fd: number): SocketDuplex {
     }
     cp.connected = false;
     cp.channel = null;
-    if (!parts.length) finish();
+    if (!parts.length) process.nextTick(finish);
   };
   socket.setEncoding("utf8");
   socket.on("data", (chunk: string) => {
@@ -398,23 +411,18 @@ function setupChannel(cp: ChildProcess, fd: number): SocketDuplex {
         return;
       }
       if (!cp.connected) {
-        finish();
+        process.nextTick(finish);
         return;
       }
     }
     if (lines[count].length) parts.push(lines[count]);
   });
   socket.on("error", (err: Error & { syscall?: string; code?: string }) => {
-    // Writes report through their per-send callback. A reset on read means the child went away.
+    // Queued writes complete separately. A reset on read means the child went away.
     if (err.syscall !== "write" && err.code !== "ECONNRESET") cp.emit("error", err);
   });
   socket.on("close", () => {
-    cp.connected = false;
-    cp.channel = null;
-    pending = [];
-    parts.length = 0;
-    cp.removeListener("newListener", onListener);
-    cp.emit("disconnect");
+    onDisconnect();
     maybeClose(cp);
   });
   cp.send = (message?: unknown, handle?: unknown, options?: unknown, callback?: unknown): boolean => {
@@ -439,11 +447,20 @@ function setupChannel(cp: ChildProcess, fd: number): SocketDuplex {
       throw codedTypeError("ERR_INVALID_ARG_TYPE", 'The "message" argument must be one of type string, object, number, or boolean. ' + describeReceived(message));
     if (handle) throw codedTypeError("ERR_INVALID_HANDLE_TYPE", "This handle type cannot be sent");
     const swallow = (options as { swallowErrors?: boolean } | undefined)?.swallowErrors;
-    socket.write(JSON.stringify(message) + "\n", "utf8", (err) => {
-      if (err && swallow) return;
-      if (cb) cb(err ?? null);
-      else if (err) cp.emit("error", err);
-    });
+    const bytes = Buffer.from(JSON.stringify(message) + "\n", "utf8");
+    const n = socket.__tryIpcWrite(bytes);
+    if (typeof n !== "number") {
+      if (!swallow) {
+        if (cb) process.nextTick(cb, n);
+        else process.nextTick(() => cp.emit("error", n));
+      }
+    } else if (n === bytes.length) {
+      if (cb) process.nextTick(cb, null);
+    } else {
+      // Like Node's WriteWrap.oncomplete, report acceptance even when a later disconnect
+      // cancels the write. Only immediate submission errors are reported by send().
+      socket.write(n === 0 ? bytes : bytes.subarray(n), "utf8", cb ? () => cb(null) : undefined);
+    }
     return socket.__writeQueueSize() < 65536 * 2;
   };
   return socket;

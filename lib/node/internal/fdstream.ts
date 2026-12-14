@@ -324,6 +324,16 @@ export class SocketDuplex extends Duplex {
     this.__fd = fd;
   }
 
+  // IPC distinguishes immediate submission errors from completion of a queued write. Try once
+  // without passing an immediate error through Writable (which would also destroy the read side).
+  __tryIpcWrite(bytes: Buffer): number | Error {
+    if (this.__fd < 0 || !this.writable) return errnoException(32, "write"); // EPIPE on a failed spawn
+    if (this.writableLength !== 0) return 0; // keep the order of outstanding writes
+    const n = __tsn2_sock_write(this.__fd, bytes, 0, bytes.length);
+    if (n === -EAGAIN) return 0;
+    return n < 0 ? errnoException(-n, "write") : n;
+  }
+
   // libuv's writeQueueSize counts only bytes the OS has not taken, including any partially written chunk.
   __writeQueueSize(): number {
     return this.writableLength - (this.__data === null ? 0 : this.__off);
