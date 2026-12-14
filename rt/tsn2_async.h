@@ -11,13 +11,13 @@
 
 typedef union { double d; bool b; uint64_t u; TsnV v; TsnV *c; } TsnSlot2;   // (written whole: a bool as u)
 // a promise reaction: what runs when the promise settles. A await's reaction is the suspended frame itself (TsnGFrame2 starts
-// with these fields; a frame awaits one promise at a time), the others are TsnThen2 blocks.
+// with these fields; a frame awaits one promise at a time), the others are TsnThen2 or TsnAllReact2 blocks.
 typedef struct TsnReact2 {
   struct TsnReact2 *next;   // the pending promise's list (circular, TsnProm2.last)
   uint32_t rkind;           // TSN2_R_*
   TsnV actx;                // the async context then() / await ran in (tsn2_actx)
 } TsnReact2;
-enum { TSN2_R_THEN, TSN2_R_CAP, TSN2_R_ASYNC, TSN2_R_AGEN };
+enum { TSN2_R_THEN, TSN2_R_CAP, TSN2_R_ALL, TSN2_R_ASYNC, TSN2_R_AGEN };
 typedef struct TsnGFrame2 {
   TsnV (*body)(struct TsnGFrame2 *, int, TsnV);
   TsnV *env; TsnV this_;
@@ -654,6 +654,11 @@ TSN2_FN TsnV tsn2_agen_next(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv
 TSN2_FN TsnV tsn2_agen_throw(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) { (void)f; return tsn2_agen_enqueue(t, 1, argc ? argv[0] : TSN2_UNDEF, "AsyncGenerator.prototype.throw"); }
 TSN2_FN TsnV tsn2_agen_return(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) { (void)f; return tsn2_agen_enqueue(t, 2, argc ? argv[0] : TSN2_UNDEF, "AsyncGenerator.prototype.return"); }
 
+// Promise.all on plain promises can install its element reaction directly. This still
+// runs in a distinct microtask, in the same async context as an ordinary then().
+typedef struct { TsnV result, values; uint32_t remaining; } TsnAll2;
+typedef struct { TsnReact2 r; TsnAll2 *all; TsnV reject; uint32_t index; } TsnAllReact2;
+
 // ======================= jobs =======================
 TSN2_FN TsnV tsn2_p_then(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv);
 TSN2_FN void tsn2_run_job(TsnJob2 *j) {
@@ -673,6 +678,17 @@ TSN2_FN void tsn2_run_job(TsnJob2 *j) {
   if (j->r->rkind >= TSN2_R_ASYNC) {  // an await resumes
     TsnGFrame2 *fr = &((TsnAFrame2 *)(void *)j->r)->g;
     if (j->r->rkind == TSN2_R_AGEN) tsn2_agen_step(fr, j->st == 1 ? 0 : 1, j->a); else tsn2_async_step(fr, j->st == 1 ? 0 : 1, j->a);
+    return;
+  }
+  if (j->r->rkind == TSN2_R_ALL) {
+    TsnAllReact2 *r = (TsnAllReact2 *)j->r;
+    if (j->st != 1) {
+      tsn2_call(r->reject, TSN2_UNDEF, 1, &j->a);
+    } else {
+      TsnAll2 *st = r->all;
+      tsn2_arr_put((TsnArr2 *)tsn2_o(st->values), r->index, j->a);
+      if (--st->remaining == 0) tsn2_resolve(st->result, st->values);
+    }
     return;
   }
   TsnThen2 *r = (TsnThen2 *)j->r;
@@ -1265,7 +1281,6 @@ TSN2_FN TsnV tsn2_promise_construct(TsnFn2 *self, int argc, const TsnV *argv, Ts
 }
 
 // combinators (27.2.4.1-3, 27.2.4.5): arrays only (no iterator protocol without symbols in the v2 runtime yet)
-typedef struct { TsnV result, values; uint32_t remaining; } TsnAll2;
 // env[0] = state, env[1] = index, env[2] = already-called cell, env[3] = mode (0 all, 1 allSettled fulfilled, 2 allSettled rejected, 3 any)
 TSN2_VAR TsnHC2 *tsn2_settled_f_site; TSN2_VAR TsnHC2 *tsn2_settled_r_site;
 TSN2_FN TsnV tsn2_all_elem(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv) {
@@ -1320,6 +1335,18 @@ TSN2_FN TsnV tsn2_combinator(int argc, const TsnV *argv, int mode, const char *n
     if (mode != 2) {  // race: the capability's own functions
       tsn2_arr_setlen(st->values, i + 1);
       st->remaining++;
+      // A built-in reaction fires once. Neither its closures, the already-called
+      // cell nor the unused derived promise can be observed. An overridden then
+      // (including an accessor) or subclass still gets the full protocol.
+      if (mode == 0 && tsn2_prom_plain(x) && tsn2_prom_pt >= 0) {
+        TsnV th = *tsn2_slot(tsn2_prom_proto, (uint32_t)tsn2_prom_pt);
+        if (tsn2_isfn(th) && ((TsnFn2 *)tsn2_o(th))->code == tsn2_p_then) {
+          TsnAllReact2 *r = TSN2_NEWR(TsnAllReact2);
+          r->r.rkind = TSN2_R_ALL; r->all = st; r->reject = rej; r->index = i;
+          tsn2_perform_then(x, &r->r);
+          continue;
+        }
+      }
       TsnV cell = (TsnV)(uintptr_t)tsn2_cell(TSN2_FALSE);
       TsnV env[4] = { (TsnV)(uintptr_t)st, tsn2_num(i), cell, tsn2_num(mode == 0 ? 0 : mode == 1 ? 1 : 3) };
       TsnV elem = tsn2_closure(tsn2_all_elem, "", 4, (TsnV *const *)env);

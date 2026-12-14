@@ -374,10 +374,17 @@ impl Machine {
     /// block (tsn2_gframe_new, rt/tsn2_async.h). GC invariant: the body writes the frame only in `suspend`, right before
     /// it returns (the driver's tsn2_gframe_run then dirties the frame's cards), so those stores need no barrier.
     pub fn head(&self, o: &mut String, f: &LFunc, fr: &emit_gc::Frame) {
-        let _ = writeln!(o, "static TsnV r_{:016x}(TsnGFrame2 *gf_, int rk, TsnV rv) {{ // {}", f.id.0, cmt(&f.name));
-        o.push_str("  TsnV *env = gf_->env; TsnV this_ = gf_->this_; TsnV nt_ = TSN2_UNDEF; double rk_ = rk; TsnV rv_ = rv; (void)env; (void)this_; (void)nt_; (void)rk_; (void)rv_;\n");
-        for i in 0..f.nparams {
-            let _ = writeln!(o, "  TsnV a{i} = gf_->s[{}].v; (void)a{i};", self.nslots + i as usize);
+        // A non-suspending async call has no resumable state. Give the synchronous
+        // body the entry arguments directly, preserving the r_ name for backtraces.
+        let instant = f.gk == GenKind::Async && self.states.is_empty();
+        if instant {
+            let _ = writeln!(o, "static TsnV r_{:016x}({}) {{ // {}", f.id.0, params(f), cmt(&f.name));
+        } else {
+            let _ = writeln!(o, "static TsnV r_{:016x}(TsnGFrame2 *gf_, int rk, TsnV rv) {{ // {}", f.id.0, cmt(&f.name));
+            o.push_str("  TsnV *env = gf_->env; TsnV this_ = gf_->this_; TsnV nt_ = TSN2_UNDEF; double rk_ = rk; TsnV rv_ = rv; (void)env; (void)this_; (void)nt_; (void)rk_; (void)rv_;\n");
+            for i in 0..f.nparams {
+                let _ = writeln!(o, "  TsnV a{i} = gf_->s[{}].v; (void)a{i};", self.nslots + i as usize);
+            }
         }
         o.push_str(&fr.prologue());
         for (v, t) in f.tys.iter().enumerate() {
@@ -386,6 +393,9 @@ impl Machine {
             }
         }
         o.push_str(crate::esccount::enter());
+        if instant {
+            return;
+        }
         o.push_str("  gf_->why = 0;\n  switch (gf_->state) {\n  case 0: goto b0;\n");
         for (r, k, vs) in &self.states {
             let _ = write!(o, "  case {k}: ");
@@ -433,6 +443,16 @@ impl Machine {
     /// The function's ordinary entry: a new frame, handed to the driver of its kind.
     pub fn entry(&self, o: &mut String, f: &LFunc) {
         let _ = writeln!(o, "TSN2_UFN TsnV {}({}) {{", fname(f.id), params(f));
+        if f.gk == GenKind::Async && self.states.is_empty() {
+            // As in tsn2_async_start/step, allocate the promise before user code,
+            // turn throws into rejections and resolve (including thenables) normally.
+            let _ = write!(o, "  (void)nt_; TsnV p_ = tsn2_prom_new();\n  TsnV r_ = r_{:016x}(env, this_, TSN2_UNDEF", f.id.0);
+            for i in 0..f.nparams {
+                let _ = write!(o, ", a{i}");
+            }
+            o.push_str(");\n  if (tsn2_pend) tsn2_reject(p_, tsn2_catch()); else tsn2_resolve(p_, r_);\n  return p_;\n}\n");
+            return;
+        }
         let args = if f.nparams == 0 { "NULL".to_string() } else { format!("(TsnV[]){{{}}}", (0..f.nparams).map(|i| format!("a{i}")).collect::<Vec<_>>().join(", ")) };
         if f.gk == GenKind::Generator {
             // (the generator object and its frame are one block)
