@@ -61,15 +61,17 @@ mkpch() {
 OPT=-O2; PCH=()
 if grep -q '^// tsn-forge-glue: cold$' "$OUTC"; then
   OPT=-O0; LTO=()
-  if [ "${TSN_FORGE_PCH:-1}" != 0 ] && grep -q '^#include "tsn2_node.h"$' "$OUTC"; then
-    PD=$(mkpch -O0 "$(awk '{ print } /^#include "tsn2_node.h"$/ { exit }' "$OUTC")" -DTSN2_MULTI_INLINE ${1+"$@"})
-    [ -f "$PD/glue.h.$X" ] && PCH=(-include "$PD/glue.h")
-  fi
 fi
 KEY=$( (cat "$OUTC"; echo "$*"; echo "$A"; echo "$CCV"; echo "$OPT ${LTO[*]:-}") | sha | cut -c1-40)
 OUTD=$(dirname "$OUTC")
 cc_glue() { $CC $OPT -ffp-contract=off -g1 "-ffile-prefix-map=$OUTD=/tsn-build" ${LTO[@]+"${LTO[@]}"} ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -c -o "$G.$$" "$OUTC"; }
 glue() {
+  # Only on a glue cache miss. Build its header alongside the optimized units,
+  # whose headers and optimization levels can differ from the glue's.
+  if [ "$OPT" = -O0 ] && [ "${TSN_FORGE_PCH:-1}" != 0 ] && grep -q '^#include "tsn2_node.h"$' "$OUTC"; then
+    PD=$(mkpch -O0 "$(awk '{ print } /^#include "tsn2_node.h"$/ { exit }' "$OUTC")" -DTSN2_MULTI_INLINE ${1+"$@"})
+    [ -f "$PD/glue.h.$X" ] && PCH=(-include "$PD/glue.h")
+  fi
   if [ ${#PCH[@]} != 0 ]; then
     # (gcc only warns of a PCH it cannot use, then reads the headers: an error instead, so it is dropped as clang's is)
     cc_glue -Winvalid-pch -Werror=invalid-pch ${1+"$@"} "${PCH[@]}" 2> /dev/null || { rm -f "$PD/glue.h.$X"; cc_glue -w ${1+"$@"}; }
@@ -83,6 +85,8 @@ glue() {
 # the declarations they name): optimized apart, in parallel with the glue (and Forge: the --glue run), each cached by
 # content (with the archive's name: the runtime headers they include). TSN_FORGE_HOTOPT: the level (1: oxipng's units 3.0 s
 # on 8 cores, -O2 5.0 s, for 1.5% of its run time).
+# Also reap concurrent compiles on early failure (including a failed glue compile).
+trap 'wait' EXIT
 HOTO=(); HOTJ=
 if [ -d "$OBJ.hot" ]; then
   HC=$XC/forge-hot; mkdir -p "$HC"
@@ -107,17 +111,19 @@ if [ -d "$OBJ.hot" ]; then
   hpch() {
     [ "${TSN_FORGE_PCH:-1}" != 0 ] && grep -q '^#include "tsn2_node.h"$' "$2" || return 0
     local d; d=$(mkpch "$1" "$(awk '{ print } /^#include "tsn2_node.h"$/ { exit }' "$2")" ${3+"${@:3}"})
-    [ -f "$d/glue.h.$X" ] && echo "$d"
+    if [ -f "$d/glue.h.$X" ]; then echo "$d"; fi
   }
-  HP=; CP=
-  [ ${#htodo[@]} = 0 ] || HP=$(hpch "$HO" "${htodo[0]%%=*}" ${1+"$@"})
-  [ ${#ctodo[@]} = 0 ] || CP=$(hpch -O0 "${ctodo[0]%%=*}" ${1+"$@"})
   if [ ${#htodo[@]} -gt 0 ] || [ ${#ctodo[@]} -gt 0 ]; then
-    # (the largest first: the cold units, then the hot ones)
-    { for t in ${ctodo[@]+"${ctodo[@]}"}; do echo "-O0|$CP|$t"; done; for t in ${htodo[@]+"${htodo[@]}"}; do echo "$HO|$HP|$t"; done; } |
-      xargs -P "$JOBS" -I{} sh -c 'lv=${1%%|*}; r=${1#*|}; hp=${r%%|*}; t=${r#*|}; f=${t%%=*}; o=${t#*=}; shift
-        cc1() { $CC $lv -ffp-contract=off -g1 "-ffile-prefix-map='"$OBJ.hot"'=/tsn-build/hot" -w "$@" -DTSN2_MULTI -I "'"$RT"'" -c -o "$o.$$" "$f"; }
-        { [ -n "$hp" ] && cc1 -Winvalid-pch -Werror=invalid-pch "$@" -include "$hp/glue.h" 2> /dev/null; } || cc1 "$@" && mv "$o.$$" "$o"' _ {} ${1+"$@"} &
+    (
+      HP=; CP=
+      [ ${#htodo[@]} = 0 ] || HP=$(hpch "$HO" "${htodo[0]%%=*}" ${1+"$@"})
+      [ ${#ctodo[@]} = 0 ] || CP=$(hpch -O0 "${ctodo[0]%%=*}" ${1+"$@"})
+      # (the largest first: the cold units, then the hot ones)
+      { for t in ${ctodo[@]+"${ctodo[@]}"}; do echo "-O0|$CP|$t"; done; for t in ${htodo[@]+"${htodo[@]}"}; do echo "$HO|$HP|$t"; done; } |
+        xargs -P "$JOBS" -I{} sh -c 'lv=${1%%|*}; r=${1#*|}; hp=${r%%|*}; t=${r#*|}; f=${t%%=*}; o=${t#*=}; shift
+          cc1() { $CC $lv -ffp-contract=off -g1 "-ffile-prefix-map='"$OBJ.hot"'=/tsn-build/hot" -w "$@" -DTSN2_MULTI -I "'"$RT"'" -c -o "$o.$$" "$f"; }
+          { [ -n "$hp" ] && cc1 -Winvalid-pch -Werror=invalid-pch "$@" -include "$hp/glue.h" 2> /dev/null; } || cc1 "$@" && mv "$o.$$" "$o"' _ {} ${1+"$@"}
+    ) &
     HOTJ=$!
   fi
 fi

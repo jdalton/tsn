@@ -1,0 +1,112 @@
+#!/bin/bash
+# Test forge-cc.sh --glue with real C compilation and a tiny runtime header.
+set -eu
+src=$(cd "$(dirname "$0")" && pwd)
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+export T REAL_CC=${TSN_FORGE_CC:-$( [ "$(uname -s)" = Darwin ] && echo cc || echo gcc )}
+export TSN_FORGE_CC=$T/cc TSN_CACHE_DIR=$T/cache TSN_FORGE_RTCACHE=$T/rtcache TSN_FORGE_HOTOPT=1 TSN_FORGE_PCH=1
+mkdir -p "$T/tools/forge" "$T/rt" "$T/out.o.hot"
+cp "$src/forge-cc.sh" "$T/tools/forge/"
+printf '#!/bin/sh\necho "$T/unused.a"\n' > "$T/tools/forge/build-rt.sh"
+cat > "$T/cc" <<'CC'
+#!/bin/bash
+set -eu
+echo "$*" >> "$T/log"
+case " $* " in
+  *" -x c-header "*)
+    [ "${FAIL_PCH:-0}" = 0 ] || exit 1
+    # Neither PCH may block starting the other. The timeout only bounds a
+    # test failure: in a serial build one of the two barriers cannot pass.
+    if [ "${PAIR:-0}" = 1 ]; then
+      touch "$T/$1"
+      for ((i=0; i<100; i++)); do
+        if [ -f "$T/-O0" ] && [ -f "$T/-O1" ]; then break; fi
+        sleep 0.05
+      done
+      [ "$i" -lt 100 ] || exit 1
+    fi
+    ;;
+  *" $T/glue.c "*) [ "${FAIL_GLUE:-0}" = 0 ] || exit 1 ;;
+  *" $T/out.o.hot/"*)
+    if [ "${FAIL_GLUE:-0}" = 1 ]; then sleep 0.3; touch "$T/finished"; fi
+    ;;
+esac
+exec "$REAL_CC" "$@"
+CC
+chmod +x "$T/cc" "$T/tools/forge/build-rt.sh"
+cat > "$T/rt/tsn2_node.h" <<'HDR'
+#ifndef HEADER
+#define HEADER
+#ifndef TSN2_MULTI
+#error missing TSN2_MULTI
+#endif
+#endif
+HDR
+cat > "$T/glue.c" <<'GLUE'
+#include "tsn2_node.h"
+// tsn-forge-glue: cold
+int glue(void) { return 1; }
+GLUE
+hot_unit() {
+  cat > "$T/out.o.hot/$1.c" <<HOT
+#include "tsn2_node.h"
+#ifndef __OPTIMIZE__
+#error hot unit lost optimization
+#endif
+int $1(void) { return $2; }
+HOT
+}
+build_glue() {
+  : > "$T/log"
+  bash "$T/tools/forge/forge-cc.sh" --glue "$T/glue.c" "$T/out.o" "$@"
+}
+check_count() {
+  local n
+  n=$(grep -c -- "$1" "$T/log" || true)
+  if [ "$n" != "$2" ]; then
+    echo "expected $2 matches for $1, got $n" >&2
+    cat "$T/log" >&2
+    exit 1
+  fi
+}
+hot_unit a 1
+PAIR=1 build_glue
+check_count ' -x c-header ' 2
+check_count '^-O0 .* -x c-header ' 1
+check_count '^-O1 .* -x c-header ' 1
+check_count '^-O0 .* -include .*glue.c$' 1
+check_count '^-O1 .* -include .*a.c$' 1
+
+# Rebuild just the hot object. Both headers remain available.
+hot_unit a 4
+build_glue
+check_count ' -x c-header ' 0
+check_count '^-O1 .* -include .*a.c$' 1
+
+# Object hits need no headers, even if the PCH directory was evicted.
+export TSN_FORGE_RTCACHE=$T/empty
+build_glue
+check_count ' -c ' 0
+hot_unit b 2
+hot_unit c 3
+for mode in off flags fallback; do
+  export TSN_CACHE_DIR="$T/cache-$mode"
+  rm -f "$T/out.glue.o" "$T/out.glue.o.key"
+  case $mode in
+    off) TSN_FORGE_PCH=0 build_glue ;;
+    flags) build_glue -DUSER_FLAG=1 ;;
+    fallback) FAIL_PCH=1 build_glue ;;
+  esac
+  if [ "$mode" = fallback ]; then check_count ' -x c-header ' 2; else check_count ' -x c-header ' 0; fi
+  check_count ' -include ' 0
+  check_count '^-O1 .*\.c$' 3
+  test -s "$T/out.glue.o"
+done
+
+# A failing foreground compile must return failure and still reap the hot jobs.
+export TSN_CACHE_DIR=$T/fail
+rm -f "$T/out.glue.o" "$T/out.glue.o.key"
+if FAIL_GLUE=1 TSN_FORGE_PCH=0 build_glue; then echo 'expected glue failure' >&2; exit 1; fi
+test -f "$T/finished"
+echo 'ok: optimized hot units, PCH creation, reuse, bypass, fallback and failure cleanup'
