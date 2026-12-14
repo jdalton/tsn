@@ -759,7 +759,17 @@ static inline __attribute__((always_inline)) bool tsn2p_index_of(double k, int64
 }
 #endif
 // k is the integer *j, not -0: an integer shadow (src/emit_c_fast.rs) starts from it
-static inline __attribute__((always_inline)) bool tsn2p_shadow_of(double k, int64_t *j) { return tsn2p_index_of(k, j) && (*j != 0 || !signbit(k)); }
+static inline __attribute__((always_inline)) bool tsn2p_shadow_of(double k, int64_t *j) {
+#if defined(__x86_64__) && defined(__SSE2__)
+  // Compare the round trip bitwise. This rejects -0 along with fractions and
+  // non-finite inputs in one test. Only the integer result is known NaN-free.
+  *j = _mm_cvttsd_si64(_mm_set_sd(k));
+  uint64_t bits; memcpy(&bits, &k, 8);
+  return bits == tsn2_numr((double)*j);
+#else
+  return tsn2p_index_of(k, j) && (*j != 0 || !signbit(k));
+#endif
+}
 // a == b converts an object to a primitive (may run code)
 static inline __attribute__((always_inline)) bool tsn2p_eq_converts(TsnV a, TsnV b) {
   bool oa = TSN2_TOP(a) > TSN2_STR && !tsn2_issym(a), ob = TSN2_TOP(b) > TSN2_STR && !tsn2_issym(b);
