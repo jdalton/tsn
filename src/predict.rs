@@ -694,6 +694,8 @@ pub enum IPred {
     /// and have no own property of that key the solve saw (predict_class.rs `proto_held`, opt `fcha`): the value is
     /// probably a prototype's (a method), so the cache's inline test is the prototype entry's (tsn2p_getmp)
     ProtoICP,
+    /// Guarded prototype getter entry and the own data key it would read.
+    GetterField(DeclId, String),
 }
 
 /// A function's hinted clone: when every hinted parameter has one of its hinted kinds (P_* bits; 0 = not checked), the direct
@@ -6324,7 +6326,20 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
                     None => {
                         st.generic_prop += 1;
                         if opts.pic && matches!(i.op, Op::GetProp(..)) && !is_index_key(k) && { let a = &avs[*o as usize]; a.top || !a.objs.is_empty() } {
-                            insts.insert(i.dst, if opts.fcha && class::proto_held(g, &avs[*o as usize], k) { IPred::ProtoICP } else { IPred::ProtoIC });
+                            let a = &avs[*o as usize];
+                            let p = if opts.cha && !g.cls.getter_keys.is_empty() && !crate::types::mode().debug()
+                                && let Some(gs) = class::getter_guess(g, a, k)
+                                && let Some(t) = single_callee(&gs)
+                                && !reach::never_called(g, t) && loop_depths.get_or_init(|| hot::loop_depth(f))[bi] > 0
+                                && let Some(field) = class::getter_field(&g.funcs[t as usize])
+                            {
+                                IPred::GetterField(g.funcs[t as usize].id, field.to_owned())
+                            } else if opts.fcha && class::proto_held(g, a, k) {
+                                IPred::ProtoICP
+                            } else {
+                                IPred::ProtoIC
+                            };
+                            insts.insert(i.dst, p);
                         }
                     }
                 },

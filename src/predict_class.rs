@@ -1214,6 +1214,27 @@ pub(super) fn method_value(g: &G, a: &AV, k: &str) -> Option<AV> {
     Some(v)
 }
 
+/// Ignore escape only for guesses. A consumer must verify the prediction at run time
+/// before using it, or use it for heat alone.
+struct Raw<'a, 'b>(&'a G<'b>);
+impl Rd for Raw<'_, '_> {
+    fn rd(&mut self, k: NK) -> AV {
+        self.0.nid.get(&k).map(|&n| self.0.nodes[n as usize].clone()).unwrap_or_default()
+    }
+    fn kix(&mut self, k: &str) -> Option<u32> {
+        self.0.key_ix.get(k).copied()
+    }
+    fn tab(&self) -> &Tab {
+        &self.0.cls
+    }
+    fn escaped(&self, _: u32) -> bool {
+        false
+    }
+    fn literal_keys(&self, s: u32) -> Option<Vec<String>> {
+        literal_keys_of(self.0, s)
+    }
+}
+
 /// Heat only (predict_hot.rs `loop_callees`; nothing but speed depends on it): the functions method k of the receiver sites
 /// `a` may be — own fields, then the [[Prototype]] chain — when every site is a class instance, escaped or not (unknown code
 /// could give an escaped one another method: then the guess is only wrong about speed). None: a site that is not an
@@ -1221,24 +1242,6 @@ pub(super) fn method_value(g: &G, a: &AV, k: &str) -> Option<AV> {
 pub(super) fn method_guess(g: &G, a: &AV, k: &str) -> Option<AV> {
     if a.top || a.objs.is_empty() || !a.objs.iter().all(|s| g.cls.inst.contains(s)) {
         return None;
-    }
-    struct Raw<'a, 'b>(&'a G<'b>);
-    impl Rd for Raw<'_, '_> {
-        fn rd(&mut self, k: NK) -> AV {
-            self.0.nid.get(&k).map(|&n| self.0.nodes[n as usize].clone()).unwrap_or_default()
-        }
-        fn kix(&mut self, k: &str) -> Option<u32> {
-            self.0.key_ix.get(k).copied()
-        }
-        fn tab(&self) -> &Tab {
-            &self.0.cls
-        }
-        fn escaped(&self, _: u32) -> bool {
-            false
-        }
-        fn literal_keys(&self, s: u32) -> Option<Vec<String>> {
-            literal_keys_of(self.0, s)
-        }
     }
     let mut r = Raw(g);
     let mut v = AV::default();
@@ -1255,6 +1258,74 @@ pub(super) fn method_guess(g: &G, a: &AV, k: &str) -> Option<AV> {
         v.join(&m.val);
     }
     Some(v)
+}
+
+/// Guess only. Even a known getter can be replaced without changing the prototype epoch.
+pub(super) fn getter_guess(g: &G, a: &AV, k: &str) -> Option<AV> {
+    if a.top || a.prim != 0 || a.objs.is_empty() || matches!(k, "length" | "byteLength" | "byteOffset") {
+        return None;
+    }
+    let mut r = Raw(g);
+    let mut v = AV::default();
+    for &s in &a.objs {
+        if !g.cls.inst.contains(&s) {
+            return None;
+        }
+        let m = lookup(&mut r, s, k)?;
+        if m.getters.is_empty() {
+            return None;
+        }
+        v.join(&m.getters);
+    }
+    Some(v)
+}
+
+/// A single ordinary read, no captures, handlers or other effects. The generated
+/// fast path requires a number, so it can also subsume the release field check.
+pub(super) fn getter_field(f: &mir::Func) -> Option<&str> {
+    if f.kind != FnKind::Method || f.nparams != 0 || f.ncaptures != 0 || f.rest || is_gen(f) {
+        return None;
+    }
+    let [b] = f.blocks.as_slice() else { return None };
+    let [recv, read, tail @ ..] = b.insts.as_slice() else { return None };
+    let Op::GetProp(o, k) = &read.op else { return None };
+    let ret = match tail {
+        [] => read.dst,
+        [check] if matches!(&check.op, Op::TypeChk(v, c) if *v == read.dst && c.tf == P_NUM
+            && c.kind == crate::types::Kind::Field && c.mode == crate::types::Mode::On)
+            && !matches!(check.exc, mir::Exc::To(..)) => check.dst,
+        _ => return None,
+    };
+    (matches!(recv.op, Op::This) && *o == recv.dst && matches!(b.term, Term::Return(v) if v == ret)
+        && !matches!(read.exc, mir::Exc::To(..)) && !is_index_key(k)).then_some(k)
+}
+
+#[test]
+fn simple_getter_body() {
+    use crate::types::{Kind, Mode, TChk};
+    let inst = |dst, op| mir::Inst { dst, op, hint: crate::hir::HTy::Other, exc: mir::Exc::Ret, src: 0 };
+    let mut f = mir::Func {
+        id: DeclId(7), name: String::new(), nparams: 0, tys: vec![MTy::V; 3], is_init: false,
+        kind: FnKind::Method, rest: false, inst_hint: 0, length: 0, ncaptures: 0,
+        gk: crate::hir::GenKind::None, locs: vec![],
+        blocks: vec![mir::Block {
+            params: vec![], term: Term::Return(1),
+            insts: vec![inst(0, Op::This), inst(1, Op::GetProp(0, "data".into()))],
+        }],
+    };
+    assert_eq!(getter_field(&f), Some("data"));
+    f.ncaptures = 1;
+    assert_eq!(getter_field(&f), None);
+    f.ncaptures = 0;
+    f.blocks[0].term = Term::Return(2);
+    for (mode, tf, accept) in [(Mode::On, P_NUM, true), (Mode::On, P_STR, false), (Mode::Report, P_NUM, false), (Mode::Debug, P_NUM, false)] {
+        let c = TChk { tf, kind: Kind::Field, mode, known: false, off: 0, at: String::new(), desc: String::new(), exp: String::new(), field: Some((1, "data".into())) };
+        f.blocks[0].insts.push(inst(2, Op::TypeChk(1, Box::new(c))));
+        assert_eq!(getter_field(&f).is_some(), accept);
+        f.blocks[0].insts.pop();
+    }
+    f.blocks[0].insts.push(inst(2, Op::SetProp(0, "data".into(), 1)));
+    assert_eq!(getter_field(&f), None);
 }
 
 /// IPred::ProtoICP: every object receiver of `a` is a constructor function's instance / prototype site that never escaped,

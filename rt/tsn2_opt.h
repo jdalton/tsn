@@ -599,6 +599,42 @@ TSN2_FN TsnV tsn2p_callm_o(TsnV o, TsnStr2 *k, TsnPIC2 **cp, int argc, const Tsn
 #endif
 // OOp::CallMD: is f the function object of the generated entry `code`; the call of the method f loaded from o.k when it is not
 static inline __attribute__((always_inline)) bool tsn2p_isfnc(TsnV f, TsnCode2 code) { return __builtin_expect(tsn2_isfn(f) && ((TsnFn2 *)tsn2_o(f))->code == code, 1); }
+// Single-site prediction for a prototype getter returning this.field. Both classes are
+// immutable, non-dictionary and immortal. The receiver class fixes its direct prototype.
+// Check that object's current class too, so no slot pointer or epoch assumption is needed.
+typedef struct { const TsnHC2 *recv, *holder; uint32_t acc, data; bool disabled; } TsnGetter2;
+TSN2_FN __attribute__((noinline)) bool tsn2p_field_fill(TsnHC2 *h, TsnStr2 *k, TsnStr2 *field, TsnGetter2 *c) {
+  if (h->kind != TSN2_K_PLAIN || (h->oflags & TSN2_HC_DICT) || !h->proto || h->nkeys > h->cap) return false;
+  TsnHC2 *q = h->proto->hc;
+  if (q->kind != TSN2_K_PLAIN || (q->oflags & TSN2_HC_DICT) || tsn2_hc_find(h, k) >= 0) return false;
+  int i = tsn2_hc_find(q, k), j = tsn2_hc_find(h, field);
+  if (i < 0 || j < 0 || !(tsn2_hc_attr(q, (uint32_t)i) & TSN2_A_ACC)
+      || (tsn2_hc_attr(h, (uint32_t)j) & (TSN2_A_ACC | TSN2_A_WATCH))) return false;
+  *c = (TsnGetter2){ h, q, (uint32_t)i, (uint32_t)j, false };
+  return true;
+}
+static inline __attribute__((always_inline)) TsnV tsn2p_get_field(TsnV o, TsnStr2 *k, TsnPIC2 **cp, TsnCode2 code, TsnStr2 *field, TsnGetter2 *c) {
+  // Try a single layout. Stop on the first mismatch, including before re-entering JS.
+  if (__builtin_expect(!c->disabled, 1)) {
+    if (!tsn2_isobj(o)) goto miss;
+    TsnHC2 *h = tsn2_o(o)->hc;
+    if (__builtin_expect(h != c->recv, 0)) {
+      if (c->recv || !tsn2p_field_fill(h, k, field, c)) goto miss;
+    } else if (h->proto->hc != c->holder) goto miss;
+    // defineProperty can replace the getter while leaving both classes unchanged.
+    TsnV get = tsn2_acc(*tsn2_slot(h->proto, c->acc))->get;
+    if (tsn2p_isfnc(get, code)) {
+      TsnV value = tsn2_o(o)->s[c->data];
+      if (__builtin_expect(tsn2_isnum(value), 1)) {
+        TSN2V_RO_CHK(o);
+        return value;
+      }
+    }
+miss:
+    c->disabled = true;
+  }
+  return tsn2p_getm(o, k, cp);
+}
 TSN2_FN __attribute__((noinline)) TsnV tsn2p_callmf(TsnV f, TsnV o, TsnStr2 *k, int argc, const TsnV *argv) {
   if (tsn2_pend) return TSN2_UNDEF;
   if (!tsn2_isfn(f)) return tsn2_call_nonfn(f, o, k, argc, argv);

@@ -21,6 +21,7 @@ pub enum LoadMK {
     /// a named [[Get]] whose value is probably a prototype's (IPred::ProtoICP): the cache's prototype entry tested inline
     /// (tsn2p_getmp), no string entry
     Proto,
+    GetterField(DeclId, u32),
 }
 
 /// Specialized LIR operations.
@@ -1613,6 +1614,12 @@ pub(super) fn inst(s: &mut Sp, i: &mir::Inst) -> bool {
                     let ki = s.strs.intern(k);
                     push(s, LTy::V, OOp::GetM(site, ov, ki))
                 }
+                IPred::GetterField(d, field) => {
+                    let site = s.site();
+                    let ki = s.strs.intern(k);
+                    let fk = s.strs.intern(field);
+                    push(s, LTy::V, OOp::LoadM(site, ov, ki, LoadMK::GetterField(*d, fk)))
+                }
                 IPred::ProtoICP => {
                     let site = s.site();
                     let ki = s.strs.intern(k);
@@ -2656,6 +2663,7 @@ pub fn emit(op: &OOp, val: &dyn Fn(LVal) -> String, local: &dyn Fn(u32) -> Strin
         OOp::PrivGet(n, o, k) => format!("tsn2p_priv_get({}, {}, &pic{})", val(*o), val(*k), site(*n)),
         OOp::PrivSet(n, o, k, v) => format!("tsn2p_priv_set({}, {}, {}, &pic{})", val(*o), val(*k), val(*v), site(*n)),
         OOp::LoadM(n, o, k, LoadMK::Test(t)) => format!("({{ TsnV o_ = {}; {t}(o_) ? TSN2_HOLE : tsn2p_loadm(o_, {}, &pic{}); }})", val(*o), kname(*k), site(*n)),
+        OOp::LoadM(n, o, k, LoadMK::GetterField(d, field)) => format!("({{ static TsnGetter2 g_ TSN2_ICSEC; tsn2p_get_field({}, {}, &pic{}, e_{:016x}, {}, &g_); }})", val(*o), kname(*k), site(*n), d.0, kname(*field)),
         OOp::LoadM(n, o, k, LoadMK::Proto) => format!("tsn2p_getmp({}, {}, &pic{})", val(*o), kname(*k), site(*n)),
         OOp::LoadM(n, o, k, s) => format!("tsn2p_loadm{}({}, {}, &pic{})", if *s == LoadMK::Str { "_s" } else { "" }, val(*o), kname(*k), site(*n)),
         OOp::CallNativeSM(f, m, o, k, args) => {

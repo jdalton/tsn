@@ -2506,7 +2506,7 @@ impl<'a> Lower<'a> {
                 b.def_var(self.locals[*n as usize], xv);
                 self.undef(b)
             }
-            OOp::GetM(n, o, k) => {
+            OOp::GetM(n, o, k) | OOp::LoadM(n, o, k, super::super::lir_opt::LoadMK::GetterField(..)) => {
                 let ov = self.v(*o)?;
                 let kp = self.key(b, *k);
                 let pic = self.ic(b, "pic", *n);
