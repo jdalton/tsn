@@ -10,6 +10,14 @@ pub enum MethodKind {
     Setter,
 }
 
+#[derive(Clone, Debug)]
+pub enum SuperArgs {
+    Direct { args: Vec<HExpr>, spread: bool },
+    /// Always ConstructApply. A fixed-arity super Construct in predict_class::construct
+    /// models the current frame's receiver as the instance, which is invalid in an arrow.
+    Arrow { args: Box<HExpr>, trailing_spread: Option<Box<HExpr>>, new_target: Var },
+}
+
 /// Class operations (MIR: `Op::Class`).
 #[derive(Clone, Debug)]
 pub enum ClassEK {
@@ -21,7 +29,7 @@ pub enum ClassEK {
     DefineField { target: Box<HExpr>, key: Key, v: Box<HExpr> },
     /// `super(args)` in a derived constructor: construct the parent of `cls` with new.target, bind `this_var`, then run
     /// the instance field initializers `init`; value = this
-    SuperCall { cls: Box<HExpr>, args: Vec<HExpr>, spread: bool, this_var: Var, init: Vec<HStmt> },
+    SuperCall { cls: Box<HExpr>, args: SuperArgs, this_var: Var, init: Vec<HStmt> },
     /// `super.k` = [[Get]](home.[[GetPrototypeOf]](), k, receiver)
     GetSuper { home: Box<HExpr>, key: Key, recv: Box<HExpr> },
     /// `super.k(args)`
@@ -111,6 +119,10 @@ pub fn ctor_ids(file: &str, c: P<Node>) -> (DeclId, DeclId) {
 /// A derived class's explicit constructor: its `this` is a variable bound by super().
 pub fn is_derived_ctor(f: P<Node>) -> bool {
     f.kind() == Kind::Constructor && f.parent().is_some_and(is_derived)
+}
+
+fn target_id(file: &str, k: P<Node>) -> DeclId {
+    hidden(file, k, b"<new.target>")
 }
 
 /// The class whose `super` a node uses, and whether the home object is F (static) or F.prototype.
@@ -251,9 +263,25 @@ impl Lower<'_> {
         }
     }
 
+    /// An arrow's own call frame has no new.target. Both super() and an explicit
+    /// new.target use the one from the lexically enclosing derived constructor.
+    pub(super) fn new_target_expr(&self, n: P<Node>) -> Res<EK> {
+        match this_scope(n) {
+            (ThisScope::Func(k), true) if is_derived_ctor(k) => Ok(EK::Read(Var::Cell(target_id(self.file.file_name(), k)))),
+            _ if this_owner(n) != tsrs_ast::get_containing_function(n) => self.err(n, "new.target inside an arrow function"),
+            _ => Ok(EK::NewTarget),
+        }
+    }
+
     /// Capture scan of `this` / `super` / private names at n (see scan_captures).
     pub(super) fn scan_this(&mut self, n: P<Node>, stack: &mut Vec<DeclId>) {
         let file = self.file.file_name().to_string();
+        if n.kind() == Kind::MetaProperty && n.as_meta_property().keyword_token == Kind::NewKeyword
+            && let (ThisScope::Func(k), true) = this_scope(n)
+            && is_derived_ctor(k)
+        {
+            self.capture(self.decl(k), target_id(&file, k), stack);
+        }
         if n.kind() == Kind::PrivateIdentifier
             && let Some(c) = priv_class(n, n.text())
         {
@@ -311,6 +339,18 @@ impl Lower<'_> {
             let (scope, arrow) = this_scope(n);
             if arrow && let ThisScope::Func(f) = scope {
                 self.capture(decl_id(&file, f), this_id(&file, f), stack);
+                if is_derived_ctor(f) && n.parent().is_some_and(|p| p.kind() == Kind::CallExpression && p.as_call_expression().expression == n) {
+                    let ctor = self.decl(f);
+                    self.capture(ctor, target_id(&file, f), stack);
+                    for p in param_props(c) {
+                        self.capture(ctor, self.decl(p), stack);
+                    }
+                    if (!instance_fields(c).is_empty() || !priv_methods(c, false).is_empty())
+                        && let Some(i) = stack.iter().position(|&id| id == ctor)
+                    {
+                        self.super_inits.push(stack[i..].to_vec());
+                    }
+                }
             }
         }
     }
@@ -409,20 +449,34 @@ impl Lower<'_> {
         let file = self.file.file_name().to_string();
         let (scope, arrow) = this_scope(n);
         let ThisScope::Func(k) = scope else { return self.err(n, "super() here") };
-        if arrow || !is_derived_ctor(k) {
+        if !is_derived_ctor(k) {
             return self.err(n, "super() outside the derived constructor body");
         }
         let c = k.parent().unwrap();
         let fields = instance_fields(c);
-        if count_super_calls(k) > 1 && fields.iter().any(|f| f.initializer().is_some_and(contains_fn)) {
+        if fields.iter().any(|f| f.initializer().is_some_and(contains_fn)) && has_multiple_super_calls(k) {
             return self.err(n, "several super() calls with function-valued field initializers");
         }
-        let (a, spread) = self.call_args(args)?;
+        let args = if arrow {
+            // Node 24 evaluates argument expressions before looking up the parent.
+            // Only a sole, trailing spread is iterated *after* that lookup.
+            let (prefix, tail) = match args.split_last() {
+                Some((last, prefix)) if last.kind() == Kind::SpreadElement && !prefix.iter().any(|a| a.kind() == Kind::SpreadElement) =>
+                    (prefix, Some(last.as_spread_element().expression)),
+                _ => (args, None),
+            };
+            let args = Box::new(mk(self.array_literal(prefix)?));
+            let trailing_spread = tail.map(|e| self.expr(e).map(Box::new)).transpose()?;
+            SuperArgs::Arrow { args, trailing_spread, new_target: Var::Cell(target_id(&file, k)) }
+        } else {
+            let (args, spread) = self.call_args(args)?;
+            SuperArgs::Direct { args, spread }
+        };
         let this_var = self.var_of(this_id(&file, k));
         let mut init = self.instance_init(c, mk(EK::Read(this_var)))?;
         init.extend(self.param_prop_sets(c, mk(EK::Read(this_var))));
         let cls = mk(EK::Read(self.var_of(class_fid(&file, c))));
-        Ok(EK::Class(ClassEK::SuperCall { cls: Box::new(cls), args: a, spread, this_var, init }))
+        Ok(EK::Class(ClassEK::SuperCall { cls: Box::new(cls), args, this_var, init }))
     }
 
     /// `return e` in a derived constructor
@@ -549,6 +603,11 @@ impl Lower<'_> {
         }
         if kind == FnKind::ClassDerived {
             body.push(HStmt::Let(self.var_of(tid), Some(mk(EK::Class(ClassEK::Hole)))));
+            let target = target_id(&file, k.unwrap());
+            if self.captured.contains(&target) {
+                body.push(HStmt::Cells(vec![target]));
+                body.push(HStmt::Let(Var::Cell(target), Some(mk(EK::NewTarget))));
+            }
         } else {
             if self.captured.contains(&tid) {
                 body.push(HStmt::Let(Var::Cell(tid), Some(mk(EK::This))));
@@ -732,22 +791,18 @@ fn contains_fn(n: P<Node>) -> bool {
     found
 }
 
-fn count_super_calls(f: P<Node>) -> usize {
-    fn walk(n: P<Node>, k: &mut usize) {
-        if n.kind() == Kind::CallExpression && n.as_call_expression().expression.kind() == Kind::SuperKeyword {
+fn has_multiple_super_calls(f: P<Node>) -> bool {
+    // Include parameter defaults and computed member names, excluding nested constructors.
+    fn walk(n: P<Node>, f: P<Node>, k: &mut usize) {
+        if n.kind() == Kind::CallExpression && n.as_call_expression().expression.kind() == Kind::SuperKeyword && this_scope(n).0 == ThisScope::Func(f) {
             *k += 1;
         }
-        if is_fn(n.kind()) && n.kind() != Kind::ArrowFunction {
-            return;
-        }
         n.for_each_child(&mut |c| {
-            walk(c, k);
-            false
+            walk(c, f, k);
+            *k > 1
         });
     }
     let mut k = 0;
-    if let Some(b) = f.body() {
-        walk(b, &mut k);
-    }
-    k
+    walk(f, f, &mut k);
+    k > 1
 }

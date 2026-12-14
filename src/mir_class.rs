@@ -1,6 +1,6 @@
 //! MIR of class operations (hir_class.rs): one `Op::Class` per class semantic, operands in evaluation order.
 use super::*;
-use crate::hir::{ClassEK, MethodKind, Prim};
+use crate::hir::{ClassEK, MethodKind, Prim, class::SuperArgs};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ClassOp {
@@ -115,15 +115,28 @@ impl Builder {
                 let vv = self.expr(v)?;
                 self.emit(Op::Class(ClassOp::DefineField, vec![t, k, vv]), h)
             }
-            ClassEK::SuperCall { cls, args, spread, this_var, init } => {
+            ClassEK::SuperCall { cls, args, this_var, init } => {
                 let f = self.expr(cls)?;
-                let p = self.emit(Op::Class(ClassOp::GetProto, vec![f]), HTy::Other);
-                let mut vs = Vec::new();
-                for a in args {
-                    vs.push(self.expr(a)?);
-                }
-                let nt = self.emit(Op::NewTarget, HTy::Other);
-                let t = if *spread {
+                let (p, vs, nt, spread) = match args {
+                    SuperArgs::Direct { args, spread } => {
+                        let p = self.emit(Op::Class(ClassOp::GetProto, vec![f]), HTy::Other);
+                        let mut vs = Vec::new();
+                        for a in args {
+                            vs.push(self.expr(a)?);
+                        }
+                        (p, vs, self.emit(Op::NewTarget, HTy::Other), *spread)
+                    }
+                    SuperArgs::Arrow { args, trailing_spread, new_target } => {
+                        let mut argv = self.expr(args)?;
+                        let tail = trailing_spread.as_ref().map(|e| self.expr(e)).transpose()?;
+                        let p = self.emit(Op::Class(ClassOp::GetProto, vec![f]), HTy::Other);
+                        if let Some(tail) = tail {
+                            argv = self.emit(Op::Prim(Prim::AppendSpread, vec![argv, tail]), HTy::Other);
+                        }
+                        (p, vec![argv], self.load(*new_target, HTy::Other), true)
+                    }
+                };
+                let t = if spread {
                     let text = self.konst(Const::Str("Super constructor".into()));
                     self.emit(Op::Prim(Prim::ConstructApply, vec![p, vs[0], nt, text]), HTy::Other)
                 } else {

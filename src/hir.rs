@@ -397,6 +397,8 @@ pub struct Lower<'c> {
     args_mapped: FxHashMap<DeclId, Vec<(u32, DeclId)>>,
     /// per function (by its DeclId): the enclosing functions' cells it uses
     fn_captures: FxHashMap<DeclId, Vec<DeclId>>,
+    /// Constructor and nested arrows that execute its instance initializers at super().
+    super_inits: Vec<Vec<DeclId>>,
     in_func: bool,
     /// error-report locations met so far (hir_exc.rs)
     locs: std::collections::BTreeMap<u32, (u32, u32, LineText)>,
@@ -588,6 +590,7 @@ pub fn lower_module(c: &mut Checker, file: P<SourceFile>, g: &Globals) -> Res<Mo
         args_elide: FxHashMap::default(),
         args_mapped: FxHashMap::default(),
         fn_captures: FxHashMap::default(),
+        super_inits: Vec::new(),
         in_func: false,
         locs: Default::default(),
         callees: Default::default(),
@@ -605,6 +608,14 @@ pub fn lower_module(c: &mut Checker, file: P<SourceFile>, g: &Globals) -> Res<Mo
     m.lexical = tdz::lexical_ids(file, &g.tdz);
     let mut stack = vec![init_id(file.file_name())];
     l.scan_captures(file.as_node(), &mut stack);
+    // Field initializers are scanned in the constructor, possibly after its body. Forward
+    // its incoming cells (including private names and computed keys) to their actual site.
+    for path in std::mem::take(&mut l.super_inits) {
+        let ctor = path[0];
+        for d in l.fn_captures.get(&ctor).cloned().unwrap_or_default() {
+            l.capture(ctor, d, &path);
+        }
+    }
     l.template_objects(&mut m.init);
     l.json_imports(&mut m.init)?;
     // the module is the var scope of its top-level statements (hir_vars.rs)
@@ -1280,12 +1291,7 @@ impl<'c> Lower<'c> {
                 let text = callee_text(self.file.text(), ne.expression);
                 EK::New(Box::new(callee), args, text)
             }
-            Kind::MetaProperty if n.as_meta_property().keyword_token == Kind::NewKeyword => {
-                if this_owner(n) != tsrs_ast::get_containing_function(n) {
-                    return self.err(n, "new.target inside an arrow function");
-                }
-                EK::NewTarget
-            }
+            Kind::MetaProperty if n.as_meta_property().keyword_token == Kind::NewKeyword => self.new_target_expr(n)?,
             Kind::TypeOfExpression if let Some(g) = self.typeof_free_name(n.expression().unwrap())? => EK::Unary(UnOp::Typeof, Box::new(g)),
             Kind::TypeOfExpression => EK::Unary(UnOp::Typeof, Box::new(self.expr(n.expression().unwrap())?)),
             Kind::PostfixUnaryExpression => {
