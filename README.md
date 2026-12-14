@@ -16,22 +16,33 @@
 
 Write expressive TypeScript — without paying the JavaScript VM runtime tax or rewriting your application in a systems language.
 
-`tsn` is a static subset of TypeScript and an ahead-of-time compiler written in Rust. Its front end is [tsrs](https://github.com/typenoon/tsrs) (our fork of [oxc-project/tsrs](https://github.com/oxc-project/tsrs), the Rust port of the TypeScript 7 checker); its back end lowers whole-program typed IR to portable C, which `gcc` or `clang` compiles into a standalone native executable.
+`tsn` is a static subset of TypeScript and an ahead-of-time compiler written in Rust. Its front end is [tsrs](https://github.com/typenoon/tsrs) (our fork of [oxc-project/tsrs](https://github.com/oxc-project/tsrs), the Rust port of the TypeScript 7 checker); by default `tsn run` / `tsn build` compiles straight to native machine code in-process via the zero-LLVM [0xtlt/forge](https://github.com/0xtlt/forge) backend for sub-second to few-second builds, while `--release` lowers whole-program typed IR to portable C (`gcc`/`clang -O2`) for maximum runtime speed and smallest binaries.
 
 ---
 
 ## Why tsn?
 
-- **Faster than Node and Bun — straight from cold start.** Across 41 real-world benchmark programs (28 unchanged upstream npm libraries, no PGO), `tsn` runs in **0.69×** Node's time and **0.85×** Bun's time with byte-identical stdout.
-- **Tiny, instant-start native executables.** A stripped Hello World binary is **0.94 MB** (smaller than Go's 2.3 MB, **116× smaller** than `bun build --compile`'s 109 MB), boots in **1.05 ms**, and uses **5.2 MiB** peak RSS.
-- **Compiles real-world Node projects as they are.** `tsn` compiles the unmodified [`pi` coding agent](bench/results/pitable-2026-12-13.txt) into a **67.8 MB** native binary that matches Node on **40/40** end-to-end tests while cutting CPU time by **10–38×** and peak memory by **3–4×**.
+- **Fast zero-LLVM native builds.** Default `tsn build` (powered by `0xtlt/forge`, precompiled runtime headers, and parallel glue compilation) compiles `hello.ts` in **0.36 s**, `marked` in **0.43 s** warm (`2.68 s` cold, up to **35× faster** than `v0.1.0`), and `oxipng-ts` in **4.09 s** (**18× faster** than `v0.1.0`).
+- **Tiny, instant-start native executables — with PIE/ASLR kept on.** On-demand runtime stripping produces a **0.68 MB** (Debian) / **0.84 MB** (Ubuntu) stripped Hello World PIE binary (**79× smaller** than unreleased Bun 1.5 canary AoT's 66 MB, **30× smaller** than `bun --trim`'s 24.7 MB) that boots in **0.87 ms** (**5.9× faster** than Bun AoT, **48× faster** than Node 24).
+- **Faster than Node and lower memory than both Node and Bun AoT.** Across 41 real-world benchmark programs (28 unchanged upstream npm libraries, no PGO), `tsn` runs in **0.69×** Node's time and **0.85×** Bun's time with byte-identical stdout. The new **Bartlett 64 MiB copying nursery GC** (`v0.3.0`) cuts 200-turn production server peak HWM by **59%** to **0.70× Node 24** (**0.63×** final RSS, **0.36×** rotated HWM).
+- **Compiles real-world Node projects as they are — with zero-config `node:*`.** Prebuilt releases bundle `@types/node` so `tsn run app.ts` with `node:fs`/`node:util`/`Buffer` works in an empty directory; `tsn` also compiles the unmodified [`pi` coding agent](bench/results/pitable-2026-12-13.txt) into a **67.8 MB** native binary matching Node on **40/40** end-to-end tests while cutting CPU time by **10–38×** and peak memory by **3–4×**.
 - **Built for both humans and AI coding agents.** Deterministic JSON diagnostics (`--format json`), exact auto-fix edits, built-in `tsn explain TSNxxxx` rewrite guides, and a ready-to-install [Agent Skill](skills/tsn/SKILL.md).
 
 ---
 
 ## Benchmarks
 
-Every chart below is generated directly (`tools/gen-readme-charts.py`) from the committed result files in [bench/results/](bench/results/). All programs must match Node's stdout byte for byte.
+Every chart below is generated from the committed result files in [bench/results/](bench/results/). All programs must match Node's stdout (and output files) byte for byte.
+
+### What's new in `v0.3.0`: `v0.2.0 → v0.3.0` vs Node 24 & unreleased Bun 1.5 AoT ([v030-2026-12-14.txt](bench/results/v030-2026-12-14.txt))
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/bench-v030-dark.svg">
+  <img alt="tsn v0.2.0 to v0.3.0 benchmark vs Node 24 and Bun 1.5 canary AoT" src="docs/assets/bench-v030-light.svg" width="100%">
+</picture>
+
+- **Setup:** Same-host Linux x86_64 comparison of official `tsn v0.2.0`, `tsn v0.3.0`, Node v24.22.2, and unreleased **Bun 1.5.0-canary.1 AoT** (`bun build --compile --aot` & `--trim`); 100% byte-identical output verified on every passing workload (including 8/8 byte-identical PNGs on `oxipng-ts`).
+- **Highlights:** Up to **6.6× faster** default Forge builds vs `v0.2.0` (`hello.ts` `0.36 s`, `oxipng-ts` `4.09 s`, `marked` `0.43 s` warm), **79× smaller** stripped PIE binaries than Bun AoT (`0.84 MB` Ubuntu / `0.68 MB` Debian vs `66.0 MB`), **5.9× faster** cold start (`0.87 ms` vs `5.12 ms`), faster than Node 24 on **6/6** packages (**1.36×–3.37×**), beating Bun AoT on `oxipng-ts` (**−29%**) and `minisearch` (**−8%**) while compiling `noble-curves` where Bun AoT currently errors, and lower peak RSS than **both** Node 24 and Bun AoT across every benchmark via the new **Bartlett 64 MiB Nursery GC** (**−59%** server HWM).
 
 ### 1. Real-world npm libraries ([libtable-2026-12-13.txt](bench/results/libtable-2026-12-13.txt))
 
@@ -92,7 +103,7 @@ Every chart below is generated directly (`tools/gen-readme-charts.py`) from the 
 curl -fsSL https://tsn.build/install.sh | sh
 ```
 
-The installer fetches a prebuilt archive for **Linux (x86_64 / arm64)** or **macOS Apple Silicon (arm64)** from GitHub Releases (or falls back to building from source with `git`, Rust `edition = "2024"`, and `gcc`/`clang`) into `~/.tsn` and places the `tsn` launcher in `~/.local/bin`.
+The installer fetches a prebuilt archive for **Linux (x86_64 / arm64)** or **macOS Apple Silicon (arm64)** from GitHub Releases (bundling `@types/node` so single-file `node:*` programs work in an empty directory with zero config, or falling back to building from source with `git`, Rust `edition = "2024"`, and `gcc`/`clang`) into `~/.tsn` and places the `tsn` launcher in `~/.local/bin`.
 
 <details>
 <summary>Build manually from source</summary>
@@ -101,7 +112,7 @@ Prerequisites: Rust (`edition = "2024"`) and `gcc`. `Cargo.toml` pulls the `tsrs
 
 ```bash
 git clone https://github.com/typenoon/tsn && cd tsn
-cargo build --release
+cargo build --release --features forge
 
 # Optional static runtime libraries (linked only when your program uses Intl, fetch, node:tls, or node:sqlite)
 (cd icu && cargo build --release)
@@ -179,7 +190,7 @@ Four engineering principles — plus one cultural one — follow from this thesi
 1. **TypeScript first.** Instead of erasing TypeScript types before execution, `tsn` treats the real TypeScript checker (`tsrs`) as a first-class compiler input. Ahead-of-time native compilation is the foundation, and static modules are evaluated at compile time into static data (`src/modeval.rs`). See [docs/design-v2-ir.md](docs/design-v2-ir.md) §10.
 2. **Closed world.** The compiler sees the entire program and every npm dependency at build time. That enables whole-program analysis, devirtualization, dead-code elimination, and sealed built-in prototypes and globals — while keeping explicit, documented escape hatches where real libraries need them. See [Language & Semantics](docs/language/README.md).
 3. **One object model, unboxed on hot paths.** Every heap object starts with a hidden-class pointer (`rt/tsn2_obj.h`). Static types and whole-program facts erase dynamic checks, specialize generics, and unbox numbers/structs on hot paths, with entry contracts guarding dynamic boundaries. See [docs/design-v2-ir.md](docs/design-v2-ir.md) §1 and §11.
-4. **A small, pay-as-you-go runtime.** Every executable links only a small C runtime with a precise-heap / conservative-stack generational mark-region garbage collector ([docs/design-v2-ir.md](docs/design-v2-ir.md) §8). Heavier subsystems (`Intl` via `icu/`, TLS/HTTP/SQLite via `net/`) are linked only when your program actually imports them.
+4. **A small, pay-as-you-go runtime.** Every executable links only the runtime subsystems your program actually uses (on-demand stripping leaves out unused `RegExp`, `Date`, `JSON`, `Math`, `Map`/`Set`, `Proxy`, `Reflect`, and Unicode tables while keeping PIE/ASLR enabled), paired with a **Bartlett page-tiled 64 MiB copying nursery + dense old-space generational garbage collector** ([docs/design-v2-ir.md](docs/design-v2-ir.md) §8). Heavier subsystems (`Intl` via `icu/`, TLS/HTTP/SQLite via `net/`) are linked only when imported.
 5. **Move fast.** Language toolchains stall when legacy weight makes fundamental fixes untouchable. `tsn` is built to iterate rapidly — driven by real-world codebases, automated gates, and AI-assisted compiler engineering — so missing features, performance bottlenecks, and design improvements land in days, not years.
 
 ---
@@ -191,7 +202,7 @@ Four engineering principles — plus one cultural one — follow from this thesi
 ### Compiler & Runtime
 - **Agent-Guided Optimization (AGO):** Expand external optimization hints ([docs/ago-v2.md](docs/ago-v2.md)) so AI coding agents can profile real applications and guide specialization without modifying upstream libraries.
 - **Self-hosting (bootstrapping):** Begin compiling parts of the `tsn` toolchain with `tsn` itself, dogfooding the compiler on a real, complex codebase.
-- **Dedicated native backend:** Move beyond C codegen via `gcc` to a purpose-built native backend for faster compile times, tighter GC stack-map/safepoint control, and leaner machine code.
+- **Dedicated native backend (`0xtlt/forge`):** Default zero-LLVM native codegen is shipped across Linux x86_64/arm64 and macOS arm64 (`v0.2.0` → `v0.3.0`); ongoing work raises Forge coverage toward 100%, removes remaining C glue, and adds tighter GC safepoint/stack-map integration.
 - **Lightweight de-dynamicizing JIT:** Add a small, targeted JIT layer specifically to specialize residual dynamic sites at runtime — keeping AOT as the core without pulling in a full JS VM.
 - **Ergonomic multithreading:** Explore practical, safe multithreading and concurrency models for native TypeScript services — scaling cleanly across cores without forcing shared-memory footguns or heavyweight VM isolates.
 - **Automated build pipeline & portability:** Streamline incremental builds, prebuilt Linux (x86_64 & arm64) and macOS arm64 GitHub Releases (`v0.x`), and expand portability to Windows.

@@ -1,0 +1,47 @@
+# tsn v0.3.0 Same-Host Benchmark Summary (2026-12-14)
+# Host: Linux x86_64
+# Versions:
+#   tsn v0.3.0 (cda3080e): default 0xtlt/forge backend + --release (C -O2)
+#   tsn v0.2.0 (official release archive)
+#   Node v24.22.2
+#   Bun 1.5.0-canary.1+a67f047b7 (unreleased AoT: `bun build --compile --aot` & `--trim`)
+# Parity: 100% byte-identical stdout (and 8/8 byte-identical PNGs on oxipng-ts) vs Node v24.22.2.
+
+[1] Default Forge Build Time (--no-cache project builds, warm runtime archive)
+target          v0.2.0_s    v0.3.0_s    speedup     notes
+oxipng-ts          18.41        4.09      4.50x     v0.1.0 was 73.22s (18x)
+noble-curves        6.33        3.52      1.80x
+htmlparser2         4.23        2.31      1.83x
+minisearch          4.17        3.30      1.26x
+marked              4.10        2.68      1.53x     0.43s warm regex cache (35x vs v0.1.0)
+hello.ts            2.39        0.36      6.64x
+TOTAL (6)          39.63       16.26      2.44x
+
+[2] Standalone Binary Size (stripped PIE) & Cold Start (median of 15 runs)
+target          tsn_v0.2.0   tsn_v0.3.0   bun_aot     bun_trim    ratio_vs_bun
+hello.ts           1.04 MB      0.84 MB   66.02 MB     24.74 MB   79x smaller (0.68 MB Debian)
+minisearch         1.72 MB      1.75 MB   69.98 MB            -   40x smaller
+marked             2.14 MB      2.05 MB   68.51 MB            -   33x smaller
+oxipng-ts          6.98 MB      7.26 MB   68.79 MB            -   9.5x smaller
+
+hello.ts cold start:
+  tsn v0.3.0 --release:  0.87 ms  (6.1 MiB RSS)   [1.62x vs v0.2.0, 5.9x vs Bun AoT, 48x vs Node 24]
+  tsn v0.2.0 --release:  1.41 ms
+  Bun 1.5 canary AoT:    5.12 ms  (14.9 MiB RSS; --trim 5.33 ms / 6.7 MiB)
+  Node v24.22.2:        41.79 ms  (49.6 MiB RSS)
+
+[3] Real-World Runtime & Peak RSS (median wall ms, 100% byte-identical vs Node 24)
+package        node24_ms  bun_aot_ms  v0.2.0_ms  v0.3.0_ms  node_rss  bun_rss  v0.2_rss  v0.3_rss
+oxipng-ts         7668.4      7983.3     6037.2     5655.8     167.9    145.3     138.5      93.6 MiB
+minisearch         610.0       383.6      348.8      351.3     301.3    130.4      74.9      57.2 MiB  (Forge: 328.6 ms / 55.2 MiB)
+noble-curves       658.3   BUILD_FAIL     213.8      195.6      90.0        -      24.6      24.4 MiB  (Bun fails curve.ts:209)
+marked             205.5        58.8       66.1       65.7     108.4     37.5      36.9      34.6 MiB
+valibot            448.1       210.0      252.1      235.3     104.3     30.9      22.0      24.0 MiB
+htmlparser2        378.0       194.2      347.0      264.9      84.7     29.4      21.5      23.5 MiB
+date-fns           515.3       265.6      348.1      340.5     120.0     32.0      21.8      23.7 MiB
+
+[4] Long-Running Production Agent Server Soak (Bartlett 64 MiB Nursery GC)
+workload                 node24       tsn_v0.2    tsn_v0.3.0   vs_node    vs_v0.2
+200-turn Peak HWM       592.6 MB     1016.9 MB      414.1 MB    0.70x     -59.3%
+200-turn Final RSS      574.2 MB             -      361.3 MB    0.63x     (slope t50->t200 0.87x Node)
+60-turn Rotated HWM     449.7 MB             -      163.3 MB    0.36x     0.00 MB post-rotation drift
