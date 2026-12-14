@@ -37,30 +37,6 @@ export	crypto	scryptSync
 export	crypto	secureHeapUsed
 export	crypto	setEngine
 export	crypto	setFips
-export	dns/promises	ADDRGETNETWORKPARAMS
-export	dns/promises	BADFAMILY
-export	dns/promises	BADFLAGS
-export	dns/promises	BADHINTS
-export	dns/promises	BADNAME
-export	dns/promises	BADQUERY
-export	dns/promises	BADRESP
-export	dns/promises	BADSTR
-export	dns/promises	CANCELLED
-export	dns/promises	CONNREFUSED
-export	dns/promises	DESTRUCTION
-export	dns/promises	EOF
-export	dns/promises	FILE
-export	dns/promises	FORMERR
-export	dns/promises	LOADIPHLPAPI
-export	dns/promises	NODATA
-export	dns/promises	NOMEM
-export	dns/promises	NONAME
-export	dns/promises	NOTFOUND
-export	dns/promises	NOTIMP
-export	dns/promises	NOTINITIALIZED
-export	dns/promises	REFUSED
-export	dns/promises	SERVFAIL
-export	dns/promises	TIMEOUT
 export	events	EventEmitterAsyncResource
 export	events	captureRejections
 export	events	init
@@ -69,10 +45,8 @@ export	fs	FileWriteStream
 export	fs	Utf8Stream
 export	fs	lchmod
 export	fs	lchmodSync
-export	fs	mkdtempDisposableSync
 export	fs	openAsBlob
 export	fs/promises	lchmod
-export	fs/promises	mkdtempDisposable
 export	fs/promises	watch
 export	http	CloseEvent
 export	http	MessageEvent
@@ -125,7 +99,6 @@ export	process	loadEnvFile
 export	process	moduleLoadList
 export	process	openStdin
 export	process	reallyExit
-export	process	ref
 export	process	setSourceMapsEnabled
 export	process	setUncaughtExceptionCaptureCallback
 export	process	setegid
@@ -136,11 +109,9 @@ export	process	setuid
 export	process	sourceMapsEnabled
 export	process	threadCpuUsage
 export	process	title
-export	process	unref
 export	stream	compose
 export	stream	destroy
 export	stream	duplexPair
-export	stream/consumers	bytes
 export	stream/web	ReadableStreamTee
 export	url	URLPattern
 export	url	domainToASCII
@@ -209,6 +180,8 @@ guard	domain.ts	__tsn2_unsupported("domain.create")
 guard	fs.ts	__tsn2_unsupported("fs.ReadStream / fs.WriteStream reached without their names in the program")
 guard	fs.ts	__tsn2_unsupported("fs.createReadStream reached without the name createReadStream in the program")
 guard	fs.ts	__tsn2_unsupported("fs.createWriteStream reached without the name createWriteStream in the program")
+guard	fs.ts	__tsn2_unsupported("fs.mkdtempDisposable with non-UTF-8 paths")
+guard	fs.ts	__tsn2_unsupported("fs.mkdtempDisposable with non-UTF-8 prefix")
 guard	fs.ts	__tsn2_unsupported("fs.opendirSync with recursive: true")
 guard	fs.ts	__tsn2_unsupported("fs.watch with recursive: true")
 guard	fs.ts	__tsn2_unsupported("fs.watchFile with bigint: true")
