@@ -4,6 +4,7 @@ directly from committed bench/results/*.txt files."""
 
 from __future__ import annotations
 
+import json
 import math
 import re
 from pathlib import Path
@@ -94,38 +95,38 @@ def esc(s: str) -> str:
     )
 
 
-def parse_libtable() -> tuple[list[dict[str, float | str]], float, float, int, int]:
-    rows: list[dict[str, float | str]] = []
-    geo_node, geo_bun, slower_node, slower_bun = 0.69, 0.85, 5, 7
-    txt = (RESULTS / "libtable-2026-12-13.txt").read_text()
-    for line in txt.splitlines():
-        m = re.match(
-            r"^([A-Za-z0-9_.\-]+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9.]+)\s+([0-9.]+)\s+(\d+)\s*$",
-            line.strip(),
-        )
-        if m:
-            tsn_ms, node_ms, bun_ms = float(m.group(2)), float(m.group(3)), float(m.group(4))
-            rows.append(
-                {
-                    "name": m.group(1),
-                    "tsn": tsn_ms,
-                    "node": node_ms,
-                    "bun": bun_ms,
-                    "tsn_node": float(m.group(5)),
-                    "tsn_bun": float(m.group(6)),
-                    "bun_node": bun_ms / node_ms,
-                }
-            )
-        gm = re.search(
-            r"geomean tsn/node ([0-9.]+) \(41; (\d+) slower than Node\), tsn/bun ([0-9.]+) \(41; (\d+) slower than Bun\)",
-            line,
-        )
-        if gm:
-            geo_node = float(gm.group(1))
-            slower_node = int(gm.group(2))
-            geo_bun = float(gm.group(3))
-            slower_bun = int(gm.group(4))
-    return rows, geo_node, geo_bun, slower_node, slower_bun
+LIBTABLE = RESULTS / "libtable-2026-12-14.txt"
+
+
+def parse_libtable(path=LIBTABLE):
+    rows = {}
+    profiles = set()
+    for line in path.read_text().splitlines():
+        fields = line.split()
+        if len(fields) == 4 and fields[0] == "profile:" and fields[2] == "none":
+            profiles.add(fields[1])
+        if len(fields) != 7 or not fields[1].isdigit():
+            continue
+        name = fields[0]
+        if name in rows:
+            raise ValueError(f"duplicate workload {name}")
+        # The printed ratios can hide a one-millisecond loss or a tie.
+        row = dict(zip(("tsn", "node", "bun"), map(int, fields[1:4])))
+        if min(row.values()) <= 0:
+            raise ValueError(f"invalid elapsed time for {name}")
+        rows[name] = dict(name=name, **row)
+    if len(rows) != 41 or profiles != set(rows) or len(upstream(rows.values())) != 28:
+        raise ValueError(f"incomplete workload or runtime profile data in {path}")
+    return list(rows.values())
+
+
+def upstream(rows):
+    return [r for r in rows if r["name"] != "strbench" and not r["name"].endswith(("-ago", "-perf", "-hinted"))]
+
+
+def comparison(rows, runtime):
+    wins = sum(r["tsn"] < r[runtime] for r in rows)
+    return wins, math.exp(sum(math.log(r["tsn"] / r[runtime]) for r in rows) / len(rows))
 
 
 def parse_pitable() -> dict[str, dict[str, float]]:
@@ -241,13 +242,15 @@ def gen_hero_banner(theme_name: str, th: dict[str, str]) -> str:
     out.append(f'  <text x="446" y="114" class="sans" font-size="64" font-weight="800" letter-spacing="-2.5" fill="{th["text"]}">ts<tspan fill="{th["accent"]}">n</tspan></text>')
 
     # Tagline
-    out.append(f'  <text x="460" y="158" text-anchor="middle" class="sans" font-size="15.5" font-weight="500" fill="{th["muted"]}">Native executables from real TypeScript — Go-class footprint, faster than Node and Bun</text>')
+    out.append(f'  <text x="460" y="158" text-anchor="middle" class="sans" font-size="15.5" font-weight="500" fill="{th["muted"]}">Compile TypeScript to native executables for CLIs, agents and servers</text>')
 
     # Compact status strip pills
+    libs = upstream(parse_libtable())
+    wins, geo = comparison(libs, "node")
     pills = [
-        ("0.69× Node · 0.85× Bun", True),
-        ("0.94 MB standalone binary", False),
-        ("1.05 ms startup", False),
+        (f"{wins}/28 faster than Node", True),
+        (f"{geo:.2f}× Node time (geomean)", False),
+        ("28 unchanged npm libraries", False),
         ("40/40 pi coding agent e2e", False),
     ]
     total_w = sum(len(t) * 6.5 + 24 for t, _ in pills) + 10 * (len(pills) - 1)
@@ -267,140 +270,51 @@ def gen_hero_banner(theme_name: str, th: dict[str, str]) -> str:
 
 
 def gen_libs_dashboard(theme_name: str, th: dict[str, str]) -> str:
-    rows, geo_node, geo_bun, slower_node, slower_bun = parse_libtable()
-    # Sort all 41 programs by tsn/node ratio ascending (fastest to slowest) — GooseDB signature chart!
-    sorted_rows = sorted(rows, key=lambda r: float(r["tsn_node"]))
-    n = len(sorted_rows)
-    wins_node = sum(1 for r in sorted_rows if float(r["tsn_node"]) <= 1.0)
-    wins_bun = sum(1 for r in sorted_rows if float(r["tsn_bun"]) <= 1.0)
+    rows = parse_libtable()
+    libs = sorted(upstream(rows), key=lambda r: r["tsn"] / r["node"])
+    out = svg_shell(960, 600, th, f"libs-{theme_name}")
+    out.append("  <title>Elapsed time on 28 unchanged npm libraries, in milliseconds</title>")
 
-    # Subset of 28 unchanged upstream libraries
-    unchanged = [r for r in rows if not str(r["name"]).endswith(("-hinted", "-perf", "-ago")) and r["name"] != "strbench"]
-    u_geo_node = math.exp(sum(math.log(float(r["tsn_node"])) for r in unchanged) / len(unchanged))
-    u_geo_bun = math.exp(sum(math.log(float(r["tsn_bun"])) for r in unchanged) / len(unchanged))
+    def label(x, y, value, color="text", size=12, weight=500, end=False, mono=False):
+        anchor = "end" if end else "start"
+        font = "mono" if mono else "sans"
+        out.append(f'  <text x="{x}" y="{y}" text-anchor="{anchor}" class="{font}" font-size="{size}" font-weight="{weight}" fill="{th[color]}">{esc(str(value))}</text>')
 
-    w, h = 920, 520
-    out = svg_shell(w, h, th, f"libs-{theme_name}")
+    label(26, 37, "Runtime on 28 unchanged npm libraries", size=23, weight=750)
+    label(933, 35, "tsn  98742a82", "accent_text", 13, 600, True, True)
+    label(26, 61, "Best of five fresh processes, including startup  ·  Linux x86-64  ·  C -O2  ·  No runtime PGO  ·  Node 24.22.2  ·  Bun 1.4.4", "muted", 13)
+    for i, (runtime, title) in enumerate([("node", "Node"), ("bun", "Bun")]):
+        x = 26 + 466 * i
+        wins, geo = comparison(libs, runtime)
+        ties = sum(r["tsn"] == r[runtime] for r in libs)
+        out.append(f'  <rect x="{x}" y="82" width="442" height="73" fill="{th["surface"]}" stroke="{th["border"]}" />')
+        label(x + 16, 113, f"{geo:.2f}×", "accent_text", 24, 750)
+        label(x + 16, 138, f"{title} time, geometric mean", "muted", 12)
+        label(x + 244, 113, f"{wins} / 28", size=23, weight=750)
+        label(x + 244, 138, f"Faster than {title}" + (f"  ·  {ties} tied" if ties else ""), "muted", 12)
 
-    # Header
-    out.append(f'  <rect x="26" y="20" width="84" height="20" rx="2" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
-    out.append(f'  <text x="68" y="33.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="{th["accent_text"]}">BENCHMARK</text>')
-    out.append(f'  <text x="120" y="35" class="sans" font-size="18.5" font-weight="700" fill="{th["text"]}">41 Real-World npm Libraries — tsn vs Node.js &amp; Bun</text>')
-    out.append(f'  <text x="26" y="57" class="sans" font-size="12" fill="{th["muted"]}">28 unchanged upstream npm libraries (verified by libs-pristine), strbench &amp; 12 AGO/perf variants · RTPGO=0 · 0 DIFF · Node 24.22.2 &amp; Bun 1.4.4</text>')
-
-    # 4 KPI Cards (GooseDB-style top summary strip)
-    kpis = [
-        ("GEOMEAN VS NODE", f"{geo_node:.2f}×", f"-{round((1 - geo_node) * 100)}%", f"28 unchanged libs: {u_geo_node:.2f}×", True),
-        ("FASTER THAN NODE", f"{wins_node} / {n}", f"{round(wins_node / n * 100)}%", f"only {slower_node} slower (all ≤ 1.06×)", False),
-        ("GEOMEAN VS BUN", f"{geo_bun:.2f}×", f"-{round((1 - geo_bun) * 100)}%", f"28 unchanged libs: {u_geo_bun:.2f}×", True),
-        ("FASTER THAN BUN", f"{wins_bun} / {n}", f"{round(wins_bun / n * 100)}%", "0.46× peak RSS vs Node (40 libs)", False),
-    ]
-    kw = 206
-    kgap = 14
-    ky = 74
-    kh = 82
-    for i, (eyebrow, big, pill, foot, hi) in enumerate(kpis):
-        kx = 26 + i * (kw + kgap)
-        out.append(f'  <rect x="{kx}" y="{ky}" width="{kw}" height="{kh}" rx="2" fill="{th["surface"]}" stroke="{th["accent_border"] if hi else th["border"]}" />')
-        out.append(f'  <text x="{kx + 14}" y="{ky + 20}" class="mono" font-size="9.5" font-weight="600" letter-spacing="0.8" fill="{th["subtle"]}">{eyebrow}</text>')
-        out.append(f'  <text x="{kx + 14}" y="{ky + 51}" class="sans" font-size="25" font-weight="800" fill="{th["accent"] if hi else th["text"]}">{big}</text>')
-        # Small delta badge next to big number
-        px = kx + kw - 54
-        out.append(f'  <rect x="{px}" y="{ky + 31}" width="42" height="19" rx="2" fill="{th["accent_soft"]}" stroke="{th["accent_border"]}" />')
-        out.append(f'  <text x="{px + 21}" y="{ky + 44}" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="{th["accent_text"]}">{pill}</text>')
-        out.append(f'  <text x="{kx + 14}" y="{ky + 71}" class="sans" font-size="10.5" fill="{th["muted"]}">{esc(foot)}</text>')
-
-    # Main diverging waterfall panel (all 41 programs sorted fastest -> slowest around 1.00× parity!)
-    px, py, pw, ph = 26, 172, 868, 326
-    out.append(f'  <rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="2" fill="{th["surface"]}" stroke="{th["border"]}" />')
-    out.append(f'  <text x="{px + 18}" y="{py + 25}" class="sans" font-size="13.5" font-weight="700" fill="{th["text"]}">Per-Program Time Ratio Distribution (tsn / Node, all 41 programs sorted fastest to slowest)</text>')
-    out.append(f'  <text x="{px + 18}" y="{py + 42}" class="sans" font-size="11.2" fill="{th["muted"]}">Bars hanging below 1.00× = tsn faster than Node · Bars rising above 1.00× = tsn slower · Dashed baseline = Node 24.22.2 parity</text>')
-
-    # Legend top-right inside panel
-    out.append(f'  <rect x="{px + pw - 210}" y="{py + 15}" width="10" height="10" rx="1" fill="{th["accent"]}" />')
-    out.append(f'  <text x="{px + pw - 195}" y="{py + 24}" class="sans" font-size="11" fill="{th["text"]}">tsn faster ({wins_node})</text>')
-    out.append(f'  <rect x="{px + pw - 102}" y="{py + 15}" width="10" height="10" rx="1" fill="{th["warn"]}" />')
-    out.append(f'  <text x="{px + pw - 87}" y="{py + 24}" class="sans" font-size="11" fill="{th["muted"]}">slower ({slower_node})</text>')
-
-    # Chart coordinates: y from 0.25× (bottom) to 1.20× (top)
-    cx0, cx1 = px + 62, px + pw - 22
-    cy_top, cy_bot = py + 66, py + ph - 52
-    y_min, y_max = 0.25, 1.20
-
-    def y_for(r: float) -> float:
-        # 1.20 at top, 0.25 at bottom (so below 1.00 hangs DOWN visually like GooseDB!)
-        frac = (y_max - r) / (y_max - y_min)
-        return cy_top + frac * (cy_bot - cy_top)
-
-    # Horizontal grid lines
-    for tick in (1.20, 1.00, 0.75, 0.50, 0.25):
-        gy = y_for(tick)
-        if abs(tick - 1.0) < 1e-6:
-            out.append(f'  <line x1="{cx0}" y1="{gy:.1f}" x2="{cx1}" y2="{gy:.1f}" stroke="{th["parity"]}" stroke-width="1.6" stroke-dasharray="5 4" />')
-            out.append(f'  <text x="{cx0 - 8}" y="{gy + 4:.1f}" text-anchor="end" class="mono" font-size="11" font-weight="700" fill="{th["text"]}">1.00×</text>')
-        else:
-            out.append(f'  <line x1="{cx0}" y1="{gy:.1f}" x2="{cx1}" y2="{gy:.1f}" stroke="{th["grid_line"]}" stroke-width="1" />')
-            out.append(f'  <text x="{cx0 - 8}" y="{gy + 4:.1f}" text-anchor="end" class="mono" font-size="10.5" fill="{th["subtle"]}">{tick:.2f}×</text>')
-
-    # Region labels
-    y1 = y_for(1.0)
-    out.append(f'  <text x="{cx0 + 6}" y="{cy_bot - 6}" class="sans" font-size="11" font-weight="600" fill="{th["accent_text"]}">▼ Faster than Node ({wins_node} / 41 · geomean {geo_node:.2f}×)</text>')
-    out.append(f'  <text x="{cx1 - 4}" y="{cy_top + 12}" text-anchor="end" class="sans" font-size="10.5" font-weight="600" fill="{th["warn"]}">▲ Slower ({slower_node}, max 1.06×)</text>')
-
-    # Diverging bars from y1 (1.00×)
-    step = (cx1 - cx0) / n
-    bw = max(6.0, step - 5.2)
-    split_x = None
-    # Key recognizable benchmarks to call out cleanly along bottom
-    callout_names = {
-        "noble-curves": "noble-curves",
-        "ms": "ms",
-        "ufo": "ufo",
-        "smol-toml": "smol-toml",
-        "superstruct": "superstruct",
-        "highlight.js": "highlight.js",
-        "minimatch": "minimatch",
-        "uuid": "uuid",
-        "marked": "marked",
-        "yaml": "yaml",
-        "lru-cache": "lru-cache",
-        "htmlparser2": "htmlparser2",
-        "valibot": "valibot",
-    }
-    label_slots: list[tuple[float, str, float]] = []
-
-    for idx, r in enumerate(sorted_rows):
-        ratio = float(r["tsn_node"])
-        bx = cx0 + idx * step + (step - bw) / 2
-        y_val = y_for(ratio)
-        if ratio <= 1.0:
-            by = y1
-            bh = max(2.0, y_val - y1)
-            fill = f"url(#grad-tsn-v-libs-{theme_name})"
-        else:
-            if split_x is None:
-                split_x = cx0 + idx * step
-            by = y_val
-            bh = max(3.0, y1 - y_val)
-            fill = th["warn"]
-        out.append(f'  <rect x="{bx:.1f}" y="{by:.1f}" width="{bw:.1f}" height="{bh:.1f}" rx="1" fill="{fill}" />')
-        name = str(r["name"])
-        if name in callout_names:
-            label_slots.append((bx + bw / 2, name, ratio))
-
-    if split_x is not None:
-        out.append(f'  <line x1="{split_x:.1f}" y1="{cy_top}" x2="{split_x:.1f}" y2="{cy_bot}" stroke="{th["border_hi"]}" stroke-width="1" stroke-dasharray="3 3" />')
-
-    # Non-overlapping curated x-axis callouts (2 staggered rows for crisp legibility)
-    kept: list[tuple[float, str, float]] = []
-    for lx, nm, rat in label_slots:
-        if not kept or (lx - kept[-1][0]) >= 58:
-            kept.append((lx, nm, rat))
-    for i, (lx, nm, rat) in enumerate(kept):
-        ty = cy_bot + (16 if i % 2 == 0 else 32)
-        out.append(f'  <line x1="{lx:.1f}" y1="{cy_bot + 1}" x2="{lx:.1f}" y2="{ty - 10}" stroke="{th["border_hi"]}" stroke-width="0.9" />')
-        out.append(f'  <text x="{lx:.1f}" y="{ty}" text-anchor="middle" class="mono" font-size="9.8" fill="{th["text"]}">{esc(nm)} <tspan fill="{th["accent_text"] if rat <= 1.0 else th["warn"]}" font-weight="700">{rat:.2f}×</tspan></text>')
-
+    label(26, 185, "tsn time as a share of Node time", weight=700, size=15)
+    label(934, 185, "Shorter bars are faster. The vertical line marks parity with Node.", "muted", 12, end=True)
+    scale = 136 / max(1, max(r["tsn"] / r["node"] for r in libs))
+    for group in range(2):
+        x = 26 + 466 * group
+        for offset, title in [(0, "Library"), (256, "tsn / Node"), (317, "tsn"), (378, "Node"), (440, "Bun")]:
+            label(x + offset, 215, title, "muted", 11.5, 600, offset > 0)
+        for i, r in enumerate(libs[group*14:group*14+14]):
+            y = 239 + 22 * i
+            ratio = r["tsn"] / r["node"]
+            color = "accent" if ratio < 1 else "warn" if ratio > 1 else "muted"
+            label(x, y, r["name"], size=12.5)
+            out.append(f'  <rect x="{x+118}" y="{y-9}" width="{scale*ratio:.2f}" height="8" fill="{th[color]}" />')
+            for offset, key in [(317, "tsn"), (378, "node"), (440, "bun")]:
+                label(x + offset, y, f'{r[key]:,}', "accent_text" if key == "tsn" else "text", 12, 600 if key == "tsn" else 400, True, True)
+        parity = x + 118 + scale
+        out.append(f'  <path d="M {parity:.2f} 224 v 309" stroke="{th["parity"]}" stroke-dasharray="2 2"/>')
+    out.append(f'  <path d="M 26 547 H 934" stroke="{th["border_hi"]}"/>')
+    label(26, 577, "Full suite of 41 programs", weight=650, size=13)
+    for x, runtime, title in [(305, "node", "Node"), (635, "bun", "Bun")]:
+        wins, geo = comparison(rows, runtime)
+        label(x, 577, f"{geo:.2f}× {title} time  ·  faster on {wins} of 41", "muted", 13)
     out.append("</svg>")
     return "\n".join(out) + "\n"
 
@@ -920,7 +834,24 @@ def gen_realworld_dashboard(theme_name: str, th: dict[str, str]) -> str:
     return "\n".join(out) + "\n"
 
 
+def sync_site_timings():
+    """Embed the same measurements for the accessible HTML table."""
+    rows = parse_libtable()
+    old = {r["name"]: r for r in parse_libtable(RESULTS / "libtable-2026-12-14-base.txt")}
+    names = {r["name"] for r in upstream(rows)}
+    for row in rows:
+        row["upstream"] = row["name"] in names
+        row["before"] = old[row["name"]]["tsn"]
+    site = ROOT / "site" / "index.html"
+    start = '<script type="application/json" id="library-data">'
+    prefix, data = site.read_text().split(start)
+    _, suffix = data.split("</script>", 1)
+    payload = json.dumps(rows, separators=(",", ":")).replace("<", r"\u003c")
+    site.write_text(prefix + start + payload + "</script>" + suffix)
+
+
 def main() -> None:
+    sync_site_timings()
     ASSETS.mkdir(parents=True, exist_ok=True)
     for name, th in THEMES.items():
         (ASSETS / f"hero-banner-{name}.svg").write_text(gen_hero_banner(name, th))
