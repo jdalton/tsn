@@ -178,7 +178,7 @@ THE SOFTWARE.
 
 ## Node.js standard library ports and tests
 
-The file system ports and corresponding tests in [the compatibility guide](docs/node-compat.md)
+The standard library ports, tests and dotenv fixture in [the compatibility guide](docs/node-compat.md)
 adapt Node.js v24.22.2. The following terms apply to the Node.js sources.
 
 Node.js is licensed for use as follows:

@@ -11,6 +11,7 @@ import { codedError, codedTypeError, codedRangeError, invalidArgType, invalidArg
 import { validateFunction, validateBoolean, validateObject, validateString } from "./internal/validators.ts";
 import { MIMEType, MIMEParams } from "./internal/mime.ts";
 import { AbortSignal } from "./internal/event_target.ts";
+import { parseEnv } from "./internal/dotenv.ts";
 
 declare function __tsn2_unsupported(what: string): never;
 declare function __tsn2_fn_rename(f: unknown, name: string): void;
@@ -812,7 +813,7 @@ export function parseArgs(config?: ParseArgsConfig): ParseArgsResult {
   return out;
 }
 
-export { TextEncoder, TextDecoder, MIMEType, MIMEParams };
+export { TextEncoder, TextDecoder, MIMEType, MIMEParams, parseEnv };
 export const types = typesNs;
 export const isArray = deprecate((value: unknown) => Array.isArray(value),
   "The `util.isArray` API is deprecated. Please use `Array.isArray()` instead.", "DEP0044");
@@ -822,5 +823,5 @@ export default {
   styleText: styleText, getSystemErrorName: getSystemErrorName, getSystemErrorMessage: getSystemErrorMessage, getSystemErrorMap: getSystemErrorMap,
   toUSVString: toUSVString, inherits: inherits, deprecate: deprecate, debuglog: debuglog, debug: debuglog, promisify: promisify, callbackify: callbackify,
   aborted: aborted, MIMEType: MIMEType, MIMEParams: MIMEParams,
-  isArray: isArray, isDeepStrictEqual: isDeepStrictEqual, parseArgs: parseArgs, TextEncoder: TextEncoder, TextDecoder: TextDecoder, types: types,
+  isArray: isArray, isDeepStrictEqual: isDeepStrictEqual, parseArgs: parseArgs, parseEnv: parseEnv, TextEncoder: TextEncoder, TextDecoder: TextDecoder, types: types,
 };

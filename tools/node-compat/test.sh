@@ -6,10 +6,16 @@ export TSN_NO_TELEMETRY=1 TSN_LIB="$PWD/lib" NODE_NO_DEPRECATION=1
 compiler=${TSN:-"$PWD/target/release/tsn"}
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-cases=(v2_node_fs_vectors v2_node_fs_watch_signal v2_node_stream_util_predicates)
+cases=(
+  v2_node_fs_vectors
+  v2_node_fs_watch_signal
+  v2_node_stream_util_predicates
+  v2_node_util_parse_env
+)
 if (( $# )); then cases=("$@"); fi
 for name in "${cases[@]}"; do
   file="tests/v2/$name.ts"
+  if [[ -d "tests/v2/$name" ]]; then file="tests/v2/$name/main.ts"; fi
   timeout 30 node --no-deprecation "$file" > "$dir/node"
   test -s "$dir/node"
   timeout 180 "$compiler" run "$file" > "$dir/forge"

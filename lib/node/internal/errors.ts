@@ -1,6 +1,7 @@
 // Node's internal errors (lib/internal/errors.js) for the v2 built-in modules: the error classes Node throws for invalid
 // arguments, with the same message, name, `code`, and stack header (`TypeError [ERR_X]: message`).
 declare function __tsn2_err_code_header(e: Error, code: string): void;
+declare function __tsn2_inspect_call(v: unknown, options: unknown, depth: unknown, colors: unknown): string;
 
 // determineSpecificType (lib/internal/errors.js): how a received value is described
 export function describeReceived(value: unknown): string {
@@ -24,9 +25,9 @@ function determineSpecificType(value: unknown): string {
   if (t === "symbol") return `type symbol (${String(value)})`;
   if (t === "function") return `function ${(value as Function).name}`;
   if (t === "object") {
-    const c = (value as { constructor?: { name?: string } }).constructor;
-    if (c !== undefined && c !== null && "name" in c) return `an instance of ${c.name}`;
-    return "type object";
+    const name = (value as { constructor?: { name?: unknown } | null }).constructor?.name;
+    if (typeof name === "string" && name !== "") return `an instance of ${name}`;
+    return __tsn2_inspect_call(value, { depth: -1 }, undefined, undefined);
   }
   let s = value as string;
   if (s.length > 28) s = s.slice(0, 25) + "...";
