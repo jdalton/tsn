@@ -29,6 +29,8 @@ function main(args: string[]): number {
        tsn report --title <summary> [options]                                  submit an explicit bug/perf report
        tsn --version                                                           print version
 
+Entry files: .ts, .mts, .cts, .tsx, .js, .mjs, .cjs
+
 ${optionsHint}; opt out of anonymous telemetry with TSN_NO_TELEMETRY=1 or DO_NOT_TRACK=1`);
       return 0;
     case "explain": return explain(rest);

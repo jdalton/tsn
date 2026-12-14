@@ -115,6 +115,7 @@ fn main_inner() {
         println!("       tsn explain [<code> | --list]                                           explain a diagnostic code");
         println!("       tsn report --title <summary> [options]                                  submit an explicit bug/perf report");
         println!("       tsn --version                                                           print version");
+        println!("\nEntry files: .ts, .mts, .cts, .tsx, .js, .mjs, .cjs");
         println!("\nrun `tsn run --help` or `tsn audit --help` for options; opt out of anonymous telemetry with TSN_NO_TELEMETRY=1 or DO_NOT_TRACK=1");
         std::process::exit(0);
     }
@@ -232,8 +233,8 @@ fn main_inner() {
             std::process::exit(2);
         }));
     }
-    // an entry .ts file instead of a tsconfig: compile it with a generated tsconfig (driver::project_config)
-    if args.len() >= 3 && [".ts", ".mts", ".cts", ".tsx"].iter().any(|x| args[2].ends_with(x)) {
+    // Direct compiler calls (including compiler/ts) accept the same source entries as run and build -o.
+    if args.len() >= 3 && driver::is_entry_name(&args[2]) {
         match driver::project_config(&args[2]) {
             Ok(p) => args[2] = p.to_string_lossy().to_string(),
             Err(e) => {
@@ -345,8 +346,8 @@ fn main_inner() {
         let mut config3 = config0.with_file_names(all_names.clone());
         if v2_js.iter().any(|x| npm::is_js_name(&x.0)) {
             let mut opts = config3.compiler_options().map(|o| (*o).clone()).unwrap_or_default();
+            // Loading JS dependencies must not disable the project's checkJs on the entry.
             opts.allow_js = Tristate::True;
-            opts.check_js = Tristate::False;
             // two copies of one name@version in node_modules (e.g. pako 1.0.11 under pdf-lib and @pdf-lib/standard-fonts)
             // are two modules in Node, each loaded from its own path: the checker's package deduplication would keep only
             // the first copy's files in the program, and a require / import of the second would be refused

@@ -16,13 +16,12 @@
 //! (e.g. adding `./a.ts` next to an `./a/index.ts` that was used) is not seen until one of the recorded files changes. `--no-cache`
 //! forces a rebuild.
 //!
-//! An entry `.ts` file is turned into a generated tsconfig in the cache: it extends the nearest `tsconfig.json` above the entry when
+//! A source entry is turned into a generated tsconfig in the cache: it extends the nearest `tsconfig.json` above the entry when
 //! there is one (so the project's compiler options apply), otherwise it uses tsn's own defaults: `strict`, `target: esnext` and the
-//! ES module options (`module: esnext`, `moduleResolution: bundler`, `moduleDetection: force`), so a standalone script is an ES
+//! ES module options (`module: esnext`, `moduleResolution: bundler`, `moduleDetection: force`), so a standalone TS script is an ES
 //! module — `import.meta.url` and top-level `await` type-check and run with no tsconfig.json at all (as in Node 24, which
 //! autodetects ESM for such a file). Node's CommonJS wrapper names
-//! (`__dirname`, `__filename`) do not exist in a tsn program, so `tsn check` reports them (TSN1010) instead of compiling a program
-//! that throws a ReferenceError at run time.
+//! (`__dirname`, `__filename`) do not exist in TypeScript entries (TSN1010). JavaScript entries use Node's module format rules.
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -253,29 +252,36 @@ fn want_bundled_node(own_roots: bool, types: &[String]) -> bool {
     !own_roots && !types.iter().any(|t| t == "\"node\"")
 }
 
-/// The text of the generated tsconfig for an entry `.ts` file: it extends `base` (the nearest `tsconfig.json` above the entry) when
+/// Source arguments handled by both the executable driver and the compiler's direct build/check path.
+pub fn is_entry_name(name: &str) -> bool {
+    crate::npm::is_js_name(name) || [".ts", ".mts", ".cts", ".tsx"].iter().any(|ext| name.ends_with(ext))
+}
+
+/// The text of the generated tsconfig for a source entry: it extends `base` (the nearest `tsconfig.json` above the entry) when
 /// there is one, else the defaults (strict, esnext, ES module: see the module comment). `roots` / `types` are the type roots and
 /// inclusion list found for the entry (the project's `node_modules/@types` chain, the bundled Node types); the project's own
 /// `typeRoots` or `types` are never written over.
 fn generated_config(base: Option<&Path>, name: &str, own_roots: bool, own_types: bool, roots: &[String], types: &[String]) -> String {
+    // An explicit JS entry must be loaded even when the nearest project excludes JS. Inherit its checkJs setting.
+    let allow_js = if crate::npm::is_js_name(name) { ", \"allowJs\": true" } else { "" };
     let mut type_roots = if own_roots || roots.is_empty() { String::new() } else { format!(", \"typeRoots\": [{}]", roots.join(", ")) };
     if !own_types && !own_roots && !types.is_empty() {
         type_roots.push_str(&format!(", \"types\": [{}]", types.join(", ")));
     }
     match base {
         Some(b) => format!(
-            "{{ \"extends\": {}, \"compilerOptions\": {{ \"noEmit\": true{type_roots} }}, \"files\": [{}], \"include\": [] }}\n",
+            "{{ \"extends\": {}, \"compilerOptions\": {{ \"noEmit\": true{allow_js}{type_roots} }}, \"files\": [{}], \"include\": [] }}\n",
             json_str(&b.to_string_lossy()),
             json_str(name)
         ),
         None => format!(
-            "{{ \"compilerOptions\": {{ \"strict\": true, \"target\": \"esnext\", \"module\": \"esnext\", \"moduleResolution\": \"bundler\", \"moduleDetection\": \"force\", \"allowImportingTsExtensions\": true, \"noEmit\": true{type_roots} }}, \"files\": [{}] }}\n",
+            "{{ \"compilerOptions\": {{ \"strict\": true, \"target\": \"esnext\", \"module\": \"esnext\", \"moduleResolution\": \"bundler\", \"moduleDetection\": \"force\", \"allowImportingTsExtensions\": true, \"noEmit\": true{allow_js}{type_roots} }}, \"files\": [{}] }}\n",
             json_str(name)
         ),
     }
 }
 
-/// The tsconfig to compile: a tsconfig file or directory as given; for an entry `.ts` file a generated one in the cache
+/// The tsconfig to compile: a tsconfig file or directory as given; for a source entry a generated one in the cache
 /// (extending the nearest tsconfig.json above the entry, else the default options). Returns its absolute path.
 pub fn project_config(arg: &str) -> Result<PathBuf, String> {
     let p = abs(arg);
@@ -287,7 +293,7 @@ pub fn project_config(arg: &str) -> Result<PathBuf, String> {
         return Err(format!("{arg}: no such file"));
     }
     let name = p.to_string_lossy().to_string();
-    if !(name.ends_with(".ts") || name.ends_with(".mts") || name.ends_with(".tsx") || name.ends_with(".cts")) {
+    if !is_entry_name(&name) {
         return Ok(p); // a tsconfig file
     }
     let mut base = None;
@@ -970,6 +976,21 @@ mod tests {
 
     fn quoted(names: &[&str]) -> Vec<String> {
         names.iter().map(|n| format!("\"{n}\"")).collect()
+    }
+
+    #[test]
+    fn only_javascript_entries_override_allow_js() {
+        for name in ["main.js", "main.cjs", "main.mjs", "main.ts", "main.cts", "main.mts", "main.tsx"] {
+            assert!(is_entry_name(name));
+            for base in [None, Some(Path::new("/p/tsconfig.json"))] {
+                let config = generated_config(base, name, false, false, &[], &[]);
+                assert_eq!(config.contains("\"allowJs\": true"), name.ends_with("js"), "{config}");
+                assert!(!config.contains("checkJs"), "{config}");
+            }
+        }
+        for name in ["tsconfig.json", "main.jsx", "main.js.map", "main.json", "main.txt"] {
+            assert!(!is_entry_name(name), "{name}");
+        }
     }
 
     #[test]
