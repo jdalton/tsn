@@ -177,7 +177,7 @@ struct PreparedHir {
     pool: rayon::ThreadPool,
 }
 
-fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -> Result<PreparedHir, String> {
+fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>], check: bool) -> Result<PreparedHir, String> {
     collect::install_panic_capture();
     let mut lib = nodelib::Lib::new(files);
     let mut npm = npm::Modules::new(c, files);
@@ -352,6 +352,15 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -
     lazy.dedup();
     emit_c::split::set_lazy_modules(lazy);
     crate::prof::mark("v2: dynamic/require closure");
+    npm.check_cache = check;
+    npm.require_cache = all.iter().any(|&f| hir::cjs::uses_cache(c, &npm, f));
+    if npm.require_cache {
+        for &f in &all {
+            if npm.is_cjs(f) && hir::cjs::rebound(f) {
+                npm.module_rebound.insert(f.file_name().to_string());
+            }
+        }
+    }
     let npm = std::sync::Arc::new(npm);
     // (the built-in modules' implementations are not checked: their cycles never involve user code)
     // (static modules, modeval.rs: no module of any import cycle, the built-in ones included)
@@ -385,6 +394,10 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -
                 eprintln!("[prof-v2] {dt:7.2}s {:+7}MB {}", r1 as i64 - r0 as i64, f.file_name());
             }
         }
+    }
+    if npm.require_cache {
+        let owner = mods.iter_mut().find(|m| m.path == npm.entry).expect("entry module");
+        owner.funcs.push(hir::cjs::cache_func(&npm, &all));
     }
     crate::prof::mark("v2: HIR lowered");
     // TSN_V2_COLLECT=through (measurement): after the report, the later stages still run on what was lowered (the
@@ -424,15 +437,15 @@ pub fn audit(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>], pro
     }
     hir::AUDIT_LOCS.store(true, std::sync::atomic::Ordering::Relaxed);
     let _reset = ResetLocs;
-    let PreparedHir { mods, inits, opts, hint_files, pool, .. } = prepare_hir(c, entry, files)?;
+    let PreparedHir { mods, inits, opts, hint_files, pool, .. } = prepare_hir(c, entry, files, false)?;
     let lir = pool.install(|| units::audit_lir(&mods, &inits, opts, &hint_files))?;
     Ok(audit::analyze(&mods, &lir, project_root, audit_opts))
 }
 
 /// Compile the program whose entry module is `entry` to C text.
 /// `files`: the program's source files (the built-in modules' implementations are found among them, see nodelib.rs).
-pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -> Result<String, String> {
-    let PreparedHir { order, all, npm, cyclic_all, mods, inits, refused, opts, hint_files, pool } = prepare_hir(c, entry, files)?;
+pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>], check: bool) -> Result<String, String> {
+    let PreparedHir { order, all, npm, cyclic_all, mods, inits, refused, opts, hint_files, pool } = prepare_hir(c, entry, files, check)?;
     // static modules (modeval.rs); TSN_V2_STATIC=0 turns them off. TSN_V2_MODULE_INIT=strict (design §10.4): Node's order
     // exactly; by default a module of an import cycle may be static too (deviation D1, docs/deviations.md)
     let id_of = |f: &P<SourceFile>| if npm.is_cjs(*f) { hir::cjs::esm_id(f.file_name()) } else { hir::init_id(f.file_name()) };

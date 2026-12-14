@@ -4,7 +4,7 @@
 //! specifier would load JavaScript at run time, so it stops explicitly. The wrapper's own
 //! `require.resolve("lit")` stays static unless the resolver or loader escapes. In that case,
 //! `load` installs the per-file resolver from node:module on the real require function.
-//! Other loader properties stay guarded except for direct `require.main` and `require.extensions`.
+//! Direct `require.main`, `require.extensions` and indexed `require.cache[key]` reads have their own lowering.
 use super::cjs::cjs_id;
 use super::*;
 use crate::npm;
@@ -78,11 +78,22 @@ impl Lower<'_> {
         }
         let file = self.file.file_name().to_string();
         match pa.name.text() {
-            "main" if file == self.npm.entry => Ok(Some(EK::Read(Var::Module(cjs_id(&file, "module"))))),
+            "cache" => self.unsupported_cache(n).map(Some),
+            "main" if file == self.npm.entry => Ok(Some(EK::Read(Var::Module(super::cjs::record_id(self.file, &self.npm))))),
             "main" if [".ts", ".mts", ".tsx", ".mjs"].iter().any(|x| self.npm.entry.ends_with(x)) => Ok(Some(EK::Undef)),
             "extensions" => Ok(Some(EK::Call(Callee::Native("__tsn2_require_extensions".into(), 0), vec![]))),
             _ => Ok(None),
         }
+    }
+
+    /// The cache object is never exposed. Keep the unsupported use visible
+    /// to check, and throw at the access in a native build (including delete).
+    pub(super) fn unsupported_cache(&mut self, n: P<Node>) -> Res<EK> {
+        let what = "this use of require.cache (only direct indexed reads without a first-class require are supported)";
+        if self.npm.check_cache {
+            return self.err(n, what);
+        }
+        Ok(EK::Call(Callee::Native("__tsn2_unsupported".into(), 1), vec![e(EK::Str(what.into()))]))
     }
 
     /// `RegExp.$1` … `RegExp.$9`, `RegExp.lastMatch`, `.leftContext`, `.rightContext`, `.lastParen`, `.input` / `.$_` (the

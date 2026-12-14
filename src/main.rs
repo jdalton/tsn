@@ -542,7 +542,7 @@ fn main_inner() {
             }
         }
     }
-    match compile::build(&mut handle, entry, program.source_files()) {
+    match compile::build(&mut handle, entry, program.source_files(), check) {
         Ok(c) => {
             let libs = telemetry::link_sets_from_c(&c);
             if !check {

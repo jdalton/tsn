@@ -1299,6 +1299,7 @@ impl<'c> Lower<'c> {
             Kind::BinaryExpression => return self.binary(n),
             Kind::PropertyAccessExpression | Kind::ElementAccessExpression if n.expression().is_some_and(|e| e.kind() == Kind::SuperKeyword) => self.super_get(n)?,
             Kind::PropertyAccessExpression if n.as_property_access_expression().name.kind() == Kind::PrivateIdentifier && n.question_dot_token().is_none() => self.priv_get(n)?,
+            Kind::ElementAccessExpression if let Some(k) = self.cache_lookup(n)? => k,
             Kind::PropertyAccessExpression if let Some(k) = self.require_prop(n)? => k,
             Kind::PropertyAccessExpression if let Some(k) = self.regexp_legacy(n) => k,
             Kind::PropertyAccessExpression | Kind::ElementAccessExpression if let Some(k) = self.args_access(n)? => k,
@@ -1501,6 +1502,10 @@ impl<'c> Lower<'c> {
             }
             if pa.name.kind() == Kind::PrivateIdentifier {
                 return self.err(n, "private name");
+            }
+            if pa.name.text() == "cache" && self.is_cjs_require(pa.expression) {
+                let k = self.unsupported_cache(n)?;
+                return Ok((self.mk(n, k), Key::Name("cache".into())));
             }
             Ok((self.expr(pa.expression)?, Key::Name(pa.name.text().to_string())))
         } else {

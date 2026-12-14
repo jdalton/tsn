@@ -172,6 +172,19 @@ TSN2_FN TsnV __tsn2_require_extensions(void) {
   }
   return tsn2_require_ext;
 }
+// Normalize the lookup key exactly once. JSON may also be loaded through
+// createRequire's independent store, so never report an absolute JSON key as a miss.
+TSN2_FN TsnV __tsn2_require_cache_key(TsnV key) {
+  TsnStr2 *k = tsn2_key(key);
+  if (tsn2_pend) return TSN2_UNDEF;
+  if (!tsn2_key_symbol(k)) {
+    uint32_t n = k->len;
+    if (n >= 6 && tsn2_cu(k, 0) == '/' && tsn2_cu(k, n - 5) == '.' && tsn2_cu(k, n - 4) == 'j' &&
+        tsn2_cu(k, n - 3) == 's' && tsn2_cu(k, n - 2) == 'o' && tsn2_cu(k, n - 1) == 'n')
+      return tsn2_unsup("require.cache for JSON modules");
+  }
+  return tsn2_keyv(k);
+}
 TSN2_FN TsnV __tsn2_null_object(void) {
   if (!tsn2_node_nullroot) tsn2_node_nullroot = tsn2_hc_newroot(4, TSN2_K_PLAIN, NULL);
   return tsn2_ov(tsn2_obj_alloc(tsn2_node_nullroot));

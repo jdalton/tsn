@@ -309,7 +309,14 @@ export function createRequire(filename: string | URL): NodeJS.Require {
     if (options !== undefined) __tsn2_unsupported("require.resolve with options");
     return resolveFrom(from, request);
   };
-  return Object.assign(require, { resolve: resolve, cache: __tsn2_null_object(), main: undefined, extensions: __tsn2_null_object() }) as unknown as NodeJS.Require;
+  // Node's created require shares the loader cache. An independent object would
+  // silently accept writes and deletions that the compiled loader cannot see.
+  const loader = Object.assign(require, { resolve, cache: undefined, main: undefined, extensions: __tsn2_null_object() });
+  Object.defineProperty(loader, "cache", {
+    enumerable: true, configurable: true,
+    get() { return __tsn2_unsupported("require.cache of a createRequire function"); },
+  });
+  return loader as unknown as NodeJS.Require;
 }
 
 // registerHooks({ resolve?, load? }): Node 24's synchronous in-thread module hooks, returning { deregister() }. What the

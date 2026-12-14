@@ -9,6 +9,8 @@
 //!   function), set `module.loaded`, return `module.exports`.
 //! - `require("lit")` is resolved at compile time (Node's resolution, npm.rs) to a direct call of the target's `load`.
 //!   `require` used as a value (hir_creq_value.rs) is a function over the specifiers the file's text has.
+//! - Direct indexed `require.cache[key]` reads use one program-wide lookup function over loader slots. The
+//!   cache object is never exposed. A failed initialization is hidden, and its retry explicitly refused.
 //! - An ES module importing a CommonJS file: the file is a node of the ESM graph whose evaluation (`esm_id`) is `load`
 //!   followed by the export snapshot Node takes: `default` = `module.exports`, and each name cjs-module-lexer finds
 //!   (npm::cjs_export_names) = `module.exports[name]`. Import bindings read those snapshot variables.
@@ -80,6 +82,12 @@ pub fn cjs_vars(f: P<SourceFile>, m: &npm::Modules) -> Vec<DeclId> {
     if !m.is_cjs(f) {
         return v;
     }
+    if m.require_cache {
+        v.push(cjs_id(file, "load:failed"));
+        if m.module_rebound.contains(file) {
+            v.push(cjs_id(file, "record"));
+        }
+    }
     v.extend(WRAPPER.iter().map(|w| cjs_id(file, w)));
     v.push(cjs_id(file, "this"));
     v.push(cjs_id(file, "esm:default"));
@@ -101,29 +109,109 @@ fn set(v: DeclId, x: HExpr) -> HStmt {
     HStmt::Expr(e(EK::Assign(Place::Var(Var::Module(v)), None, Box::new(x))))
 }
 
+/// `name` at `n` is bound by a declaration of this file (shadowing the CommonJS wrapper's binding)?
+fn declared_here(c: &mut Checker, file: P<SourceFile>, n: P<Node>) -> bool {
+    let Some(sym) = c.get_symbol_at_location_exported(n) else { return false };
+    sym.declarations().iter().any(|&d| {
+        tsrs_ast::get_source_file_of_node(d).is_some_and(|f| f.file_name() == file.file_name())
+            && matches!(d.kind(), Kind::VariableDeclaration | Kind::Parameter | Kind::BindingElement | Kind::FunctionDeclaration | Kind::ClassDeclaration | Kind::ImportSpecifier | Kind::ImportClause | Kind::NamespaceImport | Kind::FunctionExpression | Kind::ClassExpression)
+    })
+}
+
+/// The property itself never escapes. Only lower an actual element read, never the
+/// receiver of a store/delete, or a call that could expose it as `this`.
+fn cache_read(c: &mut Checker, f: P<SourceFile>, n: P<Node>) -> bool {
+    if n.kind() != Kind::ElementAccessExpression || n.question_dot_token().is_some() {
+        return false;
+    }
+    let base = n.as_element_access_expression().expression;
+    if base.kind() != Kind::PropertyAccessExpression || base.question_dot_token().is_some() {
+        return false;
+    }
+    let p = base.as_property_access_expression();
+    p.name.kind() == Kind::Identifier && p.name.text() == "cache"
+        && p.expression.kind() == Kind::Identifier && p.expression.text() == "require"
+        && !declared_here(c, f, p.expression) && !args::is_write_delete_or_callee(n)
+}
+
+/// A first-class require can have its own cache property replaced or deleted
+/// independently of the loader. Do not bypass that property via a direct read.
+pub fn uses_cache(c: &mut Checker, m: &npm::Modules, f: P<SourceFile>) -> bool {
+    m.is_cjs(f) && !m.require_value.contains(f.file_name()) && (f.text().contains("cache") || f.text().contains(r"\u"))
+        && any_node(f.as_node(), &mut |n| cache_read(c, f, n))
+}
+
+fn any_node(n: P<Node>, pred: &mut impl FnMut(P<Node>) -> bool) -> bool {
+    if pred(n) {
+        return true;
+    }
+    let mut found = false;
+    n.for_each_child(&mut |child| {
+        found = any_node(child, pred);
+        found
+    });
+    found
+}
+
+// Only wrappers that can rebind their module parameter need separate storage.
+pub fn rebound(f: P<SourceFile>) -> bool {
+    any_node(f.as_node(), &mut |n| n.kind() == Kind::Identifier && n.text() == "module" && args::is_write_delete_or_callee(n))
+}
+
+pub(super) fn record_id(f: P<SourceFile>, m: &npm::Modules) -> DeclId {
+    cjs_id(f.file_name(), if m.module_rebound.contains(f.file_name()) { "record" } else { "module" })
+}
+
+fn cache_id(m: &npm::Modules) -> DeclId {
+    cjs_id(&m.entry, "loader:lookup")
+}
+
+/// A single lookup function over existing loader slots. It runs only at a
+/// cache read. No registry to allocate, populate, trace, or keep in sync.
+pub fn cache_func(m: &npm::Modules, all: &[P<SourceFile>]) -> HFunc {
+    let key = Var::Local(cjs_id(&m.entry, "loader:key"));
+    let disc = e(EK::Call(Callee::Native("__tsn2_require_cache_key".into(), 1), vec![e(EK::Read(key))]));
+    let mut cases = Vec::new();
+    for &f in all {
+        let path = f.file_name();
+        let value = if m.is_cjs(f) {
+            let failed = e(EK::Read(Var::Module(cjs_id(path, "load:failed"))));
+            let module = e(EK::Read(Var::Module(record_id(f, m))));
+            e(EK::Cond(Box::new(failed), Box::new(e(EK::Undef)), Box::new(module)))
+        } else if npm::is_js(f) {
+            // A require(esm) can also put a record in Node's cache, but has no CJS loader slot.
+            e(EK::Call(Callee::Native("__tsn2_unsupported".into(), 1), vec![e(EK::Str("require.cache for an ES module".into()))]))
+        } else {
+            continue;
+        };
+        cases.push((Some(e(EK::Str(path.into()))), vec![HStmt::Return(Some(value))]));
+    }
+    let body = vec![HStmt::Switch { disc, cases }, HStmt::Return(Some(e(EK::Undef)))];
+    HFunc { id: cache_id(m), kind: FnKind::Method, inst_hint: 0, length: 1, name: "<CommonJS cache>".into(), params: vec![key], rest: false, body, captures: vec![], gk: GenKind::None }
+}
+
 impl Lower<'_> {
     fn is_cjs(&self) -> bool {
         self.npm.is_cjs(self.file)
     }
 
-    /// `name` at `n` is bound by a declaration of this file (shadowing the CommonJS wrapper's binding)?
-    fn declared_here(&mut self, n: P<Node>) -> bool {
-        let Some(sym) = self.c.get_symbol_at_location_exported(n) else { return false };
-        sym.declarations().iter().any(|&d| {
-            tsrs_ast::get_source_file_of_node(d).is_some_and(|f| f.file_name() == self.file.file_name())
-                && matches!(d.kind(), Kind::VariableDeclaration | Kind::Parameter | Kind::BindingElement | Kind::FunctionDeclaration | Kind::ClassDeclaration | Kind::ImportSpecifier | Kind::ImportClause | Kind::NamespaceImport | Kind::FunctionExpression | Kind::ClassExpression)
-        })
+    pub(super) fn cache_lookup(&mut self, n: P<Node>) -> Res<Option<EK>> {
+        if !self.npm.require_cache || !self.is_cjs() || self.npm.require_value.contains(self.file.file_name()) || !cache_read(self.c, self.file, n) {
+            return Ok(None);
+        }
+        let key = self.expr(n.as_element_access_expression().argument_expression)?;
+        Ok(Some(EK::Call(Callee::Func(cache_id(&self.npm)), vec![key])))
     }
 
     /// `n` is the CommonJS wrapper's `require`.
     pub(super) fn is_cjs_require(&mut self, n: P<Node>) -> bool {
-        n.kind() == Kind::Identifier && n.text() == "require" && npm::is_js(self.file) && self.is_cjs() && !self.declared_here(n)
+        n.kind() == Kind::Identifier && n.text() == "require" && npm::is_js(self.file) && self.is_cjs() && !declared_here(self.c, self.file, n)
     }
 
     /// `n` is the CommonJS wrapper's `module` / `exports` / `__filename` / `__dirname` (whatever symbol the checker gives
     /// the name: in a file with no `exports.x =` / `require()` it is @types/node's global declaration).
     pub(super) fn is_cjs_wrapper_name(&mut self, n: P<Node>) -> bool {
-        n.kind() == Kind::Identifier && WRAPPER.contains(&n.text()) && npm::is_js(self.file) && self.is_cjs() && !self.declared_here(n)
+        n.kind() == Kind::Identifier && WRAPPER.contains(&n.text()) && npm::is_js(self.file) && self.is_cjs() && !declared_here(self.c, self.file, n)
     }
 
     /// `n` names a variable the checker's JavaScript binder made an alias (`const x = require("m")`), see cjs_resolve.
@@ -157,7 +245,7 @@ impl Lower<'_> {
         if self.is_cjs_require(n) {
             return self.require_value(n).map(Some);
         }
-        if !WRAPPER.contains(&name) || self.declared_here(n) {
+        if !WRAPPER.contains(&name) || declared_here(self.c, self.file, n) {
             return Ok(None);
         }
         Ok(Some(cjs_id(self.file.file_name(), name)))
@@ -171,7 +259,7 @@ impl Lower<'_> {
     /// Call hook: `require("lit")` in a CommonJS file.
     pub(super) fn cjs_call(&mut self, n: P<Node>) -> Res<Option<EK>> {
         let Some(a) = npm::require_spec(n) else { return Ok(None) };
-        if !self.is_cjs() || self.declared_here(n.as_call_expression().expression) {
+        if !self.is_cjs() || declared_here(self.c, self.file, n.as_call_expression().expression) {
             return Ok(None);
         }
         let spec = a.text().to_string();
@@ -355,7 +443,10 @@ impl Lower<'_> {
     pub(super) fn cjs_funcs(&mut self) -> Res<Vec<HFunc>> {
         let file = self.file.file_name().to_string();
         let v = |w: &str| cjs_id(&file, w);
-        let module = || e(EK::Read(Var::Module(v("module"))));
+        let cached = self.npm.require_cache;
+        // A wrapper may rebind the parameter `module`. The loader holds the original record.
+        let record = record_id(self.file, &self.npm);
+        let module = || e(EK::Read(Var::Module(record)));
         let dir = std::path::Path::new(&file).parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
         // module.paths: the node_modules directories Node would search from this file's directory
         let mut paths = Vec::new();
@@ -366,9 +457,17 @@ impl Lower<'_> {
             }
             d = x.parent();
         }
-        let mut load = vec![HStmt::If(e(EK::Bin(BinOp::StrictNe, Box::new(module()), Box::new(e(EK::Undef)))), vec![HStmt::Return(Some(get(module(), "exports")))], vec![])];
+        let mut again = Vec::new();
+        if cached {
+            let failed = e(EK::Read(Var::Module(v("load:failed"))));
+            let what = e(EK::Str("reloading a CommonJS module after failed initialization".into()));
+            let stop = HStmt::Expr(e(EK::Call(Callee::Native("__tsn2_unsupported".into(), 1), vec![what])));
+            again.push(HStmt::If(failed, vec![stop], vec![]));
+        }
+        again.push(HStmt::Return(Some(get(module(), "exports"))));
+        let mut load = vec![HStmt::If(e(EK::Bin(BinOp::StrictNe, Box::new(module()), Box::new(e(EK::Undef)))), again, vec![])];
         let obj = EK::Object(vec![
-            (Key::Name("id".into()), e(EK::Str(file.clone()))),
+            (Key::Name("id".into()), e(EK::Str(if cached && file == self.npm.entry { ".".into() } else { file.clone() }))),
             (Key::Name("path".into()), e(EK::Str(dir.clone()))),
             (Key::Name("exports".into()), e(EK::Object(vec![]))),
             (Key::Name("filename".into()), e(EK::Str(file.clone()))),
@@ -376,7 +475,11 @@ impl Lower<'_> {
             (Key::Name("children".into()), e(EK::Array(vec![]))),
             (Key::Name("paths".into()), e(EK::Array(paths))),
         ]);
-        load.push(set(v("module"), e(obj)));
+        load.push(set(record, e(obj)));
+        if self.npm.module_rebound.contains(&file) {
+            load.push(set(v("module"), module()));
+        }
+        let start = load.len();
         load.push(set(v("exports"), get(module(), "exports")));
         load.push(set(v("this"), get(module(), "exports")));
         load.push(set(v("__filename"), e(EK::Str(file.clone()))));
@@ -394,6 +497,17 @@ impl Lower<'_> {
         load.extend(self.require_fn(resolver));
         load.push(HStmt::Expr(e(EK::Call(Callee::Func(init_id(&file)), vec![]))));
         load.push(HStmt::Expr(e(EK::Assign(Place::Prop(Box::new(module()), Key::Name("loaded".into())), None, Box::new(e(EK::Bool(true)))))));
+        if cached {
+            // A second execution would reuse the first wrapper's module variables.
+            // Hide the failed record from cache readers and refuse that retry.
+            let err = Var::Local(v("load:error"));
+            let body = load.split_off(start);
+            let catch = vec![
+                set(v("load:failed"), e(EK::Bool(true))),
+                HStmt::Throw(e(EK::Read(err)), self.loc(self.file.as_node())),
+            ];
+            load.push(HStmt::Try { body, catch: Some((Some(err), catch)), finally: None });
+        }
         load.push(HStmt::Return(Some(get(module(), "exports"))));
         let mut esm = vec![HStmt::Expr(e(EK::Call(Callee::Func(load_id(&file)), vec![]))), set(v("esm:default"), get(module(), "exports"))];
         for n in npm::cjs_export_names(self.file, &self.npm) {

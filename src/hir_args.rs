@@ -107,7 +107,7 @@ fn in_assign_lhs(n: P<Node>) -> bool {
 }
 
 /// True when `n` is written to, deleted, or called as a method/constructor/tag (`arguments[0]()` passes `arguments` as `this`).
-fn is_write_delete_or_callee(n: P<Node>) -> bool {
+pub(super) fn is_write_delete_or_callee(n: P<Node>) -> bool {
     let top = unwrap_ts_up(n);
     if in_assign_lhs(top) {
         return true;
