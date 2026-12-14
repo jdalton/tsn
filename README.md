@@ -151,6 +151,7 @@ Inspect diagnostics, auto-fixes, or generated C:
 
 ```bash
 tsn check hello.ts            # full check without invoking gcc
+tsn audit hello.ts            # static type-specialization & deopt audit (no gcc)
 tsn explain --list            # list every TSNxxxx diagnostic code
 tsn explain TSN1003           # show why a code exists and how to rewrite it
 TSN_OUT=out.c tsn build hello.ts
@@ -158,15 +159,16 @@ TSN_OUT=out.c tsn build hello.ts
 
 ---
 
-## Use with AI Coding Agents (Skill)
+## Use with AI Coding Agents (Skills)
 
-`tsn` ships an [Agent Skill](skills/tsn/SKILL.md) and a compact LLM reference ([docs/llms.txt](docs/llms.txt)) so coding agents (Claude Code, Codex, Cursor, Antigravity, etc.) can check, port, and optimize TypeScript projects automatically:
+`tsn` ships two [Agent Skills](skills/) and a compact LLM reference ([docs/llms.txt](docs/llms.txt)) so coding agents (Claude Code, Codex, Cursor, Antigravity, etc.) can check, port, audit, and optimize TypeScript projects automatically:
 
 ```bash
 npx skills add typenoon/tsn
 ```
 
-Or copy [skills/tsn/SKILL.md](skills/tsn/SKILL.md) directly into your agent's skills directory. The skill teaches agents to loop on `tsn check --format json`, apply exact compiler-suggested fixes, rewrite unsupported dynamic constructs via `tsn explain`, and tune hot paths with [AGO hints](docs/ago-v2.md) without touching upstream dependencies.
+- **[`skills/tsn/SKILL.md`](skills/tsn/SKILL.md)** — check, port, and build TypeScript/Node projects with `tsn check --format json`, `tsn explain`, and exact compiler fixes.
+- **[`skills/tsn-perf/SKILL.md`](skills/tsn-perf/SKILL.md)** — compiler-guided performance tuning using `tsn audit --format json`, native profiling, and idiomatic TypeScript refactoring (validated across `superstruct`, `pi`, and `oxipng-ts` with 100% Node.js parity).
 
 ---
 

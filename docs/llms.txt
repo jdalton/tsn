@@ -8,8 +8,9 @@
 - `tsn --version` / `-V`: print the compiler version.
 - `tsn run [--release] <entry.ts | tsconfig.json | dir> [--] [args...]`: compile, link and run. Cached by content (sources + tsn version + options);
   an unchanged program starts at once (~3 ms). `--watch` reruns on change.
-- `tsn build [--release] <entry> -o <exe>`: write a standalone executable (default Forge for fast dev builds; `--release` for C `-O2` production speed & smallest stripped PIE size). `tsn build <tsconfig>` alone writes the C (`TSN_OUT`, default `out.c`).
+- `tsn build [--release] [--strip] <entry> -o <exe>`: write a standalone executable (default Forge for fast dev builds; `--release` for C `-O2` production speed; `--strip` for smallest stripped PIE binary). `tsn build <tsconfig>` alone writes the C (`TSN_OUT`, default `out.c`).
 - `tsn check <entry>`: type check + full compiler pipeline without writing C or invoking `gcc`/`clang`. Exit `0` = ok, `1` = diagnostics/compile error, `2` = CLI/config/internal error.
+- `tsn audit [--format json] [--top N] <entry>`: static MIR/LIR type-specialization & deoptimization audit (no `gcc`); reports boxed arithmetic, float-in-int loops, generic property ICs, dynamic element access, loop allocations, and erased `.js` deps.
 - `tsn explain <code>`: what a code means, why, and how to rewrite it, with a before/after example. `tsn explain --list`: all codes.
 - `tsn report --title <summary> [--category bug|unsupported|perf] [--code <code>] [--repro <file.ts>] [--dry-run]`: explicitly submit a minimal sanitized repro/report (never sent automatically).
 - Diagnostics options (`build`, `check`, `run`): `--format json`, `--max-errors N` (default 200, 0 = all), `--color always|never`.

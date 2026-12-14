@@ -993,7 +993,7 @@ fn audit_func(
                         ir_op: op_name.to_string(),
                         message: msg.to_string(),
                         why: "Range analysis could not prove integer bounds, keeping unboxed `double` (`F64`) ops/conversions instead of `int64` (`IntBin`/`IntCmp`/`ArrGet`)".to_string(),
-                        suggestion: "Add an integer entry guard (e.g. `const end = limit | 0`), bound loops by `arr.length`, use `Int32Array`/`Uint8Array`, or use `Math.imul`".to_string(),
+                        suggestion: "Bound loops by `arr.length`, validate integer parameters with `Number.isInteger(...)`, use `Int32Array`/`Uint8Array`, or use `Math.imul`".to_string(),
                         count: 1,
                         loop_callee: f.loop_callee,
                         abs_path,
