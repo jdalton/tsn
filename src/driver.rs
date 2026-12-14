@@ -47,6 +47,9 @@ impl Fnv {
         self.bytes(&(b.len() as u64).to_le_bytes());
         self.bytes(b)
     }
+    pub fn fold64(&self) -> u64 {
+        (self.0 >> 64) as u64 ^ self.0 as u64
+    }
     pub fn hex(&self) -> String {
         format!("{:032x}", self.0)
     }

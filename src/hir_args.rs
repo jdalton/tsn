@@ -14,7 +14,7 @@ fn mk(k: EK) -> HExpr {
 /// The variable holding the arguments object of function `f`.
 pub fn args_id(file: &str, f: P<Node>) -> DeclId {
     let mut h = crate::driver::Fnv::new();
-    h.field(crate::hir::id_file(file).as_bytes()).field(&f.pos().source_offset().unwrap_or(0).to_le_bytes()).field(b"<arguments>");
+    h.field(crate::hir::id_file(file).as_bytes()).field(&crate::hir::identity::key(f).to_le_bytes()).field(b"<arguments>");
     DeclId(u64::from_str_radix(&h.hex()[..16], 16).unwrap_or(0))
 }
 
@@ -548,7 +548,7 @@ impl Lower<'_> {
             let mk_id = |tag: &str| {
                 let mut h = crate::driver::Fnv::new();
                 h.field(crate::hir::id_file(self.file.file_name()).as_bytes())
-                    .field(&n.pos().source_offset().unwrap_or(0).to_le_bytes())
+                    .field(&crate::hir::identity::key(n).to_le_bytes())
                     .field(&i.to_le_bytes())
                     .field(tag.as_bytes());
                 DeclId(u64::from_str_radix(&h.hex()[..16], 16).unwrap_or(0))

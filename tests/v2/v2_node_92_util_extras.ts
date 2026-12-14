@@ -15,8 +15,9 @@ console.log("styled", j(colored), colored === RED + "x" + RED_END);
 console.log("names", j(styleText("none", "x", { validateStream: false })), j(styleText("grey", "g", { validateStream: false })),
   j(styleText("faint" as "dim", "f", { validateStream: false })), j(styleText(["bold", "red"], "x", { validateStream: false })),
   j(styleText(["red", "bold"], "x", { validateStream: false })), j(styleText(["none", "red", "none"], "x", { validateStream: false })));
-console.log("hex", j(styleText("#f00", "x", { validateStream: false })), j(styleText("#ff0000", "x", { validateStream: false })),
-  j(styleText("#AbCdEf", "x", { validateStream: false })), j(styleText(["#0f0", "bold"], "x", { validateStream: false })));
+// Node 24 accepts hex colors, but its declarations still list only named styles.
+console.log("hex", j(styleText("#f00" as "red", "x", { validateStream: false })), j(styleText("#ff0000" as "red", "x", { validateStream: false })),
+  j(styleText("#AbCdEf" as "red", "x", { validateStream: false })), j(styleText(["#0f0" as "green", "bold"], "x", { validateStream: false })));
 // a close code inside the text must not end the style; dim and bold keep their shared close code
 console.log("nesting", j(styleText("red", "a" + RED_END + "b", { validateStream: false })),
   j(styleText("dim", "a\u001b[22mb\u001b[2mc", { validateStream: false })),

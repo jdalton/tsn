@@ -28,6 +28,11 @@ fi
 if grep -qE '^// tsn2-link: (net|sqlite)$' "$1"; then
   L=$TSN/net/target/$R/libtsn_net.a
   [[ -f $L ]] || { echo "tsn: missing $L (tools/remote-build.sh --all, or cd net && cargo build --release)" >&2; exit 1; }
+  # GNU ld 2.44 can relax a GOT push of sqlite3_free into a call when
+  # linking the Linux x86-64 release archive, crashing sqlite3_open_v2.
+  if [[ $OS == Linux && ${TSN_FORGE_TRIPLE:-$(uname -m)} == x86_64* ]] && grep -qx '// tsn2-link: sqlite' "$1"; then
+    A+=(-Wl,--no-relax)
+  fi
   A+=("$L" -lpthread -ldl)
   # both Rust static libraries carry the same std objects (one toolchain): let the first definition win (tools/rt-libs.sh)
   if [ "$OS" != Darwin ]; then

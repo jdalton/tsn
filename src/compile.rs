@@ -372,6 +372,7 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>]) -
             Err(e) => eprintln!("{e}"),
         }
     }
+    let _sites = hir::identity::index(&all);
     let mut g = hir::Globals { node: lib, npm: npm.clone(), cyclic: std::sync::Arc::new(cyclic), ..Default::default() };
     for &f in &all {
         hir::collect_globals(f, &mut g);
