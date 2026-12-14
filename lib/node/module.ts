@@ -1,7 +1,7 @@
 // node:module for v2: builtinModules, isBuiltin, createRequire, registerHooks (not supported: it hooks module loading). The
 // require it returns resolves (require.resolve follows Node's CommonJS rules: built-ins, relative / absolute files with
 // .js / .json / .node, directories with package.json "main" or index, packages up the node_modules chain with package.json
-// "exports" under the node / require / default conditions) and loads built-in modules and JSON files; loading JavaScript at
+// "exports" under the default Node 24 CommonJS conditions) and loads built-in modules and JSON files; loading JavaScript at
 // run time is what a compiled program cannot do, so it says
 // `v2: … not supported yet`. Ported from v1 (lib/classes/module.ts, lib/node/module.ts).
 import { statSync, readFileSync, realpathSync } from "./fs.ts";
@@ -115,42 +115,54 @@ function exportsTarget(text: string, sub: string, isImport: boolean): string | n
   const v: unknown = JSON.parse(text);
   if (typeof v !== "object" || v === null) return null;
   const ex = (v as Record<string, unknown>)["exports"];
-  if (ex === undefined) return null;
+  if (ex === undefined || ex === null) return null;
   if (typeof ex === "string") return sub === "." ? ex : undefined;
-  if (typeof ex !== "object" || ex === null) return undefined;
+  if (typeof ex !== "object") return undefined;
   const map = ex as Record<string, unknown>;
   const keys = Object.keys(map);
-  if (keys.length > 0 && !keys[0].startsWith(".")) return sub === "." ? pickCondition(ex, isImport) : undefined;
+  if (keys.length > 0 && !keys[0].startsWith(".")) return sub === "." ? pickCondition(ex, isImport) ?? undefined : undefined;
   const direct = map[sub];
-  if (direct !== undefined) return pickCondition(direct, isImport);
+  if (direct !== undefined && !sub.includes("*") && !sub.endsWith("/")) return pickCondition(direct, isImport) ?? undefined;
+
+  // Node's patternKeyCompare: prefer the longest prefix, then the longest
+  // suffix. Choose one key before resolving its target, even when it is null.
+  let best = "";
+  let bestStar = -1;
   for (const k of keys) {
     const star = k.indexOf("*");
-    if (star < 0) continue;
-    const head = k.slice(0, star);
-    const tail = k.slice(star + 1);
-    if (sub.startsWith(head) && sub.endsWith(tail) && sub.length >= head.length + tail.length) {
-      const mid = sub.slice(head.length, sub.length - tail.length);
-      const t = pickCondition(map[k], isImport);
-      if (t !== undefined) return t.split("*").join(mid);
+    if (star < 0 || star !== k.lastIndexOf("*") || sub.length < k.length) continue;
+    if (star < bestStar || (star === bestStar && k.length <= best.length)) continue;
+    if (sub.startsWith(k.slice(0, star)) && sub.endsWith(k.slice(star + 1))) {
+      best = k;
+      bestStar = star;
     }
   }
-  return undefined;
+  if (bestStar < 0) return undefined;
+  const target = pickCondition(map[best], isImport);
+  if (target === null || target === undefined) return undefined;
+  const mid = sub.slice(bestStar, sub.length - (best.length - bestStar - 1));
+  return target.split("*").join(mid);
 }
 
-function pickCondition(v: unknown, isImport: boolean): string | undefined {
+// A null target blocks other conditions. An unmatched condition (undefined)
+// allows the next key. Only an explicit array tries alternatives after null.
+function pickCondition(v: unknown, isImport: boolean): string | null | undefined {
   if (typeof v === "string") return v;
-  if (typeof v !== "object" || v === null) return undefined;
+  if (v === null) return null;
+  if (typeof v !== "object") return undefined;
   if (Array.isArray(v)) {
+    let blocked = v.length === 0;
     for (const x of v as unknown[]) {
       const t = pickCondition(x, isImport);
-      if (t !== undefined) return t;
+      if (t === null) blocked = true;
+      else if (t !== undefined) return t;
     }
-    return undefined;
+    return blocked ? null : undefined;
   }
   const r = v as Record<string, unknown>;
   const mode = isImport ? "import" : "require";
   for (const k of Object.keys(r)) {
-    if (k === "node" || k === mode || k === "default") {
+    if (k === "node" || k === mode || k === "module-sync" || k === "node-addons" || k === "default") {
       const t = pickCondition(r[k], isImport);
       if (t !== undefined) return t;
     }
