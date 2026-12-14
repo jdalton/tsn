@@ -901,6 +901,7 @@ fn audit_func(
                     | OOp::InstSet { .. }
                     | OOp::InstDef { .. }
                     | OOp::ArrLen(..)
+                    | OOp::TaLen(..)
                     | OOp::StrLen(..)
                     | OOp::GetGuard(..)
                     | OOp::SetGuard(..),

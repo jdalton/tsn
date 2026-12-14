@@ -33,6 +33,12 @@ pub use spec::specialize;
 pub const MAX_CALLEE: usize = 48;
 /// Largest loop-free callee inlined at a call site inside a loop: removes the call so the loop can take a fast copy.
 pub const MAX_CALLEE_LOOP: usize = 96;
+/// Largest small loop-containing static helper (few callers, non-escaping) inlined at an unguarded loop call site.
+pub const MAX_CALLEE_LOOP_CYCLIC: usize = 64;
+/// Largest single-caller non-escaping static helper inlined at an unguarded loop call site: zero net code growth because
+/// the standalone callee becomes dead, and removing the call lets `emit_c_fast` hoist TypedArray/DataView/global guards
+/// out of the caller's loop.
+pub const MAX_CALLEE_SINGLE_LOOP: usize = 400;
 /// Largest callee whose every return is a fresh object literal: inlining it lets scalar replacement remove the object.
 pub const MAX_CALLEE_LIT: usize = 200;
 /// Largest callee at a call site that passes a function made right there (a closure / function object: `xs.map(x => …)`,
@@ -47,14 +53,64 @@ pub(super) fn size(f: &Func) -> usize {
     f.blocks.iter().map(|b| b.insts.iter().filter(|i| !matches!(i.op, Op::TypeChk(..))).count() + 1).sum()
 }
 
+/// Whole-program static call statistics for inlining decisions (computed once before bottom-up inlining).
+struct CallStats {
+    /// Total `CallDirect` sites targeting each function index.
+    direct_calls: Vec<usize>,
+    /// True if the function's object/closure is ever materialized (`FuncObj`, `MakeClosure`, `EvalMods`),
+    /// meaning it may be exported, escaped, or called indirectly.
+    used_as_val: Vec<bool>,
+}
+
+impl CallStats {
+    fn new(funcs: &[Func], fidx: &FxHashMap<DeclId, u32>) -> Self {
+        let mut direct_calls = vec![0usize; funcs.len()];
+        let mut used_as_val = vec![false; funcs.len()];
+        for f in funcs {
+            for b in &f.blocks {
+                for i in &b.insts {
+                    match &i.op {
+                        Op::CallDirect(d, _) => {
+                            if let Some(&t) = fidx.get(d) {
+                                direct_calls[t as usize] += 1;
+                            }
+                        }
+                        Op::FuncObj(d) | Op::MakeClosure(d, _) => {
+                            if let Some(&t) = fidx.get(d) {
+                                used_as_val[t as usize] = true;
+                            }
+                        }
+                        Op::EvalMods(steps) => {
+                            for s in steps {
+                                if let Some(&t) = fidx.get(&s.func) {
+                                    used_as_val[t as usize] = true;
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        Self { direct_calls, used_as_val }
+    }
+}
+
 /// Can `f`'s body run in place of a [[Call]] of it at site `s` of `caller`?
-fn inlinable(f: &Func, s: &Site, caller: &Func) -> bool {
+fn inlinable(f: &Func, s: &Site, caller: &Func, stats: &CallStats) -> bool {
+    let in_loop = s.in_loop(caller);
+    let direct_only = s.guard.is_none() && !stats.used_as_val[s.callee as usize];
+    let ncalls = stats.direct_calls[s.callee as usize];
     let limit = if s.higher_order(caller) {
         MAX_CALLEE_HO
     } else if returns_literal(f) {
         MAX_CALLEE_LIT
-    } else if s.in_loop(caller) && is_acyclic(f) {
+    } else if in_loop && direct_only && ncalls == 1 {
+        MAX_CALLEE_SINGLE_LOOP
+    } else if in_loop && is_acyclic(f) {
         MAX_CALLEE_LOOP * super::assume::inline_x()
+    } else if in_loop && direct_only && ncalls <= 4 {
+        MAX_CALLEE_LOOP_CYCLIC * super::assume::inline_x()
     } else {
         MAX_CALLEE * super::assume::inline_x()
     };
@@ -422,6 +478,7 @@ pub fn inline_program(funcs: Vec<Func>, preds: &Predictions) -> (Vec<Func>, Vec<
             scc_of[f as usize] = k;
         }
     }
+    let stats = CallStats::new(&funcs, &fidx);
     let mut funcs = funcs;
     let cells = super::mir_cells::Stores::new(&funcs);
     let mut done: Vec<String> = Vec::new();
@@ -439,7 +496,7 @@ pub fn inline_program(funcs: Vec<Func>, preds: &Predictions) -> (Vec<Func>, Vec<
                 let mut any = false;
                 for s in &todo {
                     let callee = &funcs[s.callee as usize];
-                    if scc_of[s.callee as usize] == scc_of[fi] || !inlinable(callee, s, &g) || skipped(&callee.name) || keeps_clone(callee, preds) {
+                    if scc_of[s.callee as usize] == scc_of[fi] || !inlinable(callee, s, &g, &stats) || skipped(&callee.name) || keeps_clone(callee, preds) {
                         continue;
                     }
                     if size(&g) + size(callee) > MAX_CALLER {

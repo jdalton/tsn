@@ -56,6 +56,7 @@ fn label(op: &LOp, strs: &Strings) -> Option<String> {
             | OOp::IntCmp(..)
             | OOp::LoadSlot(..)
             | OOp::ArrLen(_)
+            | OOp::TaLen(_)
             | OOp::StrLen(_)
             | OOp::StrictEqNum(..)
             | OOp::TypeofIs(..)

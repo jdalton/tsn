@@ -39,7 +39,7 @@ pub fn guard(i: &LInst) -> &'static str {
             OOp::CallMF(..) | OOp::CallMDF(..) | OOp::CallMaybe { .. } | OOp::CallG { .. } => 1,
             OOp::ToI32(LTy::V, _) | OOp::TyChk(..) | OOp::TypeofIs(..) | OOp::ToNumPrim(_) | OOp::StrCharCode(..) | OOp::StrFn(..) | OOp::StrLen(_) | OOp::StrictEqNum(..) => 2,
             OOp::ArrGet(..) | OOp::ArrSet(..) | OOp::ArrGetD(..) | OOp::ArrSetD(..) | OOp::ArrGetV(..) | OOp::ArrSetV(..) | OOp::ArrGetDN(..) | OOp::ArrGetIN(..) | OOp::ArrPush(..) => 3,
-            OOp::ArrGetF(..) | OOp::ArrGetFN(..) | OOp::ArrSetF(..) | OOp::ArrPushF(..) | OOp::TaGet(..) | OOp::TaSet(..) | OOp::DvGet { .. } | OOp::ArrLen(_) => 3,
+            OOp::ArrGetF(..) | OOp::ArrGetFN(..) | OOp::ArrSetF(..) | OOp::ArrPushF(..) | OOp::TaGet(..) | OOp::TaSet(..) | OOp::DvGet { .. } | OOp::ArrLen(_) | OOp::TaLen(_) => 3,
             // (the assumption checks count themselves: TSN2_ASM_CNT)
             _ => return "",
         },
@@ -236,7 +236,7 @@ pub fn count(f: &LFunc, strs: &Strings, bi: usize, j: usize, i: &LInst, v: &dyn 
             OOp::StrCharCode(..) => ("native", "charCodeAt".into(), hit()),
             OOp::ArrPush(..) | OOp::ArrPushF(..) => ("native", "push".into(), hit()),
             OOp::MathFn(n, _) => ("native", n.to_string(), hit()),
-            OOp::ArrLen(_) | OOp::StrLen(_) => ("get", "length".into(), hit()),
+            OOp::ArrLen(_) | OOp::TaLen(_) | OOp::StrLen(_) => ("get", "length".into(), hit()),
             OOp::NewInst { .. } => ("new", String::new(), hit()),
             OOp::NewLit(..) | OOp::LitTree(_) => ("lit", String::new(), hit()),
             OOp::ArrGet(..) | OOp::ArrGetD(..) | OOp::ArrGetDN(..) | OOp::ArrGetIN(..) | OOp::ArrGetV(..) | OOp::ArrGetF(..) | OOp::ArrGetFN(..) | OOp::TaGet(..) | OOp::DvGet { .. } => ("elem", "(array)".into(), hit()),

@@ -101,3 +101,240 @@ pub(super) fn stored_at_return(f: &mir::Func, at_entry: &[Option<FxHashSet<DeclI
     }
     out.unwrap_or_default()
 }
+
+/// Conservatively add every function (or the virtual unknown-code node `nf`) that instruction `i` of function `fi`
+/// may directly invoke at runtime. Used to check whether any code running in a module init before `StoreModVar(d)`
+/// can reach a loader of `d`.
+pub(super) fn inst_callees(g: &G, fi: u32, i: &mir::Inst, add: &mut impl FnMut(u32)) {
+    let nf = g.funcs.len() as u32;
+    let vals = &g.vals[fi as usize];
+    let add_closures = |v: &AV, add: &mut dyn FnMut(u32)| {
+        for &s in &v.objs {
+            if let SiteKind::Closure(t) = g.sites[s as usize] {
+                add(t);
+            }
+        }
+    };
+    let add_class_ctors = |g: &G, c0: u32, add: &mut dyn FnMut(u32)| {
+        let mut c = c0;
+        for _ in 0..32 {
+            let Some(&(ct, _)) = g.cls.class.get(&c) else {
+                add(nf);
+                return;
+            };
+            add(ct);
+            let Some(&n) = g.nid.get(&NK::Meta(c, 1)) else { return }; // PARENT = 1 in predict_class.rs
+            let par = &g.nodes[n as usize];
+            if par.is_empty() {
+                return;
+            }
+            if par.top || par.prim & !P_UNDEF != 0 || par.objs.len() != 1 {
+                add(nf);
+                return;
+            }
+            c = par.objs[0];
+        }
+        add(nf);
+    };
+    match &i.op {
+        Op::Const(_)
+        | Op::Param(_)
+        | Op::LoadModVar(_)
+        | Op::StoreModVar(..)
+        | Op::NewCell(_)
+        | Op::LoadCell(_)
+        | Op::StoreCell(..)
+        | Op::EnvCell(_)
+        | Op::EnvVal(_)
+        | Op::MakeClosure(..)
+        | Op::FuncObj(_)
+        | Op::This
+        | Op::NewTarget
+        | Op::NewObj(..)
+        | Op::NewArr(_)
+        | Op::RegExpLit(..)
+        | Op::Truthy(_)
+        | Op::IsNullish(_)
+        | Op::CatchValue
+        | Op::ResumeKind
+        | Op::ResumeVal
+        | Op::TypeChk(..) => {}
+        Op::Builtin(Builtin::ConsoleLog, _) => {}
+        Op::CallDirect(d, _) => match g.fidx.get(d) {
+            Some(&t) => add(t),
+            None => add(nf),
+        },
+        Op::EvalMods(steps) => {
+            for s in steps {
+                match g.fidx.get(&s.func) {
+                    Some(&t) => add(t),
+                    None => add(nf),
+                }
+            }
+        }
+        Op::Construct(fv, args, _, _) => {
+            for a in args {
+                add_closures(&vals[*a as usize], add);
+            }
+            let fa = &vals[*fv as usize];
+            if !fa.top && fa.prim & !P_UNDEF == 0 && !fa.objs.is_empty() && fa.objs.iter().all(|s| g.cls.class.contains_key(s)) {
+                for &c in &fa.objs {
+                    add_class_ctors(g, c, add);
+                }
+            } else {
+                add_closures(fa, add);
+                for &s in &fa.objs {
+                    if g.cls.class.contains_key(&s) {
+                        add_class_ctors(g, s, add);
+                    } else if let Some(&(ct, _, _)) = g.cls.fctor.get(&s) {
+                        add(ct);
+                    }
+                }
+                add(nf);
+            }
+        }
+        Op::Call(fv, _, args) => {
+            let fa = &vals[*fv as usize];
+            add_closures(fa, add);
+            for a in args {
+                add_closures(&vals[*a as usize], add);
+            }
+            if fa.top || vals[i.dst as usize].top || fa.prim != 0 || fa.objs.iter().any(|&s| !matches!(g.sites[s as usize], SiteKind::Closure(_))) {
+                add(nf);
+            }
+        }
+        Op::CallMethod(o, k, args, _) => {
+            let oa = &vals[*o as usize];
+            for a in args {
+                add_closures(&vals[*a as usize], add);
+            }
+            for &s in &oa.objs {
+                if let Some(&ki) = g.key_ix.get(k.as_str())
+                    && let Some(&n) = g.nid.get(&NK::Field(s, ki))
+                {
+                    add_closures(&g.nodes[n as usize], add);
+                }
+                if let Some(&n) = g.nid.get(&NK::Dyn(s)) {
+                    add_closures(&g.nodes[n as usize], add);
+                }
+            }
+            let mut known_method = false;
+            if let Some(mc) = class::method_cands(g, oa, k) {
+                add_closures(&mc, add);
+                if !mc.top && mc.prim == 0 && mc.objs.iter().all(|&s| matches!(g.sites[s as usize], SiteKind::Closure(_))) {
+                    known_method = true;
+                }
+            }
+            if oa.top || vals[i.dst as usize].top || oa.prim != 0 || !known_method {
+                add(nf);
+            }
+        }
+        Op::Bin(op, a, b) => {
+            if matches!(op, BinOp::InstanceOf | BinOp::In) || !vals[*a as usize].primitive() || !vals[*b as usize].primitive() {
+                add(nf);
+            }
+        }
+        Op::Unary(op, a) => {
+            if !matches!(op, UnOp::Not | UnOp::Typeof) && !vals[*a as usize].primitive() {
+                add(nf);
+            }
+        }
+        Op::ToNum(a) | Op::ToStr(a) => {
+            if !vals[*a as usize].primitive() {
+                add(nf);
+            }
+        }
+        Op::GetProp(o, k) | Op::LoadMethod(o, k) => {
+            let oa = &vals[*o as usize];
+            let pure_len = k == "length"
+                && !oa.top
+                && ((oa.objs.is_empty() && oa.prim == P_STR)
+                    || (oa.prim == 0 && !oa.objs.is_empty() && oa.objs.iter().all(|&s| matches!(g.sites[s as usize], SiteKind::Arr)))
+                    || class::ta_len_intact(g, oa));
+            let pure_lit = !oa.top
+                && oa.prim == 0
+                && !oa.objs.is_empty()
+                && oa.objs.iter().all(|&s| !g.esc[s as usize] && matches!(&g.sites[s as usize], SiteKind::Obj(_, ks) if ks.iter().any(|x| x == k)));
+            if !pure_len && !pure_lit {
+                add(nf);
+                let gname = format!("get {k}");
+                for (gi, gf) in g.funcs.iter().enumerate() {
+                    if matches!(gf.kind, FnKind::Method) && (gf.name == gname || gf.name == *k) {
+                        add(gi as u32);
+                    }
+                }
+            }
+        }
+        Op::SetProp(o, k, _) => {
+            let oa = &vals[*o as usize];
+            let pure_lit = !oa.top
+                && oa.prim == 0
+                && !oa.objs.is_empty()
+                && oa.objs.iter().all(|&s| !g.esc[s as usize] && matches!(&g.sites[s as usize], SiteKind::Obj(_, ks) if ks.iter().any(|x| x == k)));
+            if !pure_lit {
+                add(nf);
+                let sname = format!("set {k}");
+                for (gi, gf) in g.funcs.iter().enumerate() {
+                    if matches!(gf.kind, FnKind::Method) && (gf.name == sname || gf.name == *k) {
+                        add(gi as u32);
+                    }
+                }
+            }
+        }
+        Op::GetElem(o, k) => {
+            let (oa, ka) = (&vals[*o as usize], &vals[*k as usize]);
+            let pure_arr = !oa.top
+                && oa.prim == 0
+                && !oa.objs.is_empty()
+                && ka.only_num()
+                && oa.objs.iter().all(|&s| matches!(g.sites[s as usize], SiteKind::Arr) || g.cls.ta_elems.contains_key(&s));
+            if !pure_arr {
+                add(nf);
+            }
+        }
+        Op::SetElem(o, k, v) => {
+            let (oa, ka, va) = (&vals[*o as usize], &vals[*k as usize], &vals[*v as usize]);
+            let pure_arr = !oa.top
+                && oa.prim == 0
+                && !oa.objs.is_empty()
+                && ka.only_num()
+                && oa.objs.iter().all(|&s| {
+                    matches!(g.sites[s as usize], SiteKind::Arr) || (g.cls.ta_elems.contains_key(&s) && va.primitive())
+                });
+            if !pure_arr {
+                add(nf);
+            }
+        }
+        _ => add(nf),
+    }
+}
+
+/// Functions reachable from any instruction in module init `ii` where module variable `d` is not yet definitely stored.
+pub(super) fn reach_before_store(g: &G, ii: u32, at_entry: &[Option<FxHashSet<DeclId>>], d: DeclId, callees: &[Vec<u32>]) -> Vec<bool> {
+    let f = &g.funcs[ii as usize];
+    let mut seeds = Vec::new();
+    let mut seed_seen = FxHashSet::default();
+    for (bi, b) in f.blocks.iter().enumerate() {
+        let Some(s) = &at_entry[bi] else { continue };
+        let mut stored = s.contains(&d);
+        for i in &b.insts {
+            if !stored {
+                inst_callees(g, ii, i, &mut |t| {
+                    if seed_seen.insert(t) {
+                        seeds.push(t);
+                    }
+                });
+            }
+            if let Op::StoreModVar(x, _) = i.op
+                && x == d
+            {
+                stored = true;
+            }
+        }
+    }
+    let mut reached = vec![false; callees.len()];
+    for s in seeds {
+        reach(&mut reached, callees, s);
+    }
+    reached
+}

@@ -2249,6 +2249,11 @@ impl<'a> Lower<'a> {
                 let n = b.load(Type::I32, MemFlags::trusted(), p, ARR_LEN);
                 b.unary(UnaryOp::Uext, Type::I64, n)
             }
+            OOp::TaLen(o) => {
+                let o = self.v(*o)?;
+                let p = self.obj(b, o);
+                b.load(Type::I64, MemFlags::trusted(), p, TA_LEN)
+            }
             OOp::ArrGet(o, k, false) if inline_on() && dty == LTy::V && matches!(self.ty(*k), LTy::I64 | LTy::I32) => {
                 let (ov, kv) = (self.v(*o)?, self.v(*k)?);
                 let kv = if self.ty(*k) == LTy::I32 { b.unary(UnaryOp::Sext, Type::I64, kv) } else { kv };

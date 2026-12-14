@@ -90,7 +90,7 @@ fn inert(i: &mir::Inst, p: &FuncPred, drop: &FxHashSet<ValId>) -> bool {
     match (&i.op, p.insts.get(&i.dst)) {
         // (made inside the comparison / search that uses it: nothing runs here)
         (Op::GetElem(..), Some(IPred::StrElemEq)) => true,
-        (Op::GetProp(..), Some(IPred::StrLen)) | (Op::Bin(..), Some(IPred::NumPrim)) | (Op::CallMethod(..), Some(IPred::MathFn(_) | IPred::StrCharCode | IPred::StrCharCodeI32)) => true,
+        (Op::GetProp(..), Some(IPred::StrLen | IPred::TaLen)) | (Op::Bin(..), Some(IPred::NumPrim)) | (Op::CallMethod(..), Some(IPred::MathFn(_) | IPred::StrCharCode | IPred::StrCharCodeI32)) => true,
         _ => super::lir_pure::mir_pure(Some(p), i),
     }
 }

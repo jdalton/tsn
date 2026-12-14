@@ -601,6 +601,8 @@ pub enum IPred {
     /// element access on what is probably a typed array of element kind `.0` (predict_ta.rs; a stored value is a number):
     /// checked, else the generic access
     Ta(u32),
+    /// `t.length` of a receiver proven to be a typed array with intact `%TypedArray%.prototype.length`
+    TaLen,
     /// Ta's read `o[k]` (k an integer) whose every use is an operand of a bitwise operator (predict_pspec.rs `int_charcodes`):
     /// ToInt32 of the element read as an int32 (0 past the end: ToInt32(undefined)), never as a double
     TaI32(u32),
@@ -1199,6 +1201,16 @@ impl<'a> G<'a> {
             }
         }
         v
+    }
+    /// Read flow node `k` without the escaped-site `AV::top()` override, while still registering `self.cur` as a reader.
+    /// Sound only when the caller has independently proven unknown writes cannot have mutated `k` (e.g. `esc_ok` for sealed TA/DV).
+    fn read_raw(&mut self, k: NK) -> AV {
+        let n = self.node(k);
+        let cur = self.cur;
+        if self.reader_set.insert((n, cur)) {
+            self.readers[n as usize].push(cur);
+        }
+        self.nodes[n as usize].clone()
     }
     fn flow(&mut self, k: NK, v: &AV) {
         if v.is_empty() || self.dry.is_some() {
@@ -2002,6 +2014,9 @@ impl<'a> G<'a> {
             return;
         }
         let ki = self.key(k);
+        if k == "__proto__" && o.objs.iter().any(|s| self.cls.ta_elems.contains_key(s) || self.cls.dv_sites.contains(s)) {
+            self.flow(NK::Inh(INH_DEF_TA), &AV::top());
+        }
         if o.objs.iter().any(|s| self.cls.class.contains_key(s)) {
             self.flow(NK::Inh(ki | INH_TW_BIT), &AV::top()); // (an assigned static is no fact: `cstatic`)
         }
@@ -2232,6 +2247,9 @@ impl<'a> G<'a> {
                     }
                 }
                 _ => {
+                    if self.cls.ta_elems.contains_key(&s) || self.cls.dv_sites.contains(&s) {
+                        self.flow(NK::Inh(INH_DEF_TA), &AV::top());
+                    }
                     self.unseal_store(s, k.only_num());
                     self.flow(NK::Elem(s), v);
                     self.flow(NK::Dyn(s), v);
@@ -3040,8 +3058,12 @@ impl<'a> G<'a> {
                 {
                     return r;
                 }
-                if a.top && !self.opts.seal && DEFINERS.contains(&k.as_str()) && (!self.opts.closed || self.may_hold_definer(fi, *o, k)) {
-                    self.flow(NK::Inh(INH_LEAK), &AV::top()); // a defining built-in as a value: any unknown call may be it
+                if a.top && DEFINERS.contains(&k.as_str()) && (!self.opts.closed || self.may_hold_definer(fi, *o, k)) {
+                    if !self.opts.seal {
+                        self.flow(NK::Inh(INH_LEAK), &AV::top()); // a defining built-in as a value: any unknown call may be it
+                    } else if matches!(k.as_str(), "defineProperty" | "defineProperties" | "setPrototypeOf" | "__defineGetter__" | "__defineSetter__") {
+                        self.flow(NK::Inh(INH_DEF_TA), &AV::top());
+                    }
                 }
                 if a.top && k == "Object" && self.opts.closed && !self.opts.seal {
                     self.flow(NK::Inh(INH_OBJVAL), &AV::top()); // `globalThis.Object`
@@ -3063,8 +3085,12 @@ impl<'a> G<'a> {
                 }
                 self.to_primitive(&b);
                 // (ckeys: a computed key that yields a defining built-in stops the program, rt/tsn2_closed.h)
-                if a.top && !self.opts.seal && (b.top || b.prim & P_STR != 0) && !self.cw_key(fi, *k) && self.may_name_definer(fi, *k) && !self.read_inert(fi, i.dst) {
-                    self.flow(NK::Inh(INH_LEAK), &AV::top()); // `Object[k]`: maybe a defining built-in
+                if a.top && (b.top || b.prim & P_STR != 0) && !self.cw_key(fi, *k) && self.may_name_definer(fi, *k) && !self.read_inert(fi, i.dst) {
+                    if !self.opts.seal {
+                        self.flow(NK::Inh(INH_LEAK), &AV::top()); // `Object[k]`: maybe a defining built-in
+                    } else {
+                        self.flow(NK::Inh(INH_DEF_TA), &AV::top());
+                    }
                 }
                 self.in_getelem = true;
                 let r = self.get_elem(&a, &b);
@@ -3624,7 +3650,7 @@ impl<'a> G<'a> {
                         && self.read(NK::Inh(ki)).is_empty()
                         && self.read(NK::Inh(ki | INH_G_BIT)).is_empty()
                         && self.read(NK::Inh(ki | INH_ACC_BIT)).is_empty()
-                        && a.objs.iter().all(|&s| self.read(NK::Field(s, ki)).is_empty() && self.read(NK::Dyn(s)).primitive());
+                        && a.objs.iter().all(|&s| self.read_raw(NK::Field(s, ki)).is_empty() && self.read_raw(NK::Dyn(s)).primitive());
                     if intact_k {
                         match k.as_str() {
                             "subarray" | "slice" => {
@@ -3632,7 +3658,8 @@ impl<'a> G<'a> {
                                 if self.read(NK::Inh(kc)).is_empty()
                                     && self.read(NK::Inh(kc | INH_G_BIT)).is_empty()
                                     && self.read(NK::Inh(kc | INH_ACC_BIT)).is_empty()
-                                    && a.objs.iter().all(|&s| self.read(NK::Field(s, kc)).is_empty())
+                                    && a.objs.iter().all(|&s| !self.esc[s as usize] || self.read(NK::Inh(kc | INH_DEF_BIT)).is_empty() && self.read(NK::Inh(kc | INH_TW_BIT)).is_empty())
+                                    && a.objs.iter().all(|&s| self.read_raw(NK::Field(s, kc)).is_empty())
                                 {
                                     for arg in &avs {
                                         self.to_primitive(arg);
@@ -3791,8 +3818,12 @@ impl<'a> G<'a> {
                 for b in &avs {
                     self.escape(b);
                 }
-                if a.top && !self.opts.seal && (kk.top || kk.prim & P_STR != 0) && !self.cw_key(fi, *k) && self.may_name_definer(fi, *k) {
-                    self.flow(NK::Inh(INH_LEAK), &AV::top());
+                if a.top && (kk.top || kk.prim & P_STR != 0) && !self.cw_key(fi, *k) && self.may_name_definer(fi, *k) {
+                    if !self.opts.seal {
+                        self.flow(NK::Inh(INH_LEAK), &AV::top());
+                    } else {
+                        self.flow(NK::Inh(INH_DEF_TA), &AV::top());
+                    }
                 }
                 self.unknown_call(&a, &avs, None);
                 AV::top()
@@ -5201,7 +5232,7 @@ fn solve_program<'a>(funcs: &'a [mir::Func], inits: &[DeclId], opts: Opts, assum
     }
     (g.ro, g.ro_alias) = ro::ro_program(funcs, &fidx, opts);
     g.tonly = ro::test_only(funcs, &fidx, &g.ro, &g.rets);
-    g.initialized = initialized_mod_vars(funcs, &fidx, inits, &vec![Vec::new(); nf + 1]);
+    g.initialized = initialized_mod_vars(funcs, &fidx, inits, &vec![Vec::new(); nf + 1], None);
     let mut queued_all = false;
     let mut rounds = 0;
     loop {
@@ -5220,7 +5251,7 @@ fn solve_program<'a>(funcs: &'a [mir::Func], inits: &[DeclId], opts: Opts, assum
             }
             continue;
         }
-        let holds = initialized_mod_vars(funcs, &fidx, inits, &callee_edges(&g));
+        let holds = initialized_mod_vars(funcs, &fidx, inits, &callee_edges(&g), Some(&g));
         let mut dropped: Vec<DeclId> = g.initialized.iter().filter(|d| !holds.contains(d)).copied().collect();
         if dropped.is_empty() {
             break;
@@ -5339,7 +5370,7 @@ fn hinted_finish<'a>(mut g: G<'a>, opts: Opts, hints: &super::hints::Resolved) -
 /// and not loaded by a function that an earlier module init may call; or stored by the end of an init, and loaded only by functions
 /// that the code run so far does not name (those of modules that run later). Within the init itself, loads after the store.
 /// `callees`: call graph edges per function (`callee_edges`; index = number of functions: unknown code).
-fn initialized_mod_vars(funcs: &[mir::Func], fidx: &FxHashMap<DeclId, u32>, inits: &[DeclId], callees: &[Vec<u32>]) -> FxHashSet<DeclId> {
+fn initialized_mod_vars(funcs: &[mir::Func], fidx: &FxHashMap<DeclId, u32>, inits: &[DeclId], callees: &[Vec<u32>], solved: Option<&G>) -> FxHashSet<DeclId> {
     let mut out = FxHashSet::default();
     let makers = modvar::sole_makers(funcs, fidx);
     let mut seen = vec![false; funcs.len() + 1];
@@ -5347,6 +5378,7 @@ fn initialized_mod_vars(funcs: &[mir::Func], fidx: &FxHashMap<DeclId, u32>, init
     // stores per variable: which functions store it
     let mut storers: FxHashMap<DeclId, FxHashSet<u32>> = FxHashMap::default();
     let mut loaders: FxHashMap<DeclId, FxHashSet<u32>> = FxHashMap::default();
+    let mut in_eval_mods: FxHashSet<DeclId> = FxHashSet::default();
     for (fi, f) in funcs.iter().enumerate() {
         for b in &f.blocks {
             for i in &b.insts {
@@ -5361,6 +5393,7 @@ fn initialized_mod_vars(funcs: &[mir::Func], fidx: &FxHashMap<DeclId, u32>, init
                         for s in steps {
                             storers.entry(s.flag).or_default().insert(fi as u32);
                             loaders.entry(s.flag).or_default().insert(fi as u32);
+                            in_eval_mods.insert(s.func);
                         }
                     }
                     _ => {}
@@ -5373,17 +5406,30 @@ fn initialized_mod_vars(funcs: &[mir::Func], fidx: &FxHashMap<DeclId, u32>, init
         let f = &funcs[ii as usize];
         let (early, at_entry) = early_stores(f);
         let at_return = modvar::stored_at_return(f, &at_entry);
+        let static_only = !in_eval_mods.contains(id);
         // stored by this init (other functions may store it too: a store never makes a later load see undefined)
         let mine: Vec<DeclId> = storers.iter().filter(|(_, st)| st.contains(&ii)).map(|(d, _)| *d).collect();
         for d in mine {
+            let mut reached_before: Option<Vec<bool>> = None;
             let ok = loaders.get(&d).is_none_or(|ls| {
                 ls.iter().all(|&l| {
                     if l == ii {
                         // loads in the init itself: after the store on every path
                         load_after_store(&funcs[l as usize], &at_entry, d)
+                    } else if (early.contains(&d) || makers.get(&l) == Some(&ii) && modvar::made_after_store(f, &at_entry, d, funcs[l as usize].id)) && !(seen[l as usize] && first[l as usize] < k as u32)
+                        || at_return.contains(&d) && first[l as usize] > k as u32
+                    {
+                        true
+                    } else if at_return.contains(&d) && static_only && !(seen[l as usize] && first[l as usize] < k as u32) {
+                        match solved {
+                            None => true, // optimistic round 0 (re-checked against solved call graph)
+                            Some(g) => {
+                                let rb = reached_before.get_or_insert_with(|| modvar::reach_before_store(g, ii, &at_entry, d, callees));
+                                !rb[l as usize]
+                            }
+                        }
                     } else {
-                        (early.contains(&d) || makers.get(&l) == Some(&ii) && modvar::made_after_store(f, &at_entry, d, funcs[l as usize].id)) && !(seen[l as usize] && first[l as usize] < k as u32)
-                            || at_return.contains(&d) && first[l as usize] > k as u32
+                        false
                     }
                 })
             });
@@ -5426,7 +5472,7 @@ fn pred_nothrow(g: &G, funcs: &FxHashMap<DeclId, FuncPred>) -> FxHashSet<DeclId>
                         (Op::Unary(op, a), _) => !matches!(op, UnOp::Typeof) && num(p, *a),
                         (Op::TypeChk(_, c), Some(IPred::TyProven | IPred::TyPass)) => !c.mode.debug(),
                         (Op::GetProp(..) | Op::SetProp(..), Some(IPred::Slot(..) | IPred::SrField(_))) => true,
-                        (Op::GetProp(_, k), Some(IPred::Arr)) => k == "length",
+                        (Op::GetProp(_, k), Some(IPred::Arr | IPred::TaLen)) => k == "length",
                         (Op::CallDirect(d, _), _) | (Op::Call(..), Some(IPred::Direct(d))) => cand.contains(d),
                         _ => false,
                     }
@@ -5500,9 +5546,12 @@ fn callee_edges(g: &G) -> Vec<Vec<u32>> {
                                 add(t);
                             }
                         }
+                        if vals[*fv as usize].top {
+                            add(nf as u32);
+                        }
                     }
                     Op::CallMethod(o, k, args, _) => {
-                        // own methods of the receiver's sites, and callbacks handed to natives
+                        // own methods of the receiver's sites, prototype methods, and callbacks handed to natives
                         for &s in &vals[*o as usize].objs {
                             if let Some(&ki) = g.key_ix.get(k.as_str()) {
                                 if let Some(&n) = g.nid.get(&NK::Field(s, ki)) {
@@ -5517,14 +5566,42 @@ fn callee_edges(g: &G) -> Vec<Vec<u32>> {
                                 }
                             }
                         }
+                        if let Some(mc) = class::method_cands(g, &vals[*o as usize], k) {
+                            for t in funcs_of(&mc) {
+                                add(t);
+                            }
+                        }
                         for a in args {
                             for t in funcs_of(&vals[*a as usize]) {
                                 add(t);
                             }
                         }
+                        if vals[*o as usize].top {
+                            add(nf as u32);
+                        }
                     }
                     Op::CallMethodElem(..) => {
                         // receiver escaped: every escaped closure (added below)
+                    }
+                    Op::Construct(fv, args, _, _) => {
+                        for a in args {
+                            for t in funcs_of(&vals[*a as usize]) {
+                                add(t);
+                            }
+                        }
+                        for t in funcs_of(&vals[*fv as usize]) {
+                            add(t);
+                        }
+                        for &s in &vals[*fv as usize].objs {
+                            if let Some(&(ct, _)) = g.cls.class.get(&s) {
+                                add(ct);
+                            } else if let Some(&(ct, _, _)) = g.cls.fctor.get(&s) {
+                                add(ct);
+                            }
+                        }
+                        if vals[*fv as usize].top {
+                            add(nf as u32);
+                        }
                     }
                     _ => {}
                 }
@@ -5955,6 +6032,9 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
         if a.objs.iter().all(|&s| matches!(g.sites[s as usize], SiteKind::Arr)) && a.prim == 0 && k == "length" {
             return Some(IPred::Arr);
         }
+        if k == "length" && class::ta_len_intact(g, a) {
+            return Some(IPred::TaLen);
+        }
         let mut shapes: Vec<(Shape, u32)> = Vec::new();
         let mut all_sealed = a.prim == 0;
         for &s in &a.objs {
@@ -6099,7 +6179,7 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
                 Op::GetProp(o, k) | Op::SetProp(o, k, _) => match prop_pred(*o, k) {
                     Some(p) => {
                         match p {
-                            IPred::Slot(..) | IPred::Arr => st.slot += 1,
+                            IPred::Slot(..) | IPred::Arr | IPred::TaLen => st.slot += 1,
                             _ => st.guard += 1,
                         }
                         insts.insert(i.dst, p);

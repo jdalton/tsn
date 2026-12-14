@@ -268,6 +268,10 @@ impl Ck<'_> {
                 self.want("ArrLen", *o, V);
                 res(self, "ArrLen", I64)
             }
+            OOp::TaLen(o) => {
+                self.want("TaLen", *o, V);
+                res(self, "TaLen", I64)
+            }
             OOp::StrLen(o) => {
                 self.want("StrLen", *o, V);
                 res(self, "StrLen", I64)

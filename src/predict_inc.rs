@@ -270,6 +270,67 @@ pub fn predict_again(funcs: &[mir::Func], fz: Frozen, prov: &Prov, opts: Opts, h
     for (fi, f) in funcs.iter().enumerate() {
         assert_eq!(g.vals[fi].len(), f.tys.len(), "predict_again: {} changed but is not marked changed", f.name);
     }
+    // Single-caller / loop-inlined callees whose every call site was replaced by inlining are no longer reachable from
+    // any entry point; clear their `This` node so `reach::never_called` marks them `dead_fn` instead of emitting and
+    // auditing dead standalone copies.
+    let mut live = vec![false; funcs.len()];
+    let mut rwork: Vec<usize> = Vec::new();
+    for (fi, f) in funcs.iter().enumerate() {
+        if f.is_init || g.fn_esc[fi] || g.lib.by_func.contains_key(&(fi as u32)) {
+            live[fi] = true;
+            rwork.push(fi);
+        }
+    }
+    let has_closure_site: Vec<bool> = {
+        let mut v = vec![false; funcs.len()];
+        for &t in g.fobj_site.keys() {
+            if let Some(slot) = v.get_mut(t as usize) {
+                *slot = true;
+            }
+        }
+        for sk in &g.sites {
+            if let SiteKind::Closure(t) = sk
+                && let Some(slot) = v.get_mut(*t as usize)
+            {
+                *slot = true;
+            }
+        }
+        v
+    };
+    while let Some(fi) = rwork.pop() {
+        for b in &funcs[fi].blocks {
+            for i in &b.insts {
+                match &i.op {
+                    Op::CallDirect(d, _) | Op::MakeClosure(d, _) | Op::FuncObj(d) => {
+                        if let Some(&t) = g.fidx.get(d)
+                            && !live[t as usize]
+                        {
+                            live[t as usize] = true;
+                            rwork.push(t as usize);
+                        }
+                    }
+                    Op::EvalMods(steps) => {
+                        for st in steps {
+                            if let Some(&t) = g.fidx.get(&st.func)
+                                && !live[t as usize]
+                            {
+                                live[t as usize] = true;
+                                rwork.push(t as usize);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    for (fi, &is_live) in live.iter().enumerate() {
+        if !is_live && !has_closure_site[fi] {
+            if let Some(&n) = g.nid.get(&NK::This(fi as u32)) {
+                g.nodes[n as usize] = AV::default();
+            }
+        }
+    }
     for &fi in changed.iter().rev() {
         g.enqueue(fi);
     }

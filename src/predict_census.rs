@@ -161,7 +161,7 @@ pub(super) fn census(g: &G, funcs: &FxHashMap<DeclId, FuncPred>) -> String {
     // the "intact built-ins" facts (NK::Inh): every key possibly defined on built-in prototypes / which keys were written
     let inh_all = g.nid.get(&NK::Inh(INH_ALL)).is_some_and(|&n| !g.nodes[n as usize].is_empty());
     let inh_leak = g.nid.get(&NK::Inh(INH_LEAK)).is_some_and(|&n| !g.nodes[n as usize].is_empty());
-    let mut ks: Vec<&str> = g.nid.iter().filter_map(|(k, &n)| match k { NK::Inh(ki) if *ki < INH_TW_BIT && !g.nodes[n as usize].is_empty() => Some(g.keys[*ki as usize].as_str()), _ => None }).collect();
+    let mut ks: Vec<&str> = g.nid.iter().filter_map(|(k, &n)| match k { NK::Inh(ki) if (*ki as usize) < g.keys.len() && !g.nodes[n as usize].is_empty() => Some(g.keys[*ki as usize].as_str()), _ => None }).collect();
     ks.sort();
     s += &format!("\nbuilt-in prototypes: any key {inh_all}, definer leaked {inh_leak}; keys written ({}): {}\n", ks.len(), ks.iter().take(30).copied().collect::<Vec<_>>().join(" "));
     s += &format!("\nunreachable: {nf} functions without a body ({nfi} insts), {nt} traps, {nd} blocks removed, {ni} insts cut in live functions\n");

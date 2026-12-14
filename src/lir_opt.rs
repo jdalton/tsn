@@ -47,6 +47,8 @@ pub enum OOp {
     SetGuard(u32, LVal, u32, Vec<(Shape, u32)>, LVal),
     /// array proven: length (I64), element by integer index (I64; out of range → generic path)
     ArrLen(LVal),
+    /// IPred::TaLen: the element length of a proven typed array with intact `%TypedArray%.prototype.length`
+    TaLen(LVal),
     /// IPred::StrLen: the length of a proven string (a rope's too)
     StrLen(LVal),
     /// (bool: the receiver may also be undefined / null, IPred::ArrMaybe: checked)
@@ -1599,6 +1601,7 @@ pub(super) fn inst(s: &mut Sp, i: &mir::Inst) -> bool {
                     push(s, LTy::V, OOp::GetGuard(site, ov, ki, list.clone()))
                 }
                 IPred::Arr if k == "length" => push(s, LTy::I64, OOp::ArrLen(ov)),
+                IPred::TaLen if k == "length" => push(s, LTy::I64, OOp::TaLen(ov)),
                 IPred::StrLen => push(s, LTy::I64, OOp::StrLen(ov)),
                 IPred::ProtoIC => {
                     let site = s.site();
@@ -2259,7 +2262,7 @@ pub(super) fn cannot_throw(op: &LOp) -> bool {
             o,
             OOp::Unbox(..) | OOp::Conv(..) | OOp::IntBin(..) | OOp::BitBin(..) | OOp::IntNeg(_) | OOp::IntCmp(..) | OOp::ToNumPrim(_) | OOp::StrCharCode(..) | OOp::MathFn(..) | OOp::MathFn2(..)
                 | OOp::ToI32(LTy::F64 | LTy::I32 | LTy::I64 | LTy::Bool, _) | OOp::StrictEqNum(..) | OOp::TypeofIs(..)
-                | OOp::LoadSlot(..) | OOp::StoreSlot(..) | OOp::ArrLen(_) | OOp::StrLen(_) | OOp::LocalGet(_) | OOp::LocalSet(..)
+                | OOp::LoadSlot(..) | OOp::StoreSlot(..) | OOp::ArrLen(_) | OOp::TaLen(_) | OOp::StrLen(_) | OOp::LocalGet(_) | OOp::LocalSet(..)
                 | OOp::InstGet { proven: true, .. } | OOp::InstSet { proven: true, .. } | OOp::InstDef { proven: true, named: false, .. } | OOp::MethodChk(..) | OOp::Trap(..) | OOp::Raw(_, _, true)
         ),
         _ => false,
@@ -2289,7 +2292,7 @@ pub fn is_gc_point(op: &OOp) -> bool {
 /// The LIR values the operation reads (locals are not LIR values: emit_gc keeps tagged locals in the frame).
 pub fn operands(op: &OOp) -> Vec<LVal> {
     match op {
-        OOp::Unbox(_, a) | OOp::Conv(_, _, a) | OOp::ToI32(_, a) | OOp::IntNeg(a) | OOp::LoadSlot(a, _, _) | OOp::GetGuard(_, a, _, _) | OOp::ArrLen(a) | OOp::StrLen(a) | OOp::LocalSet(_, a) | OOp::ToNumPrim(a) | OOp::MathFn(_, a) => vec![*a],
+        OOp::Unbox(_, a) | OOp::Conv(_, _, a) | OOp::ToI32(_, a) | OOp::IntNeg(a) | OOp::LoadSlot(a, _, _) | OOp::GetGuard(_, a, _, _) | OOp::ArrLen(a) | OOp::TaLen(a) | OOp::StrLen(a) | OOp::LocalSet(_, a) | OOp::ToNumPrim(a) | OOp::MathFn(_, a) => vec![*a],
         OOp::IntBin(_, a, b) | OOp::BitBin(_, a, b) | OOp::IntCmp(_, a, b) | OOp::StoreSlot(a, _, _, b) | OOp::SetGuard(_, a, _, _, b) | OOp::ArrGet(a, b, _) | OOp::ArrGetD(a, b, _) | OOp::ArrGetShr(a, b) | OOp::ArrGetDN(a, b, _) | OOp::ArrGetIN(a, b, _) | OOp::ArrGetV(a, b, _) | OOp::ArrPush(a, b) | OOp::ArrGetF(a, b) | OOp::ArrGetFN(a, b) | OOp::ArrPushF(a, b) | OOp::StrCharCode(a, b) | OOp::MathFn2(_, a, b) => vec![*a, *b],
         OOp::TaGet(a, b, ..) => vec![*a, *b],
         OOp::DvGet { o, off, le_val, .. } => [*o, *off].into_iter().chain(le_val.iter().copied()).collect(),
@@ -2426,6 +2429,7 @@ pub fn emit(op: &OOp, val: &dyn Fn(LVal) -> String, local: &dyn Fn(u32) -> Strin
             return (c, true);
         }
         OOp::ArrLen(o) => format!("(int64_t)TSN2_PARR({})->len", val(*o)),
+        OOp::TaLen(o) => format!("(int64_t)tsn2_ta({})->len", val(*o)),
         OOp::StrLen(o) => format!("TSN2_PSTRLEN({})", val(*o)),
         OOp::Raw(t, xs, _) => super::acccount::raw_text(t, val, xs),
         OOp::ArrGet(o, k, c) => format!("tsn2p_arr_geti{}({}, {})", if *c { "c" } else { "" }, val(*o), val(*k)),

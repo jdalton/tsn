@@ -1064,8 +1064,8 @@ pub(super) fn get_site(g: &mut G, s: u32, k: &str) -> Option<AV> {
                     && g.read(NK::Inh(INH_TW_OBJ)).is_empty());
             if esc_ok
                 && g.read(NK::Inh(INH_ALL)).is_empty()
-                && g.read(NK::Field(s, ki)).is_empty()
-                && (is_ro_prop || g.read(NK::Dyn(s)).primitive())
+                && g.read_raw(NK::Field(s, ki)).is_empty()
+                && (is_ro_prop || g.read_raw(NK::Dyn(s)).primitive())
                 && g.read(NK::Inh(ki)).is_empty()
                 && g.read(NK::Inh(ki | INH_G_BIT)).is_empty()
                 && g.read(NK::Inh(ki | INH_ACC_BIT)).is_empty()
@@ -1084,6 +1084,28 @@ pub(super) fn get_site(g: &mut G, s: u32, k: &str) -> Option<AV> {
         v.join(&x);
     }
     Some(v)
+}
+
+/// Read-only check for `func_pred`: every receiver in `a` is a proven TypedArray (never null/undefined/primitive)
+/// whose `%TypedArray%.prototype.length` getter cannot have been shadowed or replaced.
+pub(super) fn ta_len_intact(g: &G, a: &AV) -> bool {
+    if !g.opts.seal || a.top || a.prim != 0 || a.objs.is_empty() {
+        return false;
+    }
+    let emp = |nk: NK| g.nid.get(&nk).is_none_or(|&n| g.nodes[n as usize].is_empty());
+    let ki = match g.key_ix.get("length") {
+        Some(&ki) => ki,
+        None => {
+            return a.objs.iter().all(|s| g.cls.ta_elems.contains_key(s))
+                && emp(NK::Inh(INH_ALL))
+                && (a.objs.iter().all(|&s| !g.esc[s as usize]) || (emp(NK::Inh(INH_DEF_TA)) && emp(NK::Inh(INH_LEAK))));
+        }
+    };
+    if !emp(NK::Inh(INH_ALL)) || !emp(NK::Inh(ki)) || !emp(NK::Inh(ki | INH_G_BIT)) || !emp(NK::Inh(ki | INH_ACC_BIT)) {
+        return false;
+    }
+    let def_ok = emp(NK::Inh(INH_DEF_TA)) && emp(NK::Inh(ki | INH_DEF_BIT)) && emp(NK::Inh(INH_LEAK));
+    a.objs.iter().all(|&s| g.cls.ta_elems.contains_key(&s) && emp(NK::Field(s, ki)) && (!g.esc[s as usize] || def_ok))
 }
 
 /// predict.rs `set` hook: [[Set]] of k on a prototype or instance site that reaches a setter (true: handled — the setters

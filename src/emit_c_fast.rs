@@ -1129,7 +1129,8 @@ pub fn plan(f: &LFunc, fr: &emit_gc::Frame, strs: &Strings, sw: &switch::Switche
         let ints = l.ints();
         if let Some(r) = &ints {
             let ninsts: usize = l.set.iter().map(|&b| f.blocks[b as usize].insts.len()).sum();
-            let has_any = ninsts <= 600 && l.arrays(r).iter().any(|a| a.ta == Ta::Any);
+            let u8_limit = if l.inner.is_empty() { 600 } else { 1000 };
+            let has_any = ninsts <= u8_limit && l.arrays(r).iter().any(|a| a.ta == Ta::Any);
             if has_any {
                 emit(&mut p, l, fr, strs, sw, Some(r), CopyMode::U8, false);
             }
@@ -1349,6 +1350,7 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
         }
         let n = match l.defs.get(&y) {
             Some(LOp::Opt(OOp::ArrLen(a))) if !l.pushes => l.root(*a).map(|r| format!("(int64_t)TSN2_PARR({})->len", rx(&r))),
+            Some(LOp::Opt(OOp::TaLen(a))) => l.root(*a).map(|r| format!("(int64_t)tsn2_ta({})->len", rx(&r))),
             _ => l.konst(y).map(|k| k.to_string()).or_else(|| l.root(y).map(|r| format!("(int64_t){}", rx(&r)))),
         };
         if let Some(n) = n {
@@ -1409,7 +1411,7 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
         }
         match defs.get(&x) {
             Some(LOp::ConstF64(c)) => c.is_finite() && *c == c.trunc() && c.abs() <= (1i64 << 40) as f64 && (*c != 0.0 || c.is_sign_positive()),
-            Some(LOp::Opt(OOp::Conv(LTy::I32, LTy::F64, _) | OOp::ToI32(..) | OOp::BitBin(..) | OOp::ArrLen(_) | OOp::StrLen(_))) => true,
+            Some(LOp::Opt(OOp::Conv(LTy::I32, LTy::F64, _) | OOp::ToI32(..) | OOp::BitBin(..) | OOp::ArrLen(_) | OOp::TaLen(_) | OOp::StrLen(_))) => true,
             Some(LOp::Opt(OOp::MathFn("tsn2p_clz32", _) | OOp::MathFn2("tsn2p_imul", ..))) => true,
             Some(LOp::BoxF64(a)) => small_init_val(f, defs, *a, depth + 1),
             Some(LOp::Opt(OOp::MathFn2("tsn2p_fmin" | "tsn2p_fmax", a, b))) => small_init_val(f, defs, *a, depth + 1) && small_init_val(f, defs, *b, depth + 1),
