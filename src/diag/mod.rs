@@ -10,6 +10,7 @@
 //! Output is deterministic: diagnostics are deduplicated by (code, location, message), sorted by (file, line, column, severity,
 //! code, message), and capped by `--max-errors` (default 200) with a count line.
 pub mod catalog;
+pub mod check;
 pub mod fixit;
 
 use std::collections::HashMap;

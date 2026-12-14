@@ -440,6 +440,9 @@ fn main_inner() {
         // in one Node runs as CommonJS)
         if !nodelib::is_lib_file(f) && !npm::is_js(f) {
             cjs_wrapper_globals(&mut handle, f, &mut rep);
+            if check {
+                diag::check::unsupported_syntax(&mut handle, f, &mut rep);
+            }
         }
     }
     if rep.errors() > 0 {

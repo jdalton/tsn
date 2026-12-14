@@ -64,7 +64,7 @@ const catalog: Entry[] = [
   {
     code: "TSN2002",
     title: "class feature not supported yet",
-    documentation: "## TSN2002 — class feature not supported yet\n**What:** a class member or form (accessor, private member, static block, decorator, class expression, constructor form, …) tsn cannot compile yet.\n**Why:** classes become fixed C structs with static dispatch; some forms need dynamic objects.\n**Rewrite:** use plain methods and fields; move setup code into the constructor; declare the class at top level.\nBefore: `const C = class { static { init(); } };`\nAfter:  `class C {}  init();`\n",
+    documentation: "## TSN2002 — class feature not supported yet\n**What:** a class member or form (accessor, private member, static block, decorator, class expression, constructor form, …) tsn cannot compile yet.\nOn project TypeScript sources, `tsn check` reports each decorator, including class and member decorators and legacy parameter decorators.\n**Why:** classes become fixed C structs with static dispatch. Some forms need dynamic objects, and tsn skips the runtime work of applying decorators.\n**Rewrite:** use plain methods and fields, move setup code into the constructor, or call the decorator's registration logic explicitly.\nBefore: `const C = class { static { init(); } };`\nAfter:  `class C {}  init();`\n",
   },
   {
     code: "TSN2003",
@@ -209,7 +209,7 @@ const catalog: Entry[] = [
   {
     code: "TSN2042",
     title: "workers and concurrency",
-    documentation: "## TSN2042 — workers and concurrency\n**What:** a `worker_threads`, `Atomics`, `SharedArrayBuffer` or `MessageChannel` form tsn does not implement yet.\n**Why:** tsn's runtime is a single heap, so `worker_threads.Worker` is not supported yet; shared-memory forms are limited.\n**Rewrite:** do the work in-process with async I/O, or run a separate program with `child_process.spawn` / `spawnSync`.\nBefore: `new Worker(code, { eval: true })`\nAfter:  `spawn(process.execPath, [\"helper.ts\"])  // in-process: for await (const x of fs.promises.glob(...)) { ... }`\n",
+    documentation: "## TSN2042 — workers and concurrency\n**What:** a `worker_threads`, `Atomics`, `SharedArrayBuffer` or `MessageChannel` form tsn does not implement yet.\nOn project TypeScript sources, `tsn check` reports direct `new` expressions using the `Worker` export from `node:worker_threads` or `worker_threads`. This covers named imports (including aliases), namespace and default imports, and literal `[\"Worker\"]` access on those imports. Constructor references, type-only uses, and calls through reassigned or forwarded values are outside this check's scope. Native compilation still uses the runtime implementation and its `ERR_TSN_UNSUPPORTED` guard.\n**Why:** tsn's runtime is a single heap, so `worker_threads.Worker` is not supported yet; shared-memory forms are limited.\n**Rewrite:** do the work in-process with async I/O, or run a separate program with `child_process.spawn` / `spawnSync`.\nBefore: `import { Worker } from \"node:worker_threads\"; new Worker(\"./worker.js\")`\nAfter:  `spawn(process.execPath, [\"helper.ts\"])  // in-process: for await (const x of fs.promises.glob(...)) { ... }`\n",
   },
   {
     code: "TSN2060",
