@@ -97,15 +97,19 @@ impl Switches {
                 LTerm::Unreachable => {}
             }
         }
-        // a block that only tests the next constant
+        // a block that only tests the next constant, and whose edges pass nothing it computes: the switch skips it (`a || b
+        // || c` passes each test's result to the join: `x === 32 || x === 35` read the 35 test's result uncomputed)
         let link = |b: u32, v: LVal| -> bool {
             let bl = &f.blocks[b as usize];
+            let LTerm::Branch(_, _, ta, _, ea) = &bl.term else { return false };
             bl.params.is_empty()
                 && tests[b as usize].is_some_and(|t| t.0 == v)
                 && bl.insts.len() <= 4
                 && bl.insts.iter().all(|i| {
                     matches!(i.op, LOp::ConstF64(_) | LOp::F64Cmp(..) | LOp::Opt(OOp::StrictEqNum(..) | OOp::IntCmp(..) | OOp::Conv(_, LTy::I64, _)))
                         && used_by.get(&i.dst).is_none_or(|u| u.iter().all(|x| *x == b))
+                        && !ta.contains(&i.dst)
+                        && !ea.contains(&i.dst)
                 })
         };
         let mut inner: Vec<u32> = Vec::new();
