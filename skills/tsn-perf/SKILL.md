@@ -8,9 +8,9 @@ description: Profile, audit, and optimize an existing TypeScript/Node codebase f
 `tsn` compiles TypeScript ahead-of-time to native machine code (no JS JIT). Unlike V8/JSC, `tsn` cannot wait for runtime warm-up to speculate on types or inline hot call sites — **clear static types, monomorphic shapes, and allocation discipline directly determine the generated native code**.
 
 Every optimization you make MUST satisfy four non-negotiable rules:
-1. **Type-First Clarity (Upstream-PR Quality)**: Every edit must make the codebase's own TypeScript types clearer, stricter, and easier to maintain — the kind of PR an upstream maintainer would gladly merge even without `tsn`. **Never** add `tsn`-only comments/pragmas, ugly `| 0` noise, or unreadable micro-hacks.
+1. **Type-First Clarity — Never Do the Compiler's Job by Hand**: Every edit must make the codebase's own TypeScript types, data structures, or abstractions **cleaner and stricter** — the kind of PR an upstream maintainer would gladly merge on its own merits. **Never** make TypeScript uglier to work around a missing compiler optimization: do **not** add `tsn`-only comments/pragmas, ugly `| 0` noise, manual inlining of clean small helper functions, or boilerplate local variables shadowing `.length` or module globals. If `tsn audit` exposes a hot site that would require making idiomatic TypeScript uglier to silence, leave the user code clean and file/fix that optimization in `tsn` itself.
 2. **100% Byte-Identical Behavior with Node.js**: Verified with automated output diffs and the project's full upstream test suite.
-3. **Zero Node.js Regression**: Good `tsn` optimizations (tight types, monomorphic shapes, typed arrays, eliminating hot-path exceptions/generators/allocations) should keep Node.js just as fast or faster too.
+3. **Zero Node.js Regression**: Good `tsn` optimizations (tight types, monomorphic shapes, typed arrays, eliminating hot-path exceptions/generators/allocations) must never regress Node.js (not speeding up Node.js when V8 already JIT-specializes a type is fine, as long as the TypeScript itself is strictly cleaner).
 4. **Measured A/B on the Same Host**: Use interleaved A/B runs (`A, B, A, B, ...`) and drop any edit that complicates code without a reproducible (>3%) gain in wall/CPU time or memory.
 
 ---
@@ -58,7 +58,7 @@ Key categories reported by `tsn audit`:
 - **`boxed-arith` (`TSNP002`)**: Arithmetic/bitwise/compare inside a loop stayed boxed `TsnV` because an operand wasn't proven `number` (`any` / `unknown` / `number | undefined`).
 - **`float-in-int-loop` (`TSNP002`)**: Loop counter, bound, or array index stayed `double` (`F64`) instead of lowering to `int64` (`I64`) — bound loops by `arr.length`, guard integer parameters with `Number.isInteger(...)`, or use `Int32Array`/`Uint8Array`.
 - **`generic-prop` (`TSNP002`)**: Property access fell back to dynamic IC (`tsn2p_getm`) instead of a direct struct slot (`obj->f[slot]`) — caused by `any`/`Record<string, any>`, runtime `enum` lookups, conditional property attachment, or `delete obj.prop`.
-- **`dynamic-elem` (`TSNP002`)**: Array/buffer indexing or `.length` inside a loop couldn't lower to direct `TypedArray` / `TsnArr` loads — narrow the container to a concrete `Uint8Array`/`Int32Array`/`Float64Array`/`T[]` and hoist `const len = arr.length`.
+- **`dynamic-elem` (`TSNP002`)**: Array/buffer indexing or `.length` inside a loop couldn't lower to direct `TypedArray` / `TsnArr` loads — narrow the container from `any`, `ArrayLike<number>`, or a union to a concrete `Uint8Array`/`Int32Array`/`Float64Array`/`T[]`.
 - **`dynamic-call` (`TSNP003`)**: Indirect/polymorphic call inside a loop (`CallMethod`/`CallVal`).
 - **`loop-alloc` / `loop-throw` (`TSNP001`)**: Object/array/closure allocations, generators, or `throw` inside loops.
 - **`erased-js` (`TSNP004`)**: Compiled `.js` file with a sibling `.ts` source (types erased before `tsn` saw them).
@@ -107,7 +107,7 @@ grep "(hinted)" /tmp/out.c | grep "^TSN2_UFN.*{" | sed 's/.*\/\/ //' | sort   # 
 - `tsn` emits **specialized fast-loop clones** (`pNu:`/`fNu_*:` with raw `Uint8Array`/`DataView` pointers, `TSN2_PINSTR->s[slot]` direct slots) **alongside** a boxed fallback (`b0..bN:`). **Do not optimize `b*:` fallback blocks that never execute!** Instead check:
   1. Did the hot loop *get* an `f*u_` unboxed clone?
   2. Does a helper call or `goto bN;` inside the loop force an early bailout back to boxed fallback?
-  3. Are you re-entering a per-element helper millions of times (re-running `p*u:` guards & `tsn2p_get_len` on every byte)?
+  3. Are dynamic container types (`any` / union / `ArrayLike<number>`) or polymorphic fields preventing `f*u_` from specializing? (If the TypeScript is already cleanly typed and the slowdown is purely a missing inlining/hoisting optimization, stop and file it as a `tsn` compiler improvement rather than uglifying the TS source.)
 - Common `out.c` symbols in hot executed blocks:
   - `tsn2_add` / `tsn2_sub_v` / `tsn2_mul_v` / `tsn2_tonum` → boxed dynamic math (`any`/union leaked)
   - `tsn2p_getm` / `tsn2_get` / `tsn2_set` → polymorphic property or runtime `enum` lookup
@@ -130,10 +130,10 @@ Apply **one hypothesis at a time**, re-running `tsn audit`, parity checks, and i
 - Initialize **every class/object field unconditionally in the constructor in a fixed order** (`undefined`/`null`/`0` instead of omitting optional properties or attaching them lazily). Never use `delete obj.prop` on hot objects (use `undefined` or a `Map`).
 - Replace runtime `export enum Foo { A = 0, B = 1 }` in hot internal code with **`const enum`** or literal numeric constants (`const enum` lowers `switch (state)` to a C jump table and eliminates `tsn2p_getm` on every reference, while keeping public `export enum` at API boundaries if needed).
 
-### 2. Lift Per-Element TypedArray/DataView Helpers to Block/Range Loops (Binary / Compression / Math Kernels)
-- When profiling shows millions of calls to a small per-byte/per-element helper (e.g., `insertTree`, `cacheMatches`, `readPixel`), lift the loop into a clean block/range function (`collectBlockMatches`, `insertTreeRange`) and pass explicit `dataLen: number` and offset parameters instead of re-reading `.length` and module globals on every element.
-- This lets `tsn` (and Bun AoT) hoist TypedArray/DataView invariants (`p*u:`) once per block instead of millions of times per run.
-- Verify with `TSN_OUT` that the refactored loop keeps its `f*u_` unboxed clone (over-stuffing a single loop can occasionally disable `f*u_`).
+### 2. Narrow Container Types & Integer Ranges (Unlocks TypedArray & `int64` Loops)
+- Replace loose container types (`ArrayLike<number>`, `Uint8Array | number[]`, `Buffer | string`, `any[]`) with concrete `Uint8Array` / `Int32Array` / `Float64Array` / `T[]` at module and function boundaries.
+- Bound integer loops clearly by `arr.length` or typed integer limits, and narrow `number | undefined` / `string | number` unions once before entering hot loops so `tsn` can lower loop counters and indices to `int64` (`I64`) without `| 0` noise.
+- Keep abstractions clean: do **not** manually inline well-factored helper functions or introduce boilerplate local aliases for `.length` or module globals just to appease the compiler — those are compiler responsibilities, not user-code refactors.
 
 ### 3. Eliminate Hot-Path Exceptions & `Error` Allocations (Often 1.5×–3×)
 - `new Error(...)` captures a full native stack trace (`_Unwind_Backtrace`).
