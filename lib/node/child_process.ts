@@ -8,7 +8,7 @@ import process from "./process.ts";
 import { pathFromFileURL } from "./internal/file_url.ts";
 import { AbortError, invalidArgType, invalidArgValue, codedRangeError, validateAbortSignal } from "./internal/errors.ts";
 import { EventEmitter, addAbortListener } from "./events.ts";
-import { FdReadable, PipeWritable, SocketDuplex, uvError } from "./internal/fdstream.ts";
+import { PipeReadable, PipeWritable, SocketDuplex, uvError } from "./internal/fdstream.ts";
 
 declare function __tsn2_spawn_sync(nt: unknown, file: string, args: string[], env: string[], cwd: string, modes: number[], input: unknown, timeout: number, killSignal: number, maxBuffer: number): any[];
 declare function __tsn2_errname(no: number): string;
@@ -255,15 +255,15 @@ export function execFileSync(file: string, args?: unknown, options?: unknown): a
 }
 
 // ---- the asynchronous API (lib/internal/child_process.js, lib/child_process.js) on the event loop ----
-// ChildProcess: pid, stdin (PipeWritable), stdout / stderr (FdReadable), stdio, exitCode / signalCode, killed, spawnfile,
+// ChildProcess: pid, stdin (PipeWritable), stdout / stderr (PipeReadable), stdio, exitCode / signalCode, killed, spawnfile,
 // spawnargs; events spawn, exit, close (after exit and every output pipe closed), error. From fd 3 on a
 // pipe is a Duplex (SocketDuplex). IPC (fork, stdio "ipc"), uid / gid are not supported yet.
 export class ChildProcess extends EventEmitter {
   pid: number | undefined = undefined;
   stdin: PipeWritable | null = null;
-  stdout: FdReadable | null = null;
-  stderr: FdReadable | null = null;
-  stdio: (FdReadable | PipeWritable | SocketDuplex | null)[] = [null, null, null];
+  stdout: PipeReadable | null = null;
+  stderr: PipeReadable | null = null;
+  stdio: (PipeReadable | PipeWritable | SocketDuplex | null)[] = [null, null, null];
   exitCode: number | null = null;
   signalCode: string | null = null;
   killed: boolean = false;
@@ -328,7 +328,7 @@ function maybeClose(cp: ChildProcess): void {
 // Node's flushStdio: outputs nobody reads are resumed so they reach EOF and close
 function flushStdio(cp: ChildProcess): void {
   for (let i = 1; i < cp.stdio.length; i++) {
-    const s = cp.stdio[i] as FdReadable | SocketDuplex | null;
+    const s = cp.stdio[i] as PipeReadable | SocketDuplex | null;
     if (s === null || !s.readable) continue;
     s.resume();
   }
@@ -378,7 +378,7 @@ function startChild(n: Normalized, options: Record<string, unknown>): ChildProce
   if (fds[0] >= 0) cp.stdin = new PipeWritable(fds[0]);
   for (let i = 1; i <= 2; i++) {
     if (fds[i] < 0) continue;
-    const rd = new FdReadable(fds[i]);
+    const rd = new PipeReadable(fds[i]);
     cp.__closesNeeded++;
     rd.on("close", () => maybeClose(cp));
     if (i === 1) cp.stdout = rd;
@@ -550,7 +550,7 @@ export function execFile(file: string, ...rest: unknown[]): ChildProcess {
       timeoutId = null;
     }, opts.timeout);
   }
-  function collect(stream: FdReadable | null, which: string, chunks: unknown[], addLen: (n: number) => number): void {
+  function collect(stream: PipeReadable | null, which: string, chunks: unknown[], addLen: (n: number) => number): void {
     if (!stream) return;
     if (encoding) stream.setEncoding(encoding as BufferEncoding);
     stream.on("data", function onChildData(chunk: unknown) {

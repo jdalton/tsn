@@ -7,6 +7,8 @@ import { Duplex, Readable, Writable } from "./streams.ts";
 import type { DuplexOptions, StreamCallback } from "./streams.ts";
 import { Buffer } from "../buffer.ts";
 
+declare function __tsn2_io_ref(h: number, ref: boolean): void;
+declare function __tsn2_set_blocking(fd: number, on: boolean): number;
 declare function __tsn2_io_watch(fd: number, events: number, cb: (events: number) => void): number;
 declare function __tsn2_io_unwatch(h: number): void;
 declare function __tsn2_io_modify(h: number, events: number): void;
@@ -187,9 +189,53 @@ function errnoException(no: number, syscall: string): Error {
   return e;
 }
 
+// TypeScript's synchronous RPC channel uses these descriptors directly. Read the
+// current fd from the stream so a retained handle cannot operate on a reused fd.
+class PipeHandle {
+  constructor(public owner: FdReadable | FdWritable) {}
+  get fd(): number {
+    return this.owner.__fd;
+  }
+  setBlocking(on: boolean): number {
+    return __tsn2_set_blocking(this.fd, on);
+  }
+}
+
+export class PipeReadable extends FdReadable {
+  _handle: PipeHandle | null = new PipeHandle(this);
+  __refed: boolean = true;
+
+  ref(): this {
+    this.__refed = true;
+    if (this.__watch >= 0) __tsn2_io_ref(this.__watch, true);
+    return this;
+  }
+
+  unref(): this {
+    this.__refed = false;
+    if (this.__watch >= 0) __tsn2_io_ref(this.__watch, false);
+    return this;
+  }
+
+  __startRead(): void {
+    super.__startRead();
+    if (!this.__refed && this.__watch >= 0) __tsn2_io_ref(this.__watch, false);
+  }
+
+  __release(): void {
+    this._handle = null;
+    super.__release();
+  }
+}
+
 // The write end of a pipe (a child's stdin), non-blocking: what does not fit waits for the reader in the event loop, which
 // the pending write keeps alive (libuv: try the write, then queue it).
 export class PipeWritable extends FdWritable {
+  _handle: PipeHandle | null = new PipeHandle(this);
+  // No idle watcher on the write end. Pending writes keep the loop alive.
+  ref(): this { return this; }
+  unref(): this { return this; }
+
   __watch: number = -1;
   __data: Buffer | null = null;
   __off: number = 0;
@@ -244,6 +290,7 @@ export class PipeWritable extends FdWritable {
 
   __release(): void {
     this.__unwatch();
+    this._handle = null;
     super.__release();
   }
 
