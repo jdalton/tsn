@@ -411,13 +411,13 @@ TSN2_FN TsnV tsn2_def_setter_e(TsnV o, TsnV k, TsnV f) { return tsn2_def_acc(o, 
 // tsn2_def_field's cache of new keys: (class, key) -> the class after the key was added in an inline slot (a key transition
 // of an ordinary class never changes; classes are never freed). A constructor that the compiler does not allocate with its
 // keys (it observes `this`, e.g. `Object.freeze(this)`) defines its fields through this on every instance.
-typedef struct { const TsnHC2 *h; const TsnStr2 *k; TsnHC2 *c; } TsnDfC2;
+typedef struct { const TsnHC2 *h; const TsnStr2 *k; TsnHC2 *c; uint32_t slot; } TsnDfC2;
 TSN2_VAR TsnDfC2 *tsn2_dfc;
-#define TSN2_DFC_N 1024
+#define TSN2_DFC_N 4096
 static inline TsnDfC2 *tsn2_dfc_at(const TsnHC2 *h, const TsnStr2 *k) {
   return &tsn2_dfc[((((uintptr_t)h >> 4) * 31) ^ ((uintptr_t)k >> 4)) & (TSN2_DFC_N - 1)];
 }
-// CreateDataPropertyOrThrow (class fields)
+// CreateDataPropertyOrThrow (class fields and post-spread object literal properties)
 TSN2_FNS TsnV tsn2_def_field(TsnV o, TsnV key, TsnV v) {
   TsnObj2 *p = tsn2_o(o);
 #if !(defined(TSN2_DICT_STRESS) && TSN2_DICT_STRESS > 1)
@@ -426,8 +426,8 @@ TSN2_FNS TsnV tsn2_def_field(TsnV o, TsnV key, TsnV v) {
     TsnDfC2 *e = tsn2_dfc_at(h, tsn2_s(key));
     if (e->h == h && e->k == tsn2_s(key)) {
       TSN2_ACCN(6);
-      if (tsn2_isfn(v)) tsn2_fn_setname(v, tsn2_s(key), "");
-      uint32_t i = h->nkeys;
+      if (tsn2_isfn(v)) { tsn2_fn_setname(v, tsn2_s(key), ""); p = tsn2_o(o); }
+      uint32_t i = e->slot;
       p->s[i] = v; if (tsn2_isheapv(v)) tsn2_wb(&p->s[i]); p->hc = e->c;
       return TSN2_UNDEF;
     }
@@ -438,15 +438,22 @@ TSN2_FNS TsnV tsn2_def_field(TsnV o, TsnV key, TsnV v) {
   TsnHC2 *h0 = p->hc;
   if (h0->kind == TSN2_K_ARRAY && (tsn2_index_key(k) >= 0 || k == tsn2_k_length)) tsn2_rt_unsupported("a class field on an array element");
   tsn2_fn_setname(v, k, "");
-  // (cached: a new key of an ordinary extensible class, added in an inline slot as a plain data property)
-  bool fresh = !(h0->oflags & (TSN2_HC_NOEXT | TSN2_HC_PROTO | TSN2_HC_DICT)) && h0->kind == TSN2_K_PLAIN && !tsn2_hc_kinded(h0) && tsn2_hc_find(h0, k) < 0;
+  // (cached: a new key added in an inline slot, or an existing plain writable/enum/conf inline data key overwritten in place)
+  int j0 = (!(h0->oflags & (TSN2_HC_NOEXT | TSN2_HC_PROTO | TSN2_HC_DICT | TSN2_HC_SEALMASK))
+            && h0->kind == TSN2_K_PLAIN && !tsn2_hc_kinded(h0)) ? tsn2_hc_find(h0, k) : -2;
   tsn2_def_own(o, k, v, 0);
-  if (fresh && !tsn2_pend) {
+  if (j0 >= -1 && !tsn2_pend) {
     TsnHC2 *c = tsn2_o(o)->hc;
-    if (c->parent && c->nkeys == h0->nkeys + 1 && c->nkeys <= c->cap && c->keys[h0->nkeys] == k && !tsn2_hc_attr(c, h0->nkeys) && !(c->oflags & TSN2_HC_DICT) && !tsn2_hc_kinded(c)) {
+    if (j0 < 0) {
+      if (c->parent && c->nkeys == h0->nkeys + 1 && c->nkeys <= c->cap && c->keys[h0->nkeys] == k && !tsn2_hc_attr(c, h0->nkeys) && !(c->oflags & TSN2_HC_DICT) && !tsn2_hc_kinded(c)) {
+        if (!tsn2_dfc) { tsn2_dfc = (TsnDfC2 *)calloc(TSN2_DFC_N, sizeof *tsn2_dfc); if (!tsn2_dfc) tsn2_oom(); }
+        TsnDfC2 *e = tsn2_dfc_at(h0, k);
+        e->h = h0; e->k = k; e->c = c; e->slot = h0->nkeys;
+      }
+    } else if (c == h0 && h0->nkeys <= h0->cap && (uint32_t)j0 < h0->cap && tsn2_hc_attr(h0, (uint32_t)j0) == 0) {
       if (!tsn2_dfc) { tsn2_dfc = (TsnDfC2 *)calloc(TSN2_DFC_N, sizeof *tsn2_dfc); if (!tsn2_dfc) tsn2_oom(); }
       TsnDfC2 *e = tsn2_dfc_at(h0, k);
-      e->h = h0; e->k = k; e->c = c;
+      e->h = h0; e->k = k; e->c = h0; e->slot = (uint32_t)j0;
     }
   }
   return TSN2_UNDEF;

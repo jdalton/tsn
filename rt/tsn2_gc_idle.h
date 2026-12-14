@@ -19,13 +19,13 @@ TSN2_FN bool tsn2_gc_idle_due(void) {
   return !(e && e[0] == '0');
 }
 // A major collection only when the old space has grown by a quarter of the live data (and 1 MiB) since the last one,
-// or when the heap span (hi - lo) has fragmented past idle_span, or pinned nursery pages exceed 4 MiB: else a minor one.
+// or when the heap span (hi - lo) has fragmented past idle_span, or pinned nursery pages grew past idle_pin_pages: else a minor one.
 TSN2_FN bool tsn2_gc_idle_major(void) {
   size_t old = tsn2_gc.used > tsn2_gc.young_bytes ? tsn2_gc.used - tsn2_gc.young_bytes : 0;
   size_t span = (size_t)(tsn2_gc.hi - tsn2_gc.lo);
   return old > tsn2_gc.live_major + tsn2_gc.live_major / 4 + TSN2_IDLE_MIN
       || (tsn2_gc_idle_span && span > tsn2_gc_idle_span)
-      || tsn2_gc.npinned_pages * TSN2_NPAGE_BYTES > (4u << 20);
+      || (tsn2_gc.nreserve && tsn2_gc.npinned_pages > tsn2_gc_idle_pin_pages);
 }
 TSN2_FN void tsn2_gc_idle(void) {
   tsn2_gc_collect(tsn2_gc_idle_major());
@@ -48,8 +48,15 @@ TSN2_FN void tsn2_gc_idle(void) {
       tsn2_gc_release_min(tsn2_gc.nlo + (i << TSN2_NPAGE_SHIFT), tsn2_gc.nlo + (j << TSN2_NPAGE_SHIFT), 4096);
       i = j;
     }
+    tsn2_gc_nur_thp(true);   // re-enable THP on nursery so the next active burst faults 2 MiB pages instead of 4 KiB
   }
-  if (!getenv("TSN2_GC_NURSERY")) tsn2_gc.young_budget = 1u << 20;
+  if (!getenv("TSN2_GC_NURSERY")) {
+    size_t yb = tsn2_gc.live_major / 8;
+    size_t cap = tsn2_nursery_cap() / 4;
+    if (yb > cap) yb = cap;
+    if (yb < (1u << 20)) yb = 1u << 20;
+    tsn2_gc.young_budget = yb;
+  }
 #if defined(__GLIBC__)
   malloc_trim(0);
 #endif

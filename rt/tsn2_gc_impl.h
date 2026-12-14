@@ -60,7 +60,7 @@ TSN2_FN size_t tsn2_gc_envsize(const char *n, size_t def) {
 TSN2_VAR bool tsn2_turn_on, tsn2_turn_pend, tsn2_turn_miss;   // minor collections at turn boundaries (tsn2_gc_turn, below)
 TSN2_VAR size_t tsn2_nursery_max;   // the nursery size TSN2_GC_NURSERY fixes, or 0
 TSN2_VAR size_t tsn2_gc_next_span, tsn2_gc_idle_span;   // heap span (hi - lo) triggers for major / idle-major collection
-TSN2_VAR size_t tsn2_gc_next_pin_pages;                 // dynamic pinned-nursery-page threshold for major GC
+TSN2_VAR size_t tsn2_gc_next_pin_pages, tsn2_gc_idle_pin_pages;   // dynamic pinned-nursery-page thresholds for major / idle-major GC
 TSN2_VAR void *tsn2_gc_big_tail[TSN2_NBIN];             // tail pointers for big[] so high-address blocks go to the back
 TSN2_VAR size_t tsn2_gc_mid_bytes;                      // free bytes in large-buffer bins [TSN2_MID_LO, TSN2_MID_HI) (32..256 KiB)
 #define TSN2_MID_LO 20u                                 // tsn2_bin(4096)  = 32 KiB
@@ -134,6 +134,7 @@ TSN2_FN TSN2_RCOLD void tsn2_gc_init(void) {
   tsn2_gc.next_major = tsn2_gc.old_min;
   tsn2_gc_next_span = tsn2_gc_idle_span = tsn2_gc.old_min * 4;
   tsn2_gc_next_pin_pages = (16u << 20) >> TSN2_NPAGE_SHIFT;
+  tsn2_gc_idle_pin_pages = (4u << 20) >> TSN2_NPAGE_SHIFT;
   { const char *g = getenv("TSN2_GC_GROWTH"); tsn2_gc.growth = g && atof(g) > 1 ? atof(g) : 2.0; }
   tsn2_gc.epoch = 1;
   tsn2_gc.reloc_seq = 1;
@@ -1735,6 +1736,7 @@ TSN2_FN void tsn2_major(void) {
     size_t np_next = tsn2_gc.npinned_pages * 2;
     size_t np_min = (16u << 20) >> TSN2_NPAGE_SHIFT;
     tsn2_gc_next_pin_pages = np_next > np_min ? np_next : np_min;
+    tsn2_gc_idle_pin_pages = tsn2_gc.npinned_pages + tsn2_gc.npinned_pages / 4 + ((4u << 20) >> TSN2_NPAGE_SHIFT);
   }
 #ifdef __APPLE__
   memset(tsn2_live, 0, ((size_t)(top - tsn2_gc.lo) >> 7) + 8);
@@ -1903,7 +1905,13 @@ TSN2_FN __attribute__((noinline)) void tsn2_gc_collect(bool major) {
   }
   tsn2_gc_thp(true);   // keep nursery on THP (and old space NOHUGEPAGE when nursery is enabled)
   tsn2_hcs_seen = tsn2_nhcs;
-  if (!major && tsn2_gc.young_budget < tsn2_nursery_cap()) tsn2_gc.young_budget *= 2;
+  if (!major) {
+    size_t cap = tsn2_nursery_cap();
+    if (tsn2_gc.young_budget < cap) {
+      tsn2_gc.young_budget *= 2;
+      if (tsn2_gc.young_budget > cap) tsn2_gc.young_budget = cap;
+    }
+  }
   tsn2_gc.nyoung = 0;
   tsn2_gc.young_bytes = 0;
   if (tsn2_gc.verify && (major || !tsn2_gc.stress || tsn2_gc.n_minor % 16 == 0)) tsn2_gc_verify();

@@ -100,7 +100,29 @@ TSN2_FN TsnV tsn2_copy_data_props(TsnV target, TsnV src, TsnV excluded) {
     }
     return target;
   }
-  if ((excluded == TSN2_UNDEF || !((TsnArr2 *)tsn2_o(excluded))->len) && tsn2_plain_order(tsn2_o(src))) { tsn2_copy_plain(target, src, false); return target; }
+  if (tsn2_o(src)->hc->kind == TSN2_K_PLAIN && tsn2_o(src)->hc->nkeys == 0) return target;
+  if (tsn2_plain_order(tsn2_o(src))) {
+    uint32_t exlen = excluded == TSN2_UNDEF ? 0 : ((TsnArr2 *)tsn2_o(excluded))->len;
+    if (exlen == 0) { tsn2_copy_plain_ex(target, src, false, 0); return target; }
+    if (exlen <= 8 && tsn2_o(src)->hc->nkeys <= 64) {
+      TsnStr2 *exk[8];
+      for (uint32_t e = 0; e < exlen; e++) {
+        TsnV ev = tsn2_arr_get((TsnArr2 *)tsn2_o(excluded), e);
+        exk[e] = (tsn2_isstr(ev) && tsn2_s(ev)->interned) ? tsn2_s(ev) : tsn2_key(ev);
+        if (tsn2_pend) return target;
+      }
+      TsnHC2 *sh = tsn2_o(src)->hc;
+      if (tsn2_plain_order(tsn2_o(src)) && sh->nkeys <= 64) {
+        uint64_t exmask = 0;
+        for (uint32_t e = 0; e < exlen; e++) {
+          int j = tsn2_hc_find(sh, exk[e]);
+          if (j >= 0) exmask |= 1ull << (uint32_t)j;
+        }
+        tsn2_copy_plain_ex(target, src, false, exmask);
+        return target;
+      }
+    }
+  }
   uint32_t n;
   TsnStr2 **ks = tsn2_own_enum_keys(tsn2_o(src), &n);   // interned keys (malloc'd)
   for (uint32_t i = 0; i < n; i++) {
