@@ -519,7 +519,7 @@ pub struct Globals {
 pub fn collect_globals(file: P<SourceFile>, g: &mut Globals) -> Vec<DeclId> {
     let path = file.file_name();
     let mut vars = Vec::new();
-    let assigned = fnvar::assigned(file, Kind::FunctionDeclaration);
+    let assigned = fnvar::assigned(file);
     // a built-in module's implementation: the exports object require() returns (hir_cjs.rs)
     if super::nodelib::is_lib_file(file) {
         let id = cjs::builtin_obj_id(path);
@@ -603,7 +603,6 @@ pub fn lower_module(c: &mut Checker, file: P<SourceFile>, g: &Globals) -> Res<Mo
     // module variables are storage from the start (functions may read them before their declaration runs: TDZ is not modelled)
     let mut m = Module { path: file.file_name().to_string(), module_vars: collect_globals(file, &mut Globals { npm: g.npm.clone(), cyclic: g.cyclic.clone(), ..Default::default() }), ..Default::default() };
     m.lexical = tdz::lexical_ids(file, &g.tdz);
-    l.private_bindings(&mut m.module_vars);
     let mut stack = vec![init_id(file.file_name())];
     l.scan_captures(file.as_node(), &mut stack);
     l.template_objects(&mut m.init);

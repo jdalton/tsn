@@ -15,11 +15,12 @@ fn body_id(id: DeclId) -> DeclId {
     DeclId(u64::from_str_radix(&h.hex()[..16], 16).unwrap_or(0))
 }
 
-/// Module-level declarations of the requested kind that an assignment in this file targets.
-pub(super) fn assigned(file: P<SourceFile>, kind: Kind) -> FxHashSet<DeclId> {
+/// The module-level function declarations of `file` that an assignment in it targets.
+pub(super) fn assigned(file: P<SourceFile>) -> FxHashSet<DeclId> {
     let mut named: FxHashMap<&str, P<Node>> = FxHashMap::default();
     for &s in file.as_node().statements() {
-        if s.kind() == kind && (kind != Kind::FunctionDeclaration || s.body().is_some())
+        if s.kind() == Kind::FunctionDeclaration
+            && s.body().is_some()
             && let Some(n) = s.name()
         {
             named.insert(n.text(), s);
