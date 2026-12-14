@@ -1,0 +1,34 @@
+getOwn true x
+define true x value 1
+getOwn true symbol
+define true symbol value,writable,enumerable,configurable 2
+true 1 2
+{"value":2,"writable":true,"enumerable":true,"configurable":true}
+define true y get,configurable undefined
+true 3
+getOwn true y
+false
+getOwn true x
+define true x value 5
+true 5
+true 6
+false 5
+true 5
+false false 5
+caught TypeError 'defineProperty' on proxy: trap returned falsish for property 'x'
+set lookups 2
+caught TypeError Cannot redefine property: x
+caught TypeError 'defineProperty' on proxy: trap returned falsish for property 'Symbol(key)'
+caught RangeError getOwn
+caught SyntaxError define
+caught TypeError 'defineProperty' on proxy: trap returned truish for defining non-configurable property 'x' which cannot be non-writable, unless there exists a corresponding non-configurable, non-writable own property of the target object.
+caught TypeError 'defineProperty' on proxy: trap returned truish for defining non-configurable property 'x' which is either non-existent or configurable in the proxy target
+caught TypeError 'defineProperty' on proxy: trap returned truish for adding property 'x'  to the non-extensible proxy target
+caught TypeError 'getOwnPropertyDescriptor' on proxy: trap returned undefined for property 'x' which is non-configurable in the proxy target
+caught TypeError 'getOwnPropertyDescriptor' on proxy: trap reported non-configurable and non-writable for property 'x' which is non-configurable, writable in the proxy target
+caught TypeError 'getOwnPropertyDescriptor' on proxy: trap reported non-configurability for property 'x' which is either non-existent or configurable in the proxy target
+define true x writable undefined
+true
+caught TypeError 'defineProperty' on proxy: trap returned truish for adding property 'x'  that is incompatible with the existing property in the proxy target
+true
+caught TypeError 'defineProperty' on proxy: trap returned truish for adding property 'x'  that is incompatible with the existing property in the proxy target
