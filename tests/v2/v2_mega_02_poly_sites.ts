@@ -27,3 +27,25 @@ delete (Q.prototype as any).m;
 console.log(shapes.map(callM).join(","), new R().g, new Q().g);
 Object.defineProperty(P.prototype, "k", { get() { return 77; }, configurable: true });
 console.log(readK(Object.create(P.prototype)), readK(new P()), shapes.map(readK).join(","));
+
+// Read the same two shapes through one site. Their keys have different overflow
+// indices. Reuse the site with an absent key that becomes inherited, then a getter.
+function wide(count: number, k: number): any {
+  const o: any = {};
+  for (let i = 0; i < count; i++) o["x" + i] = i;
+  o.target = k;
+  return o;
+}
+const holder: any = {};
+const inherited = Object.create(holder);
+const left = wide(22, 61), right = wide(27, 62);
+const pair: any[] = [left, right];
+function readTarget(o: any) { return o.target; }
+for (let i = 0; i < 10; i++) {
+  if (i === 2) left.target = 63;
+  if (i === 3) pair[0] = inherited;
+  if (i === 4) pair[1] = { target: 64 };
+  if (i === 6) holder.target = 65;
+  if (i === 8) Object.defineProperty(holder, "target", { get() { return 66; } });
+  console.log(pair.map(readTarget).join(","));
+}

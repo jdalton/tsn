@@ -291,7 +291,7 @@ static inline __attribute__((always_inline)) bool tsn2p_tyobj(TsnV v) {
 // from a bump arena): most sites of a large program never run, and 64 bytes of .bss each were ~10 MB of pi
 // (REPORT-v2pi §23). The caches hold no pointer the collector owns (as before, in section tsn2_ic).
 // off, own properties: > 0 the slot's place in the object; < 0 word ep of the overflow array, which slot -off - 1 points to.
-// 0: p (a prototype's slot, or tsn2p_absent) while the epoch is ep. What runs inline is an own property in the object at entry 0
+// 0: p (a prototype's slot, or tsn2p_absent) while the epoch is ep. Without TSN2_GETM_PROTO we inline an own property in the object at entry 0
 // (tsn2p_getm: property reads) or a prototype's at entry 0 (tsn2p_getmp: method calls); the rest is tsn2p_getm_o.
 typedef struct TsnPICE2 { TsnHC2 *hc; TsnV *p; uint64_t ep; int32_t off; } TsnPICE2;
 #ifndef TSN2_PIC_N
@@ -452,19 +452,23 @@ TSN2_FN __attribute__((noinline)) TsnV tsn2p_getm_o(TsnV o, TsnStr2 *k, TsnPIC2 
 TSN2_FN __attribute__((noinline)) TsnV tsn2p_getm_o(TsnV o, TsnStr2 *k, TsnPIC2 **cp) { return tsn2p_getm_any(o, k, cp); }
 #endif
 #define tsn2p_getmp_o tsn2p_getm_o
-// TSN2_GETM_PROTO (one-file programs; lir_opt.rs prelude, TSN_V2_GETMP=0: off): entry 0 on a prototype or for an absent key
-// is inline too — a monomorphic site reading a method or an options bag's missing key (lru-cache's `allowStale`,
-// minimatch's `noext`: 75-87 % of their out-of-line reads, REPORT-v2pi §55) no longer calls tsn2p_getm_o.
+// TSN2_GETM_PROTO (one-file programs; lir_opt.rs prelude, TSN_V2_GETMP=0: off): handle the first two
+// entries inline, including overflow slots, prototypes and absent keys. A site alternating between two
+// classes can stay here on either hit. Select the entry first so both paths share the load and epoch check.
 static inline __attribute__((always_inline)) TsnV tsn2p_getm(TsnV o, TsnStr2 *k, TsnPIC2 **cp) {
   TsnPIC2 *c = *cp;
   if (__builtin_expect(c && tsn2_isobj(o), 1)) {
     TsnObj2 *p = tsn2_o(o);
 #ifdef TSN2_GETM_PROTO
-    if (__builtin_expect(p->hc == c->e[0].hc, 1)) {
-      int32_t off = c->e[0].off;
+    const TsnPICE2 *e = c->e;
+#if TSN2_PIC_N > 1
+    if (p->hc != e->hc) e++;
+#endif
+    if (__builtin_expect(p->hc == e->hc, 1)) {
+      int32_t off = e->off;
       if (__builtin_expect(off > 0, 1)) return *(TsnV *)(void *)((char *)p + off);
-      if (off < 0) return ((TsnV *)(uintptr_t)p->s[-off - 1])[c->e[0].ep];
-      if (c->e[0].ep == tsn2_proto_epoch) return *c->e[0].p;
+      if (off < 0) return ((TsnV *)(uintptr_t)p->s[-off - 1])[e->ep];
+      if (e->ep == tsn2_proto_epoch) return *e->p;
     }
 #else
     if (__builtin_expect(p->hc == c->e[0].hc && c->e[0].off > 0, 1)) return *(TsnV *)(void *)((char *)p + c->e[0].off);
