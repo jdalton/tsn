@@ -209,7 +209,7 @@ const catalog: Entry[] = [
   {
     code: "TSN2042",
     title: "workers and concurrency",
-    documentation: "## TSN2042 — workers and concurrency\n**What:** a `worker_threads`, `Atomics`, `SharedArrayBuffer` or `MessageChannel` form tsn does not implement yet.\n**Why:** workers run as native threads with copied messages; shared memory forms are limited.\n**Rewrite:** pass messages (structured data) instead of sharing memory.\nBefore: `new Worker(code, { eval: true })`\nAfter:  `new Worker(new URL(\"./worker.ts\", import.meta.url))`\n",
+    documentation: "## TSN2042 — workers and concurrency\n**What:** a `worker_threads`, `Atomics`, `SharedArrayBuffer` or `MessageChannel` form tsn does not implement yet.\n**Why:** tsn's runtime is a single heap, so `worker_threads.Worker` is not supported yet; shared-memory forms are limited.\n**Rewrite:** do the work in-process with async I/O, or run a separate program with `child_process.spawn` / `spawnSync`.\nBefore: `new Worker(code, { eval: true })`\nAfter:  `spawn(process.execPath, [\"helper.ts\"])  // in-process: for await (const x of fs.promises.glob(...)) { ... }`\n",
   },
   {
     code: "TSN2060",
