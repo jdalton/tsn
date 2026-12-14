@@ -1,13 +1,13 @@
 #!/bin/bash
-# tools/test-sqlite-relax.sh — tools/v2-libs.sh drops --no-relax for a SQLite program only when tools/sqlite-relax-ok.sh
-# shows its libtsn_net.a safe: synthetic archives (a sqlite3.o with and without GOTPCRELX, none) and failing tools, also
+# tools/test-sqlite-relax.sh — tools/v2-libs.sh drops --no-relax for a SQLite program only when its libtsn_net.a is
+# shown safe: synthetic archives (a sqlite3.o with and without GOTPCRELX, none) and failing tools, also
 # under `set -o pipefail`. Linux x86_64 (GNU as / ar / readelf).
 set -u
 TSN=$(cd "$(dirname "$0")/.." && pwd)
 [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] || { echo "skip: Linux x86_64 only"; exit 0; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/tools" "$T/net/target/release"
-cp "$TSN/tools/v2-libs.sh" "$TSN/tools/sqlite-relax-ok.sh" "$T/tools/"
+cp "$TSN/tools/v2-libs.sh" "$T/tools/"
 # (many relocations after the GOTPCRELX: a reader that stops at the first match makes readelf's write fail, SIGPIPE)
 { printf '.text\nf: movq sqlite3_free@GOTPCREL(%%rip), %%rax\n   push sqlite3_free@GOTPCREL(%%rip)\n'
   for i in $(seq 20000); do printf '   call h%d\n' "$i"; done; } > "$T/s.s"

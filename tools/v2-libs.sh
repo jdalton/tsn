@@ -28,10 +28,28 @@ fi
 if grep -qE '^// tsn2-link: (net|sqlite)$' "$1"; then
   L=$TSN/net/target/$R/libtsn_net.a
   [[ -f $L ]] || { echo "tsn: missing $L (tools/remote-build.sh --all, or cd net && cargo build --release)" >&2; exit 1; }
-  # SQLite and GNU ld's relaxation (tools/sqlite-relax-ok.sh): an archive not shown safe links with --no-relax, which
-  # costs the whole program its GOT relaxation (opencode: 21 MB)
+  # GNU as >= 2.45 marks `push sqlite3_free@GOTPCREL(%rip)` (SQLite's sqlite3_overload_function) relaxable and GNU ld
+  # (2.38, 2.44) relaxes that push into a call: sqlite3_open_v2 crashes. net/.cargo/config.toml assembles net's C without
+  # relaxable GOT relocations. --no-relax (the whole program without GOT relaxation: opencode 21 MB) stays unless the
+  # archive's SQLite object is read in full and has no GOTPCRELX: any failure keeps it (tools/test-sqlite-relax.sh;
+  # $AR / $READELF: the tools)
   if [[ $OS == Linux && ${TSN_FORGE_TRIPLE:-$(uname -m)} == x86_64* ]] && grep -qx '// tsn2-link: sqlite' "$1"; then
-    bash "$TSN/tools/sqlite-relax-ok.sh" "$L" || A+=(-Wl,--no-relax)
+    if ! (
+      export LC_ALL=C
+      AR=${AR:-ar} READELF=${READELF:-readelf}
+      T=$(mktemp -d) || exit 1
+      trap 'rm -rf "$T"' EXIT
+      "$AR" t "$L" > "$T/members" 2> /dev/null || exit 1
+      M=$(awk '/(^|-)sqlite3\.o$/ { print; exit }' "$T/members") && [[ -n $M ]] || exit 1
+      "$AR" p "$L" "$M" > "$T/sq.o" 2> /dev/null && [[ -s $T/sq.o ]] || exit 1
+      "$READELF" -rW "$T/sq.o" > "$T/relocs" 2> /dev/null || exit 1
+      grep -q '^Relocation section' "$T/relocs" || exit 1
+      # (grep: 1 = no GOTPCRELX; 0 = found, 2 = error)
+      grep -q 'GOTPCRELX' "$T/relocs"
+      [[ $? == 1 ]]
+    ); then
+      A+=(-Wl,--no-relax)
+    fi
   fi
   A+=("$L" -lpthread -ldl)
   # both Rust static libraries carry the same std objects (one toolchain): let the first definition win (tools/rt-libs.sh)
