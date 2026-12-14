@@ -186,7 +186,7 @@ function nearestPackage(fs: Fs, dir: string): PackageScope | undefined {
 }
 
 function selfExports(scope: PackageScope | undefined, name: string): Json | undefined {
-  return scope !== undefined && property(scope.value, "name") === name ? property(scope.value, "exports") : undefined;
+  return scope !== undefined && property(scope.value, "name") === name ? (property(scope.value, "exports") ?? undefined) : undefined;
 }
 
 function installedPackage(fs: Fs, dir: string, name: string): PackageScope | undefined {
@@ -224,7 +224,7 @@ export function esmMissingFile(fs: Fs, dir: string, spec: string): string | unde
   const pkg = splitPackage(spec);
   if (pkg === undefined || selfExports(nearestPackage(fs, dir), pkg.name) !== undefined) return undefined;
   const installed = installedPackage(fs, dir, pkg.name);
-  if (installed === undefined || property(installed.value, "exports") !== undefined || pkg.subpath === ".") {
+  if (installed === undefined || property(installed.value, "exports") != null || pkg.subpath === ".") {
     return undefined;
   }
   return missingFile(fs, normalize(joinPath(installed.root, pkg.subpath)));
@@ -238,7 +238,7 @@ export function cjsMissing(fs: Fs, dir: string, spec: string): boolean {
   if (pkg === undefined || selfExports(nearestPackage(fs, dir), pkg.name) !== undefined) return false;
   const installed = installedPackage(fs, dir, pkg.name);
   if (installed === undefined) return true;
-  if (property(installed.value, "exports") !== undefined || pkg.subpath === ".") return false;
+  if (property(installed.value, "exports") != null || pkg.subpath === ".") return false;
   return cjsFileOrDir(fs, normalize(joinPath(installed.root, pkg.subpath))) === undefined;
 }
 
@@ -267,13 +267,13 @@ function packageResolve(fs: Fs, dir: string, spec: string, kind: Kind): Resoluti
   const scope = nearestPackage(fs, dir);
   if (scope !== undefined) {
     const exports = selfExports(scope, pkg.name);
-    if (exports !== undefined) return packageExports(fs, scope.root, pkg.subpath, exports, kind);
+    if (exports != null) return packageExports(fs, scope.root, pkg.subpath, exports, kind);
   }
   const installed = installedPackage(fs, dir, pkg.name);
   if (installed === undefined) return undefined;
   const { root, value } = installed;
   const exports = property(value, "exports");
-  if (exports !== undefined) return packageExports(fs, root, pkg.subpath, exports, kind);
+  if (exports != null) return packageExports(fs, root, pkg.subpath, exports, kind);
 
   const main = property(value, "main");
   let found: string | undefined;
@@ -344,7 +344,15 @@ interface MatchedTarget {
 }
 
 function packageExports(fs: Fs, root: string, subpath: string, exports: Json, kind: Kind): Resolution {
-  const first = asObject(exports)?.entries[0];
+  const entries = asObject(exports)?.entries;
+  const first = entries?.[0];
+  if (entries && first) {
+    for (const entry of entries) {
+      if (entry.key.startsWith(".") !== first.key.startsWith(".")) {
+        return failure(`Invalid package config ${root}/package.json. "exports" cannot contain some keys starting with '.' and some not. The exports object must either be an object of package subpath keys or an object of main entry condition name keys only.`);
+      }
+    }
+  }
   const target = first?.key.startsWith(".")
     ? matchMap(exports, subpath)
     : subpath === "." ? { value: exports } : undefined;
@@ -425,6 +433,11 @@ function selectTarget(
   }
   const object = asObject(target);
   if (object === undefined) return failure(`Invalid package target in ${root}/package.json`);
+  for (const entry of object.entries) {
+    if (/^(0|[1-9][0-9]*)$/.test(entry.key) && Number(entry.key) < 4294967295) {
+      return failure(`Invalid package config ${root}/package.json. "exports" cannot contain numeric property keys.`);
+    }
+  }
   for (const entry of object.entries) {
     if (!isCondition(entry.key, kind)) continue;
     const result = selectTarget(fs, root, entry.value, star, kind, imports);

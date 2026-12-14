@@ -282,14 +282,25 @@ impl Lower<'_> {
             }
             // a native `.node` addon: throw ERR_DLOPEN_FAILED at runtime so `try { require(...) } catch` fallbacks work
             Some(Ok(npm::Target::NativeAddon(p))) => Ok(Some(self.dlopen_failed(n, spec, &p))),
+            Some(Err(crate::resolve::Error(_, Some(failure)))) => Ok(Some(self.cjs_resolution_error(n, *failure))),
             Some(Err(_)) if crate::resolve::cjs_missing(&crate::resolve::OsFs, std::path::Path::new(self.file.file_name()).parent().unwrap_or(std::path::Path::new("/")), spec) => {
                 Ok(Some(self.module_not_found(n, spec)))
             }
             Some(Err(_)) if spec.ends_with(".node") => Ok(Some(self.dlopen_failed(n, spec, spec))),
-            Some(Err(e)) => self.err(n, &format!("require(\"{spec}\") ({e})")),
+            Some(Err(e)) => self.err(n, &format!("require(\"{spec}\") ({})", e.0)),
             None if nodelib::builtin_name(spec).is_some() => self.builtin_exports(n, spec).map(Some),
             None => self.err(n, &format!("require(\"{spec}\")")),
         }
+    }
+
+    /// Package export errors have no requireStack. A missing selected file
+    /// carries the package path, unlike a package that is not installed.
+    pub(super) fn cjs_resolution_error(&mut self, n: P<Node>, failure: crate::resolve::CjsFailure) -> EK {
+        let mut props = vec![(Key::Name("code".into()), e(EK::Str(failure.code.into())))];
+        if let Some(path) = failure.path {
+            props.push((Key::Name("path".into()), e(EK::Str(path.to_string_lossy().into_owned()))));
+        }
+        self.cjs_throw(n, failure.message, props)
     }
 
     /// `require(spec)` of nothing: Node's MODULE_NOT_FOUND, thrown at the call. The require stack is the requiring file
@@ -298,8 +309,12 @@ impl Lower<'_> {
     pub(super) fn module_not_found(&mut self, n: P<Node>, spec: &str) -> EK {
         let file = self.file.file_name().to_string();
         let msg = format!("Cannot find module '{spec}'\nRequire stack:\n- {file}");
-        let err = e(EK::New(Box::new(e(EK::Global("Error".into()))), vec![e(EK::Str(msg))], "Error".into()));
         let props = vec![(Key::Name("code".into()), e(EK::Str("MODULE_NOT_FOUND".into()))), (Key::Name("requireStack".into()), e(EK::Array(vec![e(EK::Str(file))])))];
+        self.cjs_throw(n, msg, props)
+    }
+
+    fn cjs_throw(&mut self, n: P<Node>, msg: String, props: Vec<(Key, HExpr)>) -> EK {
+        let err = e(EK::New(Box::new(e(EK::Global("Error".into()))), vec![e(EK::Str(msg))], "Error".into()));
         let err = e(EK::Call(Callee::Method(Box::new(e(EK::Global("Object".into()))), Key::Name("assign".into())), vec![err, e(EK::Object(props))]));
         let off = self.loc(n);
         EK::Block(vec![HStmt::Throw(err, off)], Box::new(e(EK::Undef)))
@@ -309,11 +324,7 @@ impl Lower<'_> {
     /// `try { require("...node") } catch` fallbacks degrade cleanly at runtime.
     pub(super) fn dlopen_failed(&mut self, n: P<Node>, spec: &str, path: &str) -> EK {
         let msg = format!("Cannot load native addon '{spec}' ({path}): native .node addons are not supported");
-        let err = e(EK::New(Box::new(e(EK::Global("Error".into()))), vec![e(EK::Str(msg))], "Error".into()));
-        let props = vec![(Key::Name("code".into()), e(EK::Str("ERR_DLOPEN_FAILED".into())))];
-        let err = e(EK::Call(Callee::Method(Box::new(e(EK::Global("Object".into()))), Key::Name("assign".into())), vec![err, e(EK::Object(props))]));
-        let off = self.loc(n);
-        EK::Block(vec![HStmt::Throw(err, off)], Box::new(e(EK::Undef)))
+        self.cjs_throw(n, msg, vec![(Key::Name("code".into()), e(EK::Str("ERR_DLOPEN_FAILED".into())))])
     }
 
     /// The statement that makes JSON file `p`'s object (parsed at compile time: the file Node would read) unless an

@@ -609,7 +609,7 @@ pub enum Dyn {
 /// program's files.
 #[derive(Default, Clone)]
 pub struct Modules {
-    map: FxHashMap<(String, String, RKind), Result<Target, String>>,
+    map: FxHashMap<(String, String, RKind), Result<Target, resolve::Error>>,
     /// the program's JavaScript files that run as CommonJS
     cjs: rustc_hash::FxHashSet<String>,
     /// JSON file → the file holding its module variable (the smallest name among its requirers)
@@ -701,7 +701,10 @@ impl Modules {
                 }
                 let t = match r.resolve(dir_of(f.file_name()), text, kind) {
                     Err(_) if is_hash && checker_has_ts() => continue,
-                    Err(e) => Err(format!("v2: {} (Node's resolution)", e.0)),
+                    Err(mut e) => {
+                        e.0 = format!("v2: {} (Node's resolution)", e.0);
+                        Err(e)
+                    }
                     Ok(p) => {
                         let name = p.to_string_lossy().to_string();
                         let sf = by_name.get(name.as_str()).copied().or_else(|| {
@@ -720,7 +723,7 @@ impl Modules {
                             }
                             // (the checker may have loaded the JSON file too)
                             _ if name.ends_with(".json") && kind == RKind::Import && !spec.parent().is_some_and(has_json_attribute) => {
-                                Err(format!("v2: module \"{text}\" is a JSON module imported without `with {{ type: \"json\" }}` (Node: ERR_IMPORT_ATTRIBUTE_MISSING)"))
+                                Err(resolve::Error::new(format!("v2: module \"{text}\" is a JSON module imported without `with {{ type: \"json\" }}` (Node: ERR_IMPORT_ATTRIBUTE_MISSING)")))
                             }
                             _ if name.ends_with(".json") => {
                                 // one object per JSON file: the module variable lives in the first loading file
@@ -739,12 +742,12 @@ impl Modules {
                             }
                             _ if name.ends_with(".node") && kind == RKind::Require => Ok(Target::NativeAddon(name)),
                             Some(t) if is_ts_name(&name) => Ok(Target::Esm(t)),
-                            None if !is_js_name(&name) && !is_ts_name(&name) => Err(format!("v2: module \"{text}\" resolves to {name}, which is not a JavaScript module")),
-                            None => Err(format!("v2: module \"{text}\" ({name}) is not in the program")),
+                            None if !is_js_name(&name) && !is_ts_name(&name) => Err(resolve::Error::new(format!("v2: module \"{text}\" resolves to {name}, which is not a JavaScript module"))),
+                            None => Err(resolve::Error::new(format!("v2: module \"{text}\" ({name}) is not in the program"))),
                             Some(t) => match resolve::format(&fs, &p, || has_esm_syntax(t)) {
                                 Format::Esm => Ok(Target::Esm(t)),
                                 Format::Cjs => Ok(Target::Cjs(t)),
-                                _ => Err(format!("v2: module \"{text}\" ({name}): this kind of module")),
+                                _ => Err(resolve::Error::new(format!("v2: module \"{text}\" ({name}): this kind of module"))),
                             },
                         }
                     }
@@ -757,11 +760,11 @@ impl Modules {
 
     /// What `spec` imported from file `from` loads; None when Node's resolution does not decide it (see `handles`).
     pub fn module(&self, from: &str, spec: &str) -> Option<Result<Target, String>> {
-        self.map.get(&(from.to_string(), spec.to_string(), RKind::Import)).cloned()
+        self.map.get(&(from.to_string(), spec.to_string(), RKind::Import)).cloned().map(|t| t.map_err(|e| e.0))
     }
 
     /// What `require(spec)` in file `from` loads (None: not a specifier of the program's JavaScript, or a built-in module).
-    pub fn required(&self, from: &str, spec: &str) -> Option<Result<Target, String>> {
+    pub fn required(&self, from: &str, spec: &str) -> Option<Result<Target, resolve::Error>> {
         self.map.get(&(from.to_string(), spec.to_string(), RKind::Require)).cloned()
     }
 

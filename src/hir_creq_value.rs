@@ -60,6 +60,7 @@ impl Lower<'_> {
         let dir = std::path::Path::new(&file).parent().unwrap_or(std::path::Path::new("/"));
         Ok(Some(match crate::resolve::resolve(&crate::resolve::OsFs, dir, &spec, crate::resolve::Kind::Require) {
             Ok(p) => EK::Str(p.to_string_lossy().to_string()),
+            Err(crate::resolve::Error(_, Some(failure))) => self.cjs_resolution_error(n, *failure),
             Err(_) => self.module_not_found(n, &spec),
         }))
     }

@@ -62,7 +62,26 @@ impl Fs for OsFs {
 
 /// Node's error for an unresolvable specifier (the message names the specifier and the importing directory).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Error(pub String);
+pub struct Error(pub String, pub Option<Box<CjsFailure>>);
+
+/// Unlike an unresolved import, these failures are observable at the point of
+/// a CommonJS call. Keep the diagnostic (also used by the TS mirror) separate.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CjsFailure {
+    pub code: &'static str,
+    pub message: String,
+    pub path: Option<PathBuf>,
+}
+
+impl Error {
+    pub fn new(message: String) -> Self {
+        Self(message, None)
+    }
+
+    fn at_call(self, code: &'static str, message: String, path: Option<PathBuf>) -> Self {
+        Self(self.0, Some(Box::new(CjsFailure { code, message, path })))
+    }
+}
 
 /// Is `spec` relative or absolute (`./x`, `../x`, `/x`), as opposed to a bare package specifier?
 pub fn is_path_spec(spec: &str) -> bool {
@@ -71,13 +90,13 @@ pub fn is_path_spec(spec: &str) -> bool {
 
 /// Resolve `spec` imported or required from a module in directory `dir`. Built-in modules are not handled here.
 pub fn resolve(fs: &dyn Fs, dir: &Path, spec: &str, kind: Kind) -> Result<PathBuf, Error> {
-    let not_found = || Error(format!("Cannot find module '{spec}' imported from {}", dir.display()));
+    let not_found = || Error::new(format!("Cannot find module '{spec}' imported from {}", dir.display()));
     let found = if is_path_spec(spec) {
         let p = normalize(&dir.join(spec));
         match kind {
             Kind::Import => {
                 if spec.ends_with('/') || fs.is_dir(&p) {
-                    return Err(Error(format!("Directory import '{}' is not supported resolving ES modules imported from {}", p.display(), dir.display())));
+                    return Err(Error::new(format!("Directory import '{}' is not supported resolving ES modules imported from {}", p.display(), dir.display())));
                 }
                 fs.is_file(&p).then_some(p)
             }
@@ -127,7 +146,7 @@ pub fn esm_missing_file(fs: &dyn Fs, dir: &Path, spec: &str) -> Option<PathBuf> 
     let (name, sub) = split_package(spec)?;
     if let Some((_, pj)) = nearest_package(fs, dir)
         && pj.get("name").and_then(|n| n.as_str()) == Some(name)
-        && pj.get("exports").is_some()
+        && pj.exports().is_some()
     {
         return None;
     }
@@ -142,7 +161,7 @@ pub fn esm_missing_file(fs: &dyn Fs, dir: &Path, spec: &str) -> Option<PathBuf> 
             continue;
         }
         let pj = fs.read(&root.join("package.json")).and_then(|t| json::parse(&t));
-        if pj.as_ref().is_some_and(|p| p.get("exports").is_some()) || sub == "." {
+        if pj.as_ref().is_some_and(|p| p.exports().is_some()) || sub == "." {
             return None;
         }
         return missing(normalize(&root.join(&sub)));
@@ -163,7 +182,7 @@ pub fn cjs_missing(fs: &dyn Fs, dir: &Path, spec: &str) -> bool {
     let Some((name, sub)) = split_package(spec) else { return false };
     if let Some((_, pj)) = nearest_package(fs, dir)
         && pj.get("name").and_then(|n| n.as_str()) == Some(name)
-        && pj.get("exports").is_some()
+        && pj.exports().is_some()
     {
         return false;
     }
@@ -178,7 +197,7 @@ pub fn cjs_missing(fs: &dyn Fs, dir: &Path, spec: &str) -> bool {
             continue;
         }
         let pj = fs.read(&root.join("package.json")).and_then(|t| json::parse(&t));
-        if pj.as_ref().is_some_and(|p| p.get("exports").is_some()) || sub == "." {
+        if pj.as_ref().is_some_and(|p| p.exports().is_some()) || sub == "." {
             return false;
         }
         return cjs_file_or_dir(fs, &normalize(&root.join(&sub))).is_none();
@@ -255,14 +274,14 @@ fn split_package(spec: &str) -> Option<(&str, String)> {
 
 fn package_resolve(fs: &dyn Fs, dir: &Path, spec: &str, kind: Kind) -> Result<Option<PathBuf>, Error> {
     let Some((name, sub)) = split_package(spec) else {
-        return Err(Error(format!("Invalid module specifier '{spec}' imported from {}", dir.display())));
+        return Err(Error::new(format!("Invalid module specifier '{spec}' imported from {}", dir.display())));
     };
     // self-reference: the nearest package.json names this package and has `exports`
     if let Some((root, pj)) = nearest_package(fs, dir)
         && pj.get("name").and_then(|n| n.as_str()) == Some(name)
-        && let Some(ex) = pj.get("exports")
+        && let Some(ex) = pj.exports()
     {
-        return package_exports(fs, &root, &sub, ex, kind, spec);
+        return package_exports(fs, &root, &sub, ex, kind);
     }
     let mut d = Some(dir);
     while let Some(x) = d {
@@ -276,8 +295,8 @@ fn package_resolve(fs: &dyn Fs, dir: &Path, spec: &str, kind: Kind) -> Result<Op
             continue;
         }
         let pj = fs.read(&root.join("package.json")).and_then(|t| json::parse(&t));
-        if let Some(ex) = pj.as_ref().and_then(|p| p.get("exports")) {
-            return package_exports(fs, &root, &sub, ex, kind, spec);
+        if let Some(ex) = pj.as_ref().and_then(|p| p.exports()) {
+            return package_exports(fs, &root, &sub, ex, kind);
         }
         let main = pj.as_ref().and_then(|p| p.get("main")).and_then(|m| m.as_str());
         return Ok(match (kind, sub.as_str()) {
@@ -285,7 +304,7 @@ fn package_resolve(fs: &dyn Fs, dir: &Path, spec: &str, kind: Kind) -> Result<Op
             (Kind::Import, _) => {
                 let p = normalize(&root.join(&sub));
                 if fs.is_dir(&p) {
-                    return Err(Error(format!("Directory import '{}' is not supported resolving ES modules imported from {}", p.display(), dir.display())));
+                    return Err(Error::new(format!("Directory import '{}' is not supported resolving ES modules imported from {}", p.display(), dir.display())));
                 }
                 fs.is_file(&p).then_some(p)
             }
@@ -361,41 +380,55 @@ fn cjs_index(fs: &dyn Fs, dir: &Path) -> Option<PathBuf> {
     ["index.js", "index.json", "index.node"].iter().map(|f| dir.join(f)).find(|p| fs.is_file(p))
 }
 
-fn package_exports(fs: &dyn Fs, root: &Path, sub: &str, ex: &json::Value, kind: Kind, spec: &str) -> Result<Option<PathBuf>, Error> {
-    let not_exported = || Error(format!("Package subpath '{sub}' is not defined by \"exports\" in {}/package.json", root.display()));
-    // `exports` is a target (string / array / conditions) for "." only, or a map of subpaths (keys starting with ".")
-    let is_subpath_map = matches!(ex, json::Value::Obj(kv) if kv.first().is_some_and(|(k, _)| k.starts_with('.')));
-    let main_only = if is_subpath_map { None } else { Some(ex) };
-    let target = match main_only {
-        Some(t) if sub == "." => Some((t, None)),
-        Some(_) => None,
-        None => match_map(ex, sub),
+fn package_exports(fs: &dyn Fs, root: &Path, sub: &str, ex: &json::Value, kind: Kind) -> Result<Option<PathBuf>, Error> {
+    let diagnostic = || format!("Package subpath '{sub}' is not defined by \"exports\" in {}/package.json", root.display());
+    let not_exported = || {
+        let message = if sub == "." { format!("No \"exports\" main defined in {}/package.json", root.display()) } else { diagnostic() };
+        Error::new(diagnostic()).at_call("ERR_PACKAGE_PATH_NOT_EXPORTED", message, None)
+    };
+    // A package can map subpaths or specify conditions for ".". It cannot mix the two.
+    let target = match ex {
+        json::Value::Obj(kv) if kv.iter().any(|(k, _)| k.starts_with('.')) => {
+            if kv.iter().any(|(k, _)| !k.starts_with('.')) {
+                return Err(invalid_config(root, r#""exports" cannot contain some keys starting with '.' and some not. The exports object must either be an object of package subpath keys or an object of main entry condition name keys only."#));
+            }
+            match_map(ex, sub)
+        }
+        _ if sub == "." => Some((ex, None)),
+        _ => None,
     };
     let Some((t, star)) = target else { return Err(not_exported()) };
-    match resolve_target(fs, root, t, star.as_deref(), kind, false)? {
-        Some(p) => Ok(Some(p)),
-        None => {
-            let _ = spec;
-            Err(not_exported())
-        }
+    // Selection precedes the filesystem check. An exported but missing file
+    // must not be reported as a private subpath or select another condition.
+    match select_target(fs, root, t, star.as_deref(), kind, Some(sub))? {
+        Target::Selected(path) if fs.is_file(&path) => Ok(Some(path)),
+        Target::Selected(path) => Err(Error::new(diagnostic()).at_call(
+            "MODULE_NOT_FOUND", format!("Cannot find module '{}'", path.display()), Some(root.to_path_buf()),
+        )),
+        Target::Blocked | Target::Unmatched => Err(not_exported()),
     }
+}
+
+fn invalid_config(root: &Path, reason: &str) -> Error {
+    let message = format!("Invalid package config {}/package.json. {reason}", root.display());
+    Error::new(message.clone()).at_call("ERR_INVALID_PACKAGE_CONFIG", message, None)
 }
 
 fn package_imports(fs: &dyn Fs, dir: &Path, spec: &str, kind: Kind) -> Result<Option<PathBuf>, Error> {
     let Some((root, pj)) = nearest_package(fs, dir) else {
-        return Err(Error(format!("Package import specifier \"{spec}\" is not defined imported from {}", dir.display())));
+        return Err(Error::new(format!("Package import specifier \"{spec}\" is not defined imported from {}", dir.display())));
     };
     let Some(m) = pj.get("imports") else {
-        return Err(Error(format!("Package import specifier \"{spec}\" is not defined in package {}/package.json", root.display())));
+        return Err(Error::new(format!("Package import specifier \"{spec}\" is not defined in package {}/package.json", root.display())));
     };
     let Some((t, star)) = match_map(m, spec) else {
-        return Err(Error(format!("Package import specifier \"{spec}\" is not defined in package {}/package.json", root.display())));
+        return Err(Error::new(format!("Package import specifier \"{spec}\" is not defined in package {}/package.json", root.display())));
     };
     // an `imports` target may be a bare package specifier
-    resolve_target(fs, &root, t, star.as_deref(), kind, true).and_then(|r| match r {
-        Some(p) => Ok(Some(p)),
-        None => Err(Error(format!("Package import specifier \"{spec}\" is not defined in package {}/package.json", root.display()))),
-    })
+    match select_target(fs, &root, t, star.as_deref(), kind, None)? {
+        Target::Selected(path) if fs.is_file(&path) => Ok(Some(path)),
+        _ => Err(Error::new(format!("Package import specifier \"{spec}\" is not defined in package {}/package.json", root.display()))),
+    }
 }
 
 /// The entry of an `exports` / `imports` map matching `key`: exact key, else the best pattern (`./x/*` — the longest
@@ -460,14 +493,19 @@ enum Target {
     Selected(PathBuf),
 }
 
-fn resolve_target(fs: &dyn Fs, root: &Path, t: &json::Value, star: Option<&str>, kind: Kind, imports: bool) -> Result<Option<PathBuf>, Error> {
-    Ok(match select_target(fs, root, t, star, kind, imports)? {
-        Target::Selected(path) if fs.is_file(&path) => Some(path),
-        _ => None,
-    })
-}
-
-fn select_target(fs: &dyn Fs, root: &Path, t: &json::Value, star: Option<&str>, kind: Kind, imports: bool) -> Result<Target, Error> {
+fn select_target(fs: &dyn Fs, root: &Path, t: &json::Value, star: Option<&str>, kind: Kind, export: Option<&str>) -> Result<Target, Error> {
+    let invalid = |diagnostic, value: &str| {
+        let error = Error::new(diagnostic);
+        let Some(sub) = export else { return error };
+        let suffix = if value.starts_with("./") { "" } else { "; targets must start with \"./\"" };
+        let config = root.join("package.json");
+        let message = if sub == "." {
+            format!("Invalid \"exports\" main target \"{value}\" defined in the package config {}{suffix}", config.display())
+        } else {
+            format!("Invalid \"exports\" target \"{value}\" defined for '{sub}' in the package config {}{suffix}", config.display())
+        };
+        error.at_call("ERR_INVALID_PACKAGE_TARGET", message, None)
+    };
     use Target::*;
     match t {
         json::Value::Str(s) => {
@@ -476,22 +514,22 @@ fn select_target(fs: &dyn Fs, root: &Path, t: &json::Value, star: Option<&str>, 
                 None => s.clone(),
             };
             if !s.starts_with("./") {
-                if imports && !s.starts_with("../") && !s.starts_with('/') {
+                if export.is_none() && !s.starts_with("../") && !s.starts_with('/') {
                     // `imports` mapping to a package: resolved from the package root
                     return Ok(package_resolve(fs, root, &s, kind)?.map_or(Blocked, Selected));
                 }
-                return Err(Error(format!("Invalid \"exports\" target \"{s}\" in {}/package.json", root.display())));
+                return Err(invalid(format!("Invalid \"exports\" target \"{s}\" in {}/package.json", root.display()), &s));
             }
             let p = normalize(&root.join(&s));
             if !p.starts_with(root) {
-                return Err(Error(format!("Invalid \"exports\" target \"{s}\" in {}/package.json", root.display())));
+                return Err(invalid(format!("Invalid \"exports\" target \"{s}\" in {}/package.json", root.display()), &s));
             }
             Ok(Selected(p))
         }
         json::Value::Arr(xs) => {
             let mut last = Ok(if xs.is_empty() { Blocked } else { Unmatched });
             for x in xs {
-                match select_target(fs, root, x, star, kind, imports) {
+                match select_target(fs, root, x, star, kind, export) {
                     Ok(Unmatched) => continue,
                     Ok(path @ Selected(_)) => return Ok(path),
                     other => last = other,
@@ -500,10 +538,13 @@ fn select_target(fs: &dyn Fs, root: &Path, t: &json::Value, star: Option<&str>, 
             last
         }
         json::Value::Obj(kv) => {
+            if kv.iter().any(|(k, _)| k.parse::<u32>().is_ok_and(|n| n != u32::MAX && n.to_string() == *k)) {
+                return Err(invalid_config(root, r#""exports" cannot contain numeric property keys."#));
+            }
             let conds = conditions(kind);
             for (k, v) in kv {
                 if conds.contains(&k.as_str()) {
-                    let result = select_target(fs, root, v, star, kind, imports)?;
+                    let result = select_target(fs, root, v, star, kind, export)?;
                     if !matches!(result, Unmatched) {
                         return Ok(result);
                     }
@@ -512,7 +553,8 @@ fn select_target(fs: &dyn Fs, root: &Path, t: &json::Value, star: Option<&str>, 
             Ok(Unmatched)
         }
         json::Value::Null => Ok(Blocked),
-        _ => Err(Error(format!("Invalid package target in {}/package.json", root.display()))),
+        json::Value::Bool(b) => Err(invalid(format!("Invalid package target in {}/package.json", root.display()), &b.to_string())),
+        json::Value::Num(n) => Err(invalid(format!("Invalid package target in {}/package.json", root.display()), &n.to_string())),
     }
 }
 
@@ -550,6 +592,11 @@ pub mod json {
     }
 
     impl Value {
+        // A null exports field uses legacy package lookup. A null target
+        // inside an exports map has the opposite effect: it blocks access.
+        pub fn exports(&self) -> Option<&Value> {
+            self.get("exports").filter(|v| !matches!(v, Value::Null))
+        }
         pub fn get(&self, k: &str) -> Option<&Value> {
             match self {
                 Value::Obj(kv) => kv.iter().rev().find(|(x, _)| x == k).map(|(_, v)| v),
@@ -771,6 +818,29 @@ mod tests {
         assert!(r(&fs, "/n", "s/main.js", Kind::Import).is_err());
         let fs = Mem::new(&[("/n/node_modules/a/package.json", r#"{"exports":{".":[{"worker":"./w.js"},"./m.js"]}}"#), ("/n/node_modules/a/m.js", "")]);
         assert_eq!(r(&fs, "/n", "a", Kind::Import).unwrap(), "/n/node_modules/a/m.js");
+    }
+
+    #[test]
+    fn commonjs_export_errors_keep_the_selected_target_distinct() {
+        let fs = Mem::new(&[
+            ("/n/node_modules/p/package.json", r#"{"exports":{
+                "./blocked":{"node":null,"default":"./ok.js"},
+                "./absent":{"node":"./absent.js","default":"./ok.js"},
+                "./bad":"../outside.js","./ok":"./ok.js","./only":{"import":"./ok.js"}
+            }}"#),
+            ("/n/node_modules/p/ok.js", ""),
+            ("/n/node_modules/plain/package.json", r#"{"exports":null}"#),
+            ("/n/node_modules/plain/index.js", ""),
+        ]);
+        let failure = |spec| r(&fs, "/n", spec, Kind::Require).unwrap_err().1.unwrap();
+        for spec in ["p", "p/unknown", "p/blocked", "p/only"] {
+            assert_eq!(failure(spec).code, "ERR_PACKAGE_PATH_NOT_EXPORTED");
+        }
+        assert_eq!(failure("p/absent").code, "MODULE_NOT_FOUND");
+        assert_eq!(failure("p/bad").code, "ERR_INVALID_PACKAGE_TARGET");
+        assert_eq!(r(&fs, "/n", "p/ok", Kind::Require).unwrap(), "/n/node_modules/p/ok.js");
+        assert_eq!(r(&fs, "/n", "plain", Kind::Require).unwrap(), "/n/node_modules/plain/index.js");
+        assert!(r(&fs, "/n", "uninstalled", Kind::Require).unwrap_err().1.is_none());
     }
 
     #[test]

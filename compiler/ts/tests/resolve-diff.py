@@ -254,7 +254,7 @@ def cases(builtins):
         ("legacy-invalid-utf8", "bad-utf8", DEPS + "/bad-utf8/index.js", "import"),
         ("legacy-bom", "bom", DEPS + "/bom/index.js", "import"),
         ("legacy-num", "legacy-num", DEPS + "/legacy-num/index.js", "require"),
-        ("mixed-keys", "mixed", DEPS + "/mixed/condition.js", "import"),
+        ("null-exports", "null-exports", DEPS + "/null-exports/index.js", "import"),
         ("scoped", "@scope/app", DEPS + "/@scope/app/index.js", "import"),
         ("cjs-dir-main", "./main-dir", SRC + "/main-dir/else.json", "require"),
         ("cjs-dir-index", "./directory", SRC + "/directory/index.js", "require"),
@@ -280,7 +280,7 @@ def cases(builtins):
         rejected("directory-" + spec, spec, directory(path))
     for spec in ("", "@scope", "bad%name", r"bad\name", ".bad"):
         rejected("invalid-" + spec, spec, f"Invalid module specifier '{spec}' imported from {SRC}")
-    rejected("null-exports", "null-exports", f'Package subpath \'.\' is not defined by "exports" in {DEPS}/null-exports/package.json')
+    rejected("mixed-keys", "mixed", f"""Invalid package config {DEPS}/mixed/package.json. "exports" cannot contain some keys starting with '.' and some not. The exports object must either be an object of package subpath keys or an object of main entry condition name keys only.""")
 
     for path, syntax, want in (
         (SRC + "/index.js", "cjs", "esm\t0"), (DUAL + "/default.js", "esm", "cjs\t0"),
