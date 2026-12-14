@@ -14,6 +14,10 @@ by swapping only the backend emitter (`emit_rust` -> `emit_ts`).
 Usage:
   .venv-fv/bin/python tools/fv/verify_and_gen.py --gen
   .venv-fv/bin/python tools/fv/verify_and_gen.py --check --test-unsound
+  .venv-fv/bin/python tools/fv/test_verify_and_gen.py
+
+Only SAT provides a counterexample. UNKNOWN (including timeouts) fails
+either suite and prevents code generation.
 """
 
 from __future__ import annotations
@@ -446,6 +450,8 @@ def prove_f64_safe_int_bridge_lemma() -> Tuple[bool, float]:
     s.add(z3.Not(prop))
     res = s.check()
     dt_ms = (time.perf_counter() - t0) * 1000.0
+    if res == z3.unknown:
+        print(f"  [UNKNOWN] lemma_f64_safe_int_exact ({s.reason_unknown()})")
     return res == z3.unsat, dt_ms
 
 
@@ -638,6 +644,7 @@ class ProofResult:
     proven: bool
     ms: float
     counterexample: Optional[str] = None
+    unknown_reason: Optional[str] = None
 
 
 def verify_rule(rule: Rule) -> ProofResult:
@@ -695,11 +702,24 @@ def verify_rule(rule: Rule) -> ProofResult:
             z3.Not(f64_neg_zero),
         )
         s.add(z3.Not(sound))
-        res = s.check()
-        dt_ms = (time.perf_counter() - t0) * 1000.0
-        if res == z3.unsat:
-            return ProofResult(rule.name, True, dt_ms)
-        m = s.model()
+    else:
+        lhs_z3 = eval_z3_expr(rule.lhs, env)
+        rhs_z3 = eval_z3_expr(rule.rhs, env)
+        if rule.ret_type == "f64":
+            eq = z3_js_f64_eq(lhs_z3, rhs_z3)
+        else:
+            eq = lhs_z3 == rhs_z3
+        s.add(z3.Not(eq))
+
+    res = s.check()
+    dt_ms = (time.perf_counter() - t0) * 1000.0
+    if res == z3.unsat:
+        return ProofResult(rule.name, True, dt_ms)
+    if res != z3.sat:
+        return ProofResult(rule.name, False, dt_ms, unknown_reason=s.reason_unknown())
+
+    m = s.model()
+    if red_op is not None:
         xv = m.eval(xa, model_completion=True).as_signed_long()
         yv = m.eval(yb, model_completion=True).as_signed_long()
         if red_op == "FAdd":
@@ -719,21 +739,6 @@ def verify_rule(rule: Rule) -> ProofResult:
         )
         return ProofResult(rule.name, False, dt_ms, cex)
 
-    lhs_z3 = eval_z3_expr(rule.lhs, env)
-    rhs_z3 = eval_z3_expr(rule.rhs, env)
-    if rule.ret_type == "f64":
-        eq = z3_js_f64_eq(lhs_z3, rhs_z3)
-    else:
-        eq = lhs_z3 == rhs_z3
-    s.add(z3.Not(eq))
-    res = s.check()
-    dt_ms = (time.perf_counter() - t0) * 1000.0
-    if res == z3.unsat:
-        return ProofResult(rule.name, True, dt_ms)
-    if res != z3.sat:
-        return ProofResult(rule.name, False, dt_ms, f"solver returned {res}")
-
-    m = s.model()
     bindings: List[str] = []
     for vname, vty in rule.var_types.items():
         if vty == "f64":
@@ -812,7 +817,10 @@ def run_unsound_suite() -> bool:
     all_refuted = True
     for r in unsound_rules:
         res = verify_rule(r)
-        if not res.proven and res.counterexample:
+        if res.unknown_reason is not None:
+            print(f"  [UNKNOWN] {r.name:<30s} ({res.ms:6.1f} ms) {res.unknown_reason}")
+            all_refuted = False
+        elif not res.proven and res.counterexample:
             print(f"  [REFUTED] {r.name:<30s} ({res.ms:6.1f} ms)")
             print(f"            counterexample: {res.counterexample}")
         else:
@@ -1196,6 +1204,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         total_ms += res.ms
         if res.proven:
             print(f"  [PROVEN ] {res.rule_name:<30s} ({res.ms:6.1f} ms)")
+        elif res.unknown_reason is not None:
+            failed += 1
+            print(f"  [UNKNOWN] {res.rule_name:<30s} ({res.ms:6.1f} ms) {res.unknown_reason}")
         else:
             failed += 1
             print(f"  [REFUTED] {res.rule_name:<30s} ({res.ms:6.1f} ms)")
