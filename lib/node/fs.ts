@@ -531,6 +531,37 @@ export function mkdtempSync(prefix: string, options?: unknown): string {
   if (enc === null || !isUtf8(enc)) throw new Error(`v2: fs.mkdtempSync with the encoding '${enc}' not supported yet`);
   return __tsn2_fs_mkdtemp(prefix);
 }
+// Node 24.22.2 lib/fs.js and lib/internal/fs/promises.js validate options before the prefix.
+// Only create a directory when the returned path can safely round-trip through our UTF-8 filesystem API.
+export function __mkdtempDisposablePath(prefix: unknown, options?: unknown): string {
+  if (options !== undefined && typeof options !== "object" && typeof options !== "function" && typeof options !== "string")
+    throw codedTypeError("ERR_INVALID_ARG_TYPE", `The "options" argument must be one of type string or object. ${describeReceived(options)}`);
+  const enc = typeof options === "string" ? options : optionOf<unknown>(options, "encoding", undefined);
+  if (enc && enc !== "buffer" && !Buffer.isEncoding(enc)) throw invalidArgValue("encoding", enc, "is invalid encoding");
+  validateAbortSignal(optionOf(options, "signal", undefined), "options.signal");
+  let p: string;
+  if (prefix instanceof Uint8Array || Buffer.isBuffer(prefix)) {
+    const bytes = Buffer.from(prefix as Uint8Array);
+    p = bytes.toString("utf8");
+    if (!bytes.equals(Buffer.from(p))) return __tsn2_unsupported("fs.mkdtempDisposable with non-UTF-8 prefix");
+  } else {
+    p = pathOf(toPathIfFileURL(prefix), "prefix");
+  }
+  if (p.includes("\0")) throw invalidArgValue("prefix", prefix, "must be a string, Uint8Array, or URL without null bytes");
+  // Node's path.resolve rejects a Buffer result. Fail before mkdtemp to avoid leaking the directory.
+  if (enc === "buffer") throw invalidArgType("paths[1]", "string", Buffer.from(p));
+  const encoding = normalizeEncoding(enc || "utf8");
+  if (encoding !== "utf8" && !((encoding === "ascii" || encoding === "latin1") && Buffer.byteLength(p) === p.length))
+    return __tsn2_unsupported("fs.mkdtempDisposable with non-UTF-8 paths");
+  return __tsn2_fs_mkdtemp(p);
+}
+export function mkdtempDisposableSync(prefix: unknown, options?: unknown) {
+  const path = __mkdtempDisposablePath(prefix, options);
+  // Both methods close over the original absolute path, even after chdir or reassignment.
+  const fullPath = pathResolve(path);
+  const remove = () => rmSync(fullPath, { recursive: true, force: true });
+  return { path, remove, [Symbol.dispose]() { remove(); } };
+}
 export function rmdirSync(path: PathLike, options?: unknown): void {
   if (optionOf(options, "recursive", false)) return rmSync(path, { recursive: true, force: true });
   __tsn2_fs_rmdir(pathOf(path, "path"));
