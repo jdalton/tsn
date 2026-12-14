@@ -19,10 +19,11 @@ async function main() {
   const obj = { n: 1, run: make(2) };
   const failed = obj.run(-1).catch(e => { log.push(e.message); return 0; });
   const a = obj.run(3);
-  const pending = Promise.withResolvers<number>();
-  const all = Promise.all([pending.promise, a, failed, adopt(), a]);
+  let resolve!: (value: number) => void;
+  const pending = new Promise<number>(done => { resolve = done; });
+  const all = Promise.all([pending, a, failed, adopt(), a]);
   all.then(values => log.push(values.join("/")));
-  queueMicrotask(() => { log.push("ready"); pending.resolve(8); });
+  queueMicrotask(() => { log.push("ready"); resolve(8); });
   log.push("sync");
   await all;
   console.log(log.join(" "));
