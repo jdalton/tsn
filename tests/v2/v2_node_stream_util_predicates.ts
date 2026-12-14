@@ -1,3 +1,5 @@
+// tsn-env: NODE_NO_DEPRECATION=1
+// The v2 runner invokes Node with --no-warnings. Compare predicate results on both sides.
 import stream, { PassThrough } from "node:stream";
 import util, { isArray } from "node:util";
 // Node exposes this before the corresponding @types/node declaration.
