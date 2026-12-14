@@ -1,0 +1,22 @@
+# Checking fast-loop integer guards and nested exits
+
+Run the solver and the native checks from the repository root. The solver needs Python with the `z3-solver` package (tested with 5.5.0). The native check needs Linux x86-64, GCC with UBSan, Node 24, a matching tsn build and its type roots.
+
+```sh
+python3 tools/fv/verify_fast_loops.py
+STAGE0=target/release/tsn bash tools/fv/check_fast_loops.sh
+```
+
+The solver asks for an input that violates each property. The ten checks should return `unsat`. The nine deliberately incorrect variants should return `sat` with witnesses. A timeout, an unexpected result, or an unknown answer fails the check. The models are handwritten. Recheck their assumptions when the helpers or the loop selection rules change.
+
+## Scope of the checks
+
+- **Seven binary64 properties.** [The guards](../../rt/tsn2_opt.h) convert with masked SSE2 truncation toward zero. We model invalid conversions explicitly as the signed minimum and the round trip as nearest, ties to even. This covers all 64-bit inputs, including NaN payloads, and assumes the default floating-point environment. The integer shadow preserves the distinction between +0 and −0. A numeric array index accepts either zero. The solver also checks the shadow's small range and the unsigned comparison with a uint32 length. The portable fallback has different bounds and is outside this model.
+- **Two integer implications.** Given a nondecreasing counter, two invariant array lengths and linear indices without wraparound, the entry floor and shared upper bound imply both accesses are valid. A completed indexed iteration with an offset of magnitude at most 2⁴⁰ and step of magnitude at most 1,024 stays within the modeled bound of ±2⁵¹. Reinitialization needs its own bound. These checks assume that [loop analysis](../../src/emit_c_fast.rs) identified the roots, offsets and transitions correctly.
+- **One bounded comparison.** Compare a fast and ordinary walk over two groups of three probes. The model covers a table aliasing the destination, another table of length zero to two, changing the table on a miss, an increment before the read and a conditional write afterwards. We enumerate six boolean choices and three lengths while leaving four 16-bit cells symbolic. An outer copy can absorb the middle loop only with an invariant root and no tighter child range. This abstracts selected transitions, without modeling arbitrary nesting, the complete control-flow graph or code generation.
+
+The negative controls distinguish a few easy-to-miss cases. A numeric round trip alone loses the sign of zero. Rejecting every conversion that produces the hardware sentinel also rejects the valid number −2⁶³. In the bounded walk, reusing a stale table or replaying an increment after an exit changes the observable result.
+
+## Native checks
+
+[shadow_guard.c](shadow_guard.c) decodes sign, exponent and fraction independently and calls the actual helpers on 16,384 boundary patterns and one million deterministic bit patterns. UBSan applies to that guard test. The script then runs three TypeScript inputs with fast loops on and off in independent IR caches, checks for fast-loop labels in generated C, and compares each program's stdout with Node. The C builds use `-ffp-contract=off` and runtime verification. These executions test the correspondence with real code on concrete inputs. They do not prove the entire compiler correct.
