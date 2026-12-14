@@ -6370,7 +6370,12 @@ fn func_pred(g: &G, fi: u32, avs: &[AV], sig: Sig, sigs: &[Sig], names: &FxHashM
                     }
                 }
                 Op::NewObj(..) if opts.alloc => {
-                    if let Some(sh) = shape_of(g.site_at[&(fi, i.dst)]) {
+                    // NewLit allocates uninitialized storage and must fill every slot.
+                    // Duplicate keys write the same slot twice and leave spare capacity.
+                    // Let the ordinary literal builder handle those ordered writes.
+                    if let Some(sh) = shape_of(g.site_at[&(fi, i.dst)])
+                        && sh.keys.len() == sh.cap as usize
+                    {
                         insts.insert(i.dst, IPred::NewLit(sh.clone()));
                     }
                 }
