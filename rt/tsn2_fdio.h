@@ -184,10 +184,11 @@ TSN2_FN void tsn2_die_flush(int sig) {
     while (i < n) {
       size_t count = n - i;
       if (pipe) {
-        // Best effort under backpressure. Changing O_NONBLOCK here would
-        // also change a descriptor shared with the parent.
+        // Give a reader time to drain between chunks, but let a stalled
+        // pipe go after 100 ms without progress. O_NONBLOCK would affect
+        // the parent's copy of the same open file description.
         struct pollfd fd = { STDOUT_FILENO, POLLOUT, 0 };
-        if (poll(&fd, 1, 0) != 1 || !(fd.revents & POLLOUT)) break;
+        if (poll(&fd, 1, 100) != 1 || !(fd.revents & POLLOUT)) break;
         if (count > PIPE_BUF) count = PIPE_BUF;
       }
       ssize_t wrote = write(STDOUT_FILENO, tsn2_obuf + i, count);
