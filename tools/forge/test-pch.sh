@@ -13,6 +13,7 @@ cat > "$T/cc" <<'CC'
 #!/bin/bash
 set -eu
 echo "$*" >> "$T/log"
+if [ "$1" = --version ] && [ -n "${CC_TAG:-}" ]; then echo "$CC_TAG"; exit 0; fi
 case " $* " in
   *" -x c-header "*)
     [ "${FAIL_PCH:-0}" = 0 ] || exit 1
@@ -86,6 +87,7 @@ check_count() {
 }
 hot_unit a 1
 TSN_FORGE_JOBS=2 PAIR=1 build_glue
+check_count '^--version$' 1
 check_count ' -x c-header ' 2
 check_count '^-O0 .* -x c-header ' 1
 check_count '^-O1 .* -x c-header ' 1
@@ -109,6 +111,7 @@ if [ "$(uname -s)" = Linux ]; then
     export TSN_CACHE_DIR=$T/fast
     RACE=1 build_glue
     test -f "$T/prepared"
+    check_count '^--version$' 1
     check_count '^-O1 .* -x c-header ' 1
     check_count '^-O1 .* -include ' 0
     hot_unit a 5
@@ -123,6 +126,33 @@ if [ "$(uname -s)" = Linux ]; then
   )
   hot_unit a 4
 fi
+
+# Mixed hot, split cold and regex units. A new compiler version invalidates all
+# four object caches and the headers, even when the archive path is unchanged.
+(
+  export TSN_FORGE_JOBS=2 TSN_CACHE_DIR=$T/mixed TSN_FORGE_RTCACHE=$T/headers
+  mkdir "$T/out.o.rx"
+  echo 'int rx(void) { return 1; }' > "$T/out.o.rx/r.c"
+  touch "$T/rt/tsn2_rxm.h"
+  printf '#include "tsn2_node.h"\nint cold(void) { return 2; }\n' > "$T/out.o.hot/cold1.c"
+  for tag in first second; do
+    CC_TAG=$tag build_glue
+    check_count '^--version$' 1
+    check_count ' -x c-header ' 3
+    check_count '^-O0 .*cold1.c$' 1
+    check_count '^-O1 .*a.c$' 1
+    check_count '^-O0 .*glue.c$' 1
+    check_count '^-O2 .*r.c$' 1
+    rm "$T/out.glue.o" "$T/out.glue.o.key"
+    touch -t 200101010000 "$TSN_CACHE_DIR/forge-hot/abc.o" "$TSN_CACHE_DIR/forge-glue/def.o"
+    CC_TAG=$tag build_glue
+    check_count ' -c ' 0
+    test -s "$T/out.glue.o"
+    test ! -f "$TSN_CACHE_DIR/forge-hot/abc.o"
+    test ! -f "$TSN_CACHE_DIR/forge-glue/def.o"
+  done
+  rm -r "$T/out.o.rx" "$T/out.o.hot/cold1.c" "$T/out.glue.o" "$T/out.glue.o.key"
+)
 
 # Object hits need no headers, even if the PCH directory was evicted.
 export TSN_FORGE_RTCACHE=$T/empty

@@ -11,7 +11,8 @@
 set -eu
 # the C compiler: gcc on Linux, the system's clang on macOS; TSN_FORGE_CC: a cross compiler (aarch64-linux-gnu-gcc) for a
 # TSN_FORGE_TRIPLE build
-OS=$(uname -s)
+HOST_SM=$(uname -sm)
+OS=${HOST_SM%% *}
 if [ "$OS" = Darwin ]; then
   export CC=${TSN_FORGE_CC:-cc}; NCPU=$(sysctl -n hw.ncpu); GC=-Wl,-dead_strip
 else
@@ -19,20 +20,23 @@ else
 fi
 # (TSN_FORGE_JOBS: the parallel compiles; opencode on 8 cores / 16 threads: 4 95 -> 106 s, 8 the same as 16)
 JOBS=${TSN_FORGE_JOBS:-$NCPU}
-sha() { if command -v sha1sum > /dev/null; then sha1sum; else shasum -a 1; fi; }
+if command -v sha1sum > /dev/null; then SHA=(sha1sum); else SHA=(shasum -a 1); fi
 ONLY=0; if [ "$1" = --glue ]; then ONLY=1; shift; fi
 if [ $ONLY = 1 ]; then OUTC=$1; OBJ=$2; EXE=; shift 2; else OUTC=$1; OBJ=$2; EXE=$3; shift 3; fi
 # (the --glue run's compiles yield to Forge, mostly one thread then: opencode's optimizer pass 12 s alone, 30 s beside
 # them at the same priority)
 [ $ONLY = 0 ] || renice -n 10 -p $$ > /dev/null 2>&1 || true
 TSN=$(cd "$(dirname "$0")/../.." && pwd); RT=$TSN/rt
-defs=$(grep -E '^#define TSN2_[A-Z0-9_]+ 1$' "$OUTC" | awk '{ print "-D" $2 "=1" }' | LC_ALL=C sort -u | tr '\n' ' ')
+# build-rt.sh sorts and deduplicates these definitions itself.
+defs=$(grep -E '^#define TSN2_[A-Z0-9_]+ 1$' "$OUTC" | awk '{ print "-D" $2 "=1" }')
 A=$("$TSN/tools/forge/build-rt.sh" $defs)
 G=${OBJ%.o}.glue.o
 # The caches across builds (the glue's object, its units', the matchers', the PCHs) are keyed by the C text, the flags'
 # words, the compiler and the target; what a flag reads (`--cc-flag -include x.h`, a -I directory) is not tracked: with
 # flags of the user's, a build keeps its objects in its own directory (no PCH).
-CCV=$( ($CC --version 2> /dev/null | head -1; uname -sm; echo "${TSN_FORGE_TRIPLE:-}") | sha | cut -c1-16)
+# Query once per invocation, including the PCH lookup and its background build.
+CC_VERSION=$($CC --version 2> /dev/null | head -1)
+CCV=$(printf '%s\n' "$CC_VERSION" "$HOST_SM" "${TSN_FORGE_TRIPLE:-}" | "${SHA[@]}"); CCV=${CCV:0:16}
 if [ $# = 0 ]; then XC=${TSN_CACHE_DIR:-$HOME/.cache/tsn}; else XC=$OBJ.cc; export TSN_FORGE_PCH=0; fi
 # (clang: ThinLTO, parallel at the link by itself)
 LTO=(); [ "${TSN_FORGE_LTO:-1}" = 0 ] || { [ "$OS" = Darwin ] && LTO=(-flto=thin) || LTO=(-flto); }
@@ -44,8 +48,9 @@ if [ "$OS" = Darwin ]; then X=pch; else X=gch; fi
 # mkpch <opt> <head text> [flags]: the directory of the head's PCH at that level (built once; none: no file in it)
 peek=0
 mkpch() {
-  local opt=$1 hd=$2 pd; shift 2
-  pd=${TSN_FORGE_RTCACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/tsn/forge-rt}/pch-$( (echo "$hd"; basename "$A"; echo "$*"; $CC --version | head -1; [ "$opt" = -O0 ] || echo "$opt") | sha | cut -c1-16)
+  local opt=$1 hd=$2 pd hash; shift 2
+  hash=$( (printf '%s\n' "$hd" "${A##*/}" "$*" "$CC_VERSION"; [ "$opt" = -O0 ] || echo "$opt") | "${SHA[@]}")
+  pd=${TSN_FORGE_RTCACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/tsn/forge-rt}/pch-${hash:0:16}
   # (built from its final path: clang's .pch records the header's path, and checks it and the runtime headers' times —
   # a header touched since fails the compile, which then goes again without the PCH and drops it)
   if [ $peek = 0 ] && [ ! -f "$pd/glue.h.$X" ]; then
@@ -63,10 +68,10 @@ OPT=-O2; PCH=()
 if grep -q '^// tsn-forge-glue: cold$' "$OUTC"; then
   OPT=-O0; LTO=()
 fi
-KEY=$( (cat "$OUTC"; echo "$*"; echo "$A"; echo "$CCV"; echo "$OPT ${LTO[*]:-}") | sha | cut -c1-40)
-OUTD=$(dirname "$OUTC")
+KEY=$( (cat "$OUTC"; echo "$*"; echo "$A"; echo "$CCV"; echo "$OPT ${LTO[*]:-}") | "${SHA[@]}"); KEY=${KEY:0:40}
 cc_glue() { $CC $OPT -ffp-contract=off -g1 "-ffile-prefix-map=$OUTD=/tsn-build" ${LTO[@]+"${LTO[@]}"} ${1+"$@"} -DTSN2_MULTI -DTSN2_MULTI_INLINE -I "$RT" -c -o "$G.$$" "$OUTC"; }
 glue() {
+  local OUTD; OUTD=$(dirname "$OUTC")
   # Only on a glue cache miss. Build its header alongside the optimized units,
   # whose headers and optimization levels can differ from the glue's.
   if [ "$OPT" = -O0 ] && [ "${TSN_FORGE_PCH:-1}" != 0 ] && grep -q '^#include "tsn2_node.h"$' "$OUTC"; then
@@ -88,24 +93,28 @@ glue() {
 # on 8 cores, -O2 5.0 s, for 1.5% of its run time).
 # Also reap concurrent compiles on early failure (including a failed glue compile).
 trap 'wait' EXIT
-HOTO=(); HOTJ=
+HOTO=(); HOTJ=; GC_DIRS=()
 if [ -d "$OBJ.hot" ]; then
-  HC=$XC/forge-hot; mkdir -p "$HC"
+  HC=$XC/forge-hot; [ -d "$HC" ] || mkdir -p "$HC"
   # (a large cold glue's units, cold<k>.c, src/emit_forge_hot.rs `split_cold`: its data and run-once code, -O0)
   HO=-O${TSN_FORGE_HOTOPT:-1}
-  hsalt=$( (echo "$CCV"; echo "$HO $* -DTSN2_MULTI"; basename "$A") | sha | cut -c1-20)
-  csalt=$( (echo "$CCV"; echo "-O0 $* -DTSN2_MULTI"; basename "$A") | sha | cut -c1-20)
+  # Most small programs have no split cold units. Hash each level only on first use.
+  hsalt=; csalt=
   htodo=(); ctodo=()
   while read -r h f; do
     case ${f##*/} in
-      cold*) k=c$csalt${h:0:20}; [ -f "$HC/$k.o" ] || ctodo+=("$f=$HC/$k.o") ;;
-      *) k=$hsalt${h:0:20}; [ -f "$HC/$k.o" ] || htodo+=("$f=$HC/$k.o") ;;
+      cold*)
+        [ -n "$csalt" ] || csalt=$(printf '%s\n' "$CCV" "-O0 $* -DTSN2_MULTI" "${A##*/}" | "${SHA[@]}")
+        k=c${csalt:0:20}${h:0:20}; [ -f "$HC/$k.o" ] || ctodo+=("$f=$HC/$k.o") ;;
+      *)
+        [ -n "$hsalt" ] || hsalt=$(printf '%s\n' "$CCV" "$HO $* -DTSN2_MULTI" "${A##*/}" | "${SHA[@]}")
+        k=${hsalt:0:20}${h:0:20}; [ -f "$HC/$k.o" ] || htodo+=("$f=$HC/$k.o") ;;
     esac
     HOTO+=("$HC/$k.o")
-  done < <(if command -v sha1sum > /dev/null; then sha1sum "$OBJ.hot"/*.c; else shasum -a 1 "$OBJ.hot"/*.c; fi)
+  done < <("${SHA[@]}" "$OBJ.hot"/*.c)
   # (the cache keeps what a build used in the last week: opencode's units are 400 MB a build)
   touch -c "${HOTO[@]}" 2> /dev/null || true
-  find "$HC" -maxdepth 1 -name '*.o' ! -name '*[!0-9a-f]*.o' -mtime +7 -delete 2> /dev/null || true
+  GC_DIRS+=("$HC")
   # (their head, the glue's lines to its runtime #include, precompiled at their level: 0.19 s of a hot unit's 1.3 s. Not
   # TSN2_MULTI_INLINE: the runtime's functions called, not inlined — its hot helpers are `static inline` anyway — 18%
   # less compile, oxipng's run the same)
@@ -146,30 +155,31 @@ fi
 # while Forge makes its object; opencode's 4052 were 6.6 s after its glue)
 RXO=(); RXJ=
 if [ -d "$OBJ.rx" ]; then
-  C=$XC/forge-rx; mkdir -p "$C"
+  C=$XC/forge-rx; [ -d "$C" ] || mkdir -p "$C"
   # the key: the header the units include, the compiler and the flags (salt), then the unit (all hashed by one process: a
   # process per unit was 0.2 s of a 0.37 s link for marked's 255)
-  salt=$( (echo "$CCV"; echo "$*"; cat "$RT/tsn2_rxm.h") | sha | cut -c1-20)
+  salt=$( (echo "$CCV"; echo "$*"; cat "$RT/tsn2_rxm.h") | "${SHA[@]}"); salt=${salt:0:20}
   todo=()
   while read -r h f; do
     k=$salt${h:0:20}
     RXO+=("$C/$k.o")
     [ -f "$C/$k.o" ] || todo+=("$f=$C/$k.o")
-  done < <(if command -v sha1sum > /dev/null; then sha1sum "$OBJ.rx"/*.c; else shasum -a 1 "$OBJ.rx"/*.c; fi)
+  done < <("${SHA[@]}" "$OBJ.rx"/*.c)
   if [ ${#todo[@]} -gt 0 ]; then
     printf '%s\n' "${todo[@]}" | xargs -P "$JOBS" -I{} sh -c 'f=${1%%=*}; o=${1#*=}; shift; $CC -O2 -ffp-contract=off -w "$@" -I "'"$RT"'" -c -o "$o.$$" "$f" && mv "$o.$$" "$o"' _ {} ${1+"$@"} &
     RXJ=$!
   fi
 fi
 # (the glue's object, cached by its key: a rebuild whose glue did not change — an edit inside a function — links it again)
-GD=$XC/forge-glue; mkdir -p "$GD"; GK=$GD/$KEY.o
-find "$GD" -maxdepth 1 -name '*.o' ! -name '*[!0-9a-f]*.o' -mtime +7 -delete 2> /dev/null || true
-if [ "$(cat "$G.key" 2> /dev/null)" != "$KEY" ] && [ -f "$GK" ] && cp "$GK" "$G" 2> /dev/null; then touch -c "$GK"; echo "$KEY" > "$G.key"; fi
-if [ -f "$G" ] && [ "$(cat "$G.key" 2> /dev/null)" = "$KEY" ]; then
+GD=$XC/forge-glue; [ -d "$GD" ] || mkdir -p "$GD"; GK=$GD/$KEY.o
+GC_DIRS+=("$GD")
+find "${GC_DIRS[@]}" -maxdepth 1 -name '*.o' ! -name '*[!0-9a-f]*.o' -mtime +7 -delete 2> /dev/null || true
+if { [ -f "$G" ] && [ -f "$G.key" ] && [ "$(<"$G.key")" = "$KEY" ]; } ||
+   { [ -f "$GK" ] && cp "$GK" "$G" 2> /dev/null && touch -c "$GK" && echo "$KEY" > "$G.key"; }; then
   if [ $ONLY = 1 ]; then [ -z "$HOTJ" ] || wait $HOTJ; [ -z "$RXJ" ] || wait $RXJ; exit 0; fi
   GLUE=
 else
-  rm -f "$G.key"
+  [ ! -f "$G.key" ] || rm -f "$G.key"
   if [ $ONLY = 1 ]; then glue ${1+"$@"}; [ -z "$HOTJ" ] || wait $HOTJ; [ -z "$RXJ" ] || wait $RXJ; exit 0; fi
   glue ${1+"$@"} &
   GLUE=$!
