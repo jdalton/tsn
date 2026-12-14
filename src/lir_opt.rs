@@ -580,6 +580,10 @@ pub struct State {
     /// literals → whether made as a double array (IPred::NewArrF64); the holders (literals and block parameters)
     shr: FxHashMap<mir::ValId, bool>,
     shr_hold: FxHashSet<mir::ValId>,
+    /// LVal → defining (block_idx, inst_idx) for O(1) lookup in Z3-verified rewrites (lir_opt_verified.rs)
+    lval_def: Vec<Option<(usize, usize)>>,
+    /// LVal → proven sound integer range (or Range::ANY) for Z3-verified preconditions
+    lval_range: Vec<super::predict::Range>,
 }
 
 /// String.prototype natives whose regular expression argument the runtime only reads (no @@replace / exec lookup, no
@@ -3003,4 +3007,486 @@ pub fn native_test(f: &str) -> &'static str {
 /// the call sees what the method's [[Get]] saw
 pub fn native_prim(f: &str) -> bool {
     matches!(native_test(f), "tsn2_isstr" | "tsn2_isnum")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Z3-verified LIR rewrite rules integration (src/lir_opt_verified.rs, generated from tools/fv/rules.tsnopt)
+
+const FV_MAX_SAFE_I128: i128 = 9_007_199_254_740_991;
+
+fn parse_int32_c(text: &str) -> Option<i32> {
+    text.strip_prefix("INT32_C(")?.strip_suffix(')')?.parse::<i32>().ok()
+}
+
+fn lval_range_of(s: &Sp, l: LVal) -> super::predict::Range {
+    s.opt.lval_range.get(l as usize).copied().unwrap_or(super::predict::Range::ANY)
+}
+
+fn ensure_lval_slot(s: &mut Sp, l: LVal) {
+    let idx = l as usize;
+    if s.opt.lval_def.len() <= idx {
+        s.opt.lval_def.resize(idx + 1, None);
+    }
+    if s.opt.lval_range.len() <= idx {
+        s.opt.lval_range.resize(idx + 1, super::predict::Range::ANY);
+    }
+}
+
+/// Record the defining location and intrinsic sound range of a newly pushed LIR instruction.
+pub(super) fn note_push(s: &mut Sp, d: LVal, bi: usize, ii: usize, op: &LOp) {
+    use super::predict::{range_bin, Range};
+    let r = match op {
+        LOp::ConstF64(c) => Range::exact(*c),
+        LOp::Opt(OOp::Raw(text, xs, true)) if xs.is_empty() => {
+            parse_int32_c(text).map_or(Range::ANY, |k| Range::exact(k as f64))
+        }
+        LOp::Opt(OOp::Conv(LTy::I32, LTy::F64 | LTy::I64, a)) => {
+            let ar = lval_range_of(s, *a);
+            if ar.is_i32() { ar } else { Range::I32 }
+        }
+        LOp::Opt(OOp::Conv(LTy::I64, LTy::F64, a)) => lval_range_of(s, *a),
+        LOp::Opt(OOp::Conv(LTy::F64, LTy::I32, a)) => {
+            let ar = lval_range_of(s, *a);
+            if ar.is_i32() { ar } else { Range::I32 }
+        }
+        LOp::Opt(OOp::Conv(LTy::F64, LTy::I64, a)) => {
+            let ar = lval_range_of(s, *a);
+            if ar.is_i53() { ar } else { Range::ANY }
+        }
+        LOp::Opt(OOp::BitBin(BinOp::UShr, ..)) => Range::U32,
+        LOp::Opt(OOp::BitBin(..)) | LOp::Opt(OOp::ToI32(..)) => Range::I32,
+        LOp::Opt(OOp::IntBin(bop, a, b)) => range_bin(*bop, lval_range_of(s, *a), lval_range_of(s, *b)),
+        LOp::Opt(OOp::ArrLen(_) | OOp::TaLen(_) | OOp::StrLen(_)) => Range::U32,
+        _ => Range::ANY,
+    };
+    ensure_lval_slot(s, d);
+    s.opt.lval_def[d as usize] = Some((bi, ii));
+    s.opt.lval_range[d as usize] = r;
+}
+
+/// Record the proven SSA range of a MIR value onto its freshly-allocated numeric LVal.
+pub(super) fn note_mir_range(s: &mut Sp, v: mir::ValId, l: LVal) {
+    if !matches!(s.ty_of(l), LTy::F64 | LTy::I32 | LTy::I64) {
+        return;
+    }
+    let Some(r) = s.pred.ranges.get(v as usize).copied() else { return };
+    if !r.int {
+        return;
+    }
+    ensure_lval_slot(s, l);
+    let cur = s.opt.lval_range[l as usize];
+    if !cur.int {
+        s.opt.lval_range[l as usize] = r;
+    } else {
+        let lo = cur.lo.max(r.lo);
+        let hi = cur.hi.min(r.hi);
+        if lo <= hi {
+            s.opt.lval_range[l as usize] = super::predict::Range { lo, hi, int: true };
+        }
+    }
+}
+
+struct SpRewriteCtx<'a, 'b>(&'a mut Sp<'b>);
+
+impl SpRewriteCtx<'_, '_> {
+    fn range(&self, v: LVal) -> super::predict::Range {
+        lval_range_of(self.0, v)
+    }
+}
+
+impl super::lir_opt_verified::RewriteCtx for SpRewriteCtx<'_, '_> {
+    fn def(&self, v: LVal) -> Option<&LOp> {
+        let (bi, ii) = (*self.0.opt.lval_def.get(v as usize)?)?;
+        Some(&self.0.out.blocks[bi].insts[ii].op)
+    }
+    fn const_f64_bits(&self, v: LVal) -> Option<u64> {
+        match self.def(v) {
+            Some(LOp::ConstF64(c)) => Some(c.to_bits()),
+            _ => None,
+        }
+    }
+    fn const_i32(&self, v: LVal) -> Option<i32> {
+        match self.def(v) {
+            Some(LOp::Opt(OOp::Raw(text, xs, true))) if xs.is_empty() => parse_int32_c(text),
+            Some(LOp::Opt(OOp::Conv(LTy::F64, LTy::I32, f))) => {
+                let bits = self.const_f64_bits(*f)?;
+                let c = f64::from_bits(bits);
+                if c.is_finite() && c.fract() == 0.0 && c >= -2147483648.0 && c <= 2147483647.0 {
+                    Some(c as i32)
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        }
+    }
+    fn no_neg_zero(&self, v: LVal) -> bool {
+        if self.range(v).int {
+            return true;
+        }
+        if let Some(bits) = self.const_f64_bits(v) {
+            return bits != (-0.0_f64).to_bits();
+        }
+        matches!(self.def(v), Some(LOp::Opt(OOp::Conv(LTy::I32 | LTy::I64, LTy::F64, _))))
+    }
+    fn not_nan(&self, v: LVal) -> bool {
+        if self.range(v).int {
+            return true;
+        }
+        if let Some(bits) = self.const_f64_bits(v) {
+            return !f64::from_bits(bits).is_nan();
+        }
+        matches!(self.def(v), Some(LOp::Opt(OOp::Conv(LTy::I32 | LTy::I64, LTy::F64, _))))
+    }
+    fn finite(&self, v: LVal) -> bool {
+        if self.range(v).int {
+            return true;
+        }
+        if let Some(bits) = self.const_f64_bits(v) {
+            return f64::from_bits(bits).is_finite();
+        }
+        matches!(self.def(v), Some(LOp::Opt(OOp::Conv(LTy::I32 | LTy::I64, LTy::F64, _))))
+    }
+    fn non_neg(&self, v: LVal) -> bool {
+        let r = self.range(v);
+        if r.int && r.lo >= 0.0 {
+            return true;
+        }
+        if let Some(bits) = self.const_f64_bits(v) {
+            let c = f64::from_bits(bits);
+            return c.is_nan() || !c.is_sign_negative();
+        }
+        false
+    }
+    fn is_i32(&self, v: LVal) -> bool {
+        if self.range(v).is_i32() {
+            return true;
+        }
+        if let Some(bits) = self.const_f64_bits(v) {
+            let c = f64::from_bits(bits);
+            return c.is_finite()
+                && bits != (-0.0_f64).to_bits()
+                && c.fract() == 0.0
+                && c >= -2147483648.0
+                && c <= 2147483647.0;
+        }
+        matches!(self.def(v), Some(LOp::Opt(OOp::Conv(LTy::I32, LTy::F64, _))))
+    }
+    fn is_int_in_range(&self, v: LVal, lo: i64, hi: i64) -> bool {
+        let r = self.range(v);
+        r.int && (r.lo as i64) >= lo && (r.hi as i64) <= hi
+    }
+    fn fits_i64_add(&self, a: LVal, b: LVal) -> bool {
+        let (ra, rb) = (self.range(a), self.range(b));
+        if !ra.is_i53() || !rb.is_i53() {
+            return false;
+        }
+        let lo = (ra.lo as i128) + (rb.lo as i128);
+        let hi = (ra.hi as i128) + (rb.hi as i128);
+        lo >= -FV_MAX_SAFE_I128 && hi <= FV_MAX_SAFE_I128
+    }
+    fn fits_i64_sub(&self, a: LVal, b: LVal) -> bool {
+        let (ra, rb) = (self.range(a), self.range(b));
+        if !ra.is_i53() || !rb.is_i53() {
+            return false;
+        }
+        let lo = (ra.lo as i128) - (rb.hi as i128);
+        let hi = (ra.hi as i128) - (rb.lo as i128);
+        lo >= -FV_MAX_SAFE_I128 && hi <= FV_MAX_SAFE_I128
+    }
+    fn fits_i64_mul(&self, a: LVal, b: LVal) -> bool {
+        let (ra, rb) = (self.range(a), self.range(b));
+        if !ra.is_i53() || !rb.is_i53() {
+            return false;
+        }
+        let a_has_zero = ra.lo <= 0.0 && ra.hi >= 0.0;
+        let b_has_zero = rb.lo <= 0.0 && rb.hi >= 0.0;
+        if (a_has_zero && rb.lo < 0.0) || (b_has_zero && ra.lo < 0.0) {
+            return false;
+        }
+        let corners = [
+            (ra.lo as i128) * (rb.lo as i128),
+            (ra.lo as i128) * (rb.hi as i128),
+            (ra.hi as i128) * (rb.lo as i128),
+            (ra.hi as i128) * (rb.hi as i128),
+        ];
+        corners.into_iter().all(|p| (-FV_MAX_SAFE_I128..=FV_MAX_SAFE_I128).contains(&p))
+    }
+    fn emit(&mut self, ty: LTy, op: LOp) -> LVal {
+        self.0.push_raw(ty, op)
+    }
+    fn emit_const_i32(&mut self, val: i32) -> LVal {
+        self.0.push_raw(LTy::I32, LOp::Opt(OOp::Raw(format!("INT32_C({val})"), vec![], true)))
+    }
+}
+
+/// Try Z3-verified rewrite rules on candidate pure LIR ops before emitting a new instruction.
+pub(super) fn try_verified_rewrite(s: &mut Sp, t: LTy, op: &LOp) -> Option<LVal> {
+    if !matches!(
+        op,
+        LOp::F64Bin(..)
+            | LOp::F64Cmp(..)
+            | LOp::F64Neg(..)
+            | LOp::Opt(OOp::Conv(..) | OOp::BitBin(..) | OOp::IntBin(..) | OOp::IntCmp(..))
+    ) {
+        return None;
+    }
+    let mut ctx = SpRewriteCtx(s);
+    let r = super::lir_opt_verified::try_rewrite(&mut ctx, op)?;
+    debug_assert_eq!(s.ty_of(r), t, "verified rewrite preserved LTy");
+    Some(r)
+}
+
+#[cfg(test)]
+mod verified_tests {
+    use super::super::hir::BinOp;
+    use super::super::lir::{LOp, LTy, LVal};
+    use super::super::lir_opt_verified::{self, RewriteCtx};
+    use super::super::predict::Range;
+    use super::{parse_int32_c, OOp, FV_MAX_SAFE_I128};
+
+    #[derive(Default)]
+    struct MockCtx {
+        defs: Vec<Option<LOp>>,
+        tys: Vec<LTy>,
+        ranges: Vec<Range>,
+    }
+
+    impl MockCtx {
+        fn add_val(&mut self, ty: LTy, op: Option<LOp>, range: Range) -> LVal {
+            let id = self.tys.len() as LVal;
+            self.tys.push(ty);
+            self.defs.push(op);
+            self.ranges.push(range);
+            id
+        }
+        fn f64_const(&mut self, c: f64) -> LVal {
+            self.add_val(LTy::F64, Some(LOp::ConstF64(c)), Range::exact(c))
+        }
+        fn i32_const(&mut self, k: i32) -> LVal {
+            self.add_val(
+                LTy::I32,
+                Some(LOp::Opt(OOp::Raw(format!("INT32_C({k})"), vec![], true))),
+                Range::exact(k as f64),
+            )
+        }
+    }
+
+    impl RewriteCtx for MockCtx {
+        fn def(&self, v: LVal) -> Option<&LOp> {
+            self.defs.get(v as usize).and_then(|o| o.as_ref())
+        }
+        fn const_f64_bits(&self, v: LVal) -> Option<u64> {
+            match self.def(v) {
+                Some(LOp::ConstF64(c)) => Some(c.to_bits()),
+                _ => None,
+            }
+        }
+        fn const_i32(&self, v: LVal) -> Option<i32> {
+            match self.def(v) {
+                Some(LOp::Opt(OOp::Raw(s, xs, true))) if xs.is_empty() => parse_int32_c(s),
+                _ => None,
+            }
+        }
+        fn no_neg_zero(&self, v: LVal) -> bool {
+            self.ranges[v as usize].int
+                || self.const_f64_bits(v).is_some_and(|b| b != (-0.0_f64).to_bits())
+        }
+        fn not_nan(&self, v: LVal) -> bool {
+            self.ranges[v as usize].int
+                || self.const_f64_bits(v).is_some_and(|b| !f64::from_bits(b).is_nan())
+        }
+        fn finite(&self, v: LVal) -> bool {
+            self.ranges[v as usize].int
+                || self.const_f64_bits(v).is_some_and(|b| f64::from_bits(b).is_finite())
+        }
+        fn non_neg(&self, v: LVal) -> bool {
+            let r = self.ranges[v as usize];
+            (r.int && r.lo >= 0.0)
+                || self.const_f64_bits(v).is_some_and(|b| {
+                    let c = f64::from_bits(b);
+                    c.is_nan() || !c.is_sign_negative()
+                })
+        }
+        fn is_i32(&self, v: LVal) -> bool {
+            self.ranges[v as usize].is_i32()
+        }
+        fn is_int_in_range(&self, v: LVal, lo: i64, hi: i64) -> bool {
+            let r = self.ranges[v as usize];
+            r.int && (r.lo as i64) >= lo && (r.hi as i64) <= hi
+        }
+        fn fits_i64_add(&self, a: LVal, b: LVal) -> bool {
+            let (ra, rb) = (self.ranges[a as usize], self.ranges[b as usize]);
+            ra.is_i53()
+                && rb.is_i53()
+                && (ra.lo as i128) + (rb.lo as i128) >= -FV_MAX_SAFE_I128
+                && (ra.hi as i128) + (rb.hi as i128) <= FV_MAX_SAFE_I128
+        }
+        fn fits_i64_sub(&self, a: LVal, b: LVal) -> bool {
+            let (ra, rb) = (self.ranges[a as usize], self.ranges[b as usize]);
+            ra.is_i53()
+                && rb.is_i53()
+                && (ra.lo as i128) - (rb.hi as i128) >= -FV_MAX_SAFE_I128
+                && (ra.hi as i128) - (rb.lo as i128) <= FV_MAX_SAFE_I128
+        }
+        fn fits_i64_mul(&self, a: LVal, b: LVal) -> bool {
+            let (ra, rb) = (self.ranges[a as usize], self.ranges[b as usize]);
+            if !ra.is_i53() || !rb.is_i53() {
+                return false;
+            }
+            let az = ra.lo <= 0.0 && ra.hi >= 0.0;
+            let bz = rb.lo <= 0.0 && rb.hi >= 0.0;
+            if (az && rb.lo < 0.0) || (bz && ra.lo < 0.0) {
+                return false;
+            }
+            [
+                (ra.lo as i128) * (rb.lo as i128),
+                (ra.lo as i128) * (rb.hi as i128),
+                (ra.hi as i128) * (rb.lo as i128),
+                (ra.hi as i128) * (rb.hi as i128),
+            ]
+            .into_iter()
+            .all(|p| (-FV_MAX_SAFE_I128..=FV_MAX_SAFE_I128).contains(&p))
+        }
+        fn emit(&mut self, ty: LTy, op: LOp) -> LVal {
+            self.add_val(ty, Some(op), Range::ANY)
+        }
+        fn emit_const_i32(&mut self, val: i32) -> LVal {
+            self.i32_const(val)
+        }
+    }
+
+    #[test]
+    fn verified_metadata_present() {
+        assert_eq!(lir_opt_verified::RULE_COUNT, 28);
+        assert_eq!(lir_opt_verified::RULE_NAMES.len(), 28);
+        assert_eq!(lir_opt_verified::RULES_SHA256.len(), 64);
+        assert_eq!(lir_opt_verified::Z3_VERSION, "5.5.0");
+    }
+
+    #[test]
+    fn verified_f64_algebraic_and_edge_guards() {
+        let mut c = MockCtx::default();
+        let any_x = c.add_val(LTy::F64, None, Range::ANY);
+        let pos_x = c.add_val(LTy::F64, None, Range::new(0.0, 100.0));
+        let neg_x = c.add_val(LTy::F64, None, Range::new(-100.0, -1.0));
+        let p0 = c.f64_const(0.0);
+        let n0 = c.f64_const(-0.0);
+        let one = c.f64_const(1.0);
+        let m1 = c.f64_const(-1.0);
+
+        // f64_add_pos_zero: fires with no_neg_zero, refuses unknown (may be -0.0)
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Add, pos_x, p0)), Some(pos_x));
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Add, any_x, p0)), None);
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Add, pos_x, n0)), None);
+
+        // f64_sub_pos_zero: fires unconditionally for +0.0, refuses -0.0!
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Sub, any_x, p0)), Some(any_x));
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Sub, any_x, n0)), None);
+
+        // f64_mul_one & f64_mul_neg_one
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Mul, any_x, one)), Some(any_x));
+        let neg_r = lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Mul, any_x, m1)).unwrap();
+        assert!(matches!(c.def(neg_r), Some(LOp::F64Neg(x)) if *x == any_x));
+
+        // f64_mul_pos_zero: fires for non-neg finite, refuses negative and unknown
+        let z_r = lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Mul, pos_x, p0)).unwrap();
+        assert_eq!(c.const_f64_bits(z_r), Some(0.0_f64.to_bits()));
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Mul, neg_x, p0)), None);
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Mul, any_x, p0)), None);
+
+        // f64_double_neg
+        let n1 = c.emit(LTy::F64, LOp::F64Neg(any_x));
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Neg(n1)), Some(any_x));
+
+        // f64_sub_self: fires for finite, refuses unknown (NaN / Inf)
+        let s_r = lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Sub, pos_x, pos_x)).unwrap();
+        assert_eq!(c.const_f64_bits(s_r), Some(0.0_f64.to_bits()));
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Sub, any_x, any_x)), None);
+
+        // f64_eq_self: fires for not_nan, refuses unknown (NaN)
+        let e_r = lir_opt_verified::try_rewrite(&mut c, &LOp::F64Cmp(BinOp::StrictEq, pos_x, pos_x)).unwrap();
+        assert!(matches!(c.def(e_r), Some(LOp::ConstBool(true))));
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Cmp(BinOp::StrictEq, any_x, any_x)), None);
+    }
+
+    #[test]
+    fn verified_i64_reductions_and_roundtrips() {
+        let mut c = MockCtx::default();
+        let a_ok = c.add_val(LTy::I64, None, Range::new(1.0, 1000.0));
+        let b_ok = c.add_val(LTy::I64, None, Range::new(2.0, 1000.0));
+        let a_zero = c.add_val(LTy::I64, None, Range::new(0.0, 10.0));
+        let b_neg = c.add_val(LTy::I64, None, Range::new(-10.0, -1.0));
+        let big = c.add_val(LTy::I64, None, Range::new(0.0, 9007199254740991.0));
+        let fa = c.emit(LTy::F64, LOp::Opt(OOp::Conv(LTy::I64, LTy::F64, a_ok)));
+        let fb = c.emit(LTy::F64, LOp::Opt(OOp::Conv(LTy::I64, LTy::F64, b_ok)));
+        let fz = c.emit(LTy::F64, LOp::Opt(OOp::Conv(LTy::I64, LTy::F64, a_zero)));
+        let fn_ = c.emit(LTy::F64, LOp::Opt(OOp::Conv(LTy::I64, LTy::F64, b_neg)));
+        let fbig = c.emit(LTy::F64, LOp::Opt(OOp::Conv(LTy::I64, LTy::F64, big)));
+
+        // FAdd/FSub/FMul -> IntBin when bounds safe
+        let r_add = lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Add, fa, fb)).unwrap();
+        assert!(matches!(c.def(r_add), Some(LOp::Opt(OOp::Conv(LTy::I64, LTy::F64, inner))) if matches!(c.def(*inner), Some(LOp::Opt(OOp::IntBin(BinOp::Add, x, y))) if *x == a_ok && *y == b_ok)));
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Add, fbig, fbig)), None);
+
+        let r_sub = lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Sub, fa, fb)).unwrap();
+        assert!(matches!(c.def(r_sub), Some(LOp::Opt(OOp::Conv(LTy::I64, LTy::F64, _)))));
+
+        let r_mul = lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Mul, fa, fb)).unwrap();
+        assert!(matches!(c.def(r_mul), Some(LOp::Opt(OOp::Conv(LTy::I64, LTy::F64, _)))));
+        // 0 * negative would produce -0.0 in JS, must NOT reduce to IntBin!
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Mul, fz, fn_)), None);
+
+        // FLt -> IntCmp
+        let r_lt = lir_opt_verified::try_rewrite(&mut c, &LOp::F64Cmp(BinOp::Lt, fa, fb)).unwrap();
+        assert!(matches!(c.def(r_lt), Some(LOp::Opt(OOp::IntCmp(BinOp::Lt, x, y))) if *x == a_ok && *y == b_ok));
+
+        // Round-trips
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::Opt(OOp::Conv(LTy::F64, LTy::I64, fa))), Some(a_ok));
+        let safe_f = c.add_val(LTy::F64, None, Range::new(-100.0, 100.0));
+        let f2i = c.emit(LTy::I64, LOp::Opt(OOp::Conv(LTy::F64, LTy::I64, safe_f)));
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::Opt(OOp::Conv(LTy::I64, LTy::F64, f2i))), Some(safe_f));
+
+        let i32_v = c.add_val(LTy::I32, None, Range::I32);
+        let i32_f = c.emit(LTy::F64, LOp::Opt(OOp::Conv(LTy::I32, LTy::F64, i32_v)));
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::Opt(OOp::Conv(LTy::F64, LTy::I32, i32_f))), Some(i32_v));
+    }
+
+    #[test]
+    fn verified_bitwise_and_toi32_rules() {
+        let mut c = MockCtx::default();
+        let f_i32 = c.add_val(LTy::F64, None, Range::I32);
+        let f_i53 = c.add_val(LTy::F64, None, Range::new(0.0, 4_294_967_296.0));
+        let f_any = c.add_val(LTy::F64, None, Range::ANY);
+        let p0 = c.f64_const(0.0);
+        let m1 = c.f64_const(-1.0);
+
+        // F64 bitwise rules require is_i32 (except xor self and double bitor 0)
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::BitOr, f_i32, p0)), Some(f_i32));
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::BitOr, f_i53, p0)), None);
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::BitOr, f_any, p0)), None);
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::BitAnd, f_i32, m1)), Some(f_i32));
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::BitXor, f_i32, p0)), Some(f_i32));
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::BitAnd, f_i32, f_i32)), Some(f_i32));
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::Shl, f_i32, p0)), Some(f_i32));
+
+        let x_self = lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::BitXor, f_any, f_any)).unwrap();
+        assert_eq!(c.const_f64_bits(x_self), Some(0.0_f64.to_bits()));
+
+        let inner_or = c.emit(LTy::F64, LOp::F64Bin(BinOp::BitOr, f_any, p0));
+        let dbl_or = lir_opt_verified::try_rewrite(&mut c, &LOp::F64Bin(BinOp::BitOr, inner_or, p0)).unwrap();
+        assert!(matches!(c.def(dbl_or), Some(LOp::F64Bin(BinOp::BitOr, x, z)) if *x == f_any && *z == p0));
+
+        // Lowered I32 BitBin rules
+        let x32 = c.add_val(LTy::I32, None, Range::I32);
+        let z32 = c.i32_const(0);
+        let m1_32 = c.i32_const(-1);
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::Opt(OOp::BitBin(BinOp::BitOr, x32, z32))), Some(x32));
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::Opt(OOp::BitBin(BinOp::BitAnd, x32, m1_32))), Some(x32));
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::Opt(OOp::BitBin(BinOp::BitXor, x32, z32))), Some(x32));
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::Opt(OOp::BitBin(BinOp::BitAnd, x32, x32))), Some(x32));
+        assert_eq!(lir_opt_verified::try_rewrite(&mut c, &LOp::Opt(OOp::BitBin(BinOp::Shl, x32, z32))), Some(x32));
+        let z_xor = lir_opt_verified::try_rewrite(&mut c, &LOp::Opt(OOp::BitBin(BinOp::BitXor, x32, x32))).unwrap();
+        assert_eq!(c.const_i32(z_xor), Some(0));
+    }
 }

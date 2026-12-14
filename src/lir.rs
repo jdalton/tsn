@@ -445,11 +445,21 @@ impl Sp<'_> {
     fn def(&mut self, v: mir::ValId) -> LVal {
         let l = self.new(rep_lty(self.pred.reps[v as usize]));
         self.map[v as usize] = l;
+        super::lir_opt::note_mir_range(self, v, l);
         l
     }
     pub(super) fn push(&mut self, t: LTy, op: LOp) -> LVal {
+        if let Some(r) = super::lir_opt::try_verified_rewrite(self, t, &op) {
+            return r;
+        }
+        self.push_raw(t, op)
+    }
+    pub(super) fn push_raw(&mut self, t: LTy, op: LOp) -> LVal {
         let d = self.new(t);
-        self.out.blocks[self.cur].insts.push(LInst { dst: d, op, exc: LExc::None, src: u32::MAX });
+        let bi = self.cur;
+        let ii = self.out.blocks[bi].insts.len();
+        super::lir_opt::note_push(self, d, bi, ii, &op);
+        self.out.blocks[bi].insts.push(LInst { dst: d, op, exc: LExc::None, src: u32::MAX });
         d
     }
     pub(super) fn site(&mut self) -> u32 {
@@ -490,7 +500,12 @@ impl Sp<'_> {
         // the exception edge's arguments are converted before the instruction (they are values from before it)
         let exc = self.lexc(&i.exc);
         let start = self.out.blocks[self.cur].insts.len();
+        let prev_vals = self.out.tys.len() as LVal;
         self.inst_body(i);
+        let mapped = self.map[i.dst as usize];
+        if mapped != u32::MAX && mapped >= prev_vals {
+            super::lir_opt::note_mir_range(self, i.dst, mapped);
+        }
         // (an object literal passed to read-only parameters without escaping: marked for TSN2_VERIFY, predict.rs ro_mark)
         if self.pred.ro_mark.contains(&i.dst) && self.pred.insts.get(&i.dst) != Some(&crate::predict::IPred::SrNew) {
             let o = self.to(i.dst, LTy::V);

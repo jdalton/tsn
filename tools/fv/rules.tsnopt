@@ -1,0 +1,172 @@
+# tools/fv/rules.tsnopt — Formally Verified LIR Rewrite Rules for tsn
+#
+# Host-language-agnostic declarative IR rewrite specification inspired by
+# Cranelift ISLE / VeriISLE and LLVM Alive2. Every rule is machine-checked
+# by Z3 (exact IEEE-754 Float64 + 64-bit / 32-bit BitVec semantics) via
+# `tools/fv/verify_and_gen.py`, which compiles verified rules into
+# `src/lir_opt_verified.rs` today and can emit TypeScript after self-hosting.
+#
+# Syntax:
+#   rule <name>:
+#     from:  <pattern>
+#     where: <pred1>, <pred2>, ...   # optional semantic preconditions
+#     to:    <replacement>
+
+# ---------------------------------------------------------------------------
+# 1. IEEE-754 Float64 Algebraic Simplifications (JS -0 / NaN / Inf exact)
+# ---------------------------------------------------------------------------
+
+# x + (+0.0) -> x  ONLY when x cannot be -0.0 (since (-0.0) + (+0.0) == +0.0)
+rule f64_add_pos_zero:
+  from:  FAdd(x: f64, +0.0)
+  where: no_neg_zero(x)
+  to:    x
+
+# x - (+0.0) -> x  (unconditionally sound in IEEE-754 RNE: (-0.0) - (+0.0) == -0.0)
+rule f64_sub_pos_zero:
+  from:  FSub(x: f64, +0.0)
+  to:    x
+
+# x * 1.0 -> x  (preserves -0.0, +/-Inf, NaN)
+rule f64_mul_one:
+  from:  FMul(x: f64, 1.0)
+  to:    x
+
+# x * (-1.0) -> -x  (preserves sign flip on +/-0.0, +/-Inf, NaN)
+rule f64_mul_neg_one:
+  from:  FMul(x: f64, -1.0)
+  to:    FNeg(x)
+
+# x * (+0.0) -> +0.0  ONLY when x is finite, non-negative, and not -0.0
+rule f64_mul_pos_zero:
+  from:  FMul(x: f64, +0.0)
+  where: finite(x), non_neg(x), no_neg_zero(x)
+  to:    +0.0
+
+# -(-x) -> x  (unconditionally sound bit-flip)
+rule f64_double_neg:
+  from:  FNeg(FNeg(x: f64))
+  to:    x
+
+# x - x -> +0.0  ONLY when x is finite (Inf - Inf == NaN, NaN - NaN == NaN)
+rule f64_sub_self:
+  from:  FSub(x: f64, x)
+  where: finite(x)
+  to:    +0.0
+
+# x === x -> true  ONLY when x is not NaN (holds for +/-0.0 and +/-Inf)
+rule f64_eq_self:
+  from:  FEq(x: f64, x)
+  where: not_nan(x)
+  to:    true
+
+# ---------------------------------------------------------------------------
+# 2. Sound F64 <-> I64 / I32 Integer Reductions & Round-Trip Eliminations
+# ---------------------------------------------------------------------------
+
+# I64ToF(x) + I64ToF(y) -> I64ToF(x + y) when exact sum stays in [-2^53+1, 2^53-1]
+rule f64_add_to_i64:
+  from:  FAdd(I64ToF(x: i64), I64ToF(y: i64))
+  where: fits_i64_add(x, y)
+  to:    I64ToF(IAdd(x, y))
+
+# I64ToF(x) - I64ToF(y) -> I64ToF(x - y) when exact difference stays in [-2^53+1, 2^53-1]
+rule f64_sub_to_i64:
+  from:  FSub(I64ToF(x: i64), I64ToF(y: i64))
+  where: fits_i64_sub(x, y)
+  to:    I64ToF(ISub(x, y))
+
+# I64ToF(x) * I64ToF(y) -> I64ToF(x * y) when exact product stays in [-2^53+1, 2^53-1]
+# AND cannot produce -0.0 (no 0 * negative)
+rule f64_mul_to_i64:
+  from:  FMul(I64ToF(x: i64), I64ToF(y: i64))
+  where: fits_i64_mul(x, y)
+  to:    I64ToF(IMul(x, y))
+
+# I64ToF(x) < I64ToF(y) -> x < y when both are exact IEEE-754 safe integers
+rule f64_lt_to_i64:
+  from:  FLt(I64ToF(x: i64), I64ToF(y: i64))
+  where: is_int_in_range(x, -9007199254740991, 9007199254740991), is_int_in_range(y, -9007199254740991, 9007199254740991)
+  to:    ILt(x, y)
+
+# FToI64(I64ToF(x)) -> x when |x| <= 2^53 - 1 (no float64 mantissa rounding)
+rule f2i64_i2f64_roundtrip:
+  from:  FToI64(I64ToF(x: i64))
+  where: is_int_in_range(x, -9007199254740991, 9007199254740991)
+  to:    x
+
+# I64ToF(FToI64(x)) -> x when x is an exact safe integer (never -0.0, NaN, or fractional)
+rule i2f64_f2i64_roundtrip:
+  from:  I64ToF(FToI64(x: f64))
+  where: is_int_in_range(x, -9007199254740991, 9007199254740991)
+  to:    x
+
+# FToI32(I32ToF(x)) -> x (every i32 is represented losslessly in IEEE-754 f64)
+rule f2i32_i2f32_roundtrip:
+  from:  FToI32(I32ToF(x: i32))
+  to:    x
+
+# ---------------------------------------------------------------------------
+# 3. Bitwise & JS ToInt32 Simplifications (both F64 and lowered I32 BitBin)
+# ---------------------------------------------------------------------------
+
+# F64 bitwise ops apply ECMAScript ToInt32: identity holds ONLY when is_i32(x)
+rule f64_bitor_zero:
+  from:  FBitOr(x: f64, +0.0)
+  where: is_i32(x)
+  to:    x
+
+rule f64_bitand_neg_one:
+  from:  FBitAnd(x: f64, -1.0)
+  where: is_i32(x)
+  to:    x
+
+rule f64_bitxor_zero:
+  from:  FBitXor(x: f64, +0.0)
+  where: is_i32(x)
+  to:    x
+
+# x ^ x -> +0.0 unconditionally on F64 (ToInt32(NaN) == 0, 0 ^ 0 == 0)
+rule f64_bitxor_self:
+  from:  FBitXor(x: f64, x)
+  to:    +0.0
+
+rule f64_bitand_self:
+  from:  FBitAnd(x: f64, x)
+  where: is_i32(x)
+  to:    x
+
+rule f64_shl_zero:
+  from:  FBitShl(x: f64, +0.0)
+  where: is_i32(x)
+  to:    x
+
+# ((x | 0) | 0) -> (x | 0) unconditionally (ToInt32 is idempotent)
+rule f64_double_bitor_zero:
+  from:  FBitOr(FBitOr(x: f64, +0.0), +0.0)
+  to:    FBitOr(x, +0.0)
+
+# Lowered I32 BitBin algebraic identities (operands already ToInt32'd)
+rule i32_bitor_zero:
+  from:  BitOr(x: i32, 0i32)
+  to:    x
+
+rule i32_bitand_neg_one:
+  from:  BitAnd(x: i32, -1i32)
+  to:    x
+
+rule i32_bitxor_zero:
+  from:  BitXor(x: i32, 0i32)
+  to:    x
+
+rule i32_bitxor_self:
+  from:  BitXor(x: i32, x)
+  to:    0i32
+
+rule i32_bitand_self:
+  from:  BitAnd(x: i32, x)
+  to:    x
+
+rule i32_shl_zero:
+  from:  BitShl(x: i32, 0i32)
+  to:    x

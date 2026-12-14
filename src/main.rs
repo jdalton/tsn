@@ -35,6 +35,7 @@ pub mod lir_iter;
 pub mod lir_lit;
 pub mod lir_mload;
 pub mod lir_opt;
+pub mod lir_opt_verified;
 pub mod lir_pure;
 pub mod lir_sink;
 pub mod lir_typechk;
