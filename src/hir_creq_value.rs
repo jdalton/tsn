@@ -23,7 +23,8 @@ impl Lower<'_> {
         let file = self.file.file_name();
         let member = n.parent().is_some_and(|p| matches!(p.kind(), Kind::PropertyAccessExpression | Kind::ElementAccessExpression) && p.expression() == Some(n));
         let resolver = self.npm.resolver_value.contains(file) && n.parent().is_some_and(npm::is_resolve_member);
-        if (member && !resolver) || !self.npm.require_value.contains(file) {
+        let probe = n.parent().is_some_and(npm::require_feature_probe);
+        if (member && !resolver && !probe) || !self.npm.require_value.contains(file) {
             return self.err(n, "`require` other than called with a string literal, or used as a value");
         }
         Ok(cjs_id(file, "require"))

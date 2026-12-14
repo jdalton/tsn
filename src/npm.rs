@@ -237,6 +237,16 @@ pub fn require_aliases(f: P<SourceFile>) -> Option<rustc_hash::FxHashSet<String>
     }
 }
 
+/// Feature detection on an optional loader extension (e.g. a bundler API).
+/// Read the ordinary function object so prototype changes and aliases are visible.
+/// The four Node loader properties have independent resolution and guards.
+pub fn require_feature_probe(member: P<Node>) -> bool {
+    member.kind() == Kind::PropertyAccessExpression
+        && member.question_dot_token().is_none()
+        && !matches!(member.as_property_access_expression().name.text(), "resolve" | "cache" | "main" | "extensions")
+        && member.parent().is_some_and(|p| p.kind() == Kind::TypeOfExpression)
+}
+
 /// A CommonJS JavaScript file that mentions the name `require` other than in `require("lit")`: passed on (the UMD
 /// wrapper's `factory(require, exports)`), stored (`var r = require`), called with a computed specifier. Syntactic
 /// (whether the name is the wrapper's binding is decided in hir_cjs.rs); never an ES module.
@@ -251,7 +261,7 @@ pub fn uses_require_value(f: P<SourceFile>) -> bool {
         }
         found = n.parent().is_some_and(|p| match p.kind() {
             Kind::CallExpression => require_spec(p).is_none() || p.as_call_expression().expression != n,
-            Kind::PropertyAccessExpression => false,
+            Kind::PropertyAccessExpression => p.expression() == Some(n) && require_feature_probe(p),
             // a declaration of the name, a property name
             _ => p.name() != Some(n) || p.kind() == Kind::ShorthandPropertyAssignment,
         });
