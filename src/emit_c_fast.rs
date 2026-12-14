@@ -344,22 +344,18 @@ fn find<'a>(f: &'a LFunc, strs: &Strings) -> Vec<Loop<'a>> {
     let inner = |h: &u32, body: &FxHashSet<u32>| !headers.iter().any(|x| x != h && body.contains(x));
     let can = |h: &u32| !exc_target[*h as usize] && *h != 0;
     let mut loops: Vec<Loop> = bodies.iter().filter(|(h, body)| inner(h, body) && can(h)).filter_map(|(h, body)| Loop::new(f, *h, body, &headers, strs)).collect();
-    // Nests: the outer loops, the largest first, each with the inner loops that lose nothing in its copy (no limit of their own
-    // on an index, no array that only they can keep in locals); one inside another's copy has none of its own. The innermost
-    // loops keep theirs, for the ordinary copy.
-    let n_inner = loops.len();
+    // Build nests from the inside out. A middle loop may keep an array in locals
+    // that the outer loop replaces each turn. In that case leave the middle loop
+    // its own entry, just as for an innermost loop with a tighter index bound.
     let mut outer: Vec<(&u32, &FxHashSet<u32>)> = bodies.iter().filter(|(h, body)| !inner(h, body) && can(h)).collect();
-    outer.sort_by_key(|(h, body)| (std::cmp::Reverse(body.len()), **h));
+    outer.sort_by_key(|(h, body)| (body.len(), std::cmp::Reverse(**h)));
+    let mut nests: Vec<Loop> = Vec::new();
     for (h, body) in outer {
-        if loops[n_inner..].iter().any(|l| l.set.contains(h)) {
-            continue;
-        }
         let mut b = body.clone();
         let Some(all) = Loop::new(f, *h, body, &headers, strs) else { continue };
-        for l in loops[..n_inner].iter().filter(|l| body.contains(&l.h)) {
-            let arrs = l.arrays(&[]);
+        for l in loops.iter().chain(&nests).filter(|l| body.contains(&l.h)) {
             let blocks = || l.set.iter().flat_map(|&b| &f.blocks[b as usize].insts);
-            if l.range(&arrs).is_some() || blocks().filter_map(|i| access(&i.op)).any(|(a, _)| l.root(a).is_some() && all.root(a).is_none()) {
+            if l.range(&l.arrays(&[])).is_some() || blocks().filter_map(|i| access(&i.op)).any(|(a, _)| l.root(a).is_some() && all.root(a).is_none()) {
                 bodies[&l.h].iter().for_each(|x| {
                     b.remove(x);
                 });
@@ -368,9 +364,13 @@ fn find<'a>(f: &'a LFunc, strs: &Strings) -> Vec<Loop<'a>> {
         if b.contains(h)
             && let Some(l) = Loop::new(f, *h, &b, &headers, strs)
         {
-            loops.push(l);
+            // The ordinary copy still needs the innermost entries. Avoid
+            // duplicating middle loops already covered by this fast copy.
+            nests.retain(|child| !l.set.contains(&child.h));
+            nests.push(l);
         }
     }
+    loops.extend(nests.into_iter().rev());
     loops
 }
 
