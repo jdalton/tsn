@@ -405,30 +405,24 @@ TSN2_NATIVE(tsn2_reflect_defprop) {
 TSN2_FN TsnV tsn2_define_props(TsnV o, TsnV props) {
   if (tsn2_nullish(props)) { tsn2_throw_type_r("%s", "Cannot convert undefined or null to object"); return TSN2_UNDEF; }
   if (!tsn2_isobj(props)) return o;
-  TsnV keys = tsn2_own_keys(props);
+  TsnV keys = tsn2_all_own_keys(props);
+  if (tsn2_pend) return TSN2_UNDEF;
   TsnArr2 *ka = tsn2_arr(keys);
-  uint32_t n = 0;
-  TsnObj2 *po0 = tsn2_o(props);
-  uint32_t cap = ka->len + (po0->hc->kind != TSN2_K_PROXY ? po0->hc->nkeys : 0) + 1;   // string keys, then symbol keys
+  uint32_t n = 0, cap = ka->len + 1;
   TsnStr2 **ks = (TsnStr2 **)malloc(sizeof(TsnStr2 *) * cap);
   // the descriptors' values / getters / setters stay alive while later getters run (may collect)
   TsnDesc2 *ds = (TsnDesc2 *)calloc(cap, sizeof(TsnDesc2));
   TSN2_TMP_ROOTS((TsnV *)(void *)ds, cap * sizeof(TsnDesc2) / sizeof(TsnV));
   for (uint32_t i = 0; i < ka->len; i++) {
-    TsnStr2 *k = tsn2_intern_str(tsn2_s(tsn2_arr_get(ka, i)));
-    if (tsn2_own_prop_enum(props, k) != 2) continue;
-    ks[n] = k; ds[n] = tsn2_to_desc(tsn2_getk(props, k)); n++;
-    if (tsn2_pend) { free(ks); free(ds); return TSN2_UNDEF; }
+    TsnStr2 *k = tsn2_key(tsn2_arr_get(ka, i));
+    int e = tsn2_own_prop_enum(props, k);
+    if (tsn2_pend) break;
+    if (e != 2) continue;
+    TsnV desc = tsn2_getk(props, k);
+    if (tsn2_pend) break;
+    ks[n] = k; ds[n] = tsn2_to_desc(desc); n++;
+    if (tsn2_pend) break;
   }
-  TsnObj2 *po = tsn2_o(props);   // own enumerable symbol keys follow the string keys
-  if (po->hc->kind != TSN2_K_PROXY)
-    for (uint32_t i = 0; i < po->hc->nkeys; i++) {
-      TsnStr2 *k = po->hc->keys[i];
-      if (!tsn2_key_symbol(k) || (tsn2_hc_attr(po->hc, i) & TSN2_A_NOENUM)) continue;
-      if (n + 1 >= cap) return tsn2_unsup("Object.defineProperties where a getter adds symbol keys to the properties object");
-      ks[n] = k; ds[n] = tsn2_to_desc(tsn2_getk(props, k)); n++;
-      if (tsn2_pend) { free(ks); free(ds); return TSN2_UNDEF; }
-    }
   for (uint32_t i = 0; i < n && !tsn2_pend; i++) tsn2_define_own(o, ks[i], &ds[i], true);
   free(ks); free(ds);
   return tsn2_pend ? TSN2_UNDEF : o;
@@ -454,16 +448,15 @@ TSN2_NATIVE(tsn2_object_gopds) {
   if (tsn2_nullish(v)) { tsn2_throw_type_r("%s", "Cannot convert undefined or null to object"); return TSN2_UNDEF; }
   TsnV r = tsn2_ov(tsn2_new_plain(8));
   if (!tsn2_isobj(v)) return tsn2_unsup("Object.getOwnPropertyDescriptors of a primitive");
-  TsnV keys = tsn2_own_keys(v);
+  TsnV keys = tsn2_all_own_keys(v);
+  if (tsn2_pend) return TSN2_UNDEF;
   TsnArr2 *ka = tsn2_arr(keys);
   for (uint32_t i = 0; i < ka->len; i++) {
-    TsnStr2 *k = tsn2_intern_str(tsn2_s(tsn2_arr_get(ka, i)));
+    TsnStr2 *k = tsn2_key(tsn2_arr_get(ka, i));
     TsnV d = tsn2_own_desc(v, k);
+    if (tsn2_pend) return TSN2_UNDEF;
     if (d != TSN2_UNDEF) tsn2_def_own(r, k, d, 0);
   }
-  TsnObj2 *o = tsn2_o(v);
-  if (o->hc->kind != TSN2_K_PROXY)
-    for (uint32_t i = 0; i < o->hc->nkeys; i++) if (tsn2_key_symbol(o->hc->keys[i])) tsn2_def_own(r, o->hc->keys[i], tsn2_own_desc(v, o->hc->keys[i]), 0);
   return r;
 }
 TSN2_NATIVE(tsn2_object_gopn) {

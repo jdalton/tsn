@@ -57,3 +57,17 @@ check(() => Reflect.getOwnPropertyDescriptor(new Proxy({}, {
     return { get: { toString() { console.log("unexpected conversion"); throw new Error(); } } as any };
   }
 }), s));
+
+// Both bulk operations take one snapshot of all keys, including symbols in trap order.
+const props = new Proxy({ x: { value: 1 }, [s]: { value: 2 } }, {
+  get ownKeys() { console.log("keys"); return () => [s, "x"]; },
+  getOwnPropertyDescriptor(t, k) { console.log("desc", String(k)); return Reflect.getOwnPropertyDescriptor(t, k); }
+});
+const descriptors: any = Object.getOwnPropertyDescriptors(props);
+console.log(descriptors.x.value.value, descriptors[s].value.value);
+const dst: any = new Proxy({}, {
+  defineProperty(t, k, d) { console.log("define", String(k)); return Reflect.defineProperty(t, k, d); }
+});
+Object.defineProperties(dst, props);
+console.log(dst.x, dst[s]);
+check(() => Object.defineProperties(dst, { get bad() { throw new RangeError("bad"); } } as any));
