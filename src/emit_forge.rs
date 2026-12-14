@@ -109,10 +109,6 @@ pub struct Program {
     /// a large cold glue's definitions (its data, its run-once code: `glue`, emit_forge_hot.rs `split_cold`): units
     /// compiled at -O0 in parallel
     pub cold: Vec<String>,
-    /// the glue definitions Forge code names
-    pub refs: FxHashSet<String>,
-    /// fxw_<id> words needed
-    pub words: FxHashSet<u64>,
     /// linker-script lines `glue` adds (names the C defines as array elements)
     /// `pic<site>` -> (its cache array `pics_<id>`, element index): `glue` reads them from the C, `object` resolves them
     elems: FxHashMap<String, (String, usize)>,
@@ -4084,8 +4080,6 @@ pub fn glue(c: &str, p: &mut Program) -> String {
     p.rdone = p.fns.iter().filter(|(_, l)| l.rcon).map(|(id, _)| *id).collect();
     p.edone = p.fns.iter().filter(|(_, l)| l.entry).map(|(id, _)| *id).collect();
     p.cdone = p.fns.iter().filter(|(_, l)| l.centry).map(|(id, _)| *id).collect();
-    p.refs = p.fns.iter().flat_map(|(_, l)| l.refs.iter().cloned()).collect();
-    p.words = p.fns.iter().flat_map(|(_, l)| l.words.iter().copied()).collect();
     let mut o = String::with_capacity(c.len() + 4096);
     // `#define pic<site> pics_<id>[j]` (emit_c_site.rs): an element of the function's cache array
     let mut elems: FxHashMap<&str, (&str, usize)> = FxHashMap::default();
@@ -4101,7 +4095,8 @@ pub fn glue(c: &str, p: &mut Program) -> String {
     }
     // the glue definitions Forge code names (an element: its array): hidden globals, not `static` (`hide`)
     let mut need: FxHashSet<&str> = FxHashSet::default();
-    for r in &p.refs {
+    // The per-function sets already own these names. Deduplicate directly in need after resolving aliases.
+    for r in p.fns.iter().flat_map(|(_, l)| &l.refs) {
         if r.starts_with("fxw_") || r.starts_with("f_") || r.starts_with("e_") {
             continue; // a word: the tail defines it; a function: TSN2_UFN (below), or Forge's own
         }
@@ -4231,8 +4226,9 @@ pub fn glue(c: &str, p: &mut Program) -> String {
     for base in bases {
         let _ = std::fmt::Write::write_fmt(&mut o, format_args!("_Static_assert(sizeof {base}[0] == {PIC_SIZE}, \"emit_forge.rs PIC_SIZE\");\n"));
     }
-    let mut words: Vec<&u64> = p.words.iter().collect();
-    words.sort();
+    let mut words: Vec<u64> = p.fns.iter().flat_map(|(_, l)| l.words.iter().copied()).collect();
+    words.sort_unstable();
+    words.dedup();
     for w in words {
         let _ = std::fmt::Write::write_fmt(&mut o, format_args!("__attribute__((visibility(\"hidden\"))) const uint32_t fxw_{w:016x} = TSN2_FNWORD(cap_{w:016x}, ln_{w:016x});\n"));
     }

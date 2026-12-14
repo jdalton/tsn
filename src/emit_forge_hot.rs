@@ -8,7 +8,9 @@
 //! The glue's statements (one at a time, from its runtime #include on): a function's definition goes to a unit, a
 //! prototype `extern` in its place; a `static` its functions name becomes a hidden global (the units declare it extern); a
 //! unit takes the preprocessor lines but the #defines it does not name, the types, the externs of what it names.
+use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
+use std::borrow::Cow;
 
 const HIDDEN: &str = "__attribute__((visibility(\"hidden\"))) ";
 
@@ -115,7 +117,10 @@ fn statements(s: &str, start: usize) -> Vec<(Kind, usize, usize)> {
 }
 
 /// `t` without its comments (string and character literals kept)
-fn uncomment(t: &str) -> String {
+fn uncomment(t: &str) -> Cow<'_, str> {
+    if !t.contains('/') {
+        return Cow::Borrowed(t);
+    }
     let b = t.as_bytes();
     let mut o = String::with_capacity(t.len());
     let (mut i, mut from) = (0, 0);
@@ -145,7 +150,7 @@ fn uncomment(t: &str) -> String {
         i += 1;
     }
     o.push_str(&t[from.min(t.len())..]);
-    o
+    Cow::Owned(o)
 }
 
 fn is_id(c: u8) -> bool {
@@ -158,7 +163,10 @@ fn idents(t: &str) -> impl Iterator<Item = &str> {
 }
 
 /// `t` without its `__attribute__((…))`s
-fn no_attrs(t: &str) -> String {
+fn no_attrs(t: &str) -> Cow<'_, str> {
+    if !t.contains("__attribute__") {
+        return Cow::Borrowed(t);
+    }
     let mut o = String::with_capacity(t.len());
     let mut rest = t;
     while let Some(k) = rest.find("__attribute__") {
@@ -187,7 +195,7 @@ fn no_attrs(t: &str) -> String {
         rest = &r[end..];
     }
     o.push_str(rest);
-    o
+    Cow::Owned(o)
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -224,8 +232,8 @@ fn declares(t0: &str) -> (Option<String>, What) {
     }
     let h = no_attrs(h);
     let b = h.as_bytes();
-    if !h.replace(' ', "").contains("(*")
-        && let Some(p) = h.find('(')
+    if let Some(p) = h.find('(')
+        && !h[p..].split('(').skip(1).any(|s| s.trim_start_matches(' ').starts_with('*'))
     {
         let w = h[..p].trim_end();
         let st = w.bytes().rposition(|c| !is_id(c)).map_or(0, |k| k + 1);
@@ -359,22 +367,25 @@ pub fn split(c: &str, ncpu: usize) -> Option<(String, Vec<String>)> {
     struct Ent<'a> {
         kind: Kind,
         text: &'a str,
-        t0: String,
+        t0: Cow<'a, str>,
         name: Option<String>,
         what: What,
     }
-    let mut ents: Vec<Ent> = Vec::with_capacity(stm.len());
-    for &(kind, a, b) in &stm {
-        let text = &c[a..b];
-        if matches!(kind, Kind::Pp | Kind::Ws) {
-            ents.push(Ent { kind, text, t0: String::new(), name: None, what: What::Glue });
-            continue;
-        }
-        let t0 = uncomment(text);
-        let (name, what) = declares(&t0);
-        let kind = if kind == Kind::Def && what == What::Fn { Kind::Def } else { Kind::Decl };
-        ents.push(Ent { kind, text, t0, name, what });
-    }
+    // Keep statement order: it determines both the declarations and the cache keys of the units.
+    let ents: Vec<Ent> = stm
+        .par_iter()
+        .with_min_len(1024)
+        .map(|&(kind, a, b)| {
+            let text = &c[a..b];
+            if matches!(kind, Kind::Pp | Kind::Ws) {
+                return Ent { kind, text, t0: Cow::Borrowed(""), name: None, what: What::Glue };
+            }
+            let t0 = uncomment(text);
+            let (name, what) = declares(&t0);
+            let kind = if kind == Kind::Def && what == What::Fn { Kind::Def } else { Kind::Decl };
+            Ent { kind, text, t0, name, what }
+        })
+        .collect();
     let hot: Vec<usize> = (0..ents.len()).filter(|&i| ents[i].kind == Kind::Def && movable(&ents[i].t0)).collect();
     if hot.is_empty() {
         return None;
@@ -386,13 +397,13 @@ pub fn split(c: &str, ncpu: usize) -> Option<(String, Vec<String>)> {
     }
     // (an identifier `<prefix><16 hex>[_<n>]`: the program's per-function data and types; a function's own data is named
     // through `##` too — its source positions `P_##fn` — so a unit declares all of its functions' data)
-    let hexid = |w: &str| -> Option<String> {
+    fn hexid(w: &str) -> Option<&str> {
         let w = match w.rfind('_') {
             Some(k) if k + 1 < w.len() && w[k + 1..].bytes().all(|c| c.is_ascii_digit()) && w.len() - k - 1 < 6 => &w[..k],
             _ => w,
         };
-        (w.len() >= 16 && w[w.len() - 16..].bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))).then(|| w[w.len() - 16..].to_string())
-    };
+        (w.len() >= 16 && w[w.len() - 16..].bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))).then(|| &w[w.len() - 16..])
+    }
     let mut defs: FxHashMap<&str, &str> = FxHashMap::default();
     for e in &ents {
         if e.kind == Kind::Pp
@@ -431,14 +442,14 @@ pub fn split(c: &str, ncpu: usize) -> Option<(String, Vec<String>)> {
             break;
         }
     }
-    let refhex: FxHashSet<String> = hot.iter().filter_map(|&i| ents[i].name.as_deref().and_then(|n| hexid(n))).collect();
-    let named = |e: &Ent| -> bool { e.name.as_deref().is_some_and(|n| refs.contains(n) || (e.what == What::Data && hexid(n).is_some_and(|h| refhex.contains(&h)))) };
+    let refhex: FxHashSet<&str> = hot.iter().filter_map(|&i| ents[i].name.as_deref().and_then(hexid)).collect();
+    let named = |e: &Ent| -> bool { e.name.as_deref().is_some_and(|n| refs.contains(n) || (e.what == What::Data && hexid(n).is_some_and(|h| refhex.contains(h)))) };
     // the units: by size, each to the smallest so far (about 256 KB of functions each, at most a unit per core)
     let total: usize = hot.iter().map(|&i| ents[i].text.len()).sum();
     let per = std::env::var("TSN_FORGE_HOTSIZE").ok().and_then(|v| v.parse::<usize>().ok()).filter(|&v| v > 0).unwrap_or(256 << 10);
     let k = total.div_ceil(per).clamp(1, ncpu.max(1));
     let mut order = hot.clone();
-    order.sort_by_key(|&i| (std::cmp::Reverse(ents[i].text.len()), ents[i].name.clone()));
+    order.sort_by_key(|&i| (std::cmp::Reverse(ents[i].text.len()), ents[i].name.as_deref()));
     let mut sizes = vec![0usize; k];
     let mut unit_of: FxHashMap<usize, usize> = FxHashMap::default();
     for i in order {
@@ -449,10 +460,10 @@ pub fn split(c: &str, ncpu: usize) -> Option<(String, Vec<String>)> {
     // what each unit names (its functions, the types all take, through the #defines): its #defines and declarations (a
     // unit declaring what any names was 6 MB of declarations each for opencode's 16)
     let mut urefs: Vec<FxHashSet<&str>> = vec![FxHashSet::default(); k];
-    let mut urefhex: Vec<FxHashSet<String>> = vec![FxHashSet::default(); k];
+    let mut urefhex: Vec<FxHashSet<&str>> = vec![FxHashSet::default(); k];
     for (&i, &u) in &unit_of {
         urefs[u].extend(idents(&ents[i].t0));
-        if let Some(h) = ents[i].name.as_deref().and_then(|n| hexid(n)) {
+        if let Some(h) = ents[i].name.as_deref().and_then(hexid) {
             urefhex[u].insert(h);
         }
     }
@@ -471,7 +482,7 @@ pub fn split(c: &str, ncpu: usize) -> Option<(String, Vec<String>)> {
             }
         }
     }
-    let named_in = |e: &Ent, u: usize| -> bool { e.name.as_deref().is_some_and(|n| urefs[u].contains(n) || (e.what == What::Data && hexid(n).is_some_and(|h| urefhex[u].contains(&h)))) };
+    let named_in = |e: &Ent, u: usize| -> bool { e.name.as_deref().is_some_and(|n| urefs[u].contains(n) || (e.what == What::Data && hexid(n).is_some_and(|h| urefhex[u].contains(h)))) };
     let moved: FxHashSet<&str> = hot.iter().filter_map(|&i| ents[i].name.as_deref()).collect();
     let mut glue = String::with_capacity(c.len());
     glue.push_str(head);
@@ -541,7 +552,6 @@ pub fn split(c: &str, ncpu: usize) -> Option<(String, Vec<String>)> {
 /// `static` another unit names becomes a hidden global. None: too small to be worth it (TSN_FORGE_COLDSIZE: bytes a
 /// unit, 16 MB; 0: never).
 pub fn split_cold(c: &str, ncpu: usize) -> Option<(String, Vec<String>)> {
-    use rayon::prelude::*;
     const INC: &str = "#include \"tsn2_node.h\"\n";
     let per = std::env::var("TSN_FORGE_COLDSIZE").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(16 << 20);
     if per == 0 || c.len() < 2 * per || ncpu < 2 {
@@ -553,7 +563,7 @@ pub fn split_cold(c: &str, ncpu: usize) -> Option<(String, Vec<String>)> {
     struct Ent<'a> {
         kind: Kind,
         text: &'a str,
-        t0: String,
+        t0: Cow<'a, str>,
         name: Option<String>,
         what: What,
         /// it defines its name
@@ -561,10 +571,11 @@ pub fn split_cold(c: &str, ncpu: usize) -> Option<(String, Vec<String>)> {
     }
     let mut ents: Vec<Ent> = stm
         .par_iter()
+        .with_min_len(1024)
         .map(|&(kind, a, b)| {
             let text = &c[a..b];
             if matches!(kind, Kind::Pp | Kind::Ws) {
-                return Ent { kind, text, t0: String::new(), name: None, what: What::Glue, def: false };
+                return Ent { kind, text, t0: Cow::Borrowed(""), name: None, what: What::Glue, def: false };
             }
             let t0 = uncomment(text);
             let (name, what) = declares(&t0);
@@ -620,7 +631,7 @@ pub fn split_cold(c: &str, ncpu: usize) -> Option<(String, Vec<String>)> {
     // registration or layout check by its text)
     let bucket = |e: &Ent| -> usize {
         use std::hash::{Hash, Hasher};
-        let key = e.name.as_deref().unwrap_or(e.t0.as_str());
+        let key = e.name.as_deref().unwrap_or(e.t0.as_ref());
         let b = key.as_bytes();
         let id = b.windows(16).position(|w| w.iter().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(c))).map_or(key, |at| &key[at..at + 16]);
         let mut h = rustc_hash::FxHasher::default();
@@ -777,4 +788,25 @@ pub fn split_cold(c: &str, ncpu: usize) -> Option<(String, Vec<String>)> {
         .collect();
     let glue = units.remove(0);
     Some((glue, units))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn glue_declarations_keep_literals_and_function_pointer_spacing() {
+        let plain = "static int once;";
+        assert!(matches!(uncomment(plain), Cow::Borrowed(_)));
+        assert!(matches!(no_attrs(plain), Cow::Borrowed(_)));
+        assert_eq!(uncomment("x/* hey */y // hi\n"), "x y \n");
+        assert_eq!(uncomment(r#""// /*"/*d*/"#), r#""// /*" "#);
+        let fp = "static int ( *cb)(int);";
+        let (name, what) = declares(fp);
+        assert!(what == What::Data);
+        assert_eq!(name.as_deref(), Some("cb"));
+        let (name, what) = declares("static __attribute__((cold)) int invoke(int);");
+        assert!(what == What::Fn);
+        assert_eq!(name.as_deref(), Some("invoke"));
+    }
 }
