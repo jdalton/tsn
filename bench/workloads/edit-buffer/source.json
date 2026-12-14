@@ -1,0 +1,9 @@
+{
+  "repo": "microsoft/vscode-languageserver-node",
+  "commit": "8d9149c9da02f719ed73de23a718e9e95cd9e4f5",
+  "files": {
+    "textDocument/src/main.ts": "5b188995c2497d2bca76c8b80a539efe511ac4b34cd6b2fb5c5d7ad6d1eecc2d"
+  },
+  "description": "Replay 2,880 incremental LSP edits across 24 multilingual documents of 1,600 lines. Check 57,600 UTF-16 position round trips and hash the edited buffers.",
+  "expected": "2880/1953165896"
+}
