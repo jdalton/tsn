@@ -145,6 +145,13 @@ def fixtures(root):
     write("project/src/scope/no-type/file.js")
     write("project/src/scope/no-type/package.json", '[]')
     write("project/src/main-dir/package.json", '{"main":"else"}')
+    write("project/node_modules/.hidden/package.json", '{"exports":{"./tool":"./other.js"}}')
+    write("project/node_modules/.hidden/other.js")
+    write("project/node_modules/.hidden/tool.js")
+    write("project/src/node_modules/.hidden/index.js")
+    write("project/src/..hidden/tool.js")
+    write("project/src/node_modules/..hidden/tool.js")
+    write("project/node_modules/.dotfile.js")
     write("project/node_modules/old/package.json", '{"main":"lib/start","module":"./ignored.js"}')
     write("project/node_modules/no-exports/package.json", '{"main":"missing"}')
     write("project/node_modules/null-exports/package.json", '{"exports":null}')
@@ -278,7 +285,12 @@ def cases(builtins):
     for spec, path in (("./directory", SRC + "/directory"), ("./index.js/", SRC + "/index.js"),
                        ("./does-not-exist/", SRC + "/does-not-exist"), ("old/lib/folder", DEPS + "/old/lib/folder")):
         rejected("directory-" + spec, spec, directory(path))
-    for spec in ("", "@scope", "bad%name", r"bad\name", ".bad"):
+    resolution("double-dot-name", "..hidden/tool", SRC + "/..hidden/tool.js", kind="require")
+    resolution("dot-file", ".dotfile", DEPS + "/.dotfile.js", kind="require")
+    resolution("dot-root", ".hidden", SRC + "/node_modules/.hidden/index.js", kind="require")
+    resolution("dot-ancestor", ".hidden/tool", DEPS + "/.hidden/tool.js", kind="require")
+    rejected("dot-missing", ".hidden/missing", not_found(".hidden/missing"), kind="require")
+    for spec in ("", "@scope", "bad%name", r"bad\name", ".bad", ".hidden/tool"):
         rejected("invalid-" + spec, spec, f"Invalid module specifier '{spec}' imported from {SRC}")
     rejected("mixed-keys", "mixed", f"""Invalid package config {DEPS}/mixed/package.json. "exports" cannot contain some keys starting with '.' and some not. The exports object must either be an object of package subpath keys or an object of main entry condition name keys only.""")
 
@@ -301,6 +313,8 @@ def cases(builtins):
         ("old/lib/feature", DEPS + "/old/lib/feature", None, False),
         ("old/missing", DEPS + "/old/missing", None, True),
         ("old", None, None, False),
+        (".hidden/tool", None, None, False),
+        (".hidden/missing", None, None, True),
         ("dual/hidden", None, None, False),
         ("null-exports/index.js", None, None, False),
         ("self/hidden", None, None, False),

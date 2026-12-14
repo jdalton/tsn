@@ -7,7 +7,7 @@
 import { statSync, readFileSync, realpathSync } from "./fs.ts";
 import { fileURLToPath, pathToFileURL, URL } from "./url.ts";
 import { getBuiltinModule } from "./process.ts";
-import { invalidArgType, invalidArgValue, codedError } from "./internal/errors.ts";
+import { invalidArgType, invalidArgValue, codedError, codedTypeError } from "./internal/errors.ts";
 
 declare function __tsn2_unsupported(what: string): never;
 declare function __tsn2_null_object(): any;
@@ -173,7 +173,9 @@ function pickCondition(v: unknown, isImport: boolean): string | null | undefined
 function resolveFrom(from: string, request: string): string {
   if (isBuiltin(request)) return request;
   const base = dirOf(from);
-  if (request.startsWith("./") || request.startsWith("../") || request.startsWith("/") || request === "." || request === "..") {
+  // Node's CommonJS lookup treats even "..name" as relative, but searches
+  // node_modules for ".name" (Module._resolveLookupPaths).
+  if (request.startsWith("./") || request.startsWith("..") || request.startsWith("/") || request === ".") {
     const p = request.startsWith("/") ? joinPath("/", request) : joinPath(base, request);
     const f = tryFile(p) ?? tryDir(p);
     if (f === undefined) throw new ModuleNotFoundError(request, from);
@@ -183,13 +185,15 @@ function resolveFrom(from: string, request: string): string {
   const nameLen = request.startsWith("@") ? 2 : 1;
   const pkg = segs.slice(0, nameLen).join("/");
   const rest = segs.slice(nameLen).join("/");
+  // Dot-prefixed names bypass package exports and use ordinary file/directory lookup.
+  const dotName = request.startsWith(".");
   let dir = base;
   for (;;) {
     if (!dir.endsWith("/node_modules")) {
       const root = joinPath(dir, "node_modules/" + pkg);
-      if (kind(root) === 2) {
+      if (dotName || kind(root) === 2) {
         const pj = root + "/package.json";
-        if (kind(pj) === 1) {
+        if (!dotName && kind(pj) === 1) {
           const sub = rest === "" ? "." : "./" + rest;
           const t = exportsTarget(readText(pj), sub, false);
           if (t !== null) {
@@ -233,6 +237,7 @@ export function __importMetaResolve(specifier: unknown, fromPath: string): strin
     return new URL(spec, pathToFileURL(fromPath).href).href;
   }
   if (hasUrlScheme(spec)) return new URL(spec).href;
+  if (spec.startsWith(".")) throw codedTypeError("ERR_INVALID_MODULE_SPECIFIER", `Invalid module "${spec}" is not a valid package name imported from ${fromPath}`);
   if (spec === "") throw codedError("ERR_MODULE_NOT_FOUND", `Cannot find package '' imported from ${fromPath}`);
   const segs = spec.split("/");
   const nameLen = spec.startsWith("@") ? 2 : 1;

@@ -136,11 +136,25 @@ export function resolve(fs: Fs, dir: string, spec: string, kind: Kind): Resoluti
       const pathFound = cjsFileOrDir(fs, path);
       if (pathFound !== undefined) found = success(pathFound);
     }
+  } else if (kind === "require" && spec.startsWith(".")) {
+    const pathFound = cjsDotFile(fs, dir, spec);
+    if (pathFound !== undefined) found = success(pathFound);
   } else {
     found = spec.startsWith("#") ? packageImports(fs, dir, spec, kind) : packageResolve(fs, dir, spec, kind);
   }
   if (found === undefined) return failure(`Cannot find module '${spec}' imported from ${dir}`);
   return found.ok ? success(fs.real(found.path)) : found;
+}
+
+// CommonJS probes bare dot names as files or directories, without consulting exports.
+function cjsDotFile(fs: Fs, dir: string, spec: string): string | undefined {
+  if (spec.startsWith("..")) return cjsFileOrDir(fs, normalize(joinPath(dir, spec)));
+  for (let current: string | undefined = dir; current !== undefined; current = parentPath(current)) {
+    if (fileName(current) === "node_modules") continue;
+    const path = cjsFileOrDir(fs, normalize(joinPath(joinPath(current, "node_modules"), spec)));
+    if (path !== undefined) return path;
+  }
+  return undefined;
 }
 
 interface PackageSpec {
@@ -233,6 +247,7 @@ export function esmMissingFile(fs: Fs, dir: string, spec: string): string | unde
 /** Whether require fails because a path or package is missing. */
 export function cjsMissing(fs: Fs, dir: string, spec: string): boolean {
   if (isPathSpec(spec)) return cjsFileOrDir(fs, normalize(joinPath(dir, spec))) === undefined;
+  if (spec.startsWith(".")) return cjsDotFile(fs, dir, spec) === undefined;
   if (spec.startsWith("#")) return false;
   const pkg = splitPackage(spec);
   if (pkg === undefined || selfExports(nearestPackage(fs, dir), pkg.name) !== undefined) return false;

@@ -102,12 +102,32 @@ pub fn resolve(fs: &dyn Fs, dir: &Path, spec: &str, kind: Kind) -> Result<PathBu
             }
             Kind::Require => cjs_file_or_dir(fs, &p),
         }
+    } else if kind == Kind::Require && spec.starts_with('.') {
+        cjs_dot_file(fs, dir, spec)
     } else if spec.starts_with('#') {
         package_imports(fs, dir, spec, kind)?
     } else {
         package_resolve(fs, dir, spec, kind)?
     };
     found.map(|p| fs.real(&p)).ok_or_else(not_found)
+}
+
+/// A bare name starting with a dot is not an ESM package name. CommonJS
+/// probes the file or directory under each node_modules, skipping exports.
+fn cjs_dot_file(fs: &dyn Fs, dir: &Path, spec: &str) -> Option<PathBuf> {
+    // Module._resolveLookupPaths treats any leading ".." as caller-relative.
+    if spec.starts_with("..") {
+        return cjs_file_or_dir(fs, &normalize(&dir.join(spec)));
+    }
+    for base in dir.ancestors() {
+        if base.file_name().is_some_and(|n| n == "node_modules") {
+            continue;
+        }
+        if let Some(path) = cjs_file_or_dir(fs, &normalize(&base.join("node_modules").join(spec))) {
+            return Some(path);
+        }
+    }
+    None
 }
 
 /// For a bare ESM specifier whose package is installed nowhere up the importer's directories (no
@@ -175,6 +195,9 @@ pub fn esm_missing_file(fs: &dyn Fs, dir: &Path, spec: &str) -> Option<PathBuf> 
 pub fn cjs_missing(fs: &dyn Fs, dir: &Path, spec: &str) -> bool {
     if is_path_spec(spec) {
         return cjs_file_or_dir(fs, &normalize(&dir.join(spec))).is_none();
+    }
+    if spec.starts_with('.') {
+        return cjs_dot_file(fs, dir, spec).is_none();
     }
     if spec.starts_with('#') {
         return false;
