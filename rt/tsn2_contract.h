@@ -91,6 +91,9 @@ TSN2_FN __attribute__((noinline, cold)) bool tsn2_rcon_slow(TsnV t, TsnRcon2 *c,
   if (!tsn2_isobj(t)) return false;
   if (c->ep != tsn2_proto_epoch) { c->ok[0] = c->ok[1] = c->bad = NULL; c->ep = tsn2_proto_epoch; }
   TsnHC2 *h = tsn2_o(t)->hc;
+  // A dictionary can change its slots in place (tsn2_dict.h). Neither a
+  // match nor a miss is a property of the class pointer across calls.
+  if (h->oflags & TSN2_HC_DICT) return tsn2_ctr_why(t, d, pv) == NULL;
   if (h == c->ok[0] || h == c->ok[1]) return true;
   if (h == c->bad) return false;
   if (tsn2_ctr_why(t, d, pv)) {
