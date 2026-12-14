@@ -107,7 +107,7 @@ pub fn table(o: &mut String, f: &LFunc, body: &str) {
         o.push_str(&text);
         return;
     }
-    let furl = f.locs.first().map(|l| l.url.as_str()).unwrap_or("");
+    let furl = super::exc::function_url(f);
     let mut d: Vec<u8> = Vec::new();
     // extra urls (locations of code inlined from other modules)
     let mut urls: Vec<&str> = f.locs.iter().map(|l| l.url.as_str()).filter(|u| *u != furl).collect();

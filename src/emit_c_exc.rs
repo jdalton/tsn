@@ -28,6 +28,14 @@ pub fn pos(f: &LFunc, i: &LInst) -> String {
     }
 }
 
+// Locations are sorted by source offset across modules. The first can belong to
+// an inlined callee. The symbol and the implicit URL in the position table must agree.
+pub(super) fn function_url(f: &LFunc) -> &str {
+    f.locs.iter().find(|l| l.inl.is_empty()).map(|l| l.url.as_str())
+        .or_else(|| f.locs.iter().filter_map(|l| l.inl.last()).map(|fr| fr.url.as_str()).find(|u| !u.is_empty()))
+        .unwrap_or("")
+}
+
 /// The function's entries in the program's function table (Error.stack frames: name, file, kind).
 /// `fnsym` still writes `TSN2_FNSYM` / `TSN2_FNSYMI` into the C text (no-op macros, read by profiling/size scripts);
 /// `fnsyms` returns the same entries for global deduplication into packed `tsn2_fns` + `tsn2_fnstr`.
@@ -39,7 +47,7 @@ pub fn fnsyms(f: &LFunc) -> Vec<super::FnSym> {
         _ => 0,
     } | if f.hint.is_some() || f.rcon.is_some() { 8 } else { 0 };
     let name = if f.is_init { "" } else { f.name.as_str() };
-    let url = f.locs.first().map(|l| l.url.as_str()).unwrap_or("");
+    let url = function_url(f);
     let mut out = vec![super::FnSym { id: f.id.0, name: name.to_string(), url: url.to_string(), kind }];
     let mut seen: Vec<u64> = vec![f.id.0];
     for l in &f.locs {
