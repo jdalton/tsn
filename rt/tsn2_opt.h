@@ -91,7 +91,25 @@ static inline __attribute__((always_inline)) int64_t tsn2p_trunc_idx(double k) {
 #endif
 TSN2_FN __attribute__((noinline)) double tsn2p_charcode_rope(TsnStr2 *s, double p) {
   if (p != p) p = 0;
-  return p > -1 && p < (double)s->len ? (double)tsn2_cua(s, (uint32_t)(int64_t)p) : NAN;
+  if (!(p > -1 && p < (double)s->len)) return NAN;
+  uint32_t i = (uint32_t)(int64_t)p;
+  if (s->len >= TSN2_CATPART_MIN && s->pad2 < 128) {
+    // The caller has ruled out slices and already flattened ropes. An unflattened concatenation
+    // has a spare pad2. Count sparse reads there so a repeated scan eventually flattens once.
+    // Bound the traversal before falling back to flattening on a deep path.
+    s->pad2++;
+    TsnStr2 *x = s;
+    uint32_t j = i;
+    for (unsigned depth = 0; depth < 16; depth++) {
+      if (x->kind != TSN2_SROPE) return tsn2_cu(x, j);
+      TsnStr2 *l = tsn2_ropep(x)[0], *r = tsn2_ropep(x)[1];
+      if (!r) return tsn2_cu(l, j);
+      if (x->pad == TSN2_SLICE) return tsn2_cu(l, x->pad2 + j);
+      if (j < l->len) x = l;
+      else { x = r; j -= l->len; }
+    }
+  }
+  return (double)tsn2_cua(s, i);
 }
 static inline __attribute__((always_inline)) double tsn2p_charcode(TsnV o, double p) {
   TsnStr2 *s = tsn2_s(o);

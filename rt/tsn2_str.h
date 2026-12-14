@@ -4,8 +4,8 @@
 // A string is a sequence of UTF-16 code units. Flat strings store them either one byte per unit (Latin-1: every unit
 // <= 0xFF) or two bytes per unit. Invariant: a flat two-byte string has at least one unit > 0xFF, so equal contents
 // always have the same encoding (equality and hashing never compare across encodings).
-// Concatenation of longer strings makes a rope (left, right); reading the units flattens it once (the rope node then
-// points at its flat copy). Property names are interned: one flat string per content, so key equality is pointer equality.
+// Concatenation of longer strings makes a rope (left, right). Sparse reads can visit leaves. Flattening it once
+// points the node at its flat copy. Property names are interned: one flat string per content, so key equality is pointer equality.
 #ifndef TSN2_STR_H
 #define TSN2_STR_H
 
@@ -28,7 +28,7 @@ typedef struct TsnStr2 {
   uint8_t wide;       // rope: some unit > 0xFF (flat: same as kind == TSN2_S2)
   uint8_t pad;
   uint32_t hash;      // 0: not computed yet
-  uint32_t pad2;      // a substring node's offset
+  uint32_t pad2;      // a substring node's offset, or an unflattened concatenation's sparse read count
   char b[];           // S1: len bytes + NUL; S2: len uint16_t; ROPE: two pointers
 } TsnStr2;
 
