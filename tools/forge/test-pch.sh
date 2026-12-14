@@ -16,6 +16,16 @@ echo "$*" >> "$T/log"
 case " $* " in
   *" -x c-header "*)
     [ "${FAIL_PCH:-0}" = 0 ] || exit 1
+    if [ "${RACE:-0}" = 1 ] && [ "$1" = -O1 ]; then
+      # The hot compile must start before its PCH can finish.
+      for ((i=0; i<100; i++)); do
+        if [ -f "$T/direct" ]; then break; fi
+        sleep 0.05
+      done
+      [ "$i" -lt 100 ] || exit 1
+      sleep 0.2
+      touch "$T/prepared"
+    fi
     # Neither PCH may block starting the other. The timeout only bounds a
     # test failure: in a serial build one of the two barriers cannot pass.
     if [ "${PAIR:-0}" = 1 ]; then
@@ -29,6 +39,10 @@ case " $* " in
     ;;
   *" $T/glue.c "*) [ "${FAIL_GLUE:-0}" = 0 ] || exit 1 ;;
   *" $T/out.o.hot/"*)
+    if [ "${RACE:-0}" = 1 ]; then
+      touch "$T/direct"
+      [ "${FAIL_HOT:-0}" = 0 ] || exit 1
+    fi
     if [ "${FAIL_GLUE:-0}" = 1 ]; then sleep 0.3; touch "$T/finished"; fi
     ;;
 esac
@@ -71,7 +85,7 @@ check_count() {
   fi
 }
 hot_unit a 1
-PAIR=1 build_glue
+TSN_FORGE_JOBS=2 PAIR=1 build_glue
 check_count ' -x c-header ' 2
 check_count '^-O0 .* -x c-header ' 1
 check_count '^-O1 .* -x c-header ' 1
@@ -83,6 +97,32 @@ hot_unit a 4
 build_glue
 check_count ' -x c-header ' 0
 check_count '^-O1 .* -include .*a.c$' 1
+
+# On Linux with spare slots, overlap the optimized compile and PCH
+# creation. Even a failed hot compile must wait for its PCH worker.
+if [ "$(uname -s)" = Linux ]; then
+  (
+    mkdir "$T/bin"
+    printf '#!/bin/sh\necho 8\n' > "$T/bin/nproc"
+    chmod +x "$T/bin/nproc"
+    export PATH="$T/bin:$PATH" TSN_FORGE_JOBS=8 TSN_FORGE_RTCACHE=$T/race
+    export TSN_CACHE_DIR=$T/fast
+    RACE=1 build_glue
+    test -f "$T/prepared"
+    check_count '^-O1 .* -x c-header ' 1
+    check_count '^-O1 .* -include ' 0
+    hot_unit a 5
+    build_glue
+    check_count ' -x c-header ' 0
+    check_count '^-O1 .* -include .*a.c$' 1
+    rm -f "$T/prepared" "$T/direct"
+    export TSN_FORGE_RTCACHE=$T/error
+    hot_unit a 6
+    if RACE=1 FAIL_HOT=1 build_glue; then echo 'expected hot failure' >&2; exit 1; fi
+    test -f "$T/prepared"
+  )
+  hot_unit a 4
+fi
 
 # Object hits need no headers, even if the PCH directory was evicted.
 export TSN_FORGE_RTCACHE=$T/empty

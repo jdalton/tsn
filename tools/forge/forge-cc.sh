@@ -42,12 +42,13 @@ LTO=(); [ "${TSN_FORGE_LTO:-1}" = 0 ] || { [ "$OS" = Darwin ] && LTO=(-flto=thin
 # the glue's own #includes are then no-ops (include guards). TSN_FORGE_PCH=0: none.
 if [ "$OS" = Darwin ]; then X=pch; else X=gch; fi
 # mkpch <opt> <head text> [flags]: the directory of the head's PCH at that level (built once; none: no file in it)
+peek=0
 mkpch() {
   local opt=$1 hd=$2 pd; shift 2
   pd=${TSN_FORGE_RTCACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/tsn/forge-rt}/pch-$( (echo "$hd"; basename "$A"; echo "$*"; $CC --version | head -1; [ "$opt" = -O0 ] || echo "$opt") | sha | cut -c1-16)
   # (built from its final path: clang's .pch records the header's path, and checks it and the runtime headers' times —
   # a header touched since fails the compile, which then goes again without the PCH and drops it)
-  if [ ! -f "$pd/glue.h.$X" ]; then
+  if [ $peek = 0 ] && [ ! -f "$pd/glue.h.$X" ]; then
     ( mkdir -p "$pd" &&
       if [ ! -f "$pd/glue.h" ]; then echo "$hd" > "$pd/glue.h.$$" && { ln "$pd/glue.h.$$" "$pd/glue.h" 2> /dev/null || true; }; rm -f "$pd/glue.h.$$"; fi &&
       if $CC $opt -ffp-contract=off -g1 -w ${1+"$@"} -DTSN2_MULTI -I "$RT" -x c-header -c -o "$pd/glue.h.$X.$$" "$pd/glue.h"; then
@@ -116,7 +117,21 @@ if [ -d "$OBJ.hot" ]; then
   if [ ${#htodo[@]} -gt 0 ] || [ ${#ctodo[@]} -gt 0 ]; then
     (
       HP=; CP=
-      [ ${#htodo[@]} = 0 ] || HP=$(hpch "$HO" "${htodo[0]%%=*}" ${1+"$@"})
+      if [ ${#htodo[@]} -gt 0 ]; then
+        # A lone optimized unit can finish sooner if it does not wait for
+        # a missing PCH. Prepare it alongside the unit for the first edit.
+        # Budget the extra compiler only for small builds on roomy hosts.
+        if [ "$ONLY" = 1 ] && [ "$OS" = Linux ] && [ "$OPT" = -O0 ] && [ "${TSN_FORGE_PCH:-1}" != 0 ] &&
+           [ ${#HOTO[@]} = 1 ] && [ "$NCPU" -ge 8 ] && [ "$JOBS" -ge 8 ]; then
+          rx=("$OBJ.rx"/*.c)
+          if [ ${#rx[@]} -le $((2 * JOBS)) ] && [ ${#rx[@]} -le $((2 * NCPU)) ]; then peek=1; fi
+        fi
+        HP=$(hpch "$HO" "${htodo[0]%%=*}" ${1+"$@"})
+        if [ $peek = 1 ] && [ -z "$HP" ]; then
+          trap 'wait' EXIT
+          peek=0 hpch "$HO" "${htodo[0]%%=*}" ${1+"$@"} > /dev/null &
+        fi
+      fi
       [ ${#ctodo[@]} = 0 ] || CP=$(hpch -O0 "${ctodo[0]%%=*}" ${1+"$@"})
       # (the largest first: the cold units, then the hot ones)
       { for t in ${ctodo[@]+"${ctodo[@]}"}; do echo "-O0|$CP|$t"; done; for t in ${htodo[@]+"${htodo[@]}"}; do echo "$HO|$HP|$t"; done; } |
