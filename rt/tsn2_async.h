@@ -435,7 +435,11 @@ typedef struct TsnThen2 {
                           // of a subclass, settled through these
 } TsnThen2;
 // the state of a promise, in the promise object after its one inline slot
-typedef struct TsnProm2 { uint32_t state; bool handled; union { TsnV value; TsnReact2 *last; }; } TsnProm2;  // state 0 pending (last: the last reaction), 1 fulfilled, 2 rejected
+typedef struct TsnProm2 { uint32_t state; bool handled; union { TsnV value; TsnReact2 *last; }; } TsnProm2;
+// State 0 is pending (last reaction or NULL), 1 fulfilled (value), 2 rejected (reason). FORWARD is also pending.
+// Its value holds the target of a sole built-in forwarding reaction registered with undefined async context.
+enum { TSN2_PROM_FORWARD = 4 };
+static inline bool tsn2_prom_pending(TsnProm2 *s) { return s->state == 0 || s->state == TSN2_PROM_FORWARD; }
 typedef struct TsnPromObj2 { TsnHC2 *hc; TsnV s0; TsnProm2 st; } TsnPromObj2;
 
 // The microtask queue: a ring of jobs outside the GC heap. (As a list of blocks, a dead job that had been promoted kept the
@@ -449,7 +453,7 @@ TSN2_FN void tsn2_mq_resize(uint32_t cap) {
   for (uint64_t i = tsn2_mq_head; i != tsn2_mq_tail; i++) q[i & (cap - 1)] = tsn2_mq[i & (tsn2_mq_cap - 1)];
   free(tsn2_mq); tsn2_mq = q; tsn2_mq_cap = cap;
 }
-enum { TSN2_J_REACT, TSN2_J_THENABLE, TSN2_J_CALL };
+enum { TSN2_J_REACT, TSN2_J_THENABLE, TSN2_J_CALL, TSN2_J_FORWARD };
 TSN2_FN void tsn2_enqueue(uint32_t kind, uint32_t st, TsnReact2 *r, TsnV a, TsnV b, TsnV c, TsnV actx) {
   if (tsn2_mq_tail - tsn2_mq_head == tsn2_mq_cap) tsn2_mq_resize(tsn2_mq_cap ? tsn2_mq_cap * 2 : 64);
   tsn2_mq[tsn2_mq_tail++ & (tsn2_mq_cap - 1)] = (TsnJob2){ kind, st, r, a, b, c, actx };
@@ -471,19 +475,30 @@ TSN2_VAR TsnV *tsn2_unhandled; TSN2_VAR uint32_t tsn2_nunh; TSN2_VAR uint32_t ts
 static inline TsnProm2 *tsn2_prom(TsnV p) { return &((TsnPromObj2 *)tsn2_o(p))->st; }
 TSN2_FN TsnV tsn2_prom_alloc(TsnHC2 *h) { TsnPromObj2 *o = (TsnPromObj2 *)tsn2_alloc(TSN2_GK_OBJ, sizeof(TsnPromObj2)); o->hc = h; return tsn2_ov((TsnObj2 *)o); }
 TSN2_FN TsnV tsn2_prom_new(void) { return tsn2_prom_alloc(tsn2_prom_hc); }
-TSN2_FN void tsn2_prom_trace(void *p) {
+TSN2_FN void tsn2_prom_trace(void *p) {  // Nonzero selects a tagged value, including the target of a pending FORWARD.
   TsnPromObj2 *o = (TsnPromObj2 *)p; tsn2_visit_inline((TsnObj2 *)p, 1);
   if (o->st.state) tsn2_visit_v(&o->st.value); else tsn2_visit_p((void **)(void *)&o->st.last);
 }
 TSN2_GC_KIND(TSN2_K_PROMISE, tsn2_prom_trace)
 
 static inline void tsn2_trigger(TsnReact2 *r, int st, TsnV v) { tsn2_enqueue(TSN2_J_REACT, (uint32_t)st, r, v, TSN2_UNDEF, TSN2_UNDEF, r->actx); }
-TSN2_FN void tsn2_settle(TsnV p, int st, TsnV v) {
-  TsnProm2 *s = tsn2_prom(p);
-  if (s->state) return;
-  TsnReact2 *last = s->last, *r;
+static inline void tsn2_prom_store(TsnProm2 *s, int st, TsnV v) {
   s->state = (uint32_t)st; s->value = v;
   if (!tsn2_isnum(v) && v != TSN2_UNDEF) tsn2_wb(&s->value);
+}
+TSN2_FN __attribute__((noinline)) void tsn2_settle_forward(TsnProm2 *s, int st, TsnV v) {
+  // Registration marked the source handled. Queue its sole target before overwriting the slot.
+  tsn2_enqueue(TSN2_J_FORWARD, st, NULL, s->value, v, TSN2_UNDEF, TSN2_UNDEF);
+  tsn2_prom_store(s, st, v);
+}
+TSN2_FN void tsn2_settle(TsnV p, int st, TsnV v) {
+  TsnProm2 *s = tsn2_prom(p);
+  if (s->state) {
+    if (s->state == TSN2_PROM_FORWARD) tsn2_settle_forward(s, st, v);
+    return;
+  }
+  TsnReact2 *last = s->last, *r;
+  tsn2_prom_store(s, st, v);
   if (st == 2 && !s->handled) {
     if (tsn2_nunh == tsn2_unhcap) { tsn2_unhcap = tsn2_unhcap ? tsn2_unhcap * 2 : 8; tsn2_unhandled = realloc(tsn2_unhandled, sizeof(TsnV) * tsn2_unhcap); }
     tsn2_unhandled[tsn2_nunh++] = p;
@@ -509,7 +524,7 @@ TSN2_FN bool tsn2_prom_plain(TsnV v) {
 }
 // the promise resolve functions' body (27.2.1.3.2 steps 7-16), without the already-resolved flag
 TSN2_FN void tsn2_resolve(TsnV p, TsnV x) {
-  if (tsn2_prom(p)->state) return;
+  if (!tsn2_prom_pending(tsn2_prom(p))) return;
   if (x == p) { tsn2_raise(TSN2_E_TYPE, "Chaining cycle detected for promise #<Promise>"); tsn2_reject(p, tsn2_catch()); return; }
   if (!tsn2_isobj(x)) { tsn2_fulfill(p, x); return; }
   TsnV then = tsn2_prom_plain(x) && tsn2_prom_pt >= 0 ? *tsn2_slot(tsn2_prom_proto, (uint32_t)tsn2_prom_pt) : tsn2_getc(x, "then");
@@ -517,6 +532,7 @@ TSN2_FN void tsn2_resolve(TsnV p, TsnV x) {
   if (!tsn2_isfn(then)) { tsn2_fulfill(p, x); return; }
   tsn2_enqueue(TSN2_J_THENABLE, 0, NULL, p, x, then, tsn2_actx);
 }
+TSN2_FN TsnReact2 *tsn2_then_new(uint32_t rkind, TsnV onf, TsnV onr, TsnV derived);
 TSN2_FN void tsn2_perform_then(TsnV p, TsnReact2 *r) {
   TsnProm2 *s = tsn2_prom(p);
   r->actx = tsn2_actx;   // (an await's reaction is its frame, maybe old)
@@ -524,6 +540,13 @@ TSN2_FN void tsn2_perform_then(TsnV p, TsnReact2 *r) {
   if (s->state == 0) {
     if (s->last) { TSN2_ST(r->next, s->last->next); TSN2_ST(s->last->next, r); } else r->next = r;
     TSN2_ST(s->last, r);
+  }
+  else if (s->state == TSN2_PROM_FORWARD) {
+    // Restore the original reaction ahead of r. Only first is fresh after allocation. r may be an old await frame.
+    TsnReact2 *first = tsn2_then_new(TSN2_R_THEN, TSN2_UNDEF, TSN2_UNDEF, s->value);
+    first->actx = TSN2_UNDEF; first->next = r;
+    TSN2_ST(r->next, first);
+    s = tsn2_prom(p); s->state = 0; TSN2_ST(s->last, r);
   }
   else {
     if (s->state == 2 && !s->handled) {  // handled after rejection: no longer reported
@@ -699,11 +722,26 @@ typedef struct { TsnReact2 r; TsnAll2 *all; TsnV reject; uint32_t index; } TsnAl
 // ======================= jobs =======================
 TSN2_FN TsnV tsn2_p_then(struct TsnFn2 *f, TsnV t, int argc, const TsnV *argv);
 TSN2_FN void tsn2_run_job(TsnJob2 *j) {
-  if (j->kind == TSN2_J_CALL) { tsn2_call(j->a, TSN2_UNDEF, 0, NULL); return; }
-  if (j->kind == TSN2_J_THENABLE) {  // NewPromiseResolveThenableJob
+  if (j->kind != TSN2_J_REACT) {
+    if (j->kind == TSN2_J_CALL) { tsn2_call(j->a, TSN2_UNDEF, 0, NULL); return; }
+    if (j->kind == TSN2_J_FORWARD) {  // Resolve target a in its own job so a then getter on result b runs again.
+      if (j->st == 1) tsn2_resolve(j->a, j->b); else tsn2_reject(j->a, j->b);
+      return;
+    }
+    // NewPromiseResolveThenableJob
     // the thenable is a promise and its then the built-in one: its reaction settles the promise itself (as in V8; the
     // resolving functions and then()'s own promise cannot be observed)
     if (((TsnFn2 *)tsn2_o(j->c))->code == tsn2_p_then && tsn2_prom_plain(j->b)) {
+      TsnProm2 *s = tsn2_prom(j->b);  // The pending slot stores only the target. A queued job can carry a context too.
+      if (s->state == 0 && !s->last && tsn2_actx == TSN2_UNDEF) {
+        s->handled = true; s->state = TSN2_PROM_FORWARD; TSN2_ST(s->value, j->a);
+        return;
+      }
+      if (s->state == 1) {
+        s->handled = true;
+        tsn2_enqueue(TSN2_J_FORWARD, 1, NULL, j->a, s->value, TSN2_UNDEF, tsn2_actx);
+        return;
+      }  // Rejected sources need perform_then to clear pending reports.
       tsn2_perform_then(j->b, tsn2_then_new(TSN2_R_THEN, TSN2_UNDEF, TSN2_UNDEF, j->a)); return;
     }
     TsnV res, rej; tsn2_resolving_fns(j->a, &res, &rej);
@@ -1098,7 +1136,7 @@ TSN2_VAR bool tsn2_esm;  // the entry is an ES module (set by main)
 // Still pending when the loop is out of work: Node's "unsettled top-level await", exit code 13 (traced in tsn2_async_trace).
 TSN2_VAR TsnV tsn2_tla_main;
 TSN2_FN void tsn2_tla_exit(void) {
-  if (tsn2_iskind(tsn2_tla_main, TSN2_K_PROMISE) && tsn2_prom(tsn2_tla_main)->state == 0) tsn2_exit_code = 13;
+  if (tsn2_iskind(tsn2_tla_main, TSN2_K_PROMISE) && tsn2_prom_pending(tsn2_prom(tsn2_tla_main))) tsn2_exit_code = 13;
 }
 // Async module-init chain for imported ES modules with top-level await (src/emit_c.rs run_inits):
 // flags: 1=async (returns Promise), 2=lib, 4=seal_start, 8=cw_gmark, 16=cw_active
