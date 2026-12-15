@@ -84,9 +84,9 @@ pub fn cjs_vars(f: P<SourceFile>, m: &npm::Modules) -> Vec<DeclId> {
     }
     if m.require_cache {
         v.push(cjs_id(file, "load:failed"));
-        if m.module_rebound.contains(file) {
-            v.push(cjs_id(file, "record"));
-        }
+    }
+    if m.module_rebound.contains(file) {
+        v.push(cjs_id(file, "record"));
     }
     v.extend(WRAPPER.iter().map(|w| cjs_id(file, w)));
     v.push(cjs_id(file, "this"));
@@ -164,8 +164,16 @@ pub fn rebound(f: P<SourceFile>) -> bool {
     any_node(f.as_node(), &mut |n| n.kind() == Kind::Identifier && n.text() == "module" && args::is_write_delete_or_callee(n))
 }
 
-pub(super) fn record_id(f: P<SourceFile>, m: &npm::Modules) -> DeclId {
-    cjs_id(f.file_name(), if m.module_rebound.contains(f.file_name()) { "record" } else { "module" })
+fn record_id(f: P<SourceFile>, m: &npm::Modules) -> DeclId {
+    loader_record(f.file_name(), m)
+}
+
+fn loader_record(file: &str, m: &npm::Modules) -> DeclId {
+    cjs_id(file, if m.module_rebound.contains(file) { "record" } else { "module" })
+}
+
+pub(super) fn require_main(m: &npm::Modules) -> EK {
+    if m.has_cjs_entry() { EK::Read(Var::Module(loader_record(&m.entry, m))) } else { EK::Undef }
 }
 
 fn cache_id(m: &npm::Modules) -> DeclId {
@@ -496,7 +504,7 @@ impl Lower<'_> {
         again.push(HStmt::Return(Some(get(module(), "exports"))));
         let mut load = vec![HStmt::If(e(EK::Bin(BinOp::StrictNe, Box::new(module()), Box::new(e(EK::Undef)))), again, vec![])];
         let obj = EK::Object(vec![
-            (Key::Name("id".into()), e(EK::Str(if cached && file == self.npm.entry { ".".into() } else { file.clone() }))),
+            (Key::Name("id".into()), e(EK::Str(if file == self.npm.entry { ".".into() } else { file.clone() }))),
             (Key::Name("path".into()), e(EK::Str(dir.clone()))),
             (Key::Name("exports".into()), e(EK::Object(vec![]))),
             (Key::Name("filename".into()), e(EK::Str(file.clone()))),

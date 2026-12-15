@@ -89,6 +89,8 @@ Some CommonJS HTTP clients use an older constructor pattern. [Writable.call](../
 
 ### Module cache
 
+A dependency can inspect [`require.main`](../tools/test-cjs-main.sh). With a CommonJS entry it points to the original entry record, including during startup. With an ES module entry it is `undefined`. This lets Pino detect its startup context in a CommonJS service using decorators. A transport that launches a worker still requires worker support.
+
 A direct `require.cache[key]` read can return the module record of a compiled CommonJS file, including its current exports during a circular load. An unloaded file has no entry. The [cache tests](../tools/test-cjs-cache.sh) exercise identity, keys with conversion side effects, replacement of exports, and failed initialization.
 
 The compiler cannot expose an enumerable, mutable loader table. `tsn check` reports unsupported direct uses such as `Object.values(require.cache)` or deleting an entry. Native builds throw `ERR_TSN_UNSUPPORTED` if execution reaches those operations. Reads are also restricted when the wrapper passes `require` as a value, when using `createRequire`, and for JSON and ES module records. Do not rely on complete `module.parent` or `module.children` relationships.

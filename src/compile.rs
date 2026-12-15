@@ -356,11 +356,9 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
     crate::prof::mark("v2: dynamic/require closure");
     npm.check_cjs = check;
     npm.require_cache = all.iter().any(|&f| hir::cjs::uses_cache(c, &npm, f));
-    if npm.require_cache {
-        for &f in &all {
-            if npm.is_cjs(f) && hir::cjs::rebound(f) {
-                npm.module_rebound.insert(f.file_name().to_string());
-            }
+    for &f in &all {
+        if (npm.require_cache || f == entry) && npm.is_cjs(f) && hir::cjs::rebound(f) {
+            npm.module_rebound.insert(f.file_name().to_string());
         }
     }
     let npm = std::sync::Arc::new(npm);

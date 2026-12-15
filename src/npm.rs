@@ -668,7 +668,7 @@ pub struct Modules {
     pub require_value: rustc_hash::FxHashSet<String>,
     /// A reachable CommonJS wrapper reads require.cache[key].
     pub require_cache: bool,
-    /// Cache-visible files that may rebind the wrapper's module parameter.
+    /// Files visible through require.cache or require.main that may rebind module.
     pub module_rebound: rustc_hash::FxHashSet<String>,
     /// Report guarded CommonJS operations during check, even in uncalled functions.
     pub check_cjs: bool,
@@ -821,6 +821,11 @@ impl Modules {
 
     pub fn is_cjs(&self, f: P<SourceFile>) -> bool {
         self.cjs.contains(f.file_name())
+    }
+
+    /// The resolved format, including package.json and any JS emitted for a decorated TS entry.
+    pub fn has_cjs_entry(&self) -> bool {
+        self.cjs.contains(&self.entry)
     }
 
     /// The JSON files whose module variable file `f` holds (sorted).
