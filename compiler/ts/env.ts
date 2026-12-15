@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { getSystemErrorMessage } from "node:util";
 
-export const version = "0.5.1";
+export const version = "0.5.2";
 
 export function isFile(path: string): boolean {
   return statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
