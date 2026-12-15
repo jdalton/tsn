@@ -95,7 +95,37 @@ A direct `require.cache[key]` read can return the module record of a compiled Co
 
 The compiler cannot expose an enumerable, mutable loader table. `tsn check` reports unsupported direct uses such as `Object.values(require.cache)` or deleting an entry. Native builds throw `ERR_TSN_UNSUPPORTED` if execution reaches those operations. Reads are also restricted when the wrapper passes `require` as a value, when using `createRequire`, and for JSON and ES module records. Do not rely on complete `module.parent` or `module.children` relationships.
 
-### Testing a framework entry
+### NestJS 11 workspaces
+
+For a project that defines aliases only in its build configuration, select that configuration explicitly. Run these commands from the application directory, where the configuration selects the application entry.
+
+```sh
+tsn check tsconfig.build.json
+tsn build tsconfig.build.json -o service
+./service
+```
+
+- Use `experimentalDecorators` and `emitDecoratorMetadata` for constructor injection. A [linked workspace package](../tests/v2/v2_legacy_workspace/) can point its `main` and `types` at TypeScript sources outside `node_modules`. The compiler emits those sources in memory.
+- [Path aliases](../tests/v2/v2_legacy_paths/) follow the project's `baseUrl`. Include mapped sources in the project's `rootDir`. The generated JavaScript uses the module format selected by TypeScript, even when a shared package has a different default format.
+- Keep generated files under `outDir`. A regular sibling `.js` with exactly the emitted text can coexist with the source. Conflicting files still produce a diagnostic.
+
+We compared small NestJS 11.2.12 applications with Node 24 on Linux x86-64. The Express example logged through Pino and returned an HTTP response to axios. The TypeORM examples injected a repository, saved a record, read it back and counted rows with `pg-mem` and `sql.js`. Both examples used in-memory databases.
+
+**Moving the executable.** Copy assets that a library reads at runtime. For Swagger UI, point `customSwaggerUiPath` at a deployed copy of `swagger-ui-dist`. For JSON alone, pass `{ ui: false, raw: ["json"] }` to `SwaggerModule.setup`.
+
+For `sql.js`, specify its module at build time and ship the same bytes. In your TypeORM configuration set `type: "sqljs"` and `sqlJsConfig: { locateFile: () => process.env.SQLJS_WASM_PATH! }`. The variable name is chosen by the application. This example assumes a workspace with dependencies at the root.
+
+```sh
+mkdir -p deploy
+cp node_modules/sql.js/dist/sql-wasm.wasm deploy/
+TSN_V2_WASM="$PWD/deploy/sql-wasm.wasm" tsn build apps/api/src/main.ts -o deploy/service
+cd deploy
+SQLJS_WASM_PATH="$PWD/sql-wasm.wasm" ./service
+```
+
+**Adapter and transport limits.** Fastify 5.12.8 inspects `require.cache` and its router generates functions from strings during registration. Use the Express adapter for this workload. Pino 10.4.0 can write to stdout or to `pino.destination({ dest: "service.log", sync: true })`. Synchronous file writes block the event loop. The `pino/file` worker transport requires `worker_threads.Worker`.
+
+### Testing a Next.js entry
 
 The [with-cookies-next example at v16.5.1](https://github.com/vercel/next.js/tree/v16.5.1/examples/with-cookies-next) exposed the entry selection and loader cases above, as well as [a derived constructor that calls super inside an arrow](../tests/v2/v2_syn_32_arrow_super/). We ran `NEXT_PRIVATE_STANDALONE=1 node node_modules/next/dist/bin/next build --webpack` on Node 24.22.2 and tested `tsn build server.js -o native` in the generated standalone directory with a separate tsconfig enabling `skipLibCheck`.
 
