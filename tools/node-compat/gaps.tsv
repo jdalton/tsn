@@ -65,7 +65,6 @@ export	module	findSourceMap
 export	module	flushCompileCache
 export	module	getCompileCacheDir
 export	module	getSourceMapsSupport
-export	module	globalPaths
 export	module	register
 export	module	runMain
 export	module	setSourceMapsSupport

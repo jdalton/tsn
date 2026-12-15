@@ -1,4 +1,4 @@
-// node:module for v2: builtinModules, isBuiltin, createRequire, registerHooks (not supported: it hooks module loading). The
+// node:module for v2: builtinModules, globalPaths, isBuiltin, createRequire, registerHooks (not supported: it hooks module loading). The
 // require it returns resolves (require.resolve follows Node's CommonJS rules: built-ins, relative / absolute files with
 // .js / .json / .node, directories with package.json "main" or index, packages up the node_modules chain with package.json
 // "exports" under the default Node 24 CommonJS conditions) and loads built-in modules and JSON files; loading JavaScript at
@@ -6,7 +6,7 @@
 // `v2: … not supported yet`. Ported from v1 (lib/classes/module.ts, lib/node/module.ts).
 import { statSync, readFileSync, realpathSync } from "./fs.ts";
 import { fileURLToPath, pathToFileURL, URL } from "./url.ts";
-import { getBuiltinModule } from "./process.ts";
+import { cwd, env, execPath, getBuiltinModule } from "./process.ts";
 import { invalidArgType, invalidArgValue, codedError, codedTypeError } from "./internal/errors.ts";
 
 declare function __tsn2_unsupported(what: string): never;
@@ -52,6 +52,30 @@ function joinPath(a: string, b: string): string {
   }
   return "/" + out.join("/");
 }
+
+// Node 24 Module._initPaths on POSIX. Expose a startup snapshot. NODE_PATH
+// entries are used verbatim, including duplicates and relative paths. Mutating
+// this public array cannot change the statically resolved module graph.
+declare module "module" {
+  export const globalPaths: string[];
+}
+
+function initGlobalPaths(): string[] {
+  const paths: string[] = [];
+  if (env.NODE_PATH) {
+    for (const dir of env.NODE_PATH.split(":")) {
+      if (dir !== "") paths.push(dir);
+    }
+  }
+  const home = env.HOME;
+  if (home) {
+    const base = home.startsWith("/") ? home : joinPath(cwd(), home);
+    paths.push(joinPath(base, ".node_modules"), joinPath(base, ".node_libraries"));
+  }
+  paths.push(joinPath(dirOf(dirOf(execPath)), "lib/node"));
+  return paths;
+}
+export const globalPaths: string[] = initGlobalPaths();
 
 // 1 regular file, 2 directory, 0 neither
 function kind(p: string): number {
@@ -330,4 +354,4 @@ export function registerHooks(...args: unknown[]): never {
   __tsn2_unsupported("module.registerHooks");
 }
 
-export default { builtinModules: builtinModules, isBuiltin: isBuiltin, createRequire: createRequire, registerHooks: registerHooks };
+export default { builtinModules: builtinModules, globalPaths: globalPaths, isBuiltin: isBuiltin, createRequire: createRequire, registerHooks: registerHooks };
