@@ -20,6 +20,7 @@ cases=(
   v2_node_fs_watch_signal
   v2_node_process_ref
   v2_node_stream_bytes
+  v2_node_writable_call
   v2_node_stream_util_predicates
   v2_node_url_domain
   v2_node_util_parse_env

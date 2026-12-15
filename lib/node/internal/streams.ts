@@ -620,12 +620,7 @@ export class Stream extends EventEmitter {
 
   constructor(opts?: DuplexOptions) {
     super();
-    this._readableState = null;
-    this._writableState = null;
-    this.__isDestroyedMark = false;
-    this._isStdio = false;
-    this.__kDestroy = null;
-    this.__kConstruct = null;
+    initStream(this);
   }
 
   // Methods users may override. These on Stream are placeholders: callers ask __tsn_has_method first.
@@ -3808,37 +3803,7 @@ function resetBuffer(state: WritableState): void {
 export class Writable extends Stream {
   constructor(options?: DuplexOptions) {
     super(options);
-    __streamEventSlots(this, kWritableSlots);
-
-    this._writableState = new WritableState(options, this, false);
-
-    if (options) {
-      if (typeof options.write === "function")
-        this._write = options.write;
-
-      if (typeof options.writev === "function")
-        this._writev = options.writev;
-
-      if (typeof options.destroy === "function")
-        this._destroy = options.destroy;
-
-      if (typeof options.final === "function")
-        this._final = options.final;
-
-      if (typeof options.construct === "function")
-        this._construct = options.construct;
-
-      if (options.signal)
-        __addAbortSignal(options.signal, this);
-    }
-
-    // Stream.call(this, options); (tsn: the super call above)
-
-    if (userMethod(this, "Stream", "_construct")) {
-      construct(this, () => {
-        (this._writableState as WritableState).onConstructed(this);
-      });
-    }
+    initWritable(this, options);
   }
 
   // tsn: the original Writable[SymbolHasInstance] (making `duplex instanceof Writable` true) is not ported:
@@ -3928,6 +3893,58 @@ export class Writable extends Stream {
   }
   // tsn: [SymbolAsyncDispose] and [EE.captureRejectionSymbol] are not ported
 }
+
+function initStream(stream: Stream): void {
+  stream._readableState = null;
+  stream._writableState = null;
+  stream.__isDestroyedMark = false;
+  stream._isStdio = false;
+  stream.__kDestroy = null;
+  stream.__kConstruct = null;
+}
+
+function initWritable(stream: Writable, options?: DuplexOptions): void {
+  __streamEventSlots(stream, kWritableSlots);
+
+  stream._writableState = new WritableState(options, stream, false);
+
+  if (options) {
+    if (typeof options.write === "function")
+      stream._write = options.write;
+
+    if (typeof options.writev === "function")
+      stream._writev = options.writev;
+
+    if (typeof options.destroy === "function")
+      stream._destroy = options.destroy;
+
+    if (typeof options.final === "function")
+      stream._final = options.final;
+
+    if (typeof options.construct === "function")
+      stream._construct = options.construct;
+
+    if (options.signal)
+      __addAbortSignal(options.signal, stream);
+  }
+
+  if (userMethod(stream, "Stream", "_construct")) {
+    construct(stream, () => {
+      (stream._writableState as WritableState).onConstructed(stream);
+    });
+  }
+}
+
+// Node's Writable is also a function. Older constructor functions (e.g.
+// follow-redirects) inherit its prototype and initialize an existing receiver.
+declare function __tsn2_class_call_factory(c: unknown, f: unknown): void;
+function callWritable(this: unknown, options?: DuplexOptions): Writable | void {
+  if (!(this instanceof Writable)) return new Writable(options);
+  (EventEmitter as unknown as { call(t: unknown, o: unknown): void }).call(this, options);
+  initStream(this);
+  initWritable(this, options);
+}
+__tsn2_class_call_factory(Writable, callWritable);
 
 function _write(stream: Stream, chunk: unknown, encoding: string | null | undefined, cb: WriteCb | undefined): boolean | Error {
   const state = stream._writableState as WritableState;
