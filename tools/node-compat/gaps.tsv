@@ -391,6 +391,9 @@ guard	process.ts	notYet("report.writeReport")
 guard	process.ts	notYet("stdin reached without the name stdin in the program")
 guard	process.ts	notYet(`${what}(${typeof ev === "string" ? JSON.stringify(ev) : String(ev)})`)
 guard	process.ts	notYet(`getBuiltinModule("${id}") of a built-in module not compiled into the program`)
+guard	repl.ts	__tsn2_unsupported("repl.REPLServer (interactive JavaScript evaluation)")
+guard	repl.ts	__tsn2_unsupported("repl.isValidSyntax (run-time JavaScript parsing)")
+guard	repl.ts	__tsn2_unsupported("repl.start (interactive JavaScript evaluation)")
 guard	sqlite.ts	__tsn2_unsupported("sqlite.DatabaseSync with the option defensive")
 guard	sqlite.ts	__tsn2_unsupported("sqlite.DatabaseSync with the option limits")
 guard	sqlite.ts	__tsn2_unsupported("sqlite.DatabaseSync.aggregate")
@@ -444,7 +447,6 @@ guard	zlib.ts	__tsn2_unsupported("zlib zstd with the option dictionary")
 module	cluster	missing implementation
 module	inspector/promises	unregistered
 module	punycode	missing implementation
-module	repl	missing implementation
 module	sys	unregistered
 module	test	missing implementation
 module	test/reporters	unregistered

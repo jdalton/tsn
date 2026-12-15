@@ -8,6 +8,7 @@ dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 cases=(
   v2_node_inspector_idle
+  v2_node_repl_idle
   v2_node_elu
   v2_node_elu_global
   v2_node_child_ipc
