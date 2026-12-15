@@ -2,6 +2,18 @@
 
 Use the [inventory](../tools/node-compat/gaps.tsv) to find candidates and a differential test to establish behavior. The reference for the inventory is **Node v24.22.2 on Linux x86-64**. Node and TypeScript are development tools here. Programs compiled by tsn do not need them installed.
 
+## Check behavior by module
+
+The compiler recognizes all 58 public builtins in the reference release. Some have only a few working operations. For example, `node:cluster` can configure the primary process, but cannot start workers. Use the [operation probes](../tools/node-compat/probe.mjs) to check one call per module in isolation. Each probe runs a separate TypeScript program on Node, builds an executable with tsn, then compares its exit status and standard output.
+
+```sh
+export TSN="$PWD/target/release/tsn"
+node tools/node-compat/probe.mjs node:cluster node:wasi node:http2
+node tools/node-compat/probe.mjs --check
+```
+
+The report distinguishes a build failure, a runtime error, a different result and a match. The check expects four explicit refusals for `dgram.createSocket`, `domain.create`, `http2.getDefaultSettings` and `vm.createContext`. It also checks that `sea.isSea()` returns true for the executable and false for the ordinary Node process. These are individual examples. Use the broader differential suite below for edge cases.
+
 ## Find a gap
 
 ```sh
@@ -20,6 +32,8 @@ The scanner parses TypeScript source without executing it. Each row represents o
 
 The scanner excludes underscore-prefixed names and default exports. It counts aliases syntactically and recognizes forwarding helpers by name. It cannot infer runtime reachability, find every missing method or inspect native behavior. A guard may be shared or conditional. These counts cannot be combined into a coverage percentage. The checked-in snapshot omits line numbers so moving code has no effect. `--list` reports current lines and works on other hosts.
 
+The [registry generator](../tools/node-compat/registry.mjs) reads `builtinModules` and `isBuiltin` from the pinned Node executable. Running the audit with `--write` updates the compiler's public names, the runtime's ordered list and the inventory together. The [registry test](../tests/v2/v2_node_builtin_registry.ts) compares both spellings and checks the frozen array. The runtime list also includes Node's private underscore aliases. Four public modules require the `node:` prefix, so a bare package called `test` still resolves through the package loader.
+
 ## Port and verify
 
 1. Reproduce the user-visible operation on Node and tsn. Start with gaps that block a real program. Check Node's [library](https://github.com/nodejs/node/tree/v24.22.2/lib) and [tests](https://github.com/nodejs/node/tree/v24.22.2/test/parallel) at the same tag.
@@ -34,11 +48,27 @@ bash tools/node-compat/test.sh
 # Or run just one case with an installed compiler
 TSN="$(command -v tsn)" bash tools/node-compat/test.sh v2_node_fs_vectors
 node tools/node-compat/audit.mjs --write
-git diff -- tools/node-compat/gaps.tsv
+git diff -- src/nodelib.rs lib/node/module.ts tools/node-compat/gaps.tsv
 node tools/node-compat/audit.mjs --check
 ```
 
-## Initial ports
+## Selected ports
+
+The following TypeScript implementations adapt Node's JavaScript and use tsn's existing native operations. The linked tests show the supported calls.
+
+| Module | Original implementation | Supported behavior and limits |
+| --- | --- | --- |
+| `punycode` | [Punycode.js 2.1.0 in Node](https://github.com/nodejs/node/blob/v24.22.2/lib/punycode.js) | [Encoding and decoding](../tests/v2/v2_node_punycode.ts) include UCS-2 helpers, domain labels and email addresses. For URL hostnames use `url.domainToASCII`. |
+| `sys` | [Legacy alias](https://github.com/nodejs/node/blob/v24.22.2/lib/sys.js) | [Shares the util object](../tests/v2/v2_node_sys.ts) and its available exports. tsn omits the deprecation warnings for sys and punycode. |
+| `cluster` | [Primary process](https://github.com/nodejs/node/blob/v24.22.2/lib/internal/cluster/primary.js) | [Setup, events and disconnect](../tests/v2/v2_node_cluster_primary.ts) work in a primary process with no workers. Forking, shared handles and worker bootstrap are unavailable. |
+| `inspector/promises` | [Session wrapper](https://github.com/nodejs/node/blob/v24.22.2/lib/inspector/promises.js) | [Disconnected sessions](../tests/v2/v2_node_inspector_promises.ts) reject invalid commands through a Promise. The native debugger is unavailable. |
+| `trace_events` | [Tracing controller](https://github.com/nodejs/node/blob/v24.22.2/lib/trace_events.js) | [Category validation and disabled state](../tests/v2/v2_node_trace_events.ts) work. Enabling tracing throws `ERR_TSN_UNSUPPORTED`. |
+| `test` | [Function mocks](https://github.com/nodejs/node/blob/v24.22.2/lib/internal/test_runner/mock/mock.js) | [Standalone mock.fn](../tests/v2/v2_node_mock.ts) records calls, results and exceptions and supports temporary implementations. Test registration, mock timers and method replacement are unavailable. |
+| `test/reporters` | [Dot and LCOV reporters](https://github.com/nodejs/node/tree/v24.22.2/lib/internal/test_runner/reporter) | [dot and lcov](../tests/v2/v2_node_reporters.ts) consume events supplied by the caller. Use an async function for `for await`. The built-in test runner and other reporters are unavailable. |
+| `wasi` | [WASI host wrapper](https://github.com/nodejs/node/blob/v24.22.2/lib/wasi.js) | [A compiled WebAssembly guest](../tests/v2/v2_node_wasi.ts) reads arguments and environment and returns an exit code. The host provides only the two argument calls, the two environment calls and returning `proc_exit`. No directory preopens, custom descriptors or filesystem imports. |
+| `util` | [debounce](https://github.com/nodejs/node/blob/v24.22.2/lib/internal/util/debounce.js) and [throttle](https://github.com/nodejs/node/blob/v24.22.2/lib/internal/util/throttle.js) | [Timing tests](../tests/v2/v2_node_util_timing.ts) cover cancellation, queuing and errors. The port uses tsn timers and a Promise rejection handler, which can add a microtask. |
+
+### Other APIs
 
 | Surface | Node v24.22.2 sources | Differential tests |
 | --- | --- | --- |
@@ -64,7 +94,28 @@ The DNS test compares exported constants without making network requests. It doe
 
 For a directory returned by `mkdtempDisposableSync`, call `dir.remove()` or `dir[Symbol.dispose]()`. For the Promise API, use `await dir.remove()` or `await dir[Symbol.asyncDispose]()`. The fixture does not exercise automatic cleanup with `using` or `await using`. The Promise API wraps synchronous filesystem operations. Use UTF-8 paths, including file URLs or byte prefixes that round-trip through UTF-8. ASCII and Latin-1 output require an ASCII prefix. tsn rejects `encoding: "buffer"` before creating a directory, so the error can differ from Node's if creation would also fail.
 
-For typed imports of `bytes` and the disposable directory APIs, use project-local Node 24 declarations such as `@types/node@24.19.4`. The bundled `@types/node@22.20.8` lacks these declarations. The tests use import-level suppressions and type assertions for those APIs while still calling the real exports.
+For typed imports of `bytes`, the disposable directory APIs, the LCOV factory and `WASI.finalizeBindings`, use project-local Node 24 declarations such as `@types/node@24.19.4`. The bundled `@types/node@22.20.8` lacks these declarations or has different signatures. The tests use import-level suppressions and type assertions for those APIs while still calling the real exports.
+
+## TypeScript CommonJS entry points
+
+In a `.cts` file, literal `require` calls can load builtins and local paths ending in `.json`. For example, this program reads an embedded configuration and uses the Node path library.
+
+```ts
+const path: typeof import("node:path") = require("node:path")
+const config: { root: string } = require("./config.json")
+console.log(path.join(config.root, "index.html"))
+```
+
+The [catalog service](../tools/node-compat/cts-service/main.cts) loads `node:http`, `node:util` and a JSON product list. Its [test](../tools/node-compat/cts-service/test.mjs) copies the sources to a temporary directory, builds the executable, runs the Node reference and deletes that copy. The native server then runs in an empty directory. Both servers must return two 200 responses and one 404 with matching headers and UTF-8 bodies.
+
+```sh
+node tools/node-compat/cts-service/test.mjs
+node tools/node-compat/cts-service/test.mjs --backend c
+```
+
+For an explicit `tsconfig.json` with `"types": ["node"]`, install the Node declarations in the project. Standalone source entries can use the bundled declarations.
+
+The [loader tests](../tools/test-cts-json.sh) check local shadowing, missing files, fallback resolution and type-only imports. The [cache tests](../tools/test-cts-json-identity.sh) check that both drivers observe symlink changes, even when two JSON files have identical contents. Rebuild to ship changed JSON. This support does not extend to arbitrary computed paths or the full CommonJS wrapper in TypeScript. ES module imports of JSON still require `with { type: "json" }`.
 
 ## JavaScript entry points
 
@@ -72,7 +123,7 @@ For typed imports of `bytes` and the disposable directory APIs, use project-loca
 
 In CommonJS, `const resolve = require.resolve` keeps the calling module's directory even after the function is passed to another file. Resolution returns a path or a builtin name. It does not execute JavaScript from disk. The [alias test](../tests/v2/v2_compat_77_resolver_binding/) covers reassignment through a second reference to the same loader. Modules that only call `require.resolve` directly with string literals keep compile-time resolution. Calls with options and `resolve.paths` remain outside this support.
 
-When a CommonJS package calls `require('wasi')` or names another known Node built-in that tsn does not implement, `tsn check` reports the direct literal call even inside an unused function. Native builds [throw an error](../tools/test-cjs-builtins.sh) with code `ERR_TSN_UNSUPPORTED` only when that call runs. This lets a package load without invoking an optional feature. Static ES module imports still require an implementation.
+When a known builtin's implementation file is missing, `tsn check` reports its direct literal require even inside an unused function. Native builds [throw an error](../tools/test-cjs-builtins.sh) with code `ERR_TSN_UNSUPPORTED` only when that call runs. This lets a package load without invoking an optional feature. Static ES module imports still require an implementation.
 
 Both `repl` and `node:repl` now load through CommonJS and ES imports. For example, `tsn check --format json nest.ts` passes with `@nestjs/core@11.2.12` when the entry imports `NestFactory` and prints `typeof NestFactory.create`. This checks the package's lazy REPL import without opening a session.
 

@@ -63,6 +63,21 @@ pub fn has_text_attribute(import: P<Node>) -> bool {
     has_type_attribute(import, "text")
 }
 
+/// `name` at `n` is bound by a declaration of this file (shadowing the CommonJS wrapper's binding)?
+pub(crate) fn declared_here(c: &mut tsrs_checker::Checker, file: P<SourceFile>, n: P<Node>) -> bool {
+    // In `{ exports }` the symbol on the name describes the property. Only
+    // the value binding can tell us whether the wrapper parameter is shadowed.
+    let sym = match n.parent() {
+        Some(p) if p.kind() == Kind::ShorthandPropertyAssignment && p.name() == Some(n) => c.get_shorthand_assignment_value_symbol(Some(p)),
+        _ => c.get_symbol_at_location_exported(n),
+    };
+    let Some(sym) = sym else { return false };
+    sym.declarations().iter().any(|&d| {
+        tsrs_ast::get_source_file_of_node(d).is_some_and(|f| f.file_name() == file.file_name())
+            && matches!(d.kind(), Kind::VariableDeclaration | Kind::Parameter | Kind::BindingElement | Kind::FunctionDeclaration | Kind::ClassDeclaration | Kind::ImportSpecifier | Kind::ImportClause | Kind::NamespaceImport | Kind::FunctionExpression | Kind::ClassExpression)
+    })
+}
+
 /// `require("lit")`: the string literal argument of a call of the identifier `require` with one argument (whether
 /// `require` is the CommonJS wrapper's binding is the caller's question).
 pub fn require_spec(n: P<Node>) -> Option<P<Node>> {
@@ -435,6 +450,67 @@ fn walk(n: P<Node>, f: &mut dyn FnMut(P<Node>)) {
     }
 }
 
+/// Keep the TypeScript checker and initialization for .cts. Only use the
+/// CommonJS loader for unshadowed literal references to local JSON or builtins.
+fn cts_requires(c: &mut tsrs_checker::Checker, f: P<SourceFile>, mut visit: impl FnMut(P<Node>)) {
+    if !f.file_name().ends_with(".cts") || f.is_declaration_file() {
+        return;
+    }
+    walk(f.as_node(), &mut |n| {
+        if let Some(a) = require_spec(n)
+            && !declared_here(c, f, n.as_call_expression().expression)
+        {
+            visit(a);
+        }
+    });
+}
+
+pub fn cts_builtins(c: &mut tsrs_checker::Checker, files: &[P<SourceFile>]) -> Vec<&'static str> {
+    let mut names = Vec::new();
+    for &file in files {
+        cts_requires(c, file, |a| {
+            if let Some(name) = crate::nodelib::builtin_name(a.text()) && !names.contains(&name) {
+                names.push(name);
+            }
+        });
+    }
+    names
+}
+
+fn cts_json_specs(c: &mut tsrs_checker::Checker, f: P<SourceFile>) -> Vec<P<Node>> {
+    let mut specs = Vec::new();
+    cts_requires(c, f, |a| {
+        if resolve::is_path_spec(a.text()) && a.text().ends_with(".json") {
+            specs.push(a);
+        }
+    });
+    specs
+}
+
+/// These files are embedded by the HIR without becoming checker sources.
+/// Record missing candidates in LOAD_AS_FILE order: adding a higher-priority
+/// file must invalidate even an otherwise unchanged fallback. If the literal
+/// is a directory the absence check fails, so a directory lookup is not cached.
+pub fn cts_json_deps(program: &Program) -> impl Iterator<Item = String> + '_ {
+    program.source_files().iter().copied().filter(|f| !f.is_declaration_file() && f.file_name().ends_with(".cts")).flat_map(move |f| {
+        let mut c = program.get_type_checker(&Default::default());
+        let dir = dir_of(f.file_name());
+        let mut deps = Vec::new();
+        for a in cts_json_specs(&mut c, f) {
+            let path = resolve::normalize(&dir.join(a.text()));
+            for ext in ["", ".js", ".json", ".node"] {
+                let name = format!("{}{ext}", path.display());
+                if std::path::Path::new(&name).is_file() {
+                    deps.push(name);
+                    break;
+                }
+                deps.push(format!("!absent:{name}"));
+            }
+        }
+        deps
+    })
+}
+
 /// The module specifiers a file loads: `import … from` / `import "…"` (not `import type`), `export … from`
 /// (not `export type`), and in JavaScript files `require("lit")` anywhere, with the loader kind.
 pub fn specifiers(f: P<SourceFile>) -> Vec<(P<Node>, RKind)> {
@@ -710,7 +786,11 @@ impl Modules {
             if probe {
                 m.ts_subpaths.insert(f.file_name().to_owned());
             }
-            for (spec, kind) in specifiers(f) {
+            let mut specs = specifiers(f);
+            if f.file_name().ends_with(".cts") {
+                specs.extend(cts_json_specs(c, f).into_iter().map(|a| (a, RKind::Require)));
+            }
+            for (spec, kind) in specs {
                 let text = spec.text();
                 let text_attr = kind == RKind::Import && spec.parent().is_some_and(has_text_attribute);
                 if !handles(f.file_name(), text) && !text_attr {
@@ -724,6 +804,7 @@ impl Modules {
                 let is_hash = text.starts_with('#');
                 let mut checker_has_ts = || {
                     !is_js(f)
+                        && kind != RKind::Require
                         && !text_attr
                         && !is_text_name(text)
                         && c.resolve_external_module_name_exported(spec, None).is_some_and(|sym| {
@@ -751,6 +832,10 @@ impl Modules {
                         e.0 = format!("v2: {} (Node's resolution)", e.0);
                         Err(e)
                     }
+                    Ok(p) if kind == RKind::Require && !is_js(f) && !p.extension().is_some_and(|s| s == "json") => {
+                        // A nominal JSON request can resolve to executable code.
+                        Err(resolve::Error::new(format!("v2: .cts JSON require of {text} resolved to a non-JSON file")))
+                    }
                     Ok(p) => {
                         let name = p.to_string_lossy().to_string();
                         let sf = by_name.get(name.as_str()).copied().or_else(|| {
@@ -760,32 +845,13 @@ impl Modules {
                             })
                         });
                         match sf {
-                            _ if text_attr && kind == RKind::Import => {
-                                let owner = m.text_owner.entry(name.clone()).or_insert_with(|| f.file_name().to_string());
-                                if f.file_name() < owner.as_str() {
-                                    *owner = f.file_name().to_string();
-                                }
-                                Ok(Target::Text(name))
-                            }
+                            _ if text_attr && kind == RKind::Import => Ok(Target::Text(name)),
                             // (the checker may have loaded the JSON file too)
                             _ if name.ends_with(".json") && kind == RKind::Import && !spec.parent().is_some_and(has_json_attribute) => {
                                 Err(resolve::Error::new(format!("v2: module \"{text}\" is a JSON module imported without `with {{ type: \"json\" }}` (Node: ERR_IMPORT_ATTRIBUTE_MISSING)")))
                             }
-                            _ if name.ends_with(".json") => {
-                                // one object per JSON file: the module variable lives in the first loading file
-                                let owner = m.json_owner.entry(name.clone()).or_insert_with(|| f.file_name().to_string());
-                                if f.file_name() < owner.as_str() {
-                                    *owner = f.file_name().to_string();
-                                }
-                                Ok(Target::Json(name))
-                            }
-                            _ if is_text_name(&name) && kind == RKind::Import => {
-                                let owner = m.text_owner.entry(name.clone()).or_insert_with(|| f.file_name().to_string());
-                                if f.file_name() < owner.as_str() {
-                                    *owner = f.file_name().to_string();
-                                }
-                                Ok(Target::Text(name))
-                            }
+                            _ if name.ends_with(".json") => Ok(Target::Json(name)),
+                            _ if is_text_name(&name) && kind == RKind::Import => Ok(Target::Text(name)),
                             _ if name.ends_with(".node") && kind == RKind::Require => Ok(Target::NativeAddon(name)),
                             Some(t) if is_ts_name(&name) => Ok(Target::Esm(t)),
                             None if !is_js_name(&name) && !is_ts_name(&name) => Err(resolve::Error::new(format!("v2: module \"{text}\" resolves to {name}, which is not a JavaScript module"))),
@@ -802,6 +868,26 @@ impl Modules {
             }
         }
         m
+    }
+
+    /// Allocate each embedded asset in exactly one emitted module. The checker
+    /// also loads unreferenced project files and type-only dependencies. Letting
+    /// one of those own a value would leave its global undefined at link time.
+    pub fn assign_asset_owners(&mut self, emitted: &[P<SourceFile>]) {
+        let files: rustc_hash::FxHashSet<&str> = emitted.iter().map(|f| f.file_name()).collect();
+        for ((from, _, _), target) in &self.map {
+            let (owners, path) = match target {
+                Ok(Target::Json(path)) => (&mut self.json_owner, path),
+                Ok(Target::Text(path)) => (&mut self.text_owner, path),
+                _ => continue,
+            };
+            if files.contains(from.as_str()) {
+                let owner = owners.entry(path.clone()).or_insert_with(|| from.clone());
+                if from < owner {
+                    owner.clone_from(from);
+                }
+            }
+        }
     }
 
     /// What `spec` imported from file `from` loads; None when Node's resolution does not decide it (see `handles`).

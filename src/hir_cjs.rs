@@ -16,7 +16,7 @@
 //!   (npm::cjs_export_names) = `module.exports[name]`. Import bindings read those snapshot variables.
 use super::node::NodeBinding;
 use super::*;
-use crate::npm;
+use crate::npm::{self, declared_here};
 
 pub(super) fn cjs_id(file: &str, what: &str) -> DeclId {
     let mut h = crate::driver::Fnv::new();
@@ -107,21 +107,6 @@ fn get(o: HExpr, k: &str) -> HExpr {
 
 fn set(v: DeclId, x: HExpr) -> HStmt {
     HStmt::Expr(e(EK::Assign(Place::Var(Var::Module(v)), None, Box::new(x))))
-}
-
-/// `name` at `n` is bound by a declaration of this file (shadowing the CommonJS wrapper's binding)?
-fn declared_here(c: &mut Checker, file: P<SourceFile>, n: P<Node>) -> bool {
-    // In `{ exports }` the symbol on the name describes the property. Only
-    // the value binding can tell us whether the wrapper parameter is shadowed.
-    let sym = match n.parent() {
-        Some(p) if p.kind() == Kind::ShorthandPropertyAssignment && p.name() == Some(n) => c.get_shorthand_assignment_value_symbol(Some(p)),
-        _ => c.get_symbol_at_location_exported(n),
-    };
-    let Some(sym) = sym else { return false };
-    sym.declarations().iter().any(|&d| {
-        tsrs_ast::get_source_file_of_node(d).is_some_and(|f| f.file_name() == file.file_name())
-            && matches!(d.kind(), Kind::VariableDeclaration | Kind::Parameter | Kind::BindingElement | Kind::FunctionDeclaration | Kind::ClassDeclaration | Kind::ImportSpecifier | Kind::ImportClause | Kind::NamespaceImport | Kind::FunctionExpression | Kind::ClassExpression)
-    })
 }
 
 /// The property itself never escapes. Only lower an actual element read, never the
@@ -270,10 +255,15 @@ impl Lower<'_> {
         self.is_cjs().then(|| EK::Read(Var::Module(cjs_id(self.file.file_name(), "this"))))
     }
 
-    /// Call hook: `require("lit")` in a CommonJS file.
+    /// CommonJS literal requires, including builtins and local JSON in TypeScript .cts files.
     pub(super) fn cjs_call(&mut self, n: P<Node>) -> Res<Option<EK>> {
         let Some(a) = npm::require_spec(n) else { return Ok(None) };
-        if !self.is_cjs() || declared_here(self.c, self.file, n.as_call_expression().expression) {
+        let file = self.file.file_name();
+        let cts = file.ends_with(".cts") && (crate::nodelib::builtin_name(a.text()).is_some() || self.npm.required(file, a.text()).is_some());
+        if !self.is_cjs() && !cts {
+            return Ok(None);
+        }
+        if declared_here(self.c, self.file, n.as_call_expression().expression) {
             return Ok(None);
         }
         let spec = a.text().to_string();

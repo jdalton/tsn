@@ -405,10 +405,16 @@ fn options_key(o: &Opts, config: &Path) -> String {
     h.hex()
 }
 
-// A generated module is valid only while no file resides at its virtual path.
+// Generated modules and CommonJS fallbacks rely on higher-priority paths staying absent.
 // Source paths are absolute. Explicit Wasm inputs may also be relative. Keep this format in sync with compiler/ts/cache.ts.
 fn absent_file(dep: &Path) -> Option<&Path> {
     dep.to_str()?.strip_prefix("!absent:").map(Path::new)
+}
+
+// LOAD_AS_FILE can find a symlink with an appended extension. The target's
+// extension decides the loader, and its real path determines JSON identity.
+fn json_candidate(name: &str) -> bool {
+    name.ends_with(".json") || name.ends_with(".json.js") || name.ends_with(".json.node")
 }
 
 /// The fingerprint of a program: version + options + the content of every dependency (None if a dependency is gone).
@@ -422,7 +428,16 @@ fn fingerprint(version: &str, options: &str, deps: &[PathBuf]) -> Option<String>
             continue;
         }
         let text = std::fs::read(d).ok()?;
-        h.field(d.to_string_lossy().as_bytes()).field(hash_bytes(&text).as_bytes());
+        let name = d.to_string_lossy();
+        h.field(name.as_bytes()).field(hash_bytes(&text).as_bytes());
+        // Equal JSON bytes can denote distinct objects after a link is retargeted.
+        // Match compiler/ts/cache.ts, including symlinks in parent directories.
+        if json_candidate(&name) {
+            let target = d.canonicalize().ok()?;
+            if target != *d {
+                h.field(b"json-realpath").field(target.as_os_str().as_encoded_bytes());
+            }
+        }
     }
     Some(h.hex())
 }
@@ -908,9 +923,14 @@ unsafe extern "C" {
     fn kill(pid: i32, sig: i32) -> i32;
 }
 
-/// size + mtime of every watched file (a missing file counts as a state too).
-fn snapshot(files: &[PathBuf]) -> Vec<Option<(u64, SystemTime)>> {
-    files.iter().map(|f| std::fs::metadata(absent_file(f).unwrap_or(f)).ok().and_then(|m| Some((m.len(), m.modified().ok()?)))).collect()
+/// A JSON symlink can change identity without a size or mtime change.
+fn snapshot(files: &[PathBuf]) -> Vec<Option<(u64, SystemTime, Option<PathBuf>)>> {
+    files.iter().map(|f| {
+        let path = absent_file(f).unwrap_or(f);
+        let m = std::fs::metadata(path).ok()?;
+        let target = if json_candidate(&path.to_string_lossy()) { path.canonicalize().ok() } else { None };
+        Some((m.len(), m.modified().ok()?, target))
+    }).collect()
 }
 
 /// `tsn run --watch`: build and run; when a source file changes, stop the program (SIGTERM, then SIGKILL after 2 s), rebuild, rerun.

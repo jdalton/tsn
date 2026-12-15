@@ -7,6 +7,16 @@ compiler=${TSN:-"$PWD/target/release/tsn"}
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 cases=(
+  v2_node_builtin_registry
+  v2_node_sys
+  v2_node_reporters
+  v2_node_mock
+  v2_node_wasi
+  v2_node_cluster_primary
+  v2_node_punycode
+  v2_node_inspector_promises
+  v2_node_trace_events
+  v2_node_util_timing
   v2_node_inspector_idle
   v2_node_repl_idle
   v2_node_module_global_paths

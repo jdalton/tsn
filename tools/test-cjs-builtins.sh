@@ -4,6 +4,11 @@
 set -euo pipefail
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+# Keep the missing-module case independent of which builtins have been
+# ported. Only remove the implementation in a private copy of the library.
+lib=${TSN_LIB:-$(cd "$(dirname "$0")/.." && pwd)/lib}
+cp -RL "$lib" "$work/lib"
+export TSN_LIB="$work/lib"
 cd "$work"
 echo '{}' > package.json
 mkdir -p node_modules/optional node_modules/test node_modules/shell
@@ -38,8 +43,11 @@ JS
 # A package may depend on the REPL without opening an interactive session.
 echo "const shell = require('shell'); console.log(typeof shell.open);" > idle.cjs
 tsn check --format json idle.cjs
-# Only the imported, uncalled function contains an unsupported direct require.
 echo "const optional = require('optional'); console.log(typeof optional.open);" > unused.cjs
+tsn check --format json unused.cjs
+test -f lib/node/wasi.ts
+rm lib/node/wasi.ts
+# Only the imported, uncalled function contains an unsupported direct require.
 status=0
 tsn check --format json unused.cjs > result.json || status=$?
 test "$status" = 1

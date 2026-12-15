@@ -202,6 +202,7 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
     let js: Vec<P<SourceFile>> = files.iter().copied().filter(|f| npm.is_cjs(*f)).collect();
     let mut req = npm::required_builtins(&js);
     req.extend(npm::created_require_builtins(&extra));
+    req.extend(npm::cts_builtins(c, &extra));
     if !npm.resolver_value.is_empty() || extra.iter().any(|&f| npm::uses_runtime_meta_resolve(f)) {
         req.push("module");
     }
@@ -335,6 +336,7 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
             }
         }
     }
+    npm.assign_asset_owners(&all);
     npm.dynamic = dynamic;
     npm.computed = computed.unwrap_or_default();
     npm.guarded = guarded;

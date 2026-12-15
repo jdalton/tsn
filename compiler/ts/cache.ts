@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, utimesSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, utimesSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import process from "node:process";
 import { cCompiler, findProgram, isFile } from "./env.ts";
@@ -16,8 +16,13 @@ export function dependencyList(path: string): string[] {
   return readText(path).split("\n").filter((line) => line.length > 0);
 }
 
-// Shared with src/driver.rs. A virtual JS output must not shadow a real file.
+// Shared with src/driver.rs. Generated outputs and fallbacks rely on absent paths.
 const absent = "!absent:";
+
+// LOAD_AS_FILE can resolve a suffixed symlink to JSON.
+function jsonCandidate(name: string): boolean {
+  return name.endsWith(".json") || name.endsWith(".json.js") || name.endsWith(".json.node");
+}
 
 function stamp(path: string): string {
   if (path.startsWith(absent)) path = path.slice(absent.length);
@@ -26,7 +31,11 @@ function stamp(path: string): string {
 }
 
 export function snapshot(files: string[]): string {
-  return JSON.stringify(files.map(stamp));
+  return JSON.stringify(files.map(file => {
+    const time = stamp(file);
+    if (!time || file.startsWith(absent) || !jsonCandidate(file)) return time;
+    try { return [time, realpathSync(file)]; } catch { return ""; }
+  }));
 }
 
 export function projectFiles(project: string): string[] {
@@ -83,6 +92,11 @@ function fingerprint(key: string, deps: string[], project: string[]): string {
       if (stamp(file)) throw new Error("Generated module path now exists");
     } else {
       hash.update(readFileSync(file));
+      // JSON identity follows the resolved path, even if the bytes are unchanged (src/driver.rs).
+      if (jsonCandidate(file)) {
+        const target = realpathSync(file);
+        if (target !== file) hash.update(JSON.stringify(["json-realpath", target]));
+      }
     }
   }
   for (const file of project) {

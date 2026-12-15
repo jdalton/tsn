@@ -75,7 +75,7 @@ jobs:
           cargo --version
           ${CC:-cc} --version
           node --version
-          npm install --no-save --no-audit --no-fund @types/node
+          npm install --no-save --no-audit --no-fund @types/node@24.19.4
 
       - name: Build tsn (with Forge), icu, and net (release)
         run: |
@@ -85,7 +85,14 @@ jobs:
 
       - name: Compare ported APIs with Node (Forge and C)
         if: matrix.target == 'linux-x86_64'
-        run: bash tools/node-compat/test.sh
+        run: |
+          export TSN="$PWD/target/release/tsn"
+          node tools/node-compat/probe.mjs --check
+          bash tools/node-compat/test.sh
+          bash tools/test-cts-json.sh
+          bash tools/test-cts-json-identity.sh
+          node tools/node-compat/cts-service/test.mjs
+          node tools/node-compat/cts-service/test.mjs --backend c
 
       - name: CLI & native smoke tests (default Forge + --release C)
         run: |

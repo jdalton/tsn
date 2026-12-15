@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { builtinModules } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { syncRegistry } from './registry.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const dir = root + 'lib/node/';
@@ -12,6 +13,8 @@ const mode = process.argv[2] ?? '--check';
 if (!['--check', '--write', '--list'].includes(mode)) throw Error('Use --check, --write or --list');
 if (mode !== '--list' && (process.version !== 'v24.22.2' || process.platform !== 'linux' || process.arch !== 'x64'))
   throw Error('Use Linux x64 Node v24.22.2 for reproducible snapshots, or --list to inspect this host');
+
+if (mode !== '--list') syncRegistry(mode === '--write');
 
 const rows = [];
 function record(kind, file, name, line = 0) {

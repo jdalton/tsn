@@ -373,7 +373,12 @@ fn main_inner() {
     let mut lib = {
         let mut srcs = project_sources(program);
         srcs.extend(v2_js.iter().map(|x| x.1));
-        nodelib::needed(&srcs)
+        let required = if srcs.iter().any(|f| f.file_name().ends_with(".cts")) {
+            npm::cts_builtins(&mut program.get_type_checker(&Default::default()), &srcs)
+        } else {
+            Vec::new()
+        };
+        nodelib::needed(&srcs, &required)
     };
     lib.extend(v2_js.iter().map(|x| x.0.clone()));
     {
@@ -417,7 +422,7 @@ fn main_inner() {
     let strict_null = codegen_config.is_none();
     types::set_strict_null(strict_null);
     // TSN_DEPFILE (set by `tsn run`, driver.rs): the files this program was loaded from, for the content cache and --watch
-    driver::write_depfile(program.source_files().iter().map(|f| f.file_name().to_string()).chain(original_deps));
+    driver::write_depfile(program.source_files().iter().map(|f| f.file_name().to_string()).chain(original_deps).chain(npm::cts_json_deps(program)));
     prof::mark("lib + npm sources added, program reloaded");
 
     let mut project_files: Vec<P<SourceFile>> = Vec::new();

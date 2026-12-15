@@ -10,22 +10,24 @@ use rustc_hash::FxHashMap;
 use tsrs_ast::{Kind, Node, SourceFile};
 use tsrs_core::P;
 
-/// Node's built-in module names (without `node:`).
+// Generated from node:module by tools/node-compat/registry.mjs. Keep
+// recognition separate from linking the requested implementation.
 pub const BUILTINS: &[&str] = &[
-    "assert", "assert/strict", "async_hooks", "buffer", "child_process", "cluster", "console", "constants", "crypto", "dgram", "diagnostics_channel", "dns", "dns/promises", "domain",
-    "events", "fs", "fs/promises", "http", "http2", "https", "inspector", "module", "net", "os", "path", "path/posix", "path/win32", "perf_hooks", "process", "punycode", "querystring",
-    "readline", "readline/promises", "repl", "sea", "sqlite", "stream", "stream/consumers", "stream/promises", "stream/web", "string_decoder", "test", "timers", "timers/promises", "tls", "tty", "url", "util",
-    "util/types", "v8", "vm", "wasi", "worker_threads", "zlib",
+    "assert", "assert/strict", "async_hooks", "buffer", "child_process", "cluster", "console", "constants", "crypto", "dgram", "diagnostics_channel",
+    "dns", "dns/promises", "domain", "events", "fs", "fs/promises", "http", "http2", "https", "inspector", "inspector/promises", "module", "net",
+    "os", "path", "path/posix", "path/win32", "perf_hooks", "process", "punycode", "querystring", "readline", "readline/promises", "repl", "sea",
+    "sqlite", "stream", "stream/consumers", "stream/promises", "stream/web", "string_decoder", "sys", "test", "test/reporters", "timers",
+    "timers/promises", "tls", "trace_events", "tty", "url", "util", "util/types", "v8", "vm", "wasi", "worker_threads", "zlib",
 ];
+const PREFIX_ONLY: &[&str] = &["sea", "sqlite", "test", "test/reporters"];
 
-/// The built-in module a specifier names (`node:` stripped), or None. `node:`-only modules (`node:test`, `node:sea`,
-/// `node:sqlite`) count only with the prefix.
+/// Only recognize prefix-only modules when the caller supplied `node:`.
 pub fn builtin_name(spec: &str) -> Option<&'static str> {
     let (s, prefixed) = match spec.strip_prefix("node:") {
         Some(s) => (s, true),
         None => (spec, false),
     };
-    if !prefixed && matches!(s, "test" | "sea" | "sqlite") {
+    if !prefixed && PREFIX_ONLY.contains(&s) {
         return None;
     }
     BUILTINS.iter().copied().find(|b| *b == s)
@@ -605,7 +607,7 @@ fn module_file(dir: &str, m: &str) -> String {
 /// built-in module imported or re-exported by a source file, plus the modules implementing a global the text mentions
 /// (`process`). Imports between lib files are relative and pulled in by the program loader; the texts of the lib files
 /// are scanned too, so a global that only a library file uses (child_process's `URL`) gets its implementing module as well.
-pub fn needed(files: &[P<SourceFile>]) -> Vec<String> {
+pub fn needed(files: &[P<SourceFile>], required: &[&str]) -> Vec<String> {
     let dir = lib_dir();
     let mut out: Vec<String> = bootstrap_files();
     // library files whose text still has to be scanned, and those already scanned
@@ -618,6 +620,9 @@ pub fn needed(files: &[P<SourceFile>]) -> Vec<String> {
             queue.push(f);
         }
     };
+    for &name in required {
+        add(name, &mut out, &mut queue);
+    }
     for sf in files {
         for &(g, m, _) in GLOBALS {
             if mentions_in(*sf, g, true) {
@@ -900,7 +905,15 @@ mod tests {
         assert_eq!(builtin_name("fs/promises"), Some("fs/promises"));
         assert_eq!(builtin_name("test"), None);
         assert_eq!(builtin_name("node:test"), Some("test"));
+        assert_eq!(builtin_name("test/reporters"), None);
+        assert_eq!(builtin_name("node:test/reporters"), Some("test/reporters"));
+        assert_eq!(builtin_name("node:node:fs"), None);
         assert_eq!(builtin_name("./fs"), None);
+        assert!(BUILTINS.windows(2).all(|pair| pair[0] < pair[1]));
+        for &name in BUILTINS {
+            assert_eq!(builtin_name(&format!("node:{name}")), Some(name));
+            assert_eq!(builtin_name(name), (!PREFIX_ONLY.contains(&name)).then_some(name));
+        }
     }
 
     /// Every `declare function __tsn2_x` in lib has its C definition in rt (a missing one is a C compile failure
