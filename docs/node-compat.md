@@ -12,7 +12,7 @@ node tools/node-compat/probe.mjs node:cluster node:wasi node:http2
 node tools/node-compat/probe.mjs --check
 ```
 
-The report distinguishes a build failure, a runtime error, a different result and a match. The check expects four explicit refusals for `dgram.createSocket`, `domain.create`, `http2.getDefaultSettings` and `vm.createContext`. It also checks that `sea.isSea()` returns true for the executable and false for the ordinary Node process. These are individual examples. Use the broader differential suite below for edge cases.
+The report distinguishes a build failure, a runtime error, a different result and a match. The check expects three explicit refusals for `dgram.createSocket`, `domain.create` and `vm.createContext`. It also checks that `sea.isSea()` returns true for the executable and false for the ordinary Node process. These are individual examples. Use the broader differential suite below for edge cases.
 
 ## Find a gap
 
@@ -61,6 +61,7 @@ The following TypeScript implementations adapt Node's JavaScript and use tsn's e
 | `punycode` | [Punycode.js 2.1.0 in Node](https://github.com/nodejs/node/blob/v24.22.2/lib/punycode.js) | [Encoding and decoding](../tests/v2/v2_node_punycode.ts) include UCS-2 helpers, domain labels and email addresses. For URL hostnames use `url.domainToASCII`. |
 | `sys` | [Legacy alias](https://github.com/nodejs/node/blob/v24.22.2/lib/sys.js) | [Shares the util object](../tests/v2/v2_node_sys.ts) and its available exports. tsn omits the deprecation warnings for sys and punycode. |
 | `cluster` | [Primary process](https://github.com/nodejs/node/blob/v24.22.2/lib/internal/cluster/primary.js) | [Setup, events and disconnect](../tests/v2/v2_node_cluster_primary.ts) work in a primary process with no workers. Forking, shared handles and worker bootstrap are unavailable. |
+| `http2` settings | [Settings API](https://github.com/nodejs/node/blob/v24.22.2/lib/internal/http2/core.js) and [validation](https://github.com/nodejs/node/blob/v24.22.2/lib/internal/http2/util.js) | [Read defaults, pack and unpack settings](../tests/v2/v2_node_http2_settings.ts) using buffers and typed arrays. HTTP/2 sessions, streams and servers remain unavailable. |
 | `inspector/promises` | [Session wrapper](https://github.com/nodejs/node/blob/v24.22.2/lib/inspector/promises.js) | [Disconnected sessions](../tests/v2/v2_node_inspector_promises.ts) reject invalid commands through a Promise. The native debugger is unavailable. |
 | `trace_events` | [Tracing controller](https://github.com/nodejs/node/blob/v24.22.2/lib/trace_events.js) | [Category validation and disabled state](../tests/v2/v2_node_trace_events.ts) work. Enabling tracing throws `ERR_TSN_UNSUPPORTED`. |
 | `test` | [Function mocks](https://github.com/nodejs/node/blob/v24.22.2/lib/internal/test_runner/mock/mock.js) | [Standalone mock.fn](../tests/v2/v2_node_mock.ts) records calls, results and exceptions and supports temporary implementations. Test registration, mock timers and method replacement are unavailable. |
