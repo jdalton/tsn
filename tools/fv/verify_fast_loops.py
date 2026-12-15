@@ -64,6 +64,35 @@ def guards():
     check("mutant signed bound", z.And(index, j < length) != spec, mutant=True)
 
 
+def checked_steps():
+    # The first read can replace the small-range test, not the exact
+    # shadow conversion in guards(). No bound on j before the read.
+    j = z.BitVec("j", 64)
+    length = z.ZeroExt(32, z.BitVec("length", 32))
+    read = z.ULT(j, length)
+
+    def number(i):
+        return z.fpSignedToFP(z.RNE(), i, z.Float64())
+
+    step = z.fpAdd(z.RNE(), number(j), z.FPVal(1, z.Float64()))
+    exact = z.And(0 <= j, j < j + 1, j + 1 <= length, step == number(j + 1))
+    check("checked unit step", z.And(read, z.Not(exact)))
+    check("mutant increment before read", z.And(
+        j == 2**53, j + 1 != j, step == number(j)), mutant=True)
+
+    # Either outcome of the comparison can be taken. The two successor
+    # intervals [lo, mid) and [mid + 1, hi) are both strict subsets.
+    lo, hi = (z.ZeroExt(32, x) for x in z.BitVecs("lo hi", 32))
+    total = lo + hi
+    mid = total >> 1
+    floor = z.And(2 * mid <= total, total < 2 * (mid + 1))
+    shrinks = z.And(lo <= mid, mid < mid + 1, mid + 1 <= hi)
+    check("shrinking interval", z.And(lo < hi, z.Not(z.And(total < 2**33, floor, shrinks))))
+    check("mutant reuse first read bound", z.And(
+        lo == 0, hi == 3, length == 2, mid < length, mid + 1 < hi,
+        ((mid + 1 + hi) >> 1) >= length), mutant=True)
+
+
 def ranges():
     # range(), rising() and M<h> in src/emit_c_fast.rs. Mathematical
     # integers assume lin() really describes the index, with no wrap.
@@ -183,6 +212,7 @@ def nested():
 if __name__ == "__main__":
     print("Z3", z.get_version_string())
     guards()
+    checked_steps()
     ranges()
     index_floor()
     nested()

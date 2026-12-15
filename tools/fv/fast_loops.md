@@ -1,13 +1,13 @@
 # Checking fast-loop integer guards and nested exits
 
-Run the solver and the native checks from the repository root. The solver needs Python with the `z3-solver` package (tested with 5.5.0). The native check needs Linux x86-64, GCC with UBSan, Node 24, a matching tsn build and its type roots.
+Run both checks from the repository root with Python 3. The solver needs the `z3-solver` package (tested with 5.5.0). The native check needs Linux x86-64, GCC with UBSan, Node 24, a matching tsn build and its type roots.
 
 ```sh
 python3 tools/fv/verify_fast_loops.py
 STAGE0=target/release/tsn bash tools/fv/check_fast_loops.sh
 ```
 
-The solver asks for an input that violates each property. The eleven checks should return `unsat`. The ten deliberately incorrect variants should return `sat` with witnesses. A timeout, an unexpected result, or an unknown answer fails the check. The models are handwritten. Recheck their assumptions when the helpers or the loop selection rules change.
+The solver asks for an input that violates each property. The thirteen checks should return `unsat`. The twelve deliberately incorrect variants should return `sat` with witnesses. A timeout, an unexpected result, or an unknown answer fails the check. The models are handwritten. Recheck their assumptions when the helpers or the loop selection rules change.
 
 ## Scope of the checks
 
@@ -16,6 +16,14 @@ The solver asks for an input that violates each property. The eleven checks shou
 - **One bounded comparison.** Compare a fast and ordinary walk over two groups of three probes. The model covers a table aliasing the destination, another table of length zero to two, changing the table on a miss, an increment before the read and a conditional write afterwards. We enumerate six boolean choices and three lengths while leaving four 16-bit cells symbolic. An outer copy can absorb the middle loop only with an invariant root and no tighter child range. This abstracts selected transitions, without modeling arbitrary nesting, the complete control-flow graph or code generation.
 
 The negative controls distinguish a few easy-to-miss cases. A numeric round trip alone loses the sign of zero. Rejecting every conversion that produces the hardware sentinel also rejects the valid number −2⁶³. In the bounded walk, reusing a stale table or replaying an increment after an exit changes the observable result.
+
+## What does one checked turn establish?
+
+**Counter.** For any int64 shadow `j` and uint32 length `n`, a successful unsigned test `(uint64_t)j < n` implies `0 ≤ j < j + 1 ≤ n`. The increment is exact in both int64 and binary64. A read before arithmetic can supply this bound on every turn. Entry still needs a bit-exact round trip, including rejection of −0. Before the read, even an exact input such as 2⁵³ can lose the increment in binary64.
+
+**Search.** For uint32 bounds `lo < hi`, the sum is below 2³³, so both the sum and its half are exact in binary64. With `mid = (lo + hi) >> 1`, we have `lo ≤ mid < mid + 1 ≤ hi`. Either choice of `[lo, mid)` or `[mid + 1, hi)` keeps both bounds in range and strictly reduces the width. The array length is independent. With length 2, the first read in `[0, 3)` at index 1 fits, but the next read in `[2, 3)` at index 2 fails.
+
+These are arithmetic checks. They assume the compiler uses the guarded values and takes the stated steps on every back edge.
 
 ## When can an exit use integer division?
 
@@ -33,7 +41,9 @@ This lemma assumes the operands meet the bounds. The compiler checks the index o
 
 ## Native checks
 
-[shadow_guard.c](shadow_guard.c) decodes sign, exponent and fraction independently and calls the actual helpers on 16,384 boundary patterns and one million deterministic bit patterns. UBSan applies to that guard test. The script then runs five TypeScript inputs with fast loops on and off in independent IR caches, checks for fast-loop labels in generated C, and compares each program's stdout with Node. The C builds use `-ffp-contract=off` and runtime verification. These executions test the correspondence with real code on concrete inputs. They do not prove the entire compiler correct.
+[shadow_guard.c](shadow_guard.c) decodes sign, exponent and fraction independently and calls the actual helpers on 16,384 boundary patterns and one million deterministic bit patterns. UBSan applies to that guard test. The script then runs seven TypeScript inputs with fast loops on and off in independent IR caches, checks for fast-loop labels in generated C, and compares each program's stdout with Node. The C builds use `-ffp-contract=off` and runtime verification.
+
+For `v2_opt_tagged_counter.ts` and `v2_fast_interval.ts`, [trace_fast_loops.py](trace_fast_loops.py) also instruments a temporary copy of the emitted C. It looks for one matching shadow, update and guarded load sequence per fixture. Each traced run must complete a fast load and later take the same unsigned bounds exit without re-entering the loop, while still matching Node. This samples two emitted paths. It does not verify general control flow or side-exit recovery.
 
 ## Which value reaches a store on a loop exit?
 
