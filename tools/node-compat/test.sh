@@ -9,6 +9,7 @@ trap 'rm -rf "$dir"' EXIT
 cases=(
   v2_node_builtin_registry
   v2_node_http2_settings
+  v2_node_events_listener_count
   v2_node_sys
   v2_node_reporters
   v2_node_mock

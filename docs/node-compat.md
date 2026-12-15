@@ -58,6 +58,7 @@ The following TypeScript implementations adapt Node's JavaScript and use tsn's e
 
 | Module | Original implementation | Supported behavior and limits |
 | --- | --- | --- |
+| `events.listenerCount` | [Listener count dispatch](https://github.com/nodejs/node/blob/v24.22.2/lib/events.js) | [Static and named exports](../tests/v2/v2_node_events_listener_count.ts) share a function. It delegates to the emitter or counts listeners on a local `EventTarget`, including `AbortSignal`. Counting a target walks the listeners for that event. |
 | `punycode` | [Punycode.js 2.1.0 in Node](https://github.com/nodejs/node/blob/v24.22.2/lib/punycode.js) | [Encoding and decoding](../tests/v2/v2_node_punycode.ts) include UCS-2 helpers, domain labels and email addresses. For URL hostnames use `url.domainToASCII`. |
 | `sys` | [Legacy alias](https://github.com/nodejs/node/blob/v24.22.2/lib/sys.js) | [Shares the util object](../tests/v2/v2_node_sys.ts) and its available exports. tsn omits the deprecation warnings for sys and punycode. |
 | `cluster` | [Primary process](https://github.com/nodejs/node/blob/v24.22.2/lib/internal/cluster/primary.js) | [Setup, events and disconnect](../tests/v2/v2_node_cluster_primary.ts) work in a primary process with no workers. Forking, shared handles and worker bootstrap are unavailable. |
