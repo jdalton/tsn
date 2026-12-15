@@ -359,7 +359,7 @@ fn main_inner() {
     let mut all_names = roots.clone();
     let mut cg_base = config0.with_file_names(roots.clone());
     // Discover npm JavaScript files (Node's resolution, src/npm.rs) and needed Node built-in modules (lib/node/*.ts)
-    let v2_js = npm::discover(&project_sources(program));
+    let v2_js = npm::discover(program, &project_sources(program));
     let mut lib = {
         let mut srcs = project_sources(program);
         srcs.extend(v2_js.iter().map(|x| x.1));
@@ -529,7 +529,7 @@ fn main_inner() {
     }
     if let Some(ref ao) = audit_opts {
         let root = audit_project_root.as_deref().unwrap_or("");
-        match compile::audit(&mut handle, entry, program.source_files(), root, ao) {
+        match compile::audit(&mut handle, entry, program, root, ao) {
             Ok(report) => {
                 match ao.format {
                     diag::Format::Json => print!("{}", report.to_json()),
@@ -574,7 +574,7 @@ fn main_inner() {
             }
         }
     }
-    match compile::build(&mut handle, entry, program.source_files(), check) {
+    match compile::build(&mut handle, entry, program, check) {
         Ok(c) => {
             let libs = telemetry::link_sets_from_c(&c);
             if !check {

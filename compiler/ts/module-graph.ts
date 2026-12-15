@@ -75,11 +75,12 @@ export function resolveEdges(files: GraphFile[], fs: Fs, nodeLib: string): Modul
     const cjs = isJsName(from) && format(fs, from, () => files[file].esmSyntax) === "cjs";
     const imports = new Map<string, Target>();
     const requires = new Map<string, Target>();
+    const subpaths = new Map<string, Target>();
 
-    // Rust keys its runtime module table by importer, specifier and loader.
+    // Rust keys its runtime module table by importer, specifier and resolution mode.
     // Sites can share an entry even when one has different import attributes.
     for (const site of sites) {
-      const targets = site.loader === "require" ? requires : imports;
+      const targets = site.loader === "require" ? requires : site.probeSubpath ? subpaths : imports;
       if (targets.has(site.text)) continue;
       const resolution = resolveSite(resolver, from, site, paths[site.target]);
       if (resolution === undefined) continue;
@@ -88,7 +89,7 @@ export function resolveEdges(files: GraphFile[], fs: Fs, nodeLib: string): Modul
 
     for (const site of sites) {
       if (site.loader === "require" && !cjs) continue;
-      const targets = site.loader === "require" ? requires : imports;
+      const targets = site.loader === "require" ? requires : site.probeSubpath ? subpaths : imports;
       const runtime = targets.get(site.text);
       const builtin = builtinName(site.text);
       let target: Target = unresolved;

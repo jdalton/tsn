@@ -156,6 +156,11 @@ pub(crate) fn attributes(decl: P<Node>) -> u32 {
     flags
 }
 
+pub(crate) fn site_flags(spec: P<Node>, kind: u32, probe: bool) -> u32 {
+    let attrs = spec.parent().map_or(0, attributes);
+    if probe && kind < 2 && resolve::is_package_subpath(spec.text()) { attrs | 4 } else { attrs }
+}
+
 pub fn checker_source(checker: &mut Checker, spec: P<Node>) -> Option<Option<P<SourceFile>>> {
     let symbol = checker.resolve_external_module_name_exported(spec, None)?;
     Some(symbol.declarations().iter().copied().find(|d| d.kind() == Kind::SourceFile).map(|d| d.as_source_file_p()))
@@ -279,8 +284,9 @@ pub fn collect(program: &'static Program, checker: &mut Checker) -> Result<Snaps
         }
 
         let start = index(out.specs.len())?;
+        let probe = npm::ts_subpaths(program, f);
         for (spec, _, kind) in literal_sites(f) {
-            let attrs = spec.parent().map_or(0, attributes);
+            let attrs = site_flags(spec, kind, probe);
             let target = checker_source(checker, spec)
                 .flatten()
                 .and_then(|source| by_name.get(source.file_name()).copied())

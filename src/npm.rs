@@ -10,7 +10,8 @@ use super::resolve::{self, Format, Kind as RKind};
 use rustc_hash::FxHashMap;
 use std::path::Path;
 use tsrs_ast::{Kind, Node, SourceFile};
-use tsrs_core::P;
+use tsrs_compiler::Program;
+use tsrs_core::{ModuleKind, ModuleResolutionKind, P};
 
 pub fn is_js_name(name: &str) -> bool {
     name.ends_with(".js") || name.ends_with(".mjs") || name.ends_with(".cjs")
@@ -528,11 +529,30 @@ fn script_kind_of(name: &str) -> tsrs_core::ScriptKind {
     }
 }
 
+/// Only TS static imports (including in-memory decorator output) get the
+/// extension probing of bundlers and CommonJS. Node ESM stays exact.
+pub fn ts_subpaths(program: &Program, f: P<SourceFile>) -> bool {
+    let name = f.file_name();
+    if !(name.ends_with(".ts") || name.ends_with(".tsx") || name.ends_with(".cts") || (name.ends_with(".js") && resolve::is_generated_js(name))) {
+        return false;
+    }
+    program.options().get_module_resolution_kind() == ModuleResolutionKind::BUNDLER
+        || program.get_emit_module_format_of_file(f) == ModuleKind::COMMON_JS
+}
+
+fn lookup_kind(probe: bool, spec: P<Node>, kind: RKind) -> RKind {
+    if probe && kind == RKind::Import && resolve::is_package_subpath(spec.text()) && spec.parent().is_some_and(|p| matches!(p.kind(), Kind::ImportDeclaration | Kind::ExportDeclaration)) {
+        RKind::TsImport
+    } else {
+        kind
+    }
+}
+
 /// The JavaScript implementation files (and `#imports` runtime TypeScript targets chosen under Node's conditions
 /// when the checker followed `"types"` / `"bundler"`) the program loads, transitively from `sources`: real paths,
 /// with each file parsed (for the caller's own scans, e.g. the built-in modules a package uses).
 /// Unresolvable specifiers are left to `Modules` (reported where they are imported).
-pub fn discover(sources: &[P<SourceFile>]) -> Vec<(String, P<SourceFile>)> {
+pub fn discover(program: &Program, sources: &[P<SourceFile>]) -> Vec<(String, P<SourceFile>)> {
     let fs = resolve::OsFs;
     let mut r = resolve::Cached::new(&fs);
     let mut out: Vec<(String, P<SourceFile>)> = Vec::new();
@@ -546,13 +566,14 @@ pub fn discover(sources: &[P<SourceFile>]) -> Vec<(String, P<SourceFile>)> {
         }
     }
     while let Some((f, from_hash_ts)) = work.pop() {
+        let probe = ts_subpaths(program, f);
         for (spec, kind) in specifiers(f) {
             let text = spec.text();
             if crate::decorators::local_import(f.file_name(), text).is_some() {
                 continue; // already loaded as a generated project root
             }
             let resolved = if handles(f.file_name(), text) {
-                r.resolve(dir_of(f.file_name()), text, kind).ok()
+                r.resolve(dir_of(f.file_name()), text, lookup_kind(probe, spec, kind)).ok()
             } else if from_hash_ts && resolve::is_path_spec(text) {
                 resolve_ts_relative(dir_of(f.file_name()), text)
             } else {
@@ -623,6 +644,8 @@ pub enum Dyn {
 #[derive(Default, Clone)]
 pub struct Modules {
     map: FxHashMap<(String, String, RKind), Result<Target, resolve::Error>>,
+    /// Files whose static imports can differ from dynamic imports of the same specifier.
+    pub ts_subpaths: rustc_hash::FxHashSet<String>,
     /// the program's JavaScript files that run as CommonJS
     cjs: rustc_hash::FxHashSet<String>,
     /// JSON file → the file holding its module variable (the smallest name among its requirers)
@@ -660,7 +683,8 @@ pub struct Modules {
 impl Modules {
     /// `c`: a bare specifier of a TypeScript file that the checker resolves to TypeScript source (not a declaration
     /// file; e.g. a workspace package mapped by `paths`) keeps the checker's resolution: it is the user's own code.
-    pub fn new(c: &mut tsrs_checker::Checker, files: &[P<SourceFile>]) -> Modules {
+    pub fn new(c: &mut tsrs_checker::Checker, program: &Program) -> Modules {
+        let files = program.source_files();
         let by_name: FxHashMap<&str, P<SourceFile>> = files.iter().map(|f| (f.file_name(), *f)).collect();
         let fs = resolve::OsFs;
         let mut r = resolve::Cached::new(&fs);
@@ -679,8 +703,12 @@ impl Modules {
             }
         }
         for &f in files {
-            if f.is_declaration_file() || !(is_js(f) || f.file_name().ends_with(".ts") || f.file_name().ends_with(".mts") || f.file_name().ends_with(".tsx")) {
+            if f.is_declaration_file() || !(is_js(f) || is_ts_name(f.file_name())) {
                 continue;
+            }
+            let probe = ts_subpaths(program, f);
+            if probe {
+                m.ts_subpaths.insert(f.file_name().to_owned());
             }
             for (spec, kind) in specifiers(f) {
                 let text = spec.text();
@@ -688,7 +716,8 @@ impl Modules {
                 if !handles(f.file_name(), text) && !text_attr {
                     continue;
                 }
-                let key = (f.file_name().to_string(), text.to_string(), kind);
+                let lookup = lookup_kind(probe, spec, kind);
+                let key = (f.file_name().to_string(), text.to_string(), lookup);
                 if m.map.contains_key(&key) {
                     continue;
                 }
@@ -714,7 +743,7 @@ impl Modules {
                 }
                 let resolved = match crate::decorators::local_import(f.file_name(), text) {
                     Some(target) => Ok(target.into()),
-                    None => r.resolve(dir_of(f.file_name()), text, kind),
+                    None => r.resolve(dir_of(f.file_name()), text, lookup),
                 };
                 let t = match resolved {
                     Err(_) if is_hash && checker_has_ts() => continue,
@@ -777,7 +806,12 @@ impl Modules {
 
     /// What `spec` imported from file `from` loads; None when Node's resolution does not decide it (see `handles`).
     pub fn module(&self, from: &str, spec: &str) -> Option<Result<Target, String>> {
-        self.map.get(&(from.to_string(), spec.to_string(), RKind::Import)).cloned().map(|t| t.map_err(|e| e.0))
+        self.imported(from, spec, false)
+    }
+
+    pub fn imported(&self, from: &str, spec: &str, dynamic: bool) -> Option<Result<Target, String>> {
+        let kind = if !dynamic && self.ts_subpaths.contains(from) && resolve::is_package_subpath(spec) { RKind::TsImport } else { RKind::Import };
+        self.map.get(&(from.to_string(), spec.to_string(), kind)).cloned().map(|t| t.map_err(|e| e.0))
     }
 
     /// What `require(spec)` in file `from` loads (None: not a specifier of the program's JavaScript, or a built-in module).

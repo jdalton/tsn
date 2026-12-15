@@ -132,7 +132,7 @@ fn reference(
 // The general TSNS snapshot includes entire source files, diagnostics and type
 // strings. Send only the syntax facts and checker fallback needed by graph.ts.
 // In particular, do not send the live npm table or any Rust runtime answers.
-fn request(checker: &mut Checker, sources: &[P<SourceFile>]) -> Result<Vec<u8>> {
+fn request(checker: &mut Checker, sources: &[P<SourceFile>], npm: &npm::Modules) -> Result<Vec<u8>> {
     let ids: rustc_hash::FxHashMap<_, _> =
         sources.iter().enumerate().map(|(i, f)| (f.file_name(), i)).collect();
     let mut out = vec![b'['];
@@ -151,15 +151,15 @@ fn request(checker: &mut Checker, sources: &[P<SourceFile>]) -> Result<Vec<u8>> 
                 .flatten()
                 .and_then(|f| ids.get(f.file_name()).copied())
                 .unwrap_or(u32::MAX as usize);
-            let flags = spec.parent().map_or(0, snapshot::attributes);
+            let flags = snapshot::site_flags(spec, kind, npm.ts_subpaths.contains(file.file_name()));
             let start = spec.loc().source_pos().unwrap_or(u32::MAX);
             let end = spec.loc().source_end().unwrap_or(u32::MAX);
             let kind = KINDS[kind as usize];
             let loader = if loader == resolve::Kind::Require { "require" } else { "import" };
             let text = quote(spec.text());
             write!(out, r#"{{"start":{start},"end":{end},"kind":"{kind}","loader":"{loader}","#)?;
-            write!(out, r#""text":{text},"target":{target},"json":{},"textAttribute":{}}}"#,
-                flags & 1 != 0, flags & 2 != 0)?;
+            write!(out, r#""text":{text},"target":{target},"json":{},"textAttribute":{},"probeSubpath":{}}}"#,
+                flags & 1 != 0, flags & 2 != 0, flags & 4 != 0)?;
         }
         out.extend_from_slice(b"]}");
     }
@@ -191,7 +191,7 @@ pub fn cross_check(
     npm: &npm::Modules,
 ) -> Result<()> {
     let sources = sources(files);
-    let input = request(checker, &sources)?;
+    let input = request(checker, &sources, npm)?;
     // Always use a prebuilt executable, never invoke a nested build. Clear
     // inherited compiler controls (including CHECK) even for a wrapper.
     let helper = helper.canonicalize().map_err(|e| Error::other(format!("cannot locate helper: {e}")))?;

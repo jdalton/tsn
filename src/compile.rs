@@ -6,6 +6,7 @@ use super::{
 
 use tsrs_ast::{Kind, Node, SourceFile};
 use tsrs_checker::Checker;
+use tsrs_compiler::Program;
 use tsrs_core::P;
 
 /// Reject explicit `TSN_V2=0` (V1 has been removed); accept unset or `TSN_V2=1` harmlessly.
@@ -142,7 +143,7 @@ pub(crate) fn import_target(c: &mut Checker, lib: &nodelib::Lib, npm: &npm::Modu
     if dynamic && text.starts_with("node:") {
         return Ok(None);
     }
-    if let Some(m) = npm.module(f.file_name(), text) {
+    if let Some(m) = npm.imported(f.file_name(), text, dynamic) {
         return m.map(|t| Some(ImportTarget::Npm(t))).map_err(runtime_error);
     }
     let prefix = || if dynamic { String::new() } else { format!("{}: ", f.file_name()) };
@@ -177,10 +178,11 @@ struct PreparedHir {
     pool: rayon::ThreadPool,
 }
 
-fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>], check: bool) -> Result<PreparedHir, String> {
+fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: bool) -> Result<PreparedHir, String> {
+    let files = program.source_files();
     collect::install_panic_capture();
     let mut lib = nodelib::Lib::new(files);
-    let mut npm = npm::Modules::new(c, files);
+    let mut npm = npm::Modules::new(c, program);
     if let Some(dir) = std::env::var_os("TSN_MODULE_GRAPH_DIR") {
         crate::module_graph::write_reference(std::path::Path::new(&dir), c, files, &lib, &npm).map_err(|e| e.to_string())?;
     }
@@ -428,7 +430,7 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>], c
 }
 
 /// Analyze the program's compiled MIR/LIR/specialization facts for `tsn audit` (no C emission or gcc invocation).
-pub fn audit(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>], project_root: &str, audit_opts: &audit::Opts) -> Result<audit::AuditReport, String> {
+pub fn audit(c: &mut Checker, entry: P<SourceFile>, program: &Program, project_root: &str, audit_opts: &audit::Opts) -> Result<audit::AuditReport, String> {
     struct ResetLocs;
     impl Drop for ResetLocs {
         fn drop(&mut self) {
@@ -437,15 +439,14 @@ pub fn audit(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>], pro
     }
     hir::AUDIT_LOCS.store(true, std::sync::atomic::Ordering::Relaxed);
     let _reset = ResetLocs;
-    let PreparedHir { mods, inits, opts, hint_files, pool, .. } = prepare_hir(c, entry, files, false)?;
+    let PreparedHir { mods, inits, opts, hint_files, pool, .. } = prepare_hir(c, entry, program, false)?;
     let lir = pool.install(|| units::audit_lir(&mods, &inits, opts, &hint_files))?;
     Ok(audit::analyze(&mods, &lir, project_root, audit_opts))
 }
 
 /// Compile the program whose entry module is `entry` to C text.
-/// `files`: the program's source files (the built-in modules' implementations are found among them, see nodelib.rs).
-pub fn build(c: &mut Checker, entry: P<SourceFile>, files: &[P<SourceFile>], check: bool) -> Result<String, String> {
-    let PreparedHir { order, all, npm, cyclic_all, mods, inits, refused, opts, hint_files, pool } = prepare_hir(c, entry, files, check)?;
+pub fn build(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: bool) -> Result<String, String> {
+    let PreparedHir { order, all, npm, cyclic_all, mods, inits, refused, opts, hint_files, pool } = prepare_hir(c, entry, program, check)?;
     // static modules (modeval.rs); TSN_V2_STATIC=0 turns them off. TSN_V2_MODULE_INIT=strict (design §10.4): Node's order
     // exactly; by default a module of an import cycle may be static too (deviation D1, docs/deviations.md)
     let id_of = |f: &P<SourceFile>| if npm.is_cjs(*f) { hir::cjs::esm_id(f.file_name()) } else { hir::init_id(f.file_name()) };
