@@ -392,7 +392,7 @@ export function parseDomain(input: string, unicode: boolean): string {
   const decoded = decodeComponentStrict(host);
   if (decoded === null) return "";
   // ASCII hosts are accepted without validating xn-- labels. For Unicode input, UTS #46
-  // validates the whole domain, including any existing xn-- labels.
+  // validates each label, including existing xn-- labels.
   const ascii = /[^\x00-\x7f]/.test(decoded) ? __tsn2_net_idna(decoded, false) : decoded.toLowerCase();
   const result = parseAsciiDomain(ascii) ?? "";
   return unicode && result.includes("xn--") ? __tsn2_net_idna(result, true) : result;

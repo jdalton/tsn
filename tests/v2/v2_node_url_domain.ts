@@ -8,6 +8,7 @@ console.log(url.domainToUnicode("xn--espaol-zwa.com"), bare.domainToASCII("中�
 for (const domain of [
   "", ".", "EXAMPLE.com.", "a..b", "_srv.example", "español.com", "中文.com", "日本語.テスト",
   "FAẞ.de", "faß.de", "bu\u0308cher.example", "☃.net", "💩.la", "مثال.إختبار", "ＦＯＯ。ｃｏｍ",
+  "123.אב", "1é。אב｡org", "abcא", "ä..Ü", "123.אב．org", "xn--a.例子",
   "bücher.xn--p1ai", "xn--bcher-kva.xn--a", "xn--", "xn--a", "xn--iñvalid.com", "xn--a.测试",
   "a\u200cb", "\u0300x", "\ufffd", "\ud800", "a\u00adb", "a\u0000b", "fo\to\n.BAR", "bad host",
   "invalid@host", "a:80", "a/b", "a?b", "a#b", "a\\b", "a%2fb", "%C3%A9.com", "a%ff", "%",
