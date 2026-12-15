@@ -43,8 +43,8 @@ const catalog: Entry[] = [
   },
   {
     code: "TSN1008",
-    title: "WebAssembly",
-    documentation: "## TSN1008 — WebAssembly\n**What:** `WebAssembly.*` and packages built on a `.wasm` module.\n**Why:** no WebAssembly engine is embedded. These compile to throw `TsnUnsupportedError` where they run, so a program's own fallback works.\n**Rewrite:** use a native TypeScript implementation, or keep the `try`/`catch` fallback the program already has.\nBefore: `const { instance } = await WebAssembly.instantiate(bytes);`\nAfter:  `try { … } catch { /* pure TypeScript path */ }`\n",
+    title: "WebAssembly modules unknown at build time",
+    documentation: "## TSN1008 — WebAssembly modules unknown at build time\n**What:** the application loads WebAssembly bytes that were unavailable to the compiler.\n**Why:** tsn compiles known modules ahead of time. A runtime request for unknown bytes throws a WebAssembly compile error.\n**Rewrite:** for an external module, use `TSN_V2_WASM=\"$PWD/path/to/file.wasm\" tsn build src/main.ts`. Separate multiple paths with `:`. If the library reads the file at runtime, ship the same bytes and configure its loader to find them. A library that generates fresh modules at runtime needs a fallback.\n",
   },
   {
     code: "TSN1009",

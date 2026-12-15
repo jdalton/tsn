@@ -30,9 +30,12 @@ export function syncRegistry(write) {
   if (new Set(names).size !== names.length) throw Error('Duplicate public builtin');
   const registry = 'pub const BUILTINS: &[&str] = &[\n' + list(names.sort(), '    ', 150) +
     '\n];\nconst PREFIX_ONLY: &[&str] = &[' + prefixOnly.sort().map(x => JSON.stringify(x)).join(', ') + '];';
+  const resolver = 'const builtins = new Set([\n' + list(names, '  ', 120) +
+    '\n]);\nconst prefixOnly = new Set([' + prefixOnly.map(x => JSON.stringify(x)).join(', ') + ']);';
   const runtime = 'export const builtinModules: string[] = [\n' + list(builtinModules, '  ', 120) + '\n];';
   for (const [file, pattern, replacement] of [
     ['src/nodelib.rs', /pub const BUILTINS:[^;]+;\nconst PREFIX_ONLY:[^;]+;/g, registry],
+    ['compiler/ts/npm.ts', /const builtins = new Set\([^;]+;\nconst prefixOnly = new Set\([^;]+;/g, resolver],
     ['lib/node/module.ts', /export const builtinModules: string\[\] = \[[^;]+;/g, runtime],
   ]) {
     const path = new URL('../../' + file, import.meta.url);

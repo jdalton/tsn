@@ -77,13 +77,13 @@ fn reference(
     use compile::ImportTarget;
     for &file in sources {
         let from = quote(file.file_name());
-        for (spec, loader, kind) in snapshot::literal_sites(file) {
+        for (spec, loader, kind) in snapshot::literal_sites(checker, file) {
             let text = spec.text();
             let required;
             let required_builtin;
             let imported;
             let (label, target) = if loader == resolve::Kind::Require {
-                if !npm.is_cjs(file) {
+                if !npm.is_cjs(file) && !file.file_name().ends_with(".cts") {
                     continue;
                 }
                 required = npm.required(file.file_name(), text);
@@ -143,7 +143,7 @@ fn request(checker: &mut Checker, sources: &[P<SourceFile>], npm: &npm::Modules)
         let path = quote(file.file_name());
         let esm = npm::has_esm_syntax(file);
         write!(out, r#"{{"path":{path},"esmSyntax":{esm},"sites":["#)?;
-        for (j, (spec, loader, kind)) in snapshot::literal_sites(file).enumerate() {
+        for (j, (spec, loader, kind)) in snapshot::literal_sites(checker, file).enumerate() {
             if j != 0 {
                 out.push(b',');
             }

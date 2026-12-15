@@ -22,7 +22,7 @@ for (let id = 0; id < snapshot.fileCount; id++) {
 }
 ```
 
-The encoder calls `npm::specifiers` directly. This preserves duplicate sites, JS require aliases, dynamic imports, top-level imports and re-exports in discovery order. Declaration-level type-only imports and exports are skipped. The loader is `"require"` for CommonJS calls and `"import"` for the other three kinds. The target is the file ID of the **checker's** resolved source declaration when it occurs in the snapshot. Runtime package and built-in targets can differ from this checker target.
+The encoder starts with `npm::specifiers`. This preserves duplicate sites, JS require aliases, dynamic imports, top-level imports and re-exports in discovery order. Declaration-level type-only imports and exports are skipped. For `.cts` files the encoder then appends unshadowed literal calls to `require` for known built-ins and local JSON paths. A local parameter named `require` does not introduce edges. The loader is `"require"` for CommonJS calls and `"import"` for the other three kinds. The target is the file ID of the **checker's** resolved source declaration when it occurs in the snapshot. Runtime package and built-in targets can differ from this checker target.
 
 Static TypeScript package subpaths use extension and directory probing in bundler mode and for files emitted as CommonJS. This applies only to packages without an exports map. An `exports` target remains exact and uses the existing import conditions. Dynamic imports and native ES module files retain Node’s exact subpath lookup. The frontend marks eligible sites with `probeSubpath` so both graph consumers can distinguish static and dynamic references to the same spelling.
 
@@ -98,3 +98,31 @@ Use a trusted executable. The compiler launches it directly with a cleared envir
 The native helper uses the same TypeScript resolution code as the snapshot command against the live filesystem. Its stdout must contain the ordered, compact JSON edge arrays above and a final `TSN-GRAPH/1 <count>` line, each terminated by LF. The compiler compares every field, including duplicate sites. A missing helper, nonzero exit, missing or extra output, incorrect count or first differing field fails the build before emission. A mismatch identifies the edge ordinal, importer, byte range, site kind, Rust target kind and differing field. Helper output and stderr are excluded from diagnostics. The check verifies the loaded program's literal runtime edges only. The frontend still supplies syntax and checker fallback facts, and Rust remains responsible for lowering.
 
 `tools/test-module-graph.sh` exercises both protocols, linked builds with a warm executable cache, incorrect native answers, missing and failed helpers, and empty graphs.
+
+## Rebuild the driver and graph checker
+
+The Linux x86-64 job of the manual CI workflow runs the following checks. Use Node 24.22.2 for the built-in inventory, Python 3.11 or later, TypeScript, the Node declarations, and a Forge-enabled stage 0 with matching runtime libraries. From a checkout prepared as in CI, run
+
+```sh
+export STAGE0="$PWD/target/release/tsn" TSN_HOME="$PWD" TSN_LIB="$PWD/lib"
+export TSN_TYPE_ROOTS="$PWD/node_modules/@types"
+export TSC="$PWD/tools/node-compat/node_modules/typescript/bin/tsc"
+export TSN_BOOTSTRAP_DIR="$PWD/target/checked-bootstrap"
+bash tools/fv/check_edge_policy.sh
+python3 -B compiler/ts/tests/resolve-diff.py --tsn "$STAGE0"
+bash tools/test-snapshot.sh
+bash tools/test-module-graph.sh
+bash tools/bootstrap-stage1.sh --graph
+cmp "$TSN_BOOTSTRAP_DIR/stage2.c" "$TSN_BOOTSTRAP_DIR/release/stage2.c"
+cmp "$TSN_BOOTSTRAP_DIR/graph2.c" "$TSN_BOOTSTRAP_DIR/release/graph2.c"
+```
+
+In graph mode, stage 0 builds a native checker from `compiler/ts/graph.ts`. On each backend, the previous driver builds the next TypeScript driver, which then builds a new checker. The preceding checker must validate both builds. Every build must report a nonempty graph and use the requested linker. Stage 2 and stage 3 must agree byte for byte within each backend on the two executables and their C output. A repeated build with a deliberately incorrect checker must fail without writing its requested executable. Both the Rust and TypeScript drivers bypass the executable cache when a check is requested.
+
+The two drivers still use the same Rust compiler core and tsrs frontend. Matching builds establish reproducibility with that toolchain. A shared error in the input facts could survive comparison, so the module tests also assert specific expected edges, including the three `require` calls of the `.cts` service.
+
+### What the proof covers
+
+Before building the first checker, `--graph` runs `tools/fv/verify_edge_policy.py` on the actual `compiler/ts/edge-policy.ts` source. The checker accepts only a sequence of guarded literal returns and a default return. It rejects unknown syntax and unreachable rules. A bit represents one assignment to the six Boolean parameters. The checker computes the assignments reaching each return and compares the six disjoint result sets with a separately written contract over all 64 inputs.
+
+The policy selects which source owns an edge. A supported `require` consults the runtime table before built-ins. An import checks built-ins first, treats an unknown dynamic `node:` specifier separately, then tries the runtime table and checker. A table entry that records failure still owns the answer. The proof assumes accurate inputs, including whether the site permits `require`. It does not cover site discovery, filesystem lookups, type checking, native code generation or the runtime. The separate execution test compares the table against Node and both native backends, including GC stress runs.

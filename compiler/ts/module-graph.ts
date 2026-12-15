@@ -1,3 +1,4 @@
+import { edgeSource } from "./edge-policy.ts";
 import { builtinName, isJsName, isTextName, isTsName } from "./npm.ts";
 import { Cached, format, joinPath, type Fs } from "./resolve.ts";
 import { resolveSite } from "./resolve-snapshot.ts";
@@ -72,7 +73,9 @@ export function resolveEdges(files: GraphFile[], fs: Fs, nodeLib: string): Modul
   for (let file = 0; file < paths.length; file++) {
     const from = paths[file];
     const sites = files[file].sites;
-    const cjs = isJsName(from) && format(fs, from, () => files[file].esmSyntax) === "cjs";
+    // The frontend includes only supported, unshadowed .cts require calls.
+    const allowRequire = from.endsWith(".cts") ||
+      (isJsName(from) && format(fs, from, () => files[file].esmSyntax) === "cjs");
     const imports = new Map<string, Target>();
     const requires = new Map<string, Target>();
     const subpaths = new Map<string, Target>();
@@ -84,25 +87,27 @@ export function resolveEdges(files: GraphFile[], fs: Fs, nodeLib: string): Modul
       if (targets.has(site.text)) continue;
       const resolution = resolveSite(resolver, from, site, paths[site.target]);
       if (resolution === undefined) continue;
-      targets.set(site.text, resolution.ok ? npmTarget(site, resolution.path) : unresolved);
+      targets.set(site.text, resolution.ok ? npmTarget(from, site, resolution.path) : unresolved);
     }
 
     for (const site of sites) {
-      if (site.loader === "require" && !cjs) continue;
       const targets = site.loader === "require" ? requires : site.probeSubpath ? subpaths : imports;
       const runtime = targets.get(site.text);
       const builtin = builtinName(site.text);
+      const source = edgeSource(
+        site.loader === "require", allowRequire, runtime !== undefined, builtin !== undefined,
+        site.kind === "dynamic" && site.text.startsWith("node:"), site.target !== NONE,
+      );
+      if (source === "skip") continue;
       let target: Target = unresolved;
-      if (site.loader === "require" && runtime !== undefined) {
-        target = runtime;
-      } else if (builtin !== undefined) {
+      if (source === "runtime") {
+        target = runtime!;
+      } else if (source === "builtin") {
         const path = joinPath(nodeLib, builtin + ".ts");
         if (byPath.has(path)) target = ["builtin", path];
-      } else if (site.kind === "dynamic" && site.text.startsWith("node:")) {
+      } else if (source === "unknown-builtin") {
         target = ["unknown-builtin", null];
-      } else if (runtime !== undefined) {
-        target = runtime;
-      } else if (site.loader === "import" && site.target !== NONE) {
+      } else if (source === "checker") {
         target = ["checker", paths[site.target]];
       }
       edges.push([from, site.start, site.end, site.kind, site.text, target[0], target[1]]);
@@ -110,8 +115,10 @@ export function resolveEdges(files: GraphFile[], fs: Fs, nodeLib: string): Modul
   }
   return edges;
 
-  function npmTarget(site: GraphSite, path: string): Target {
+  function npmTarget(from: string, site: GraphSite, path: string): Target {
     const imports = site.loader === "import";
+    // A JSON-looking request can resolve to code via an extension or directory.
+    if (!imports && from.endsWith(".cts") && (!path.endsWith(".json") || path.endsWith("/.json"))) return unresolved;
     if (imports && site.textAttribute) return ["text", path];
     if (path.endsWith(".json")) return imports && !site.json ? unresolved : ["json", path];
     if (imports && isTextName(path)) return ["text", path];

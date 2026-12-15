@@ -452,7 +452,7 @@ fn walk(n: P<Node>, f: &mut dyn FnMut(P<Node>)) {
 
 /// Keep the TypeScript checker and initialization for .cts. Only use the
 /// CommonJS loader for unshadowed literal references to local JSON or builtins.
-fn cts_requires(c: &mut tsrs_checker::Checker, f: P<SourceFile>, mut visit: impl FnMut(P<Node>)) {
+pub(crate) fn cts_requires(c: &mut tsrs_checker::Checker, f: P<SourceFile>, mut visit: impl FnMut(P<Node>)) {
     if !f.file_name().ends_with(".cts") || f.is_declaration_file() {
         return;
     }

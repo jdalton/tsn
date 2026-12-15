@@ -101,6 +101,15 @@ elif case == "v2_npm_05_json":
 elif case == "v2_npm_text_assets":
     has("main.ts", "import", "./custom.tpl", "text", "custom.tpl")
     has("reexport.ts", "export", "./prompt.txt", "text", "prompt.txt")
+elif case == "cts-service":
+    assert len(project) == 3, project
+    has("main.cts", "require", "node:http", "builtin", "node/http.ts")
+    has("main.cts", "require", "node:util", "builtin", "node/util.ts")
+    has("main.cts", "require", "./config.json", "json", "config.json")
+elif case == "cts-shadow":
+    assert len(project) == 2, project
+    has("main.cts", "require", "node:util", "builtin", "node/util.ts")
+    has("main.cts", "require", "./data.json", "json", "data.json")
 elif case == "v2_npm_11_dynimport_missing":
     has("main.ts", "dynamic", "./missing.js", "unresolved", None)
 print(f"PASS {target} ({len(project)} project edges, {len(node)} total, Rust = Node = native)")
@@ -112,6 +121,21 @@ for project in tests/cases-multi/{mod_06_reexport_barrel,cjs_m01_nested_dep} \
     compare_graph "$project/main.ts"
 done
 compare_graph tests/v2/v2_npm_text_assets/tsconfig.json
+for api in sys reporters inspector_promises trace_events; do
+    compare_graph "tests/v2/v2_node_$api.ts"
+done
+compare_graph tools/node-compat/cts-service/main.cts
+mkdir "$work/cts-shadow"
+echo '{"ok":true}' > "$work/cts-shadow/data.json"
+cat > "$work/cts-shadow/main.cts" <<'TS'
+function local(require: (s: string) => string) {
+  return require("node:fs") + require("./shadow.json");
+}
+const util = require("node:util");
+const data = require("./data.json");
+console.log(util.format("%s", data.ok), local(s => s));
+TS
+compare_graph "$work/cts-shadow/main.cts"
 for target in "$@"; do compare_graph "$target"; done
 
 # Warm the executable cache without the gate. A requested check must still run.

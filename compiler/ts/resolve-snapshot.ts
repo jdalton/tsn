@@ -19,7 +19,7 @@ export function resolveSite(resolver: Cached, from: string, site: Omit<Specifier
   const text = site.loader === "import" && site.textAttribute;
   if (!text && !handles(resolver.fs, from, spec)) return undefined;
   let checkerHasTs = false;
-  if (!isJsName(from) && !text && !isTextName(spec) && target !== undefined) {
+  if (site.loader === "import" && !isJsName(from) && !text && !isTextName(spec) && target !== undefined) {
     checkerHasTs = !isJsName(target) && !target.endsWith(".json");
   }
   // Workspace paths use the checker. A package imports map gets first
