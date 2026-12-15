@@ -817,6 +817,43 @@ impl<'a> Loop<'a> {
         out
     }
 
+    /// A tagged array index advanced by ++ under a fixed upper bound.
+    /// Entry requires an exact integer. Check its range there unless the
+    /// first instruction is a checked read that proves the range before
+    /// arithmetic. Every copied back edge has read at i, so 0 <= i < len
+    /// <= UINT32_MAX and i + 1 is exact. Ordinary edges recheck i. The
+    /// upper bound stays a Number to allow fractional limits.
+    fn tagged_counter(&self, tagged: &FxHashSet<LVal>, sw: &switch::Switches) -> Option<Vec<LVal>> {
+        let blocks = &self.f.blocks;
+        let header = &blocks[self.h as usize];
+        let LTerm::Branch(c, t, _, e, _) = &header.term else { return None };
+        let &LOp::VCmp(BinOp::Lt, i, end) = *self.defs.get(c)? else { return None };
+        let pos = header.params.iter().position(|&p| p == i)?;
+        if !self.set.contains(t) || self.set.contains(e) || !self.inner.is_empty()
+            || !tagged.contains(&i) || self.f.tys[end as usize] != LTy::V
+            || self.params.contains(&end) || self.defs.contains_key(&end)
+            || self.set.iter().any(|&b| sw.has(b))
+        {
+            return None;
+        }
+        let mut reads = self.always.iter().flat_map(|&b| &blocks[b as usize].insts);
+        if !reads.any(|x| matches!(x.op, LOp::GetElemV(a, k) if k == i && self.root(a).is_some())) {
+            return None;
+        }
+        let mut values = vec![i];
+        for (_, args) in self.set.iter().flat_map(|&b| succ(&blocks[b as usize].term)).filter(|(t, _)| *t == self.h) {
+            let next = args[pos];
+            let LOp::Rt("tsn2_inc_v", xs) = self.defs.get(&next)? else { return None };
+            let &[num] = xs.as_slice() else { return None };
+            let LOp::Rt("tsn2_tonumeric", ys) = self.defs.get(&num)? else { return None };
+            if ys.as_slice() != [i] {
+                return None;
+            }
+            values.extend([num, next]);
+        }
+        Some(values)
+    }
+
     /// the value whose shadow is `v`'s integer
     fn jof(&self, sh: &FxHashSet<LVal>, v: LVal) -> Option<LVal> {
         let v = self.canon(v);
@@ -1249,10 +1286,97 @@ fn app_on() -> bool {
     *M.get_or_init(|| std::env::var("TSN_V2_OPT").unwrap_or_default().split(',').all(|t| t.trim() != "app=off"))
 }
 
+/// A pair of exact integer bounds and the values carried through their join.
+#[derive(Clone, Copy, PartialEq)]
+struct Interval {
+    lo: LVal,
+    hi: LVal,
+    sum: LVal,
+    mid: LVal,
+    key: LVal,
+    next: LVal,
+    join: [LVal; 2],
+}
+
+impl Loop<'_> {
+    /// On the true edge 0 <= lo < hi <= UINT32_MAX, so lo + hi < 2^33
+    /// and its half is exact in binary64. Hence lo <= mid < hi, and either
+    /// update preserves the entry bounds. The read still checks the array
+    /// length, which can be smaller than hi. Only the built-in floor qualifies.
+    fn interval(&self, sw: &switch::Switches) -> Option<Interval> {
+        let block = |b: u32| &self.f.blocks[b as usize];
+        let head = block(self.h);
+        let LTerm::Branch(c, t, _, e, _) = &head.term else { return None };
+        let (LOp::VCmp(BinOp::Lt, x, y) | LOp::F64Cmp(BinOp::Lt, x, y)) = *self.defs.get(c)? else { return None };
+        let unbox = |v| match self.defs.get(&v) {
+            Some(LOp::BoxF64(a)) => *a,
+            _ => v,
+        };
+        let (lo, hi) = (unbox(*x), unbox(*y));
+        let pos = |v| head.params.iter().position(|&p| p == v);
+        let (low, high) = (pos(lo)?, pos(hi)?);
+        if lo == hi || !self.set.contains(t) || self.set.contains(e) || !self.inner.is_empty() {
+            return None;
+        }
+        // One invariant array, one read below the test. No calls, writes or
+        // switches. Tagged arithmetic and comparisons exit before coercion.
+        let mut read = None;
+        for &b in &self.set {
+            if sw.has(b) { return None; }
+            for i in &block(b).insts {
+                match i.op {
+                    LOp::GetElemV(a, k) | LOp::Opt(OOp::ArrGetD(a, k, _))
+                        if b != self.h && read.is_none() && self.always.contains(&b) => {
+                        self.root(a)?;
+                        read = Some(k);
+                    }
+                    LOp::ConstF64(_) | LOp::ConstUndef | LOp::BoxF64(_) | LOp::ToNumMixV(_)
+                    | LOp::VAdd(..) | LOp::F64Bin(BinOp::Add | BinOp::Div, ..)
+                    | LOp::Opt(OOp::MathFn("tsn2p_floor", _)) | LOp::VCmp(..) | LOp::F64Cmp(..) => {}
+                    _ => return None,
+                }
+            }
+        }
+        let key = read?;
+        let mid = unbox(key);
+        let LOp::Opt(OOp::MathFn("tsn2p_floor", q)) = *self.defs.get(&mid)? else { return None };
+        let LOp::F64Bin(BinOp::Div, n, two) = *self.defs.get(q)? else { return None };
+        if self.int_const(*two) != Some(2) { return None; }
+        let sum = match self.defs.get(n)? {
+            LOp::ToNumMixV(s) => *s,
+            _ => *n,
+        };
+        let (LOp::VAdd(a, b) | LOp::F64Bin(BinOp::Add, a, b)) = *self.defs.get(&sum)? else { return None };
+        if (unbox(*a), unbox(*b)) != (lo, hi) { return None; }
+
+        // A single latch forwards the joined pair. Check every incoming
+        // edge as a pair so the untouched bound belongs to the same turn.
+        let edges = || self.set.iter().flat_map(|&b| succ(&block(b).term).into_iter().map(move |(t, a)| (b, t, a)));
+        let mut back = edges().filter(|&(_, t, _)| t == self.h);
+        let (latch, _, args) = back.next()?;
+        let join = [args[low], args[high]];
+        if back.next().is_some() || !block(latch).insts.is_empty() || block(latch).params != join { return None; }
+        let (mut left, mut right) = (false, None);
+        for (_, _, a) in edges().filter(|&(_, t, _)| t == latch) {
+            if a[0] == lo && unbox(a[1]) == mid {
+                left = true;
+            } else if a[1] == hi && right.is_none()
+                && let Some(LOp::F64Bin(BinOp::Add, m, one)) = self.defs.get(&unbox(a[0]))
+                && *m == mid && self.int_const(*one) == Some(1) {
+                right = Some(unbox(a[0]));
+            } else {
+                return None;
+            }
+        }
+        left.then_some(Interval { lo, hi, sum, mid, key, next: right?, join })
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum CopyMode {
     U8,
     Ints,
+    Interval(Interval),
     Gen,
 }
 
@@ -1267,18 +1391,25 @@ pub fn plan(f: &LFunc, fr: &emit_gc::Frame, strs: &Strings, sw: &switch::Switche
         if l.hoist_fields && l.set.iter().any(|&b| sw.has(b)) {
             l.hoist_fields = false; // only the block edges analyzed by the loop
         }
+        let mut entry = "";
         let ints = l.ints();
         if let Some(r) = &ints {
             let ninsts: usize = l.set.iter().map(|&b| f.blocks[b as usize].insts.len()).sum();
             let u8_limit = if l.inner.is_empty() { 600 } else { 1000 };
             let has_any = ninsts <= u8_limit && l.arrays(r).iter().any(|a| a.ta == Ta::Any);
             if has_any {
-                emit(&mut p, l, fr, strs, sw, Some(r), CopyMode::U8, false);
+                emit(&mut p, l, fr, strs, sw, Some(r), CopyMode::U8, entry);
+                entry = "i";
             }
-            emit(&mut p, l, fr, strs, sw, Some(r), CopyMode::Ints, has_any);
+            emit(&mut p, l, fr, strs, sw, Some(r), CopyMode::Ints, entry);
+            entry = "g";
         }
         l.hoist_fields = false; // on an entry miss use the original fast and ordinary paths
-        emit(&mut p, l, fr, strs, sw, None, CopyMode::Gen, ints.is_some());
+        if let Some(bounds) = l.interval(sw) {
+            emit(&mut p, l, fr, strs, sw, None, CopyMode::Interval(bounds), entry);
+            entry = "d";
+        }
+        emit(&mut p, l, fr, strs, sw, None, CopyMode::Gen, entry);
     }
     p
 }
@@ -1516,25 +1647,22 @@ fn index_tails(p: &mut Plan, l: &Loop, fr: &emit_gc::Frame, strs: &Strings, sh: 
     tails
 }
 
-/// `mode`: `U8` (unknown integer TAs specialized to Uint8Array), `Ints` (any integer TA), `Gen` (general copy).
-fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &switch::Switches, ints: Option<&Vec<Root>>, mode: CopyMode, has_prev: bool) {
+/// Try U8 and integer typed arrays, then an exact interval on a tagged
+/// array when proven, with the general copy last. Each miss tries the next.
+fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &switch::Switches, ints: Option<&Vec<Root>>, mode: CopyMode, entry: &str) {
     let (f, h) = (l.f, l.h);
     l.tag = match mode {
         CopyMode::U8 => format!("{h}u"),
         CopyMode::Ints => format!("{h}i"),
+        CopyMode::Interval(_) => format!("{h}m"),
         CopyMode::Gen => h.to_string(),
     };
     let g = l.tag.clone();
-    let entry = match (mode, has_prev) {
-        (CopyMode::U8, _) => format!("p{h}"),
-        (CopyMode::Ints, true) => format!("p{h}i"),
-        (CopyMode::Ints, false) => format!("p{h}"),
-        (CopyMode::Gen, true) => format!("p{h}g"),
-        (CopyMode::Gen, false) => format!("p{h}"),
-    };
+    let entry = format!("p{h}{entry}");
     let miss = match mode {
         CopyMode::U8 => format!("p{h}i"),
         CopyMode::Ints => format!("p{h}g"),
+        CopyMode::Interval(_) => format!("p{h}d"),
         CopyMode::Gen => format!("b{h}"),
     };
     let rx = |r: &Root| match r {
@@ -1547,9 +1675,12 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
         Root::Cell(c) => format!("(*{})", fr.v(*c)),
     };
     let mut arrs = l.arrays(ints.map_or(&[][..], |r| &r[..]));
-    let ints = mode != CopyMode::Gen;
+    let ints = ints.is_some();
     l.lens.clear();
-    if mode == CopyMode::U8 {
+    if let CopyMode::Interval(_) = mode {
+        debug_assert_eq!(arrs.len(), 1);
+        arrs[0].ta = Ta::No;
+    } else if mode == CopyMode::U8 {
         for a in arrs.iter_mut().filter(|a| a.ta == Ta::Any) {
             a.ta = Ta::Kind(1);
             a.num = true;
@@ -1677,8 +1808,20 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
         }
     }
     let mut sh = l.shadows(&arrs, &tagged);
-    let (sh_bits, sh_small) = l.bit_shadows(&arrs, &tagged, &sh, ints);
+    let (sh_bits, mut sh_small) = l.bit_shadows(&arrs, &tagged, &sh, ints);
     sh.extend(sh_bits.iter().copied());
+    let mut counter = false;
+    if mode == CopyMode::Gen && sh.is_empty() && let Some(values) = l.tagged_counter(&tagged, sw) {
+        sh.extend(values);
+        counter = true;
+    }
+    if let CopyMode::Interval(i) = mode {
+        // The quotient can be fractional. Leave it to sunk() and Live,
+        // which reconstruct it by dividing the exact numerator on exit.
+        sh.extend([i.lo, i.hi, i.sum, i.mid, i.key, i.next]);
+        sh.extend(i.join);
+        sh_small.extend([i.lo, i.hi]);
+    }
     let sunk = l.sunk(&arrs, &sh, sw);
     let live = Live::new(f, &sunk);
     // the values that exist only as shadows in the copy (`sunk`), made where control leaves it: `x<h>_<n>` stubs
@@ -1746,6 +1889,48 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
     // ---- the entry
     let o = &mut String::new();
     let _ = writeln!(o, "{entry}:;");
+    if let CopyMode::Interval(Interval { lo, hi, .. }) = mode {
+        // Avoid setting up an empty search. The ordinary header still runs
+        // with the original values, including any observable coercions.
+        let mut bound = |v: LVal| {
+            let x = fr.v(v);
+            if f.tys[v as usize] == LTy::V {
+                let _ = writeln!(o, "  if (!tsn2_isnum({x})) goto b{h};");
+                format!("tsn2_d({x})")
+            } else {
+                x.to_string()
+            }
+        };
+        let (x, y) = (bound(lo), bound(hi));
+        let _ = writeln!(o, "  if (!({x} < {y})) goto b{h};");
+        // Check the two shadows before acquiring the array view so a
+        // fractional bound can go straight to the general copy.
+        for (v, d) in [(lo, x), (hi, y)] {
+            let _ = writeln!(o, "  if (__builtin_expect(!tsn2p_shadow_of({d}, &J{g}_{v}) || (uint64_t)J{g}_{v} > UINT32_MAX, 0)) goto {miss};");
+        }
+    }
+    // Test a pure counter header before building the array views. On an
+    // empty turn the original values (including -0) are still live. Neither
+    // edge needs copies, and the ordinary exit needs no shadow recovery.
+    let first_read = if counter && range.is_none()
+        && let LTerm::Branch(c, t, yes, e, no) = &hb.term
+        && yes.is_empty() && no.is_empty()
+        && let [LInst { dst, op: LOp::VCmp(BinOp::Lt, i, end), .. }] = hb.insts.as_slice()
+        && dst == c && nums.contains(&Root::Val(*end))
+        && let Some(LInst { op: LOp::GetElemV(a, k), .. }) = f.blocks[*t as usize].insts.first()
+        && k == i && arr_of(&arrs, *a).is_some()
+    {
+        let (x, y, d) = (fr.v(*i), fr.v(*end), fr.v(*c));
+        let _ = writeln!(o, "  if (__builtin_expect(!tsn2_isnum({y}) || !tsn2_isnum({x}), 0)) goto {miss};");
+        let _ = writeln!(o, "  {d} = tsn2_d({x}) < tsn2_d({y});\n  if (!{d}) goto {};", p.lab(*e));
+        Some((*i, *end, *t))
+    } else {
+        None
+    };
+    // A view or conversion miss after a true test can resume at the
+    // ordinary body. All values are still in their original representation.
+    let miss = if let Some((_, _, t)) = first_read { p.lab(t) } else { miss };
+    let tested = |v| first_read.is_some_and(|(i, end, _)| v == i || v == end);
     if l.hoist_fields {
         // Even on a zero-trip loop, only inspect own inline data slots.
         let _ = writeln!(o, "  if (!tsn2_isobj(this_)) goto {miss};");
@@ -1809,10 +1994,14 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
     let join = o.len();
     let mut recheck = String::new();
     for r in &nums {
+        if matches!(r, Root::Val(v) if tested(*v)) {
+            continue;
+        }
         let dst = if matches!(r, Root::Val(v) if checked(v)) { &mut recheck } else { &mut *o };
         let _ = writeln!(dst, "  if (__builtin_expect(!tsn2_isnum({}), 0)) goto {miss};", rx(r));
     }
-    for v in hb.params.iter().filter(|v| tagged.contains(v) && !nums.contains(&Root::Val(**v))) {
+    let interval_bound = |v| matches!(mode, CopyMode::Interval(i) if v == i.lo || v == i.hi);
+    for v in hb.params.iter().filter(|v| !tested(**v) && !interval_bound(**v) && tagged.contains(v) && !nums.contains(&Root::Val(**v))) {
         let _ = writeln!(o, "  if (__builtin_expect(!tsn2_isnum({}), 0)) goto {miss};", fr.v(*v));
     }
     // integer shadows (`shadows`)
@@ -1859,17 +2048,26 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
     js.sort();
     for &v in &js {
         let _ = writeln!(p.decls, "  int64_t J{g}_{v};");
+        if interval_bound(v) {
+            continue; // already initialized at the interval entry
+        }
         if hb.params.contains(&v) || !(l.defs.contains_key(&v) || l.params.contains(&v)) || l.inv_load(v) {
             let o = if checked(&v) { &mut recheck } else { &mut *o };
             let src = if l.inv_load(v) { rx(&l.root(v).unwrap()) } else { fr.v(v).to_string() };
             let d = if f.tys[v as usize] == LTy::V { format!("tsn2_d({src})") } else { src.clone() };
-            if entry_small(v) {
+            if !matches!(mode, CopyMode::Interval(_)) && entry_small(v) {
                 let _ = writeln!(o, "  J{g}_{v} = (int64_t){d};");
             } else {
                 let num = if f.tys[v as usize] == LTy::V && !tagged.contains(&v) && !(l.inv_load(v) && l.root(v).is_some_and(|r| nums.contains(&r))) { format!("!tsn2_isnum({src}) || ") } else { String::new() };
-                let _ = writeln!(o, "  if (__builtin_expect({num}!tsn2p_shadow_of({d}, &J{g}_{v}) || tsn2p_jbig(J{g}_{v}), 0)) goto {miss};");
+                // The first read checks (uint64_t)i < len <= UINT32_MAX
+                // before any arithmetic. Keep the bit-exact conversion.
+                let big = if first_read.is_some_and(|(i, ..)| i == v) { String::new() } else { format!(" || tsn2p_jbig(J{g}_{v})") };
+                let _ = writeln!(o, "  if (__builtin_expect({num}!tsn2p_shadow_of({d}, &J{g}_{v}){big}, 0)) goto {miss};");
             }
         }
+    }
+    if let Some((_, _, t)) = first_read {
+        let _ = writeln!(o, "  goto f{g}_{t};");
     }
     if prefix.is_some() {
         o.insert_str(join, &format!("{recheck}fe{g}:;\n"));
@@ -2069,6 +2267,14 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
         for (j, i) in bl.insts.iter().enumerate() {
             let jx = |v: LVal| l.jx(&sh, fr, v);
             let known = |v: LVal| l.is_num(v) || tagged.contains(&l.canon(v)) || l.jof(&sh, v).is_some() || l.root(v).is_some_and(|r| nums.contains(&r));
+            if let CopyMode::Interval(bounds) = mode && i.dst == bounds.mid {
+                let Interval { mid, sum, .. } = bounds;
+                let _ = writeln!(o, "  J{g}_{mid} = J{g}_{sum} >> 1;");
+                if !sunk.contains(&mid) {
+                    let _ = writeln!(o, "  {} = (double)J{g}_{mid};", fr.v(mid));
+                }
+                continue;
+            }
             if l.bit_c(o, &sh, &sunk, fr, i, &known, &mut || {
                 p.side.insert((b, j));
                 out(format!("s{b}_{j}"), b, j)
@@ -2688,6 +2894,111 @@ mod tests {
             rest_local: false, inst_hint: 0, length: 2, ptys: vec![LTy::V, LTy::I64], rty: LTy::V,
             locals: vec![], shapes: vec![], mods: vec![], hint: None, rcon: None, gk: Default::default(), locs: vec![],
         }
+    }
+
+    #[test]
+    fn tagged_index_needs_a_fixed_limit_and_unit_steps_on_both_paths() {
+        let mut f = field_loop(vec![], false);
+        let inst = |dst, op| LInst { dst, op, exc: LExc::None, src: 0 };
+        let step = |v| vec![inst(v, LOp::Rt("tsn2_tonumeric", vec![3])), inst(v + 1, LOp::Rt("tsn2_inc_v", vec![v]))];
+        f.ptys = vec![LTy::V; 3];
+        f.nparams = 3;
+        f.tys = vec![LTy::V; 11];
+        f.tys[4] = LTy::Bool;
+        f.tys[6] = LTy::Bool;
+        f.blocks = vec![
+            LBlock { params: vec![], insts: (0..3).map(|p| inst(p, LOp::Param(p))).collect(), term: LTerm::Jump(1, vec![1]) },
+            LBlock { params: vec![3], insts: vec![inst(4, LOp::VCmp(BinOp::Lt, 3, 2))], term: LTerm::Branch(4, 2, vec![], 5, vec![]) },
+            LBlock { params: vec![], insts: vec![inst(5, LOp::GetElemV(0, 3)), inst(6, LOp::TruthyV(5))], term: LTerm::Branch(6, 3, vec![], 4, vec![]) },
+            LBlock { params: vec![], insts: step(7), term: LTerm::Jump(1, vec![8]) },
+            LBlock { params: vec![], insts: step(9), term: LTerm::Jump(1, vec![10]) },
+            LBlock { params: vec![], insts: vec![], term: LTerm::Return(3) },
+        ];
+        let emit = |f: &LFunc| plan(f, &emit_gc::frame(f), &Strings::default(), &switch::Switches::new(f)).text;
+        let code = emit(&f);
+        assert!(!code.contains("J1_2") && code.contains("tsn2p_shadow_of(tsn2_d(v3), &J1_3)") && code.contains("J1_8 = J1_7 + 1") && code.contains("J1_10 = J1_9 + 1"));
+        assert!(code.contains("(uint64_t)J1_3 >= N1_0"));
+        let early = "v4 = tsn2_d(v3) < tsn2_d(v2);\n  if (!v4) goto b5;";
+        assert!(code.find("!tsn2_isnum(v3)").unwrap() < code.find(early).unwrap());
+        assert!(code.find("!tsn2_isnum(v2)").unwrap() < code.find(early).unwrap());
+        assert!(code.find(early).unwrap() < code.find("tsn2_isarr(v0)").unwrap());
+        assert!(code.contains("!tsn2p_shadow_of(tsn2_d(v3), &J1_3), 0)) goto b2;"));
+        assert!(code.contains("goto f1_2;\nf1_1:;") && !code.contains("tsn2p_jbig(J1_3)"));
+
+        // An intervening instruction needs the original range check.
+        f.tys.push(LTy::Bool);
+        f.blocks[2].insts.insert(0, inst(11, LOp::TruthyV(0)));
+        let late = emit(&f);
+        assert!(late.contains("tsn2p_jbig(J1_3)") && !late.contains(early));
+        f.blocks[2].insts.remove(0);
+        // The false edge carries the comparison result into the exit.
+        f.blocks[5].params.push(11);
+        f.blocks[1].term = LTerm::Branch(4, 2, vec![], 5, vec![4]);
+        let with_args = emit(&f);
+        assert!(with_args.contains("tsn2p_jbig(J1_3)") && !with_args.contains(early));
+        f.blocks[1].term = LTerm::Branch(4, 2, vec![], 5, vec![]);
+        f.blocks[5].params.clear();
+        f.tys.pop();
+        f.blocks[4].insts[1].op = LOp::Rt("tsn2_dec_v", vec![9]);
+        assert!(!emit(&f).contains("J1_3"));
+        f.blocks[4].insts = step(9);
+        f.blocks[1].insts[0].op = LOp::VCmp(BinOp::Lt, 3, 3);
+        assert!(!emit(&f).contains("J1_3"));
+
+        // An alternative back edge can skip the only bounds check.
+        f.blocks[1].insts[0].op = LOp::VCmp(BinOp::Lt, 3, 2);
+        f.tys.push(LTy::Bool);
+        f.blocks.push(LBlock {
+            params: vec![],
+            insts: vec![inst(11, LOp::TruthyV(0))],
+            term: LTerm::Branch(11, 2, vec![], 4, vec![]),
+        });
+        f.blocks[1].term = LTerm::Branch(4, 6, vec![], 5, vec![]);
+        assert!(!emit(&f).contains("J1_3"));
+    }
+
+    #[test]
+    fn interval_requires_a_strict_test_and_both_bounds_on_each_update() {
+        use LTy::{Bool, F64, V};
+        let mut f = field_loop(vec![], false);
+        f.tys = vec![V, F64, F64, F64, Bool, F64, F64, F64, F64, V, V, Bool, F64, F64, F64, F64, F64];
+        f.ptys[1] = F64;
+        let inst = |dst, op| LInst { dst, op, exc: LExc::None, src: 0 };
+        f.blocks = vec![
+            LBlock { params: vec![], insts: vec![inst(0, LOp::Param(0)), inst(1, LOp::Param(1)), inst(2, LOp::ConstF64(0.0))],
+                term: LTerm::Jump(1, vec![2, 1]) },
+            LBlock { params: vec![3, 5], insts: vec![inst(4, LOp::F64Cmp(BinOp::Lt, 3, 5))],
+                term: LTerm::Branch(4, 2, vec![], 4, vec![]) },
+            LBlock { params: vec![], insts: vec![
+                inst(6, LOp::F64Bin(BinOp::Add, 3, 5)), inst(7, LOp::ConstF64(2.0)),
+                inst(8, LOp::F64Bin(BinOp::Div, 6, 7)), inst(12, LOp::Opt(OOp::MathFn("tsn2p_floor", 8))),
+                inst(9, LOp::BoxF64(12)), inst(10, LOp::GetElemV(0, 9)), inst(11, LOp::VCmp(BinOp::Gt, 10, 9)),
+                inst(13, LOp::ConstF64(1.0)), inst(14, LOp::F64Bin(BinOp::Add, 12, 13)),
+            ], term: LTerm::Branch(11, 3, vec![3, 12], 3, vec![14, 5]) },
+            LBlock { params: vec![15, 16], insts: vec![], term: LTerm::Jump(1, vec![15, 16]) },
+            LBlock { params: vec![], insts: vec![], term: LTerm::Return(0) },
+        ];
+        let matches = |f: &LFunc| find(f, &Strings::default())[0].interval(&switch::Switches::new(f)).is_some();
+        assert!(matches(&f));
+        let code = plan(&f, &emit_gc::frame(&f), &Strings::default(), &switch::Switches::new(&f)).text;
+        assert!(code.contains("if (!(v3 < v5)) goto b1;"));
+        for bound in [3, 5] {
+            assert!(code.contains(&format!("(uint64_t)J1m_{bound} > UINT32_MAX")));
+        }
+        assert!(code.contains("(uint64_t)J1m_9 >= N1m_0"));
+        for (b, j, op) in [
+            (1, 0, LOp::F64Cmp(BinOp::Le, 3, 5)),
+            (2, 0, LOp::F64Bin(BinOp::Add, 5, 5)),
+            (2, 1, LOp::ConstF64(3.0)),
+            (2, 3, LOp::Opt(OOp::MathFn("tsn2p_ceil", 8))),
+            (2, 7, LOp::ConstF64(2.0)),
+        ] {
+            let mut bad = f.clone();
+            bad.blocks[b].insts[j].op = op;
+            assert!(!matches(&bad));
+        }
+        f.blocks[2].term = LTerm::Branch(11, 3, vec![3, 5], 3, vec![14, 12]);
+        assert!(!matches(&f));
     }
 
     #[test]
