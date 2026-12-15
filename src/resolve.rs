@@ -49,9 +49,10 @@ pub trait Fs {
 pub struct OsFs;
 
 // Shared by the npm resolver and the tsrs host for a single compiler invocation.
-static GENERATED_JS: std::sync::OnceLock<FxHashMap<String, String>> = std::sync::OnceLock::new();
+type GeneratedJs = FxHashMap<String, (String, Option<Format>)>;
+static GENERATED_JS: std::sync::OnceLock<GeneratedJs> = std::sync::OnceLock::new();
 
-pub fn install_js(files: FxHashMap<String, String>) -> &'static FxHashMap<String, String> {
+pub fn install_js(files: GeneratedJs) -> &'static GeneratedJs {
     assert!(GENERATED_JS.set(files).is_ok());
     GENERATED_JS.get().unwrap()
 }
@@ -250,6 +251,13 @@ pub fn cjs_missing(fs: &dyn Fs, dir: &Path, spec: &str) -> bool {
 /// How Node runs the file at `p` (`.mjs`/`.cjs` by extension, `.js` by the nearest package.json's `type`; a `.js` file
 /// under no `"type"` that has ES module syntax runs as ESM — Node's syntax detection, `has_esm_syntax`).
 pub fn format(fs: &dyn Fs, p: &Path, has_esm_syntax: impl FnOnce() -> bool) -> Format {
+    // A virtual .js sits beside its TS input, even if the project's actual
+    // outDir has a different package type. Use the emitter's module format.
+    if let Some(name) = p.to_str().filter(|n| n.ends_with(".js"))
+        && let Some((_, Some(format))) = GENERATED_JS.get().and_then(|js| js.get(name))
+    {
+        return *format;
+    }
     match p.extension().and_then(|e| e.to_str()) {
         Some("mjs") => Format::Esm,
         Some("cjs") => Format::Cjs,

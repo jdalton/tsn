@@ -6,7 +6,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::{Arc, Mutex};
 use tsrs_ast::{Kind, Node, SourceFile};
 use tsrs_compiler::{Context, EmitOnly, EmitOptions, Program, WriteFileData};
-use tsrs_core::{P, Tristate};
+use tsrs_core::{ModuleKind, P, Tristate};
 use tsrs_tsoptions::ParsedCommandLine;
 use tsrs_vfs::{FS, wrapvfs};
 
@@ -37,7 +37,10 @@ pub struct Output {
     pub deps: Vec<String>,
 }
 
-pub fn lower(program: &'static Program, config: &ParsedCommandLine, base: &'static dyn FS, check: bool) -> Result<Output, diag::Report> {
+pub fn lower(
+    program: &'static Program, config: &ParsedCommandLine, base: &'static dyn FS,
+    check: bool, load: impl FnOnce(ParsedCommandLine) -> &'static Program,
+) -> Result<Output, diag::Report> {
     let files: Vec<_> = crate::project_sources(program).into_iter().filter(|f| !f.file_name().contains("/node_modules/")).collect();
     let mut report = diag::Report::new();
     let ctx = Context::default();
@@ -74,13 +77,30 @@ pub fn lower(program: &'static Program, config: &ParsedCommandLine, base: &'stat
         }
         Ok(())
     };
+    // A linked workspace's real files are outside node_modules but tsrs
+    // records how it found them and skips them even under force_emit. Make
+    // those sources roots only for emit. Diagnostics and import identities
+    // still come from the project above (including its original rootDir).
+    let linked: Vec<_> = inputs.iter().filter(|&&f| program.is_source_file_from_external_library(f))
+        .map(|f| f.file_name().to_owned()).collect();
+    let (emitter, targets) = if linked.is_empty() {
+        (program, inputs.clone())
+    } else {
+        let mut roots = config.file_names().to_vec();
+        roots.extend(linked);
+        let mut emit_config = config.with_file_names(roots);
+        emit_config.parsed_config.compiler_options = Some(program.options());
+        let emitter = load(emit_config);
+        let targets = inputs.iter().filter_map(|f| emitter.get_source_file_by_path(f.path())).collect();
+        (emitter, targets)
+    };
     let options = EmitOptions {
-        target_source_files: Some(inputs.clone()),
+        target_source_files: Some(targets),
         emit_only: EmitOnly::EmitOnlyJs,
         force_emit: true, // tsn's entry configs are noEmit. Only capture JS in memory.
         write_file: Some(&capture),
     };
-    let result = program.emit_with_map_data(&ctx, &options, false);
+    let result = emitter.emit_with_map_data(&ctx, &options, false);
     for d in result.diagnostics {
         if d.category() == tsrs_diagnostics::Category::Error {
             report.push(diag::Diag::typescript(d.code(), d.localize(), None, None));
@@ -100,11 +120,25 @@ pub fn lower(program: &'static Program, config: &ParsedCommandLine, base: &'stat
     let mut seen: FxHashSet<_> = names.iter().cloned().collect();
     let mut hidden = FxHashSet::default();
     let mut js = FxHashMap::default();
+    let mut deps: Vec<_> = program.source_files().iter().map(|f| f.file_name().to_owned()).collect();
     for f in &inputs {
         let (path, text) = &emitted[f.file_name()];
-        if base.file_exists(path) || base.directory_exists(path) || js.insert(path.clone(), text.clone()).is_some() {
+        // Match tsrs's implied module transform. Scripts and --module preserve
+        // still use Node's normal package and syntax detection.
+        let format = if tsrs_ast::is_external_module(*f) && emitter.options().get_emit_module_kind() != ModuleKind::PRESERVE {
+            let mode = emitter.get_emit_module_format_of_file(*f);
+            Some(if mode >= ModuleKind::ES2015 { resolve::Format::Esm } else { resolve::Format::Cjs })
+        } else {
+            None
+        };
+        // An identical sibling (e.g. tsc's previous output) is safe to reuse.
+        // Cache its contents so that a later conflicting edit is diagnosed.
+        let exists = base.file_exists(path);
+        let conflict = exists && (base.realpath(path) != *path || base.read_file(path).as_ref() != Some(text));
+        if conflict || base.directory_exists(path) || js.insert(path.clone(), (text.clone(), format)).is_some() {
             return Err(fail(format!("legacy decorator output conflicts with another file at {path}")));
         }
+        deps.push(if exists { path.clone() } else { format!("!absent:{path}") });
         hidden.insert(f.file_name().to_owned());
         if seen.insert(path.clone()) { names.push(path.clone()); }
     }
@@ -130,7 +164,7 @@ pub fn lower(program: &'static Program, config: &ParsedCommandLine, base: &'stat
     let js = resolve::install_js(js);
     let fs = Arc::new(wrapvfs::wrap(base, wrapvfs::Replacements {
         file_exists: Some(Box::new(move |p| js.contains_key(p) || (!hidden.contains(p) && base.file_exists(p)))),
-        read_file: Some(Box::new(move |p| js.get(p).cloned().or_else(|| base.read_file(p)))),
+        read_file: Some(Box::new(move |p| js.get(p).map(|(text, _)| text.clone()).or_else(|| base.read_file(p)))),
         ..Default::default()
     }));
     let mut config = config.with_file_names(names);
@@ -139,7 +173,5 @@ pub fn lower(program: &'static Program, config: &ParsedCommandLine, base: &'stat
     opts.check_js = Tristate::False;
     opts.no_emit = Tristate::True;
     config.parsed_config.compiler_options = Some(P::new(opts));
-    let deps = program.source_files().iter().map(|f| f.file_name().to_owned())
-        .chain(js.keys().map(|p| format!("!absent:{p}"))).collect();
     Ok(Output { fs, config, deps })
 }

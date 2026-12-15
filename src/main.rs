@@ -295,6 +295,16 @@ fn main_inner() {
         std::process::exit(if check || audit_opts.is_some() { 2 } else { 1 });
     }
     let mut config = config.unwrap();
+    // TS resolves paths against an explicit baseUrl, including one inherited
+    // from another config. tsrs keeps the paths owner's directory separately
+    // and consults only that field for substitutions.
+    if let Some(o) = config.compiler_options()
+        && o.paths.is_some() && !o.base_url.is_empty()
+    {
+        let mut opts = (*o).clone();
+        opts.paths_base_path.clone_from(&opts.base_url);
+        config.parsed_config.compiler_options = Some(P::new(opts));
+    }
     // tsconfig "noCheck": true is TSN_NO_TYPECHECK=1 written in the project: the program is built even when the checker reports
     // errors (a library written for an older TypeScript), and the compiler takes no type facts from the files that have errors.
     // The option itself is taken off, so the checker still says which files those are.
@@ -330,7 +340,7 @@ fn main_inner() {
             original.parsed_config.compiler_options = Some(P::new(opts));
             program = load_with(original, &fs);
         }
-        let output = decorators::lower(program, &config0, host.fs.as_ref(), check).unwrap_or_else(|mut report| {
+        let output = decorators::lower(program, &config0, host.fs.as_ref(), check, |cfg| load_with(cfg, &fs)).unwrap_or_else(|mut report| {
             driver::write_depfile(program.source_files().iter().map(|f| f.file_name().to_owned()));
             telemetry::write_child_meta("type_err", &report.codes(), None);
             report.finish(&dopts);
