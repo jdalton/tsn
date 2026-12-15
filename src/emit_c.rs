@@ -826,6 +826,7 @@ fn func_text(o: &mut String, f: &LFunc, strs: &Strings) {
     let sw = switch::Switches::new(f);
     let fast = m.is_none() && !super::acccount::on() && !super::acccount::guard_on() && !super::esccount::on();
     let fl = if fast { fast::plan(f, &fr, strs, &sw) } else { Default::default() };
+    let pairs = if fast { fl.str_pairs(f, &fr, &cold) } else { Default::default() };
     o.push_str(&fl.decls);
     o.push_str(&fl.entry);
     let mut copy_uses = None;
@@ -836,6 +837,9 @@ fn func_text(o: &mut String, f: &LFunc, strs: &Strings) {
         for (j, i) in b.insts.iter().enumerate() {
             // Fast loops already specialize these reads. Avoid growing their slow path.
             let fallback = fl.side(o, bi, j);
+            if let Some(guard) = pairs.before.get(&i.dst) {
+                o.push_str(guard);
+            }
             if fast && !fallback && cold.hot(bi)
                 && let LOp::Opt(super::lir_opt::OOp::TaGet(a, k, ek @ 0..=6, 0)) = i.op
                 && let Some(next) = b.insts.get(j + 1)
@@ -861,6 +865,9 @@ fn func_text(o: &mut String, f: &LFunc, strs: &Strings) {
             exc::check(o, f, &fr, i, &|k| sites.records(&e.op, k, cold.hot(bi), strs));
             o.push_str(&super::acccount::tag(f, strs, i, &|v| fr.v(v).to_string()));
             o.push_str(&super::esccount::after(f, i, &|v| fr.v(v).to_string()));
+            if pairs.after.contains(&i.dst) {
+                let _ = writeln!(o, "sp{}:;", i.dst);
+            }
             if copied == Some(i.dst) {
                 let _ = writeln!(o, "tc{}:;", i.dst);
                 copied = None;
