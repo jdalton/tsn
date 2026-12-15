@@ -40,6 +40,38 @@ pub struct Plan {
     pub text: String,
 }
 
+/// Collect once, only if the function contains a candidate pair.
+pub(super) struct CopyUses {
+    counts: Vec<usize>,
+    fields: FxHashMap<LVal, Root>,
+}
+
+impl CopyUses {
+    fn new(f: &LFunc) -> Self {
+        let mut counts = vec![0; f.tys.len()];
+        for v in exc::reads(f) {
+            counts[v as usize] += 1;
+        }
+        let mut fields = FxHashMap::default();
+        for block in &f.blocks {
+            for pair in block.insts.windows(2) {
+                if let LOp::Opt(OOp::InstGet { proven: true, o, slot, k, .. }) = pair[1].op
+                    && k != u32::MAX && pair[0].dst == o && matches!(pair[0].op, LOp::This)
+                {
+                    fields.insert(pair[1].dst, Root::ThisField { slot, key: k });
+                }
+            }
+        }
+        Self { counts, fields }
+    }
+
+    // A profitability filter only. Even two reads of the same field can
+    // return different views, so the generated code still tests identity.
+    fn same_source(&self, src: LVal, dst: LVal) -> bool {
+        src == dst || self.fields.get(&src).is_some_and(|s| Some(s) == self.fields.get(&dst))
+    }
+}
+
 impl Plan {
     /// the C label of block `t` as a jump target
     pub fn lab(&self, t: u32) -> String {
@@ -57,6 +89,61 @@ impl Plan {
             let _ = writeln!(o, "s{b}_{i}:;");
         }
         fallback
+    }
+
+    /// Copy one integer element without a round trip through a boxed Number.
+    /// Leave the original pair and both exception checks in place on every miss.
+    pub(super) fn ta_copy(&self, o: &mut String, f: &LFunc, fr: &emit_gc::Frame, b: usize, j: usize, uses: &mut Option<CopyUses>) -> Option<LVal> {
+        let insts = &f.blocks[b].insts;
+        let get = &insts[j];
+        let LOp::Opt(OOp::TaGet(src, k, ek @ 0..=6, 0)) = get.op else { return None };
+        // The only intervening instruction allowed is a lossless widening
+        // of the destination index. Use its already available input below.
+        let next = insts.get(j + 1)?;
+        let wide = match next.op {
+            LOp::Opt(OOp::Conv(LTy::I32, LTy::I64, x)) if matches!(next.exc, LExc::None) => Some(x),
+            _ => None,
+        };
+        let end = j + 1 + wide.is_some() as usize;
+        let set = insts.get(end)?;
+        let LOp::Opt(OOp::TaSet(dst, mut d, val, kind)) = set.op else { return None };
+        if ek != kind || val != get.dst || (j..=end).any(|i| self.side.contains(&(b as u32, i))) {
+            return None;
+        }
+        // Count uses on exception edges and terminators as well. No skipped
+        // SSA definition may be needed after the copy.
+        let info = uses.get_or_insert_with(|| CopyUses::new(f));
+        if !info.same_source(src, dst) {
+            return None;
+        }
+        let counts = &info.counts;
+        if counts[val as usize] != 1 || counts[set.dst as usize] != 0 {
+            return None;
+        }
+        if let Some(x) = wide {
+            if d != next.dst || counts[d as usize] != 1 {
+                return None;
+            }
+            d = x;
+        }
+        let index = |v, name: &str| {
+            let key = fr.v(v);
+            match f.tys[v as usize] {
+                LTy::I32 | LTy::I64 => Some(format!("({name} = {key}, 1)")),
+                LTy::F64 => Some(format!("tsn2p_index_of({key}, &{name})")),
+                _ => None,
+            }
+        };
+        let (read, write) = (index(k, "i_")?, index(d, "j_")?);
+        let (a, z) = (fr.v(src), fr.v(dst));
+        o.push_str("#ifndef TSN2_VERIFY\n  { int64_t i_, j_;\n");
+        // Match ta_get_d / ta_get_i's order so a miss can share the read checks.
+        let _ = writeln!(o, "    if (__builtin_expect({read} && tsn2p_is_ta({a}, {ek}) && (uint64_t)i_ < tsn2_ta({a})->len");
+        let _ = writeln!(o, "        && !tsn2_pend && {a} == {z} && {write} && (uint64_t)j_ < tsn2_ta({a})->len, 1)) {{");
+        let _ = writeln!(o, "      uint8_t *p_ = tsn2_ta_ptr(tsn2_ta({a}));");
+        let _ = writeln!(o, "      tsn2p_tasti(p_, j_, {ek}, tsn2p_tali(p_, i_, {ek})); goto tc{};", set.dst);
+        o.push_str("    }\n  }\n#endif\n");
+        Some(set.dst)
     }
 }
 
@@ -3087,6 +3174,66 @@ mod tests {
         ] {
             assert!(!sinks(LOp::Opt(op), LTy::F64));
         }
+    }
+
+    #[test]
+    fn integer_copy_only_for_same_value_or_same_receiver_field() {
+        let eligible = |src: LOp, target| {
+            let f = field_loop(vec![
+                LOp::This, src, LOp::Opt(OOp::TaGet(6, 1, 6, 0)),
+                LOp::Opt(OOp::TaSet(target, 1, 7, 6)),
+            ], false);
+            let mut text = String::new();
+            let hit = Plan::default().ta_copy(&mut text, &f, &emit_gc::frame(&f), 1, 5, &mut None);
+            if hit.is_some() && target == 3 {
+                assert!(text.contains("v6 == v3"));
+            }
+            hit.is_some()
+        };
+        assert!(eligible(field(5, 0), 3));
+        assert!(eligible(field(5, 1), 6));
+        assert!(!eligible(field(5, 1), 3));
+        assert!(!eligible(field(0, 0), 3));
+        assert!(!eligible(field(5, 0), 7));
+        let mut other = field(5, 0);
+        if let LOp::Opt(OOp::InstGet { slot, .. }) = &mut other {
+            *slot = 1;
+        }
+        assert!(!eligible(other, 3));
+    }
+
+    #[test]
+    fn integer_copy_requires_dead_results_and_no_side_entries() {
+        let eligible = |f: &LFunc, side| {
+            let mut plan = Plan::default();
+            plan.side.insert((1, side));
+            plan.ta_copy(&mut String::new(), f, &emit_gc::frame(f), 1, 2, &mut None).is_some()
+        };
+        let store = |k, ek| LOp::Opt(OOp::TaSet(3, k, 4, ek));
+        for ek in 0..=8 {
+            let mut f = field_loop(vec![store(1, ek)], false);
+            assert_eq!(eligible(&f, 4), ek == 6);
+            f.blocks[1].insts[2].op = LOp::Opt(OOp::TaGet(3, 1, ek, 0));
+            assert_eq!(eligible(&f, 4), ek <= 6);
+        }
+        let mut f = field_loop(vec![LOp::Opt(OOp::Conv(LTy::I32, LTy::I64, 0)), store(5, 6)], false);
+        f.ptys[0] = LTy::I32;
+        f.tys[0] = LTy::I32;
+        f.tys[5] = LTy::I64;
+        assert!(eligible(&f, 5));
+        for j in 2..=4 {
+            assert!(!eligible(&f, j));
+        }
+        for v in 4..=6 {
+            f.blocks[1].term = LTerm::Return(v);
+            assert!(!eligible(&f, 5));
+        }
+        f.blocks[1].term = LTerm::Unreachable;
+        f.blocks[1].insts[4].exc = LExc::To(1, vec![4]);
+        assert!(!eligible(&f, 5));
+        f.blocks[1].insts[4].exc = LExc::Ret;
+        f.blocks[1].insts[3].op = LOp::Call(3, 3, vec![]);
+        assert!(!eligible(&f, 5));
     }
 
     #[test]
