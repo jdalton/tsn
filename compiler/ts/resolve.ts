@@ -304,9 +304,11 @@ function packageResolve(fs: Fs, dir: string, spec: string, kind: Kind, probeSubp
     if (kind === "import") {
       // Only a static TypeScript site can opt in, after exports and the
       // package root have both been handled with normal import conditions.
-      if (probeSubpath) found = cjsFileOrDir(fs, path);
+      if (probeSubpath) {
+        found = pkg.subpath.endsWith("/") ? cjsDir(fs, path) : cjsFileOrDir(fs, path);
+      }
       if (found === undefined && fs.isDir(path)) return directoryImport(path, dir);
-      if (found === undefined && fs.isFile(path)) found = path;
+      if (!probeSubpath && fs.isFile(path)) found = path;
     } else {
       found = cjsFileOrDir(fs, path);
     }
@@ -337,8 +339,11 @@ function cjsFile(fs: Fs, path: string): string | undefined {
 }
 
 function cjsFileOrDir(fs: Fs, path: string): string | undefined {
-  const file = cjsFile(fs, path);
-  if (file !== undefined || !fs.isDir(path)) return file;
+  return cjsFile(fs, path) ?? cjsDir(fs, path);
+}
+
+function cjsDir(fs: Fs, path: string): string | undefined {
+  if (!fs.isDir(path)) return undefined;
   const main = property(metadata(fs, path), "main");
   if (typeof main === "string") {
     const candidate = normalize(joinPath(path, main));

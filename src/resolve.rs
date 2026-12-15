@@ -348,8 +348,13 @@ fn package_resolve(fs: &dyn Fs, dir: &Path, spec: &str, kind: Kind) -> Result<Op
                 // Declaration files can stand beside either a JS file or a
                 // directory entry. Probe the runtime files only after ruling
                 // out exports, preserving the original diagnostic on a miss.
-                if kind == Kind::TsImport && let Some(file) = cjs_file_or_dir(fs, &p) {
-                    return Ok(Some(file));
+                if kind == Kind::TsImport {
+                    // normalize() removed the slash. In the original import it
+                    // excludes both an exact file and siblings like feature.js.
+                    let found = if sub.ends_with('/') { cjs_dir(fs, &p) } else { cjs_file_or_dir(fs, &p) };
+                    if found.is_some() || !fs.is_dir(&p) {
+                        return Ok(found);
+                    }
                 }
                 if fs.is_dir(&p) {
                     return Err(Error::new(format!("Directory import '{}' is not supported resolving ES modules imported from {}", p.display(), dir.display())));
@@ -398,17 +403,21 @@ fn cjs_file_or_dir(fs: &dyn Fs, p: &Path) -> Option<PathBuf> {
             return Some(q);
         }
     }
-    if fs.is_dir(p) {
-        let main = fs.read(&p.join("package.json")).and_then(|t| json::parse(&t)).and_then(|v| v.get("main").and_then(|m| m.as_str()).map(str::to_string));
-        if let Some(m) = main {
-            let q = normalize(&p.join(&m));
-            if let Some(r) = cjs_file_or_dir_no_main(fs, &q) {
-                return Some(r);
-            }
-        }
-        return cjs_index(fs, p);
+    cjs_dir(fs, p)
+}
+
+fn cjs_dir(fs: &dyn Fs, p: &Path) -> Option<PathBuf> {
+    if !fs.is_dir(p) {
+        return None;
     }
-    None
+    let main = fs.read(&p.join("package.json")).and_then(|t| json::parse(&t)).and_then(|v| v.get("main").and_then(|m| m.as_str()).map(str::to_string));
+    if let Some(m) = main {
+        let q = normalize(&p.join(&m));
+        if let Some(r) = cjs_file_or_dir_no_main(fs, &q) {
+            return Some(r);
+        }
+    }
+    cjs_index(fs, p)
 }
 
 fn cjs_file_or_dir_no_main(fs: &dyn Fs, p: &Path) -> Option<PathBuf> {
@@ -960,6 +969,11 @@ mod tests {
             assert!(get(spec, Kind::Import).is_err());
             assert_eq!(get(spec, Kind::TsImport).unwrap(), Path::new("/n/node_modules/@s/p").join(file));
             assert!(get(spec, Kind::Import).is_err());
+        }
+        assert_eq!(get("@s/p/a/", Kind::TsImport).unwrap(), Path::new("/n/node_modules/@s/p/a/index.js"));
+        assert_eq!(get("@s/p/c/", Kind::TsImport).unwrap(), Path::new("/n/node_modules/@s/p/c/impl.cjs"));
+        for spec in ["@s/p/a.js/", "@s/p/other/"] {
+            assert!(get(spec, Kind::TsImport).is_err());
         }
         assert_eq!(get("m/public", Kind::TsImport).unwrap(), Path::new("/n/node_modules/m/es.js"));
         for spec in ["@s/p/types", "@s/p/nope", "m/private", "m/bad", "./local", "#alias"] {
