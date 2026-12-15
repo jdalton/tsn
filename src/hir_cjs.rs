@@ -111,7 +111,13 @@ fn set(v: DeclId, x: HExpr) -> HStmt {
 
 /// `name` at `n` is bound by a declaration of this file (shadowing the CommonJS wrapper's binding)?
 fn declared_here(c: &mut Checker, file: P<SourceFile>, n: P<Node>) -> bool {
-    let Some(sym) = c.get_symbol_at_location_exported(n) else { return false };
+    // In `{ exports }` the symbol on the name describes the property. Only
+    // the value binding can tell us whether the wrapper parameter is shadowed.
+    let sym = match n.parent() {
+        Some(p) if p.kind() == Kind::ShorthandPropertyAssignment && p.name() == Some(n) => c.get_shorthand_assignment_value_symbol(Some(p)),
+        _ => c.get_symbol_at_location_exported(n),
+    };
+    let Some(sym) = sym else { return false };
     sym.declarations().iter().any(|&d| {
         tsrs_ast::get_source_file_of_node(d).is_some_and(|f| f.file_name() == file.file_name())
             && matches!(d.kind(), Kind::VariableDeclaration | Kind::Parameter | Kind::BindingElement | Kind::FunctionDeclaration | Kind::ClassDeclaration | Kind::ImportSpecifier | Kind::ImportClause | Kind::NamespaceImport | Kind::FunctionExpression | Kind::ClassExpression)
