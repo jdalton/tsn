@@ -167,10 +167,17 @@ fn strcc_wide() -> bool {
     *C.get_or_init(|| std::env::var_os("TSN_V2_SPLIT").is_none_or(|d| d.is_empty()) && std::env::var("TSN_V2_STRCC_WIDE").map_or(true, |v| v != "0"))
 }
 /// `c_` = the unit at j_ of s_ (both declared by the caller), else `goto lab`; `ix` gives j_: `j_ = <int>;` already done
-/// (None) or the double to convert (Some). The one-byte read is the first test, as before; a two-byte one comes after it.
-fn cc_read(ix: Option<&str>, lab: &str) -> String {
+/// (None) or the double to convert (Some).
+fn cc_read(ix: Option<&str>, lab: &str, lookup: bool) -> String {
     let pre = ix.map_or(String::new(), |k| format!("j_ = tsn2p_trunc_idx({k}); "));
-    if strcc_wide() {
+    if lookup && strcc_wide() {
+        // Check the view's length even for append buffers. A live slice points straight to a flat string.
+        // Flattening (including at GC) clears the right pointer but can leave the old offset in pad2.
+        format!("{pre}if (__builtin_expect((uint64_t)j_ >= s_->len, 0)) goto {lab}; \
+            if (__builtin_expect(s_->kind == TSN2_SROPE, 0)) {{ \
+            if (s_->pad != TSN2_SLICE || !tsn2_ropep(s_)[1]) goto {lab}; \
+            j_ += s_->pad2; s_ = tsn2_ropep(s_)[0]; }} c_ = tsn2_cu(s_, (uint32_t)j_);")
+    } else if strcc_wide() {
         format!("{pre}if (__builtin_expect((uint64_t)j_ >= s_->len, 0)) goto {lab}; if (__builtin_expect(s_->kind == TSN2_S1, 1)) c_ = (unsigned char)s_->b[j_]; else if (s_->kind == TSN2_S2) c_ = tsn2_s2p(s_)[j_]; else goto {lab};")
     } else {
         format!("{pre}if (__builtin_expect(s_->kind != TSN2_S1 || (uint64_t)j_ >= s_->len, 0)) goto {lab}; c_ = (unsigned char)s_->b[j_];")
@@ -2326,9 +2333,21 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
             {
                 p.side.insert((b, j));
                 let lab = out(format!("s{b}_{j}"), b, j);
+                // Spend the extra slice path only on character-indexed lookups.
+                // A native integer key may be reboxed for a generic access. Look
+                // through that round trip for cost only, keeping all conversions.
+                let lookup = l.defs.values().filter_map(|op| access(op)).any(|(_, key)| {
+                    let k = match l.jleaf(key) {
+                        Some(Err(v)) => v,
+                        _ => l.canon(key),
+                    };
+                    k == i.dst || matches!(l.defs.get(&k),
+                        Some(LOp::Opt(OOp::Conv(LTy::F64, LTy::I32 | LTy::I64, v) | OOp::ToI32(LTy::F64, v)))
+                            if *v == i.dst)
+                });
                 let at = match &kx {
-                    Some(x) => format!("j_ = {x}; {}", cc_read(None, &lab)),
-                    None => cc_read(Some(&fr.v(k)), &lab),
+                    Some(x) => format!("j_ = {x}; {}", cc_read(None, &lab, lookup)),
+                    None => cc_read(Some(&fr.v(k)), &lab, lookup),
                 };
                 let df = if sunk.contains(&i.dst) { String::new() } else { format!(" {} = (double)c_;", fr.v(i.dst)) };
                 let js = if sh.contains(&i.dst) { format!(" J{g}_{} = c_;", i.dst) } else { String::new() };
@@ -2826,7 +2845,7 @@ fn other(f: &LFunc, fr: &emit_gc::Frame, strs: &Strings, i: &LInst, lab: &str, k
         }
         // a flat one-byte string, an index in range
         OOp::StrCharCode(s, k) => {
-            format!("{{ TsnStr2 *s_ = {}({}); int64_t j_; unsigned c_; {} {d} = (double)c_; }}", s1v(), v(s), cc_read(Some(&v(k)), &lab))
+            format!("{{ TsnStr2 *s_ = {}({}); int64_t j_; unsigned c_; {} {d} = (double)c_; }}", s1v(), v(s), cc_read(Some(&v(k)), &lab, false))
         }
         _ => unreachable!(),
     }
