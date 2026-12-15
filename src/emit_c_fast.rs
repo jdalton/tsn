@@ -2455,10 +2455,58 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
             }
         }
     }
+    // Keep a checked numeric sum in floating-point form across turns. Otherwise
+    // the tagged backedge can make the C compiler round-trip it through a GPR
+    // on every add. Require a normal entry and explicit edges to the header.
+    let mut sums = Vec::new();
+    if first_read.is_none() && !l.hoist_fields && !l.set.iter().any(|&b| sw.has(b)) {
+        let back: Vec<_> = l.set.iter()
+            .flat_map(|&b| succ(&f.blocks[b as usize].term))
+            .filter_map(|(t, args)| (t == h).then_some(args))
+            .collect();
+        for (n, &q) in hb.params.iter().enumerate() {
+            if f.tys[q as usize] != LTy::V || !tagged.contains(&q) || sh.contains(&q) || l.inv.contains(&q) || interval_bound(q) {
+                continue;
+            }
+            if !back.is_empty() && back.iter().all(|args| {
+                matches!(l.defs.get(&args[n]), Some(LOp::VAdd(a, b)) if *a == q || *b == q)
+            }) {
+                // A tagged + is also used to concatenate strings. Only change
+                // the copy if a number enters the sum or the loop converts
+                // or orders it. This is a cost filter, not a type proof.
+                let related = |x: LVal| {
+                    let x = l.canon(x);
+                    x == q || back.iter().any(|args| args[n] == x)
+                };
+                let numeric_use = l.defs.values().any(|&op| match op {
+                    LOp::ToNumV(x) | LOp::ToNumMixV(x) | LOp::Opt(OOp::ToNumPrim(x)) => related(*x),
+                    LOp::VCmp(BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge, a, b) => related(*a) || related(*b),
+                    _ => false,
+                });
+                if !numeric_use && !f.blocks.iter().enumerate()
+                    .filter(|(i, _)| !l.set.contains(&(*i as u32)))
+                    .flat_map(|(_, b)| succ(&b.term))
+                    .any(|(t, args)| t == h && matches!(all_defs.get(&args[n]), Some(LOp::BoxF64(_))))
+                {
+                    continue;
+                }
+                debug_assert!(!sunk.contains(&q));
+                sums.push(q);
+                let _ = writeln!(p.decls, "  double D{g}_{q};");
+                let _ = writeln!(o, "  D{g}_{q} = tsn2_d({});", fr.v(q));
+            }
+        }
+    }
     let mut texts: Vec<(u32, String)> = Vec::new();
     for &b in &l.set {
         let bl = &f.blocks[b as usize];
         let o = &mut String::new();
+        // Restore ordinary values before any header check can exit the copy.
+        if b == h {
+            for q in &sums {
+                let _ = writeln!(o, "  {} = tsn2_numr(D{g}_{q});", fr.v(*q));
+            }
+        }
         if b == h
             && let Some((iv, _)) = &range
         {
@@ -2649,7 +2697,11 @@ fn emit(p: &mut Plan, l: &mut Loop, fr: &emit_gc::Frame, strs: &Strings, sw: &sw
                     let _ = write!(blk, "int64_t j{n}_ = {x}; ");
                 }
                 for (n, (q, _)) in ps.iter().enumerate() {
-                    let _ = write!(blk, "{} = t{n}; ", fr.v(*q));
+                    if t == h && sums.contains(q) {
+                        let _ = write!(blk, "D{g}_{q} = tsn2_d(t{n}); ");
+                    } else {
+                        let _ = write!(blk, "{} = t{n}; ", fr.v(*q));
+                    }
                 }
                 for (n, (q, _)) in xs.iter().enumerate() {
                     let _ = write!(blk, "J{g}_{q} = j{n}_; ");
@@ -3121,6 +3173,44 @@ mod tests {
             rest_local: false, inst_hint: 0, length: 2, ptys: vec![LTy::V, LTy::I64], rty: LTy::V,
             locals: vec![], shapes: vec![], mods: vec![], hint: None, rcon: None, gk: Default::default(), locs: vec![],
         }
+    }
+
+    #[test]
+    fn sums_restore_tagged_values_at_the_header_and_require_every_back_edge() {
+        use LTy::{Bool, V};
+        let mut f = field_loop(vec![], false);
+        f.ptys[1] = V;
+        f.tys = vec![V, V, V, V, Bool, V, V, Bool, V];
+        let inst = |dst, op| LInst { dst, op, exc: LExc::None, src: 0 };
+        f.blocks = vec![
+            LBlock { params: vec![], insts: vec![inst(0, LOp::Param(0)), inst(1, LOp::Param(1))], term: LTerm::Jump(1, vec![0, 1]) },
+            LBlock { params: vec![2, 3], insts: vec![inst(4, LOp::VCmp(BinOp::Lt, 2, 3))], term: LTerm::Branch(4, 2, vec![], 3, vec![2]) },
+            LBlock { params: vec![], insts: vec![inst(5, LOp::VAdd(2, 3)), inst(6, LOp::VAdd(3, 3)), inst(7, LOp::TruthyV(5))],
+                term: LTerm::Branch(7, 1, vec![5, 6], 1, vec![5, 5]) },
+            LBlock { params: vec![8], insts: vec![], term: LTerm::Return(8) },
+        ];
+        let emit = |f: &LFunc| plan(f, &emit_gc::frame(f), &Strings::default(), &switch::Switches::new(f)).text;
+        let code = emit(&f);
+        assert!(code.find("!tsn2_isnum(v2)").unwrap() < code.find("D1_2 = tsn2_d(v2);").unwrap());
+        assert!(code.contains("f1_1:;\n  v2 = tsn2_numr(D1_2);\n  v3 = tsn2_numr(D1_3);"));
+        assert!(code.contains("TsnV t0 = v2; v8 = t0; } goto b3;"));
+        assert_eq!(code.matches("D1_2 = tsn2_d(t0); D1_3 = tsn2_d(t1);").count(), 2);
+
+        // A tagged + alone can be string concatenation.
+        let mut unknown = f.clone();
+        unknown.blocks[1].insts[0].op = LOp::VCmp(BinOp::Lt, 0, 1);
+        assert!(!emit(&unknown).contains("D1_"));
+        unknown.tys.push(LTy::F64);
+        unknown.blocks[0].insts.insert(0, inst(9, LOp::ConstF64(0.0)));
+        unknown.blocks[0].insts[1].op = LOp::BoxF64(9);
+        let init = emit(&unknown);
+        assert!(init.contains("D1_2") && !init.contains("D1_3"));
+
+        // Both inputs are still numbers, but the second edge resets v2 independently of its old value.
+        f.blocks[2].term = LTerm::Branch(7, 1, vec![5, 6], 1, vec![6, 5]);
+        let reset = emit(&f);
+        assert!(!reset.contains("D1_2"));
+        assert!(reset.contains("v2 = t0; D1_3 = tsn2_d(t1);"));
     }
 
     #[test]
