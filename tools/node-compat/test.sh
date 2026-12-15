@@ -21,6 +21,7 @@ cases=(
   v2_node_process_ref
   v2_node_stream_bytes
   v2_node_stream_util_predicates
+  v2_node_url_domain
   v2_node_util_parse_env
 )
 if (( $# )); then cases=("$@"); fi

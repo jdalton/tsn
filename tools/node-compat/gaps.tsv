@@ -114,8 +114,6 @@ export	stream	destroy
 export	stream	duplexPair
 export	stream/web	ReadableStreamTee
 export	url	URLPattern
-export	url	domainToASCII
-export	url	domainToUnicode
 export	url	fileURLToPathBuffer
 export	util	convertProcessSignalToExitCode
 export	util	debounce

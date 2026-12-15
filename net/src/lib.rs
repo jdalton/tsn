@@ -15,6 +15,7 @@
 //!   tsn_net_consumed(id, n) the upper layer has consumed n bytes of the response body (when the backlog is too large this side stops reading and waits for this notification)
 //!   tsn_net_cancel(id)      aborts a request: there will be no more events for it
 //!   tsn_net_url(...)        parses an address per the WHATWG URL standard (used for fetch's argument checking)
+//!   tsn_net_idna(...)       converts a domain between Unicode and ASCII without starting a network thread
 //!
 //! Behavior follows Node's fetch (undici): default request headers, redirect rules (at most 20, POST on 301/302 and 303 become GET,
 //! authorization is dropped on cross-origin), content-encoding decompression (gzip / deflate / br, response headers kept as-is), and on error the cause's
@@ -282,6 +283,44 @@ pub unsafe extern "C" fn tsn_net_url(s: *const u8, n: usize, out: *mut *mut u8, 
         *out = Box::into_raw(packed.into_boxed_slice()) as *mut u8;
     }
     1
+}
+
+// Node accepts ASCII hosts with malformed xn-- labels. For display, decode each valid label independently
+// and leave the others alone.
+fn unicode_host(host: &str) -> String {
+    let mut result = String::with_capacity(host.len());
+    for (i, label) in host.split('.').enumerate() {
+        if i != 0 {
+            result.push('.');
+        }
+        if label.starts_with("xn--") {
+            let (decoded, status) = idna::domain_to_unicode(label);
+            if status.is_ok() && !decoded.is_ascii() {
+                result.push_str(&decoded);
+                continue;
+            }
+        }
+        result.push_str(label);
+    }
+    result
+}
+
+/// UTS #46, using the same tables as url::Url. The caller handles percent escapes, forbidden host
+/// characters and IP addresses. Returns null on invalid or empty input. Free the result with tsn_net_free.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tsn_net_idna(s: *const u8, n: usize, unicode: i32, out_len: *mut usize) -> *mut u8 {
+    let Ok(host) = std::str::from_utf8(unsafe { bytes_of(s, n) }) else { return std::ptr::null_mut() };
+    let result = if unicode != 0 {
+        unicode_host(host)
+    } else {
+        let Ok(ascii) = idna::domain_to_ascii(host) else { return std::ptr::null_mut() };
+        ascii
+    };
+    if result.is_empty() {
+        return std::ptr::null_mut();
+    }
+    unsafe { *out_len = result.len() };
+    Box::into_raw(result.into_bytes().into_boxed_slice()) as *mut u8
 }
 
 /// Ports the fetch standard forbids connecting to (ports commonly used by other protocols).
