@@ -343,12 +343,40 @@ TSN2_FN bool tsn2_gen_close_fast(TsnV g) {
   fr->gstate = fr->why == 1 ? 1 : 3;
   return true;
 }
+// Prove a built-in data method without invoking an accessor. In particular,
+// a custom @@iterator can select a different object to step and close.
+TSN2_NATIVE(tsn2_return_this);  // tsn2_lib2.h
+static inline TsnCode2 tsn2_iter_method(TsnV v, TsnStr2 *k) {
+  TsnGetE2 *e = tsn2_getc_find(v, k);
+  if (!e) return NULL;
+  TsnV fn;
+  if (e->what == TSN2_GC_OWN) fn = *tsn2_slot(tsn2_o(v), e->j);
+  else if (e->what == TSN2_GC_PROTO) fn = *e->p;
+  else return NULL;
+  return tsn2_isfn(fn) ? ((TsnFn2 *)tsn2_o(fn))->code : NULL;
+}
+TSN2_FN TsnV tsn2_coll_fast_record(TsnV v) {
+  TsnHC2 *h = tsn2_o(v)->hc;
+  if (h->kind == TSN2_K_MAP || h->kind == TSN2_K_SET) {
+    bool map = h->kind == TSN2_K_MAP;
+    if (tsn2_grp_coll && tsn2_iter_method(v, tsn2_k_symiter) != (map ? tsn2_mapp_entries : tsn2_setp_values)) return TSN2_UNDEF;
+    TsnObj2 *proto = map ? tsn2_colliter_proto : tsn2_setiter_proto;
+    if (tsn2_iter_method(tsn2_ov(proto), tsn2_k_next) != tsn2_colliter_next) return TSN2_UNDEF;
+    return tsn2_coll_iter((TsnColl2 *)tsn2_o(v), map ? 2 : 1);
+  }
+  if (h->kind == TSN2_K_COLLITER) {
+    TsnCode2 select = tsn2_iter_method(v, tsn2_k_symiter);
+    if ((select == tsn2_iter_self || select == tsn2_return_this) && tsn2_iter_method(v, tsn2_k_next) == tsn2_colliter_next)
+      return v;
+  }
+  return TSN2_UNDEF;
+}
 TSN2_FN TsnV tsn2_get_iterator(TsnV v) {
   if (tsn2_isarr(v)) return tsn2_iter_new(v, TSN2_IT_ARRAY);
   if (tsn2_isstr(v)) return tsn2_iter_new(v, TSN2_IT_STRING);
   if (tsn2_isobj(v)) {
     if (tsn2_o(v)->hc == tsn2_gen_hc && tsn2_gen_iter_plain()) return tsn2_iter_new(v, TSN2_IT_GEN);
-    TsnV ci = tsn2_coll_iterable(v);
+    TsnV ci = tsn2_coll_fast_record(v);
     if (ci != TSN2_UNDEF) return tsn2_iter_new(ci, TSN2_IT_COLL);
     return tsn2_iter_generic(v);
   }
@@ -370,7 +398,7 @@ TSN2_FN __attribute__((noinline)) TsnV tsn2_get_iterator_other(TsnIter2 *it, Tsn
 #ifdef TSN2_MULTI
     if (h == tsn2_arr_root || h->kind == TSN2_K_ARRAY) { TsnV r = tsn2_iter_init(it, v, TSN2_IT_ARRAY); it->stk = 1; return r; }
 #endif
-    TsnV ci = tsn2_coll_iterable(v);
+    TsnV ci = tsn2_coll_fast_record(v);
     if (ci != TSN2_UNDEF) { TsnV r = tsn2_iter_init(it, ci, TSN2_IT_COLL); it->stk = 1; return r; }
     return tsn2_iter_generic_in(it, v);
   }
