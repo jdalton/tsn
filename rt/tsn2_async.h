@@ -1515,7 +1515,7 @@ TSN2_FN void tsn2_init_async(void) {
   tsn2_init_iter();
   tsn2_immediate_hc = tsn2_kind_root(TSN2_K_ARRITER + 2, mp);
   // Promise
-  TsnHC2 *pph = tsn2_hc_new(); pph->cap = 8;
+  TsnHC2 *pph = tsn2_hc_newroot(8, TSN2_K_PLAIN, tsn2_object_proto);
   tsn2_prom_proto = tsn2_obj_alloc(pph);
   tsn2_prom_hc = tsn2_kind_root(TSN2_K_PROMISE, tsn2_prom_proto); tsn2_prom_hc->cap = 1;   // TsnPromObj2
   TsnV pc = tsn2_closure_c(tsn2_promise_call, tsn2_promise_construct, 0, "Promise", 0, NULL);
