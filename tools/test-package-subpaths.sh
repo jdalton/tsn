@@ -50,6 +50,9 @@ done
 
 # Even a single module can both import a subpath statically and ask Node
 # to look up that same spelling at run time, with different outcomes.
+# Leave a file-only subpath so Node rejects import() with ERR_MODULE_NOT_FOUND.
+rm "$pkg/util/index.js"
+rmdir "$pkg/util"
 cat >>main.ts <<'TS'
 import("@scope/lib/util").then(() => console.log("unexpected"), err => console.log(err.code));
 TS
