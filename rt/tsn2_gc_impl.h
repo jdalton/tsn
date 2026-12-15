@@ -1111,6 +1111,7 @@ TSN2_FN void tsn2_visit_sec_roots(void) {
   if (__start_tsn2_roots) for (TsnV *const *r = __start_tsn2_roots; r < __stop_tsn2_roots; r++) tsn2_visit_v(*r);
   if (__start_tsn2_oroots) for (struct TsnObj2 **const *r = __start_tsn2_oroots; r < __stop_tsn2_oroots; r++) tsn2_visit_p((void **)(void *)*r);
 }
+static inline bool tsn2_gen_frame_done(const void *fr);   // tsn2_async.h
 // Scan conservative (raw non-tagged) words of a CONS or embedded-frame GEN block during minor Phase 1
 TSN2_FN void tsn2_cons_pin_words(void *p, bool mark_live) {
   TsnGcHdr2 *hd = TSN2_HDR(p);
@@ -1123,6 +1124,9 @@ TSN2_FN void tsn2_cons_pin_words(void *p, bool mark_live) {
     uint32_t cap = o->hc->cap;
     void *fr = (void *)(uintptr_t)o->s[cap];
     if (fr == (void *)&o->s[cap + 1]) {
+      // A completed generator never resumes and tsn2_gen_trace ignores its frame.
+      // No raw frame pointer needs pinning before relocation. Keep marking unchanged.
+      if (!mark_live && tsn2_gen_frame_done(fr)) return;
       w = (const TsnV *)fr;
       // nw sits in TsnGFrame2; bound conservatively by remaining words in block
       uint32_t rem = hd->words > (1 + cap + 1) ? hd->words - (1 + cap + 1) : 0;

@@ -27,6 +27,10 @@ typedef struct TsnGFrame2 {
   uint32_t nw;      // the frame's size in words (the cards tsn2_gframe_run dirties; the trace of a generator's frame)
   TsnSlot2 s[];
 } TsnGFrame2;
+// Only for the embedded frame of a synchronous generator. Its completion is terminal.
+static inline bool tsn2_gen_frame_done(const void *fr) {
+  return ((const TsnGFrame2 *)fr)->gstate == 3;
+}
 // the frame of an async function / async generator: what only they need (their reaction to an await, the result promise or
 // the request queue), then the frame. A generator's frame has none of it: 40 bytes less in every generator object (yaml
 // makes 2.9 million of them, half of what it allocates; REPORT-v2bun round 7). The block starts at r: the await's reaction,
@@ -143,7 +147,7 @@ TSN2_FN void tsn2_gen_trace(void *p) {
   tsn2_visit_inline(o, cap);
   TsnGFrame2 *fr = (TsnGFrame2 *)tsn2_hidden(o);
   if ((void *)fr != (void *)&o->s[cap + 1]) { tsn2_visit_p((void **)(void *)&o->s[cap]); return; }
-  if (fr->gstate == 3) return;   // completed generator: frame is never read again
+  if (tsn2_gen_frame_done(fr)) return;
   if (fr->env) tsn2_gc_conservative((uint64_t)(uintptr_t)fr->env);
   tsn2_visit_v(&fr->this_);
   TsnV *w = (TsnV *)(void *)fr;
