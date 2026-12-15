@@ -73,12 +73,10 @@ After:  `import * as a from "./plugins/a.js"; import * as b from "./plugins/b.js
 Before: `(fs as any).readFileSync = fake;`
 After:  `function load(read: (p: string) => string = (p) => fs.readFileSync(p, "utf8")) { … }`
 
-## TSN1008 — WebAssembly
-**What:** `WebAssembly.*` and packages built on a `.wasm` module.
-**Why:** no WebAssembly engine is embedded. These compile to throw `TsnUnsupportedError` where they run, so a program's own fallback works.
-**Rewrite:** use a native TypeScript implementation, or keep the `try`/`catch` fallback the program already has.
-Before: `const { instance } = await WebAssembly.instantiate(bytes);`
-After:  `try { … } catch { /* pure TypeScript path */ }`
+## TSN1008 — WebAssembly modules unknown at build time
+**What:** the application loads WebAssembly bytes that were unavailable to the compiler.
+**Why:** tsn compiles known modules ahead of time. A runtime request for unknown bytes throws a WebAssembly compile error.
+**Rewrite:** for an external module, use `TSN_V2_WASM="$PWD/path/to/file.wasm" tsn build src/main.ts`. Separate multiple paths with `:`. If the library reads the file at runtime, ship the same bytes and configure its loader to find them. A library that generates fresh modules at runtime needs a fallback.
 
 ## TSN1009 — V8-specific details
 **What:** reading `Error.prototype.stack` text, `%Debug` intrinsics, `v8` heap internals.

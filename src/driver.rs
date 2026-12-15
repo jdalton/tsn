@@ -406,7 +406,7 @@ fn options_key(o: &Opts, config: &Path) -> String {
 }
 
 // A generated module is valid only while no file resides at its virtual path.
-// Normal dependency paths are absolute. Keep this format in sync with compiler/ts/cache.ts.
+// Source paths are absolute. Explicit Wasm inputs may also be relative. Keep this format in sync with compiler/ts/cache.ts.
 fn absent_file(dep: &Path) -> Option<&Path> {
     dep.to_str()?.strip_prefix("!absent:").map(Path::new)
 }
@@ -979,7 +979,7 @@ fn watch(o: &Opts, c: &Ctx) -> i32 {
 /// Record file dependencies and virtual-path exclusions, omitting bundled libraries.
 pub fn write_depfile(names: impl Iterator<Item = String>) {
     let Ok(path) = std::env::var("TSN_DEPFILE") else { return };
-    let mut v: Vec<String> = names.filter(|n| n.starts_with("!absent:") || Path::new(n).is_file()).collect();
+    let mut v: Vec<String> = names.chain(crate::wasm::external_modules()).filter(|n| n.starts_with("!absent:") || Path::new(n).is_file()).collect();
     v.sort();
     v.dedup();
     let text: String = v.iter().map(|n| format!("{n}\n")).collect();
