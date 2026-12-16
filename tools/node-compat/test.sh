@@ -6,7 +6,13 @@ export TSN_NO_TELEMETRY=1 TSN_LIB="$PWD/lib" NODE_NO_DEPRECATION=1
 compiler=${TSN:-"$PWD/target/release/tsn"}
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
+# macOS doesn't ship GNU timeout. Bound both compiler runs and EOF waits.
+if ! command -v timeout >/dev/null; then
+  timeout() { perl -e 'alarm shift; exec @ARGV or die $!' "$@"; }
+fi
 cases=(
+  v2_node_23_readline_fs_streams
+  v2_node_readstream_eof
   v2_node_builtin_registry
   v2_node_http2_settings
   v2_node_events_listener_count

@@ -83,6 +83,11 @@ jobs:
           (cd icu && cargo build --release)
           (cd net && cargo build --release)
 
+      - name: Compare file streams and readline with Node on kqueue
+        if: matrix.target == 'darwin-aarch64'
+        timeout-minutes: 12
+        run: bash tools/node-compat/test.sh v2_node_23_readline_fs_streams v2_node_readstream_eof
+
       - name: Compare ported APIs with Node (Forge and C)
         if: matrix.target == 'linux-x86_64'
         run: |
