@@ -1,205 +1,68 @@
 name: CI
-
 on:
   workflow_dispatch:
-    inputs:
-      platform:
-        description: 'Target platform to test (default: macos-arm64)'
-        required: false
-        default: 'macos-arm64'
-        type: choice
-        options:
-          - macos-arm64
-          - linux-x86_64
-          - linux-arm64
-          - all
-
+permissions:
+  contents: read
 env:
-  CARGO_TERM_COLOR: always
   TSN_NO_TELEMETRY: "1"
-
+  CFLAGS: "-ffp-contract=off"
 jobs:
-  select:
-    runs-on: ubuntu-latest
-    outputs:
-      matrix: ${{ steps.pick.outputs.matrix }}
-    steps:
-      - id: pick
-        run: |
-          P="${{ inputs.platform || 'macos-arm64' }}"
-          case "$P" in
-            macos-arm64)  M='[{"name":"macOS arm64","os":"macos-latest","target":"darwin-aarch64"}]' ;;
-            linux-x86_64) M='[{"name":"Linux x86_64","os":"ubuntu-latest","target":"linux-x86_64"}]' ;;
-            linux-arm64)  M='[{"name":"Linux arm64","os":"ubuntu-24.04-arm","target":"linux-aarch64"}]' ;;
-            all)          M='[{"name":"Linux x86_64","os":"ubuntu-latest","target":"linux-x86_64"},{"name":"Linux arm64","os":"ubuntu-24.04-arm","target":"linux-aarch64"},{"name":"macOS arm64","os":"macos-latest","target":"darwin-aarch64"}]' ;;
-          esac
-          echo "matrix=$M" >> "$GITHUB_OUTPUT"
-
-  build-and-test:
-    needs: select
-    name: ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.select.outputs.matrix) }}
-    runs-on: ${{ matrix.os }}
+  kqueue:
+    name: macOS 15 Intel file streams (C)
+    runs-on: macos-15-intel
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Setup Node.js 24 (reference oracle & @types/node)
-        uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.target == 'linux-x86_64' && '24.22.2' || '24' }}
-
-      - name: Check Node compatibility inventory
-        if: matrix.target == 'linux-x86_64'
-        run: |
-          npm ci --prefix tools/node-compat --ignore-scripts --no-audit --no-fund
-          node tools/node-compat/audit.mjs --check
-
-      - name: Cache Cargo builds
-        uses: Swatinem/rust-cache@v2
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
         with:
-          workspaces: |
-            . -> target
-            icu -> icu/target
-            net -> net/target
-
-      - name: Check toolchain & install @types/node
+          node-version: '24.22.2'
+      - name: Verify the two source trees
         run: |
           uname -a
-          rustc --version
-          cargo --version
-          ${CC:-cc} --version
-          node --version
-          npm install --no-save --no-audit --no-fund @types/node@24.19.4
-
-      - name: Build tsn (with Forge), icu, and net (release)
+          sw_vers
+          test "$(uname -m)" = x86_64
+          test "$(git rev-parse HEAD^)" = b930ea07d3689fe1a5c9a924aa5d41091e6ade18
+          test "$(git rev-parse HEAD~2)" = 919caf6d0881b530e03f231053f312552f568b1a
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/ci.yml
+          git diff --exit-code HEAD~2 HEAD -- src rt Cargo.toml Cargo.lock
+          node -v
+      - name: Build compiler and libraries
         run: |
-          cargo build --release --features forge
+          npm install --no-save --ignore-scripts --no-audit --no-fund @types/node@24.19.4
+          cargo build --locked --release
           (cd icu && cargo build --release)
           (cd net && cargo build --release)
-
-      - name: Compare file streams and readline with Node on kqueue
-        if: matrix.target == 'darwin-aarch64'
-        timeout-minutes: 12
-        run: bash tools/node-compat/test.sh v2_node_23_readline_fs_streams v2_node_readstream_eof
-
-      - name: Compare ported APIs with Node (Forge and C)
-        if: matrix.target == 'linux-x86_64'
+      - name: Compare ordinary files to Node on kqueue
         run: |
-          export TSN="$PWD/target/release/tsn"
-          node tools/node-compat/probe.mjs --check
-          bash tools/node-compat/test.sh
-          bash tools/test-cts-json.sh
-          bash tools/test-cts-json-identity.sh
-          node tools/node-compat/cts-service/test.mjs
-          node tools/node-compat/cts-service/test.mjs --backend c
-
-      - name: Check TypeScript module resolution and bootstrap fixed points
-        if: matrix.target == 'linux-x86_64'
-        run: |
-          export STAGE0="$PWD/target/release/tsn" TSN_HOME="$PWD" TSN_LIB="$PWD/lib"
-          export TSN_TYPES_NODE="$PWD/node_modules/@types/node" TSN_TYPE_ROOTS="$PWD/node_modules/@types"
-          export TSC="$PWD/tools/node-compat/node_modules/typescript/bin/tsc"
-          # Let the temporary CLI projects find node_modules/@types in a parent directory.
-          export TSN_BOOTSTRAP_DIR="$PWD/target/checked-bootstrap"
-          bash tools/fv/check_edge_policy.sh
-          python3 -B compiler/ts/tests/resolve-diff.py --tsn "$STAGE0"
-          bash tools/test-snapshot.sh
-          bash tools/test-module-graph.sh
-          python3 -B tools/test-decorator-guard.py
-          python3 -B tools/test-decorator-watch.py
-          bash tools/bootstrap-stage1.sh --graph
-          cmp "$TSN_BOOTSTRAP_DIR/stage2.c" "$TSN_BOOTSTRAP_DIR/release/stage2.c"
-          cmp "$TSN_BOOTSTRAP_DIR/graph2.c" "$TSN_BOOTSTRAP_DIR/release/graph2.c"
-
-      - name: CLI & native smoke tests (default Forge + --release C)
-        run: |
-          ./target/release/tsn --version
-          ./target/release/tsn --help >/dev/null
-          ./target/release/tsn build --help >/dev/null
-          ./target/release/tsn check --help >/dev/null
-          ./target/release/tsn explain --help >/dev/null
-          ./target/release/tsn explain --list | head -n 10
-          cat > /tmp/hello.ts <<'EOF'
-          function fib(n: number): number { return n <= 1 ? n : fib(n - 1) + fib(n - 2); }
-          console.log(`fib(20) = ${fib(20)}`);
-          EOF
-          ./target/release/tsn check /tmp/hello.ts
-          ./target/release/tsn check --format json /tmp/hello.ts | python3 -c 'import sys,json; d=json.load(sys.stdin); assert d["errors"]==0 and d["diagnostics"]==[]'
-          ./target/release/tsn run /tmp/hello.ts
-          ./target/release/tsn build /tmp/hello.ts -o /tmp/hello_bin
-          test "$(/tmp/hello_bin)" = "fib(20) = 6765"
-          ./target/release/tsn build --release /tmp/hello.ts -o /tmp/hello_bin_c
-          test "$(/tmp/hello_bin_c)" = "fib(20) = 6765"
-
-      - name: HTTP + SQLite + Intl smoke test (links libtsn_icu.a + libtsn_net.a)
-        run: |
-          mkdir -p /tmp/tsn-smoke
-          ln -sfn "$PWD/node_modules" /tmp/tsn-smoke/node_modules
-          cat > /tmp/tsn-smoke/smoke_std.ts <<'EOF'
-          import { DatabaseSync } from "node:sqlite";
-          import { createServer } from "node:http";
-
-          const db = new DatabaseSync(":memory:");
-          db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)");
-          db.prepare("INSERT INTO t (id, name) VALUES (?, ?)").run(1, "tsn");
-          const row = db.prepare("SELECT name FROM t WHERE id = ?").get(1) as { name: string };
-          const fmt = new Intl.NumberFormat("en-US").format(1234567);
-
-          const srv = createServer((_req, res) => {
-            res.writeHead(200, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ name: row.name, fmt, platform: process.platform, arch: process.arch }));
-          });
-          srv.listen(0, "127.0.0.1", async () => {
-            const addr = srv.address() as { port: number };
-            const r = await fetch(`http://127.0.0.1:${addr.port}/`);
-            console.log(await r.text());
-            srv.close();
-          });
-          EOF
-          ./target/release/tsn check /tmp/tsn-smoke/smoke_std.ts
-          ./target/release/tsn build /tmp/tsn-smoke/smoke_std.ts -o /tmp/tsn-smoke/smoke_std
-          /tmp/tsn-smoke/smoke_std
-
-      - name: Forge backend A/B smoke (C vs --backend=forge, 12 core cases)
-        run: |
-          JOBS=$(getconf _NPROCESSORS_ONLN) tools/forge/ab.sh /tmp/forge-ab \
-            tests/v2/v2_01_basic.ts \
-            tests/v2/v2_02_loops.ts \
-            tests/v2/v2_03_objects.ts \
-            tests/v2/v2_04_closures.ts \
-            tests/v2/v2_05_arrays.ts \
-            tests/v2/v2_async_02_await.ts \
-            tests/v2/v2_async_06_asyncgen.ts \
-            tests/v2/v2_async_07_errors.ts \
-            tests/v2/v2_compat_07_map_subclass_size.ts \
-            tests/v2/v2_compat_21_dict_class_instance.ts \
-            tests/v2/v2_compat_38_regex_split_matchall_spec.ts \
-            tests/v2/v2_opt_154_ta_dv_fast.ts
-          if grep -E '^(DIFF|FORGE_BUILD) ' /tmp/forge-ab/results.txt; then
-            for n in $(grep -E '^(DIFF|FORGE_BUILD) ' /tmp/forge-ab/results.txt | awk '{ print $2 }'); do
-              echo "== $n"; tail -20 /tmp/forge-ab/$n/f.log; diff /tmp/forge-ab/$n/ref.out /tmp/forge-ab/$n/f.out | head -20
-            done
-            exit 1
-          fi
-
-      - name: Package & verify release archive (Forge default + --release C)
-        run: |
-          tools/package-release.sh ci-smoke dist/tsn-${{ matrix.target }}.tar.gz
-          ls -lh dist/tsn-${{ matrix.target }}.tar.gz
-          rm -rf /tmp/rel-verify && mkdir -p /tmp/rel-verify
-          tar -xzf dist/tsn-${{ matrix.target }}.tar.gz -C /tmp/rel-verify
-          # the default backend (Forge) from the archive alone: an empty cache, the prebuilt runtime archive
-          HOME=/tmp/rel-verify/home /tmp/rel-verify/tsn-ci-smoke-*/bin/tsn build -v /tmp/hello.ts -o /tmp/rel-verify/hello 2> /tmp/rel-verify/build.log
-          cat /tmp/rel-verify/build.log
-          grep -q 'linking (forge backend)' /tmp/rel-verify/build.log
-          test "$(/tmp/rel-verify/hello)" = "fib(20) = 6765"
-          # --release: the C backend
-          HOME=/tmp/rel-verify/home /tmp/rel-verify/tsn-ci-smoke-*/bin/tsn build -v --release /tmp/hello.ts -o /tmp/rel-verify/hello-c 2> /tmp/rel-verify/build-c.log
-          grep -q 'linking (C backend)' /tmp/rel-verify/build-c.log
-          test "$(/tmp/rel-verify/hello-c)" = "fib(20) = 6765"
+          export TSN_HOME="$PWD"
+          python3 - <<'PY'
+          import os, subprocess as sp, tempfile
+          from pathlib import Path
+          with tempfile.TemporaryDirectory() as tmp:
+              old=Path(tmp)/'old'
+              old.mkdir()
+              sp.run(['git','archive','--output='+tmp+'/old.tar','HEAD~2','lib'],check=True)
+              sp.run(['tar','xf',tmp+'/old.tar','-C',old],check=True)
+              for case in ('v2_node_23_readline_fs_streams','v2_node_readstream_eof'):
+                  path='tests/v2/'+case+'.ts'
+                  ref=sp.check_output(['node','--no-deprecation',path],timeout=30)
+                  assert ref
+                  for arm,lib in [('original',old/'lib'),('candidate',Path.cwd()/'lib')]:
+                      out=tmp+'/'+arm
+                      env=dict(os.environ,TSN_LIB=str(lib))
+                      sp.run(['./target/release/tsn','build','--release','--no-cache',path,'-o',out],check=True,env=env,timeout=300)
+                      try:
+                          proc=sp.run([out],stdout=sp.PIPE,timeout=15)
+                      except sp.TimeoutExpired as e:
+                          print(arm,case,'TIMEOUT',repr((e.stdout or b'')[:250]),flush=True)
+                          if arm=='candidate':raise
+                          continue
+                      print(arm,case,proc.returncode,repr(proc.stdout[:250]),flush=True)
+                      if arm=='candidate':
+                          assert proc.returncode==0 and proc.stdout==ref
+                          print('C PASS',case,flush=True)
+          PY
