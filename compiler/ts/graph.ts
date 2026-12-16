@@ -1,3 +1,4 @@
+import { mayEmit } from "./emit-policy.ts";
 import { readFileSync } from "node:fs";
 import { moduleEdges, resolveEdges, type GraphFile } from "./module-graph.ts";
 import { OsFs } from "./resolve.ts";
@@ -10,7 +11,12 @@ if (!input || !nodeLib || process.argv.length !== 4) {
 }
 const fs = new OsFs();
 if (input === "--check-v1") {
-  const files: GraphFile[] = JSON.parse(readFileSync(0, "utf8"));
+  type LiveFile = GraphFile & { runtime: boolean; decorated: boolean };
+  const files: LiveFile[] = JSON.parse(readFileSync(0, "utf8"));
+  for (const file of files) {
+    if (typeof file.runtime !== "boolean" || typeof file.decorated !== "boolean") process.exit(2);
+    if (!mayEmit(file.runtime, file.decorated)) process.exit(1);
+  }
   const edges = resolveEdges(files, fs, fs.real(nodeLib));
   for (const edge of edges) console.log(JSON.stringify(edge));
   console.log("TSN-GRAPH/1 " + edges.length);

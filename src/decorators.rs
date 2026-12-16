@@ -10,14 +10,26 @@ use tsrs_core::{ModuleKind, P, Tristate};
 use tsrs_tsoptions::ParsedCommandLine;
 use tsrs_vfs::{FS, wrapvfs};
 
-fn has_decorator(node: P<Node>) -> bool {
-    node.kind() == Kind::Decorator || node.for_each_child(&mut has_decorator)
+pub fn first(file: P<SourceFile>) -> Option<P<Node>> {
+    fn visit(node: P<Node>) -> Option<P<Node>> {
+        if node.kind() == Kind::Decorator {
+            return Some(node);
+        }
+        let mut found = None;
+        node.for_each_child(&mut |child| {
+            found = visit(child);
+            found.is_some()
+        });
+        found
+    }
+    if file.is_declaration_file() || !file.text().contains('@') { return None; }
+    visit(file.as_node())
 }
 
 pub fn needed(program: &Program) -> bool {
     program.options().experimental_decorators.is_true() && program.source_files().iter().any(|&f| {
         !f.is_declaration_file() && npm::is_ts_name(f.file_name()) && !f.file_name().contains("/node_modules/")
-            && f.text().contains('@') && has_decorator(f.as_node())
+            && first(f).is_some()
     })
 }
 

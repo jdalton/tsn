@@ -52,6 +52,7 @@ graph_entry=compiler/ts/graph.ts
 if (( graph_mode )); then
     unset TSN_MODULE_GRAPH_CHECK TSN_MODULE_GRAPH_DIR
     python3 -B tools/fv/verify_edge_policy.py
+    python3 -B tools/fv/check_emit_policy.py
     "$stage0" build --no-cache --backend forge "$graph_entry" -o "$scratch/seed"
 fi
 

@@ -6,6 +6,8 @@ use tsrs_ast::{Kind, Node, OuterExpressionKinds, SourceFile, is_type_only_import
 use tsrs_checker::Checker;
 use tsrs_core::P;
 
+pub const DECORATOR: &str = "TypeScript decorators are not supported without lowering. Compile standard decorators to JavaScript first.";
+
 pub fn unsupported_syntax(c: &mut Checker, f: P<SourceFile>, rep: &mut Report) {
     visit(c, f, rep, false)
 }
@@ -17,7 +19,7 @@ pub fn after_legacy(c: &mut Checker, f: P<SourceFile>, rep: &mut Report) {
 fn visit(c: &mut Checker, f: P<SourceFile>, rep: &mut Report, legacy: bool) {
     fn walk(c: &mut Checker, f: P<SourceFile>, n: P<Node>, rep: &mut Report, legacy: bool) {
         let diagnostic = match n.kind() {
-            Kind::Decorator if !legacy => Some(("TSN2002", "TypeScript decorators are not supported yet. tsn skips applying them.")),
+            Kind::Decorator if !legacy => Some(("TSN2002", DECORATOR)),
             Kind::NewExpression if is_worker(c, n.as_new_expression().expression) => {
                 Some(("TSN2042", "Constructing a Worker from node:worker_threads is not supported yet."))
             }

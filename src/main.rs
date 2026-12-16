@@ -578,7 +578,7 @@ fn main_inner() {
                     ice_loc: None,
                     quiet_notice,
                 });
-                if dopts.format == diag::Format::Json {
+                if dopts.format == diag::Format::Json || d.message == diag::check::DECORATOR {
                     let mut rep = diag::Report::new();
                     rep.push(d);
                     rep.finish(&dopts);
@@ -627,7 +627,7 @@ fn main_inner() {
                 ice_loc: None,
                 quiet_notice,
             });
-            if dopts.format == diag::Format::Json {
+            if dopts.format == diag::Format::Json || d.message == diag::check::DECORATOR {
                 let mut rep = diag::Report::new();
                 rep.push(d);
                 rep.finish(&dopts);

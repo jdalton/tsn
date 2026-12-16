@@ -106,7 +106,7 @@ Set `emitDecoratorMetadata: true` when the framework needs runtime type informat
 The compiler checks original TypeScript, captures JavaScript in memory, and compiles it in the same invocation. No separate `tsc` or `tsrs` command is needed.
 A generated JavaScript path must not conflict with a sibling file. Move previous JavaScript output to a separate directory.
 TypeScript 5 projects relying on older defaults may need explicit strictness settings. The compiler preserves type errors.
-Standard ECMAScript decorators remain unsupported and `tsn check` reports each occurrence.
+Standard ECMAScript decorators remain unsupported. `tsn check` reports them in project sources. `build` and `run` reject decorators left in runtime modules, even with type checking disabled. Lower standard decorators with TypeScript first if needed.
 **Why:** classes become fixed C structs with static dispatch. Some forms need dynamic objects. Standard decorators require a different runtime protocol from legacy TypeScript decorators.
 **Rewrite:** use plain methods and fields, move setup code into the constructor, or call the decorator's registration logic explicitly.
 Before: `const C = class { static { init(); } };`

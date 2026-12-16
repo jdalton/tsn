@@ -365,7 +365,7 @@ fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
 }
 
 /// The options part of the fingerprint: tsconfig text (and the base it extends), driver options, TSN_* environment.
-fn options_key(o: &Opts, config: &Path) -> String {
+fn options_key(o: &Opts, config: &Path, watched: &mut Vec<PathBuf>) -> String {
     let mut h = Fnv::new();
     let mut c = Some(config.to_path_buf());
     // the tsconfig and the chain it extends (only the generated one and its base: deeper `extends` chains are hashed by text too when
@@ -389,6 +389,7 @@ fn options_key(o: &Opts, config: &Path) -> String {
                 }
             }
         }
+        if o.watch { watched.push(p); }
         n += 1;
     }
     for f in &o.cc_flags {
@@ -453,6 +454,7 @@ fn read_deps(path: &Path) -> Option<Vec<PathBuf>> {
 struct Ctx {
     home: PathBuf,
     config: PathBuf,
+    watched_configs: Vec<PathBuf>,
     version: String,
     options: String,
     /// cache/run/<key>.deps: the dependency list of the last successful build of this project with these options
@@ -467,10 +469,11 @@ fn ctx(o: &Opts) -> Result<Ctx, String> {
 }
 
 fn cache_context(o: &Opts, home: PathBuf, config: PathBuf, version: String) -> Ctx {
-    let options = options_key(o, &config);
+    let mut watched_configs = Vec::new();
+    let options = options_key(o, &config, &mut watched_configs);
     let key = Fnv::new().field(config.to_string_lossy().as_bytes()).field(version.as_bytes()).field(options.as_bytes()).hex();
     let manifest = cache_dir().join("run").join(format!("{key}.deps"));
-    Ctx { home, config, version, options, manifest }
+    Ctx { home, config, watched_configs, version, options, manifest }
 }
 
 /// The cached executable for the current sources, if any.
@@ -882,7 +885,7 @@ pub fn main(args: &[String]) -> i32 {
         };
     }
     if o.watch {
-        return watch(&o, &c);
+        return watch(&o, c);
     }
     match obtain(&o, &c) {
         Ok(b) => {
@@ -934,7 +937,7 @@ fn snapshot(files: &[PathBuf]) -> Vec<Option<(u64, SystemTime, Option<PathBuf>)>
 }
 
 /// `tsn run --watch`: build and run; when a source file changes, stop the program (SIGTERM, then SIGKILL after 2 s), rebuild, rerun.
-fn watch(o: &Opts, c: &Ctx) -> i32 {
+fn watch(o: &Opts, mut c: Ctx) -> i32 {
     let tty = std::io::IsTerminal::is_terminal(&std::io::stderr());
     let note = |s: &str| {
         if tty {
@@ -945,9 +948,10 @@ fn watch(o: &Opts, c: &Ctx) -> i32 {
     };
     loop {
         // the project file itself and the entry are always watched (even when the compiler failed before listing anything)
-        let mut files: Vec<PathBuf> = vec![c.config.clone(), abs(&o.project)];
+        let mut files = std::mem::take(&mut c.watched_configs);
+        files.push(abs(&o.project));
         let mut child = None;
-        match obtain(o, c) {
+        match obtain(o, &c) {
             Ok(b) => {
                 files.extend(b.deps);
                 match Command::new(&b.exe).args(&o.prog_args).spawn() {
@@ -991,6 +995,10 @@ fn watch(o: &Opts, c: &Ctx) -> i32 {
             let _ = ch.kill();
             let _ = ch.wait();
         }
+        // The source may be unchanged when compiler options change. Refresh
+        // both the generated entry config and the key used by obtain().
+        let config = project_config(&o.project).unwrap_or(c.config);
+        c = cache_context(o, c.home, config, c.version);
         note("change detected; rebuilding");
         let _ = std::io::stderr().flush();
     }

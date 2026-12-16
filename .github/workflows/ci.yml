@@ -106,6 +106,8 @@ jobs:
           python3 -B compiler/ts/tests/resolve-diff.py --tsn "$STAGE0"
           bash tools/test-snapshot.sh
           bash tools/test-module-graph.sh
+          python3 -B tools/test-decorator-guard.py
+          python3 -B tools/test-decorator-watch.py
           bash tools/bootstrap-stage1.sh --graph
           cmp "$TSN_BOOTSTRAP_DIR/stage2.c" "$TSN_BOOTSTRAP_DIR/release/stage2.c"
           cmp "$TSN_BOOTSTRAP_DIR/graph2.c" "$TSN_BOOTSTRAP_DIR/release/graph2.c"

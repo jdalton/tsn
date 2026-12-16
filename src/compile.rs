@@ -186,10 +186,6 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
     if let Some(dir) = std::env::var_os("TSN_MODULE_GRAPH_DIR") {
         crate::module_graph::write_reference(std::path::Path::new(&dir), c, files, &lib, &npm).map_err(|e| e.to_string())?;
     }
-    if let Some(helper) = std::env::var_os(crate::module_graph::CHECK) {
-        crate::module_graph::cross_check(std::path::Path::new(&helper), c, files, &lib, &npm)
-            .map_err(|e| format!("module graph cross-check: {e}"))?;
-    }
     npm.entry = entry.file_name().to_string();
     let mut cyclic = rustc_hash::FxHashSet::default();
     let program = module_order_cyc(c, entry, &lib, &npm, &mut cyclic)?;
@@ -335,6 +331,25 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
                 dynamic.insert(key, Ok(npm::Dyn::Module { target: t, eval: graph }));
             }
         }
+    }
+    // Only the final execution closure matters here. A type-only import can
+    // bring an implementation into the checker without emitting its code.
+    // The checked bootstrap can veto emission. Always enforce the invariant
+    // locally too, including when an older helper accepts the input.
+    let checked = std::env::var_os(crate::module_graph::CHECK).map(|helper| {
+        crate::module_graph::cross_check(std::path::Path::new(&helper), c, files, &lib, &npm, &all)
+    });
+    for &file in &all {
+        if let Some(node) = crate::decorators::first(file) {
+            let start = node.pos().source_offset().unwrap_or(0) as usize;
+            let end = node.end().source_offset().unwrap_or(start as u32) as usize;
+            crate::diag::set_file_text(file.file_name(), file.text());
+            let pos = crate::diag::node_marker(file.file_name(), file.text(), start, end);
+            return Err(format!("{}{pos}", crate::diag::check::DECORATOR));
+        }
+    }
+    if let Some(result) = checked {
+        result.map_err(|e| format!("module graph cross-check: {e}"))?;
     }
     npm.assign_asset_owners(&all);
     npm.dynamic = dynamic;

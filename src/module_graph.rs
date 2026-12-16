@@ -132,7 +132,8 @@ fn reference(
 // The general TSNS snapshot includes entire source files, diagnostics and type
 // strings. Send only the syntax facts and checker fallback needed by graph.ts.
 // In particular, do not send the live npm table or any Rust runtime answers.
-fn request(checker: &mut Checker, sources: &[P<SourceFile>], npm: &npm::Modules) -> Result<Vec<u8>> {
+fn request(checker: &mut Checker, sources: &[P<SourceFile>], npm: &npm::Modules, emitted: &[P<SourceFile>]) -> Result<Vec<u8>> {
+    let emitted: rustc_hash::FxHashSet<_> = emitted.iter().copied().collect();
     let ids: rustc_hash::FxHashMap<_, _> =
         sources.iter().enumerate().map(|(i, f)| (f.file_name(), i)).collect();
     let mut out = vec![b'['];
@@ -142,7 +143,9 @@ fn request(checker: &mut Checker, sources: &[P<SourceFile>], npm: &npm::Modules)
         }
         let path = quote(file.file_name());
         let esm = npm::has_esm_syntax(file);
-        write!(out, r#"{{"path":{path},"esmSyntax":{esm},"sites":["#)?;
+        let runtime = emitted.contains(&file);
+        let decorated = crate::decorators::first(file).is_some();
+        write!(out, r#"{{"path":{path},"esmSyntax":{esm},"runtime":{runtime},"decorated":{decorated},"sites":["#)?;
         for (j, (spec, loader, kind)) in snapshot::literal_sites(checker, file).enumerate() {
             if j != 0 {
                 out.push(b',');
@@ -189,9 +192,10 @@ pub fn cross_check(
     files: &[P<SourceFile>],
     lib: &nodelib::Lib,
     npm: &npm::Modules,
+    emitted: &[P<SourceFile>],
 ) -> Result<()> {
     let sources = sources(files);
-    let input = request(checker, &sources, npm)?;
+    let input = request(checker, &sources, npm, emitted)?;
     // Always use a prebuilt executable, never invoke a nested build. Clear
     // inherited compiler controls (including CHECK) even for a wrapper.
     let helper = helper.canonicalize().map_err(|e| Error::other(format!("cannot locate helper: {e}")))?;
