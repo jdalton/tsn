@@ -17,26 +17,18 @@ pub fn check_env() -> Result<(), &'static str> {
     Ok(())
 }
 
-/// The modules the program runs, in ESM evaluation order: depth-first post-order over the static imports and
-/// re-exports from the entry (`import type` / `export type` run nothing).
-/// `npm`: the modules Node's resolution loads (npm.rs; specifiers it does not cover keep the checker's resolution).
-pub fn module_order(c: &mut Checker, entry: P<SourceFile>, lib: &nodelib::Lib, npm: &npm::Modules) -> Result<Vec<P<SourceFile>>, String> {
-    module_order_cyc(c, entry, lib, npm, &mut Default::default())
-}
+// Keep the resolved static dependencies, including implicit global providers.
+// Each walk has its own postorder, but a source has the same dependencies in
+// every walk. A dynamic import or require starts a new walk, not a static edge.
+type StaticDeps = rustc_hash::FxHashMap<P<SourceFile>, Vec<P<SourceFile>>>;
 
-/// module_order, also adding to `cyclic` the modules that are in an import cycle (a module the depth-first walk meets
-/// again while it is still on the path: every module of the path from it on is in its cycle; hir_tdz.rs).
-pub fn module_order_cyc(c: &mut Checker, entry: P<SourceFile>, lib: &nodelib::Lib, npm: &npm::Modules, cyclic: &mut rustc_hash::FxHashSet<String>) -> Result<Vec<P<SourceFile>>, String> {
-    module_order_roots(c, &[entry], lib, npm, cyclic)
-}
-
-/// One module order from several roots evaluated in turn (each after its dependencies; a module once).
-pub fn module_order_roots(c: &mut Checker, roots: &[P<SourceFile>], lib: &nodelib::Lib, npm: &npm::Modules, cyclic: &mut rustc_hash::FxHashSet<String>) -> Result<Vec<P<SourceFile>>, String> {
+/// One depth-first postorder from several roots evaluated in turn.
+fn module_order_roots(c: &mut Checker, roots: &[P<SourceFile>], lib: &nodelib::Lib, npm: &npm::Modules, deps: &mut StaticDeps) -> Result<Vec<P<SourceFile>>, String> {
     struct W<'a> {
         seen: rustc_hash::FxHashSet<P<SourceFile>>,
         out: Vec<P<SourceFile>>,
         path: Vec<P<SourceFile>>,
-        cyclic: &'a mut rustc_hash::FxHashSet<String>,
+        deps: &'a mut StaticDeps,
         /// the lowest path position a back edge reached since it was last reset (global-provider cycles, below)
         low: usize,
     }
@@ -45,9 +37,6 @@ pub fn module_order_roots(c: &mut Checker, roots: &[P<SourceFile>], lib: &nodeli
             return visit(c, t, w, lib, npm);
         }
         if let Some(i) = w.path.iter().position(|x| *x == t) {
-            for m in &w.path[i..] {
-                w.cyclic.insert(m.file_name().to_string());
-            }
             w.low = w.low.min(i);
         }
         Ok(())
@@ -55,10 +44,12 @@ pub fn module_order_roots(c: &mut Checker, roots: &[P<SourceFile>], lib: &nodeli
     fn visit(c: &mut Checker, f: P<SourceFile>, w: &mut W, lib: &nodelib::Lib, npm: &npm::Modules) -> Result<(), String> {
         w.seen.insert(f);
         w.path.push(f);
+        let mut edges = (!w.deps.contains_key(&f)).then(Vec::new);
         // the globals it reads that a built-in module provides (Uint8Array, Buffer, URL…): each provider is a dependency,
         // as if imported first. A provider on the current path is a cycle: allowed when every read waits for a call,
         // an error when one runs at module init (the global would not exist yet)
         for (g, p, init) in nodelib::global_reads(c, lib, f) {
+            if let Some(row) = &mut edges { row.push(p); }
             let n = w.path.len();
             let on_path = w.path.iter().position(|x| *x == p);
             // the provider (or a module it imports, e.g. the one that really defines the global) is still being
@@ -111,13 +102,15 @@ pub fn module_order_roots(c: &mut Checker, roots: &[P<SourceFile>], lib: &nodeli
                     continue;
                 }
             };
+            if let Some(row) = &mut edges { row.push(t); }
             step(c, t, w, lib, npm)?;
         }
+        if let Some(row) = edges { w.deps.insert(f, row); }
         w.path.pop();
         w.out.push(f);
         Ok(())
     }
-    let mut w = W { seen: Default::default(), out: Vec::new(), path: Vec::new(), cyclic, low: usize::MAX };
+    let mut w = W { seen: Default::default(), out: Vec::new(), path: Vec::new(), deps, low: usize::MAX };
     for &r in roots {
         if !w.seen.contains(&r) {
             visit(c, r, &mut w, lib, npm)?;
@@ -169,7 +162,8 @@ struct PreparedHir {
     order: Vec<P<SourceFile>>,
     all: Vec<P<SourceFile>>,
     npm: std::sync::Arc<npm::Modules>,
-    cyclic_all: rustc_hash::FxHashSet<String>,
+    exposed: rustc_hash::FxHashSet<String>,
+    siblings: rustc_hash::FxHashSet<String>,
     mods: Vec<hir::Module>,
     inits: Vec<hir::DeclId>,
     refused: Option<String>,
@@ -187,8 +181,8 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
         crate::module_graph::write_reference(std::path::Path::new(&dir), c, files, &lib, &npm).map_err(|e| e.to_string())?;
     }
     npm.entry = entry.file_name().to_string();
-    let mut cyclic = rustc_hash::FxHashSet::default();
-    let program = module_order_cyc(c, entry, &lib, &npm, &mut cyclic)?;
+    let mut deps = StaticDeps::default();
+    let program = module_order_roots(c, &[entry], &lib, &npm, &mut deps)?;
     // first, like Node's bootstrap: the modules implementing a global the program uses (`process`), then the built-in
     // modules CommonJS files require(); one module order from these roots and the entry, so each module still runs after
     // its dependencies, the global providers it reads included (module_order_roots)
@@ -211,7 +205,7 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
         }
     }
     roots.push(entry);
-    let order = module_order_roots(c, &roots, &lib, &npm, &mut cyclic)?;
+    let order = module_order_roots(c, &roots, &lib, &npm, &mut deps)?;
     crate::prof::mark("v2: module order");
     // CommonJS files loaded only by require(), and modules loaded only by dynamic import(): compiled, but run by their
     // callers, not in module order
@@ -231,7 +225,7 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
             }
             let d = match dynamic_target(c, &lib, &npm, f, a) {
                 Ok(Some(t)) => 'd: {
-                    let eval: Vec<P<SourceFile>> = module_order_cyc(c, t, &lib, &npm, &mut cyclic)?.into_iter().filter(|m| !order.contains(m)).collect();
+                    let eval: Vec<P<SourceFile>> = module_order_roots(c, &[t], &lib, &npm, &mut deps)?.into_iter().filter(|m| !order.contains(m)).collect();
                     // (a module with top-level await in the graph to run: refused where the import() runs, hir_meta.rs)
                     if let Some(m) = eval.iter().find(|m| !npm.is_cjs(**m) && hir::has_top_level_await(m.as_node())) {
                         break 'd Ok(npm::Dyn::Refused(m.file_name().to_string()));
@@ -255,7 +249,7 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
             names.dedup_by(|a, b| a.0 == b.0);
             let mut table = Vec::new();
             for (b, t) in names {
-                let eval: Vec<P<SourceFile>> = module_order_cyc(c, t, &lib, &npm, &mut cyclic)?.into_iter().filter(|m| !order.contains(m)).collect();
+                let eval: Vec<P<SourceFile>> = module_order_roots(c, &[t], &lib, &npm, &mut deps)?.into_iter().filter(|m| !order.contains(m)).collect();
                 for &m in &eval {
                     if !all.contains(&m) {
                         all.push(m);
@@ -289,7 +283,7 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
                 if table.iter().any(|(_, d): &(Vec<String>, npm::Dyn)| matches!(d, npm::Dyn::Module { target, .. } if *target == t)) {
                     continue;
                 }
-                let eval: Vec<P<SourceFile>> = module_order_cyc(c, t, &lib, &npm, &mut cyclic)?.into_iter().filter(|m| !order.contains(m)).collect();
+                let eval: Vec<P<SourceFile>> = module_order_roots(c, &[t], &lib, &npm, &mut deps)?.into_iter().filter(|m| !order.contains(m)).collect();
                 for &m in &eval {
                     if !all.contains(&m) {
                         all.push(m);
@@ -321,7 +315,7 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
                     continue;
                 }
                 // (each module of the graph guards its own evaluation: it may also be in module order, after this call)
-                let graph = module_order_cyc(c, t, &lib, &npm, &mut cyclic)?;
+                let graph = module_order_roots(c, &[t], &lib, &npm, &mut deps)?;
                 for &m in &graph {
                     guarded.insert(m.file_name().to_string());
                     if !all.contains(&m) {
@@ -336,8 +330,13 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
     // bring an implementation into the checker without emitting its code.
     // The checked bootstrap can veto emission. Always enforce the invariant
     // locally too, including when an older helper accepts the input.
+    let ids: rustc_hash::FxHashMap<_, _> = all.iter().enumerate().map(|(i, &f)| (f, i as u32)).collect();
+    let edges: Vec<Vec<u32>> = all.iter().map(|f| {
+        deps.remove(f).unwrap_or_default().into_iter().filter_map(|t| ids.get(&t).copied()).collect()
+    }).collect();
+    drop(deps);
     let checked = std::env::var_os(crate::module_graph::CHECK).map(|helper| {
-        crate::module_graph::cross_check(std::path::Path::new(&helper), c, files, &lib, &npm, &all)
+        crate::module_graph::cross_check(std::path::Path::new(&helper), c, files, &lib, &npm, &all, &edges)
     });
     for &file in &all {
         if let Some(node) = crate::decorators::first(file) {
@@ -348,9 +347,35 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
             return Err(format!("{}{pos}", crate::diag::check::DECORATOR));
         }
     }
-    if let Some(result) = checked {
-        result.map_err(|e| format!("module graph cross-check: {e}"))?;
+    // A checked build consumes the self-hosted partition directly. The
+    // ordinary compiler needs no helper and uses its existing Tarjan pass.
+    let ranks = match checked {
+        Some(result) => result.map_err(|e| format!("module graph cross-check: {e}"))?,
+        None => crate::module_components::native_ranks(&edges),
+    };
+    let mut cyclic = rustc_hash::FxHashSet::default();
+    let mut mark = |plan: &[P<SourceFile>]| {
+        let indices: Vec<_> = plan.iter().map(|f| ids[f] as usize).collect();
+        crate::module_components::mark_exposed(&edges, &ranks, &indices, |i| {
+            cyclic.insert(all[i].file_name().to_string());
+        });
+    };
+    mark(&order);
+    for d in dynamic.values().filter_map(|d| d.as_ref().ok())
+        .chain(computed.iter().flatten().map(|(_, d)| d))
+        .chain(computed_files.values().flatten().map(|(_, d)| d))
+    {
+        if let npm::Dyn::Module { eval, .. } = d { mark(eval); }
     }
+    // D1 permits eager pure definitions in actual cycles only. A later
+    // sibling exposed through a hoisted function is outside that exception.
+    let mut sizes = vec![0; ranks.len()];
+    for &rank in &ranks { sizes[rank] += 1; }
+    let siblings = order.iter().filter(|f| {
+        let v = ids[*f] as usize;
+        cyclic.contains(f.file_name()) && sizes[ranks[v]] == 1 && !edges[v].contains(&(v as u32))
+    }).map(|f| f.file_name().to_owned()).collect();
+    drop((edges, ranks, ids));
     npm.assign_asset_owners(&all);
     npm.dynamic = dynamic;
     npm.computed = computed.unwrap_or_default();
@@ -380,9 +405,11 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
     }
     let npm = std::sync::Arc::new(npm);
     // (the built-in modules' implementations are not checked: their cycles never involve user code)
-    // (static modules, modeval.rs: no module of any import cycle, the built-in ones included)
-    let cyclic_all = cyclic.clone();
-    cyclic.retain(|f| !all.iter().any(|m| m.file_name() == f && nodelib::is_lib_file(*m)));
+    // Keep built-ins in the static initialization policy.
+    let exposed = cyclic.clone();
+    for &f in &all {
+        if nodelib::is_lib_file(f) { cyclic.remove(f.file_name()); }
+    }
     // collect mode: the statically visible built-in API gaps, a table of their own (gaps.rs; not refusals)
     if collect::collecting()
         && let Some(t) = gaps::census(c, &lib, &all)
@@ -441,7 +468,7 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
     // the parallel stages recurse on expression depth like the lowering does on the main thread (whose stack is
     // COMPILER_STACK): their workers get large stacks too (virtual memory; pi's MIR overflowed the 2 MB default)
     let pool = rayon::ThreadPoolBuilder::new().stack_size(V2_WORKER_STACK).build().map_err(|e| format!("cannot start the v2 worker threads: {e}"))?;
-    Ok(PreparedHir { order, all, npm, cyclic_all, mods, inits, refused, opts, hint_files, pool })
+    Ok(PreparedHir { order, all, npm, exposed, siblings, mods, inits, refused, opts, hint_files, pool })
 }
 
 /// Analyze the program's compiled MIR/LIR/specialization facts for `tsn audit` (no C emission or gcc invocation).
@@ -461,14 +488,27 @@ pub fn audit(c: &mut Checker, entry: P<SourceFile>, program: &Program, project_r
 
 /// Compile the program whose entry module is `entry` to C text.
 pub fn build(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: bool) -> Result<String, String> {
-    let PreparedHir { order, all, npm, cyclic_all, mods, inits, refused, opts, hint_files, pool } = prepare_hir(c, entry, program, check)?;
+    let PreparedHir { order, all, npm, exposed, siblings, mods, inits, refused, opts, hint_files, pool } = prepare_hir(c, entry, program, check)?;
     // static modules (modeval.rs); TSN_V2_STATIC=0 turns them off. TSN_V2_MODULE_INIT=strict (design §10.4): Node's order
     // exactly; by default a module of an import cycle may be static too (deviation D1, docs/deviations.md)
     let id_of = |f: &P<SourceFile>| if npm.is_cjs(*f) { hir::cjs::esm_id(f.file_name()) } else { hir::init_id(f.file_name()) };
     let strict = std::env::var("TSN_V2_MODULE_INIT").is_ok_and(|v| v == "strict");
     let off = std::env::var("TSN_V2_STATIC").is_ok_and(|v| v == "0");
-    let in_cycle: rustc_hash::FxHashSet<hir::DeclId> = order.iter().filter(|f| cyclic_all.contains(f.file_name())).map(id_of).collect();
-    let cycles = if off { modeval::Cycles { pinned: inits.iter().copied().collect(), ..Default::default() } } else if strict { modeval::Cycles { pinned: in_cycle, ..Default::default() } } else { modeval::Cycles { cyclic: in_cycle, ..Default::default() } };
+    let cycles = if off {
+        modeval::Cycles { pinned: inits.iter().copied().collect(), ..Default::default() }
+    } else {
+        let mut policy = modeval::Cycles::default();
+        for f in &order {
+            if exposed.contains(f.file_name()) {
+                if strict || siblings.contains(f.file_name()) {
+                    policy.pinned.insert(id_of(f));
+                } else {
+                    policy.cyclic.insert(id_of(f));
+                }
+            }
+        }
+        policy
+    };
     let (mut units, module_vars, owner, img, calls) = pool.install(|| units::units(&mods, &inits, opts, &hint_files, cycles))?;
     fncount::apply(&mut units, &owner, &mods)?;   // TSN_V2_FN_COUNT: the counting build
     let inits: Vec<hir::DeclId> = inits.into_iter().filter(|i| !img.is_static(*i)).collect();

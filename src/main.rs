@@ -50,6 +50,7 @@ pub mod mir_escape;
 pub mod mir_modssa;
 pub mod mir_yieldstar;
 pub mod modeval;
+mod module_components;
 mod module_graph;
 pub mod nodelib;
 pub mod npm;

@@ -29,6 +29,7 @@ compare_graph() {
         return 1
     }
     test -s "$dir/out.c"
+    grep -E '^tsn: verified module components \(modules=[1-9][0-9]*\)$' "$dir/build.log"
     count=$(wc -l < "$dir/rust.ndjson")
     grep -F ", edges=$((count)))" "$dir/build.log"
     python3 - "$dir" "$target" <<'PY'
@@ -168,7 +169,7 @@ rows = result.split(b"\n")
 assert rows.pop() == b""
 mode = (root / "mode").read_text().strip()
 if mode == "destination":
-    for i, row in enumerate(rows[:-1]):
+    for i, row in enumerate(rows[:-2]):
         edge = json.loads(row)
         if edge[4] == "./dep.ts":
             edge[6] = "helper-output-canary"
@@ -177,7 +178,16 @@ if mode == "destination":
     else:
         raise AssertionError("missing test edge")
 elif mode == "truncated":
+    del rows[-2:]
+elif mode == "missing-ranks":
     rows.pop()
+elif mode in ("merge", "reverse"):
+    deps = json.loads(request)["deps"]
+    assert any(deps)
+    ranks = list(map(int, rows[-1].split()[1:]))
+    assert len(set(ranks)) > 1
+    bad = [0 if mode == "merge" else max(ranks) - r for r in ranks]
+    rows[-1] = ("TSN-SCC/1 " + " ".join(map(str, bad))).encode()
 elif mode == "extra":
     rows.append(b"helper-output-canary")
 elif mode == "empty":
@@ -190,7 +200,7 @@ for row in rows:
 sys.exit(9 if mode == "nonzero" else 0)
 PY
 chmod +x "$work/fault"
-for mode in destination truncated extra empty nonzero missing; do
+for mode in destination truncated missing-ranks merge reverse extra empty nonzero missing; do
     echo "$mode" > "$work/mode"
     helper="$work/fault"
     if [[ "$mode" == missing ]]; then helper="$work/missing"; fi
@@ -203,6 +213,7 @@ for mode in destination truncated extra empty nonzero missing; do
     if grep -q 'canary' "$work/log"; then exit 1; fi
     case "$mode" in
         destination) grep -E 'edge [0-9]+ .*main.ts":[0-9]+\.\.[0-9]+ \(import, Rust checker\), field destination' "$work/log" ;;
+        missing-ranks|merge|reverse) grep 'invalid module component certificate' "$work/log" ;;
         truncated) grep 'trailer' "$work/log" ;;
         extra) grep 'unexpected output' "$work/log" ;;
         empty) grep 'missing edge 1 ' "$work/log" ;;
@@ -225,3 +236,55 @@ fi
 test ! -e "$work/rejected.c"
 grep 'missing trailer' "$work/log"
 echo "PASS empty graph requires trailer before C emission"
+
+# Compare the iterative partitioner against transitive closure, even for
+# graphs which do not occur among the bootstrap modules.
+ranks=compiler/ts/tests/component-ranks.ts
+"$node" "$ranks" > "$work/node.out"
+TSN_MODULE_GRAPH_CHECK="$work/graph" "$stage0" build --no-cache "$ranks" -o "$work/ranks"
+"$work/ranks" > "$work/ranks.out"
+diff -u "$work/node.out" "$work/ranks.out"
+grep 'PASS component ranks 66067 graphs' "$work/ranks.out"
+
+# DFS finishes b before visiting c. The hoisted read can still reach c.
+# Exercise both a completed sibling edge (c -> b) and an acyclic leaf.
+mkdir "$work/early"
+cat > "$work/early/a.ts" <<'TS'
+import "./b.ts";
+import { x } from "./c.ts";
+export function read() { return x; }
+console.log("late", read());
+TS
+cat > "$work/early/b.ts" <<'TS'
+import { read } from "./a.ts";
+try { console.log("early", read()); }
+catch (e) { console.log("error", (e as Error).name); }
+TS
+echo 'import("./a.ts");' > "$work/early/lazy.ts"
+for kind in var effect leaf; do
+    case "$kind" in
+        var) echo 'import "./b.ts"; export var x = 42;' ;;
+        effect) echo 'import "./b.ts"; console.log("initialize"); export const x = 42;' ;;
+        leaf) echo 'export const x = 42;' ;;
+    esac > "$work/early/c.ts"
+    for entry in a lazy; do
+        source=$work/early/$entry.ts
+        "$node" "$source" > "$work/node.out"
+        grep -Fxq 'late 42' "$work/node.out"
+        for policy in default strict; do
+            TSN_V2_MODULE_INIT=$policy TSN_MODULE_GRAPH_CHECK="$work/graph" \
+                "$stage0" build --no-cache "$source" -o "$work/checked"
+            "$work/checked" > "$work/actual"
+            diff -u "$work/node.out" "$work/actual"
+        done
+        echo "PASS early read $entry $kind"
+    done
+done
+
+# Read through a hoisted function, a default export and destructuring.
+source=tests/v2/v2_mod_08_early_reads/main.ts
+"$node" "$source" > "$work/node.out"
+TSN_MODULE_GRAPH_CHECK="$work/graph" "$stage0" build --no-cache "$source" -o "$work/checked"
+"$work/checked" > "$work/actual"
+diff -u "$work/node.out" "$work/actual"
+echo "PASS early reads and per-binding initialization"

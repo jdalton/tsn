@@ -1,0 +1,65 @@
+# Checking SCC ranks and DFS postorder spans
+
+Run `python3 tools/fv/verify_scc.py` with `z3-solver` (tested with 5.5.0).
+The [model](verify_scc.py) asks Z3 for counterexamples to 14 obligations.
+Each must return `unsat`. Four examples must return `sat`. An unknown
+result, a timeout or an unexpected answer fails the check.
+
+## Rank certificate
+
+Fix a directed graph and a total integer rank for its vertices. Assume
+
+- Each edge `u → v` satisfies `rank(u) ≤ rank(v)`.
+- Each occupied rank has one representative. For every vertex in that
+  rank there is a directed walk to the representative and one back.
+  Searches confined to that rank suffice.
+
+Two vertices have equal ranks **if and only if** each can reach the
+other. A walk is a finite list of vertices after its start. The empty
+list stays at the start. The script generates base and step obligations
+for structural induction on this list. It checks that ranks cannot
+decrease along a walk and that concatenating walks preserves their
+endpoints. Mutual reachability then forces equal ranks, so no strongly
+connected component (SCC) can be split. For equal ranks, joining the
+two walks via the shared representative gives reachability in either
+direction, so distinct SCCs cannot be merged.
+
+A vertex has a nonempty closed walk exactly when it has a self-loop
+or a distinct vertex with the same rank. Take the first edge of such
+a walk to get the witness. Conversely, use the self-loop or concatenate
+the walks to another member and back. The outward walk to a distinct
+vertex must be nonempty.
+
+## Which later positions might be reached?
+
+Assume a DFS postorder of the same graph. The additional DFS premise
+is that each edge pointing to a larger position ends at an ancestor,
+so there is a directed tree path back. Let `lo` and `hi` be the minimum
+and maximum postorder positions of each rank.
+
+For any walk from position `i` to position `j` with `i < j`, induction
+on the walk yields an edge from position `p` to position `q` with
+`p < j ≤ q`. The DFS premise makes the edge endpoints mutually reachable.
+They are distinct and have the same rank. Thus **some nontrivial SCC
+satisfies `lo < j ≤ hi`**. Marking closed spans also includes their first
+positions. A singleton with a self-loop needs separate consideration
+when marking all cycle members.
+
+The target need not belong to the spanning SCC. If A visits B then C,
+B imports A and C is a leaf, postorder is B, C, A. B reaches C through
+A. The script checks this three-vertex example. The other three examples
+show that dropping the edge order or either representative search can
+admit incorrect partitions on just two vertices.
+
+## Scope
+
+The induction scheme and the applications of previously established
+lemmas are written by hand. Z3 checks their individual proof obligations
+without bounding graph size or walk length. The empty graph satisfies
+the vertex statements vacuously. Only the four examples fix graph sizes.
+The model assumes accurate edges, a rank for every vertex, the stated
+certificate checks, DFS properties and span bounds. It does not check
+graph extraction, the implementation
+of traversal or certificate validation, or module execution semantics.
+The span result gives a sufficient cover for forward reachability. It
+does not establish which bindings are read at runtime.

@@ -85,8 +85,8 @@ console.log("@record", x);
         for runtime, decorated in product((False, True), repeat=2):
             row = dict(clean, path=str(work / "standard.mts"), runtime=runtime, decorated=decorated)
             bad = runtime and decorated
-            out = run(*program, "--check-v1", lib, data=json.dumps([clean, row]).encode(), status=int(bad))
-            assert out == (b"" if bad else b"TSN-GRAPH/1 0\n"), out
+            out = run(*program, "--check-v2", lib, data=json.dumps(dict(files=[clean, row], deps=[[1], []])).encode(), status=int(bad))
+            assert out == (b"" if bad else b"TSN-GRAPH/2 0\nTSN-SCC/1 0 1\n"), out
         for key in ("runtime", "decorated"):
             for value in (None, 0, "true"):
                 row = clean.copy()
@@ -94,7 +94,7 @@ console.log("@record", x);
                     del row[key]
                 else:
                     row[key] = value
-                assert not run(*program, "--check-v1", lib, data=json.dumps([row]).encode(), status=2)
+                assert not run(*program, "--check-v2", lib, data=json.dumps(dict(files=[row], deps=[[]])).encode(), status=2)
     print("PASS native and Node helper decisions and malformed facts", flush=True)
 
     # Disagree deliberately in each direction and observe the native exit status.
@@ -103,7 +103,8 @@ console.log("@record", x);
 import json, subprocess, sys
 from pathlib import Path
 base = Path(__file__).parent
-files = json.load(sys.stdin)
+request = json.load(sys.stdin)
+files = request["files"]
 mode = (base / "mode").read_text()
 [example] = [f for f in files if Path(f["path"]).name == "standard.mts"]
 assert example["decorated"] and example["runtime"] == (mode != "force")
@@ -111,7 +112,7 @@ if mode == "force":
     example["runtime"] = True
 if mode == "erase":
     example["decorated"] = False
-p = subprocess.run([base / "graph", *sys.argv[1:]], input=json.dumps(files).encode())
+p = subprocess.run([base / "graph", *sys.argv[1:]], input=json.dumps(request).encode())
 (base / "status").write_text(str(p.returncode))
 sys.exit(p.returncode)
 """)

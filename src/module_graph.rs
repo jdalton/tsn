@@ -131,12 +131,12 @@ fn reference(
 
 // The general TSNS snapshot includes entire source files, diagnostics and type
 // strings. Send only the syntax facts and checker fallback needed by graph.ts.
-// In particular, do not send the live npm table or any Rust runtime answers.
-fn request(checker: &mut Checker, sources: &[P<SourceFile>], npm: &npm::Modules, emitted: &[P<SourceFile>]) -> Result<Vec<u8>> {
+// In particular, do not send the live npm table or per-site answers or component ranks.
+fn request(checker: &mut Checker, sources: &[P<SourceFile>], npm: &npm::Modules, emitted: &[P<SourceFile>], deps: &[Vec<u32>]) -> Result<Vec<u8>> {
     let emitted: rustc_hash::FxHashSet<_> = emitted.iter().copied().collect();
     let ids: rustc_hash::FxHashMap<_, _> =
         sources.iter().enumerate().map(|(i, f)| (f.file_name(), i)).collect();
-    let mut out = vec![b'['];
+    let mut out = br#"{"files":["#.to_vec();
     for (i, &file) in sources.iter().enumerate() {
         if i != 0 {
             out.push(b',');
@@ -166,7 +166,18 @@ fn request(checker: &mut Checker, sources: &[P<SourceFile>], npm: &npm::Modules,
         }
         out.extend_from_slice(b"]}");
     }
-    out.push(b']');
+    // Numeric adjacency in emission order, without the component answers.
+    out.extend_from_slice(br#"],"deps":["#);
+    for (i, row) in deps.iter().enumerate() {
+        if i != 0 { out.push(b','); }
+        out.push(b'[');
+        for (j, v) in row.iter().enumerate() {
+            if j != 0 { out.push(b','); }
+            write!(out, "{v}")?;
+        }
+        out.push(b']');
+    }
+    out.extend_from_slice(b"]}");
     Ok(out)
 }
 
@@ -193,14 +204,15 @@ pub fn cross_check(
     lib: &nodelib::Lib,
     npm: &npm::Modules,
     emitted: &[P<SourceFile>],
-) -> Result<()> {
+    deps: &[Vec<u32>],
+) -> Result<Vec<usize>> {
     let sources = sources(files);
-    let input = request(checker, &sources, npm, emitted)?;
+    let input = request(checker, &sources, npm, emitted, deps)?;
     // Always use a prebuilt executable, never invoke a nested build. Clear
     // inherited compiler controls (including CHECK) even for a wrapper.
     let helper = helper.canonicalize().map_err(|e| Error::other(format!("cannot locate helper: {e}")))?;
     let mut child = Command::new(helper)
-        .arg("--check-v1")
+        .arg("--check-v2")
         .arg(nodelib::lib_dir())
         .env_clear()
         .stdin(Stdio::piped())
@@ -217,25 +229,27 @@ pub fn cross_check(
         expect_row(&mut reader, fields, &format!("edge {count} in {location}"))
     }).and_then(|()| {
         // Require an explicit trailer even for a program with no edges.
-        let trailer = [("count", format!("TSN-GRAPH/1 {count}\n"))];
+        let trailer = [("count", format!("TSN-GRAPH/2 {count}\n"))];
         expect_row(&mut reader, &trailer, &format!("trailer after edge {count}"))?;
+        let ranks = crate::module_components::read_ranks(&mut reader, deps)?;
         if !reader.fill_buf()?.is_empty() {
             return Err(Error::other(format!("unexpected output after {count} edges")));
         }
-        Ok(())
+        Ok(ranks)
     });
     if checked.is_err() {
         let _ = child.kill();
     }
     let status = child.wait()?;
     let sent = writer.join().map_err(|_| Error::other("input writer failed"))?;
-    checked?;
+    let ranks = checked?;
     if !status.success() {
         return Err(Error::other(format!("helper failed ({status})")));
     }
     sent?;
     eprintln!("tsn: module graph cross-check passed (files={}, edges={count})", sources.len());
-    Ok(())
+    eprintln!("tsn: verified module components (modules={})", ranks.len());
+    Ok(ranks)
 }
 
 #[cfg(test)]

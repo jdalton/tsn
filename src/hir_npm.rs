@@ -74,11 +74,12 @@ impl Lower<'_> {
                     }
                 }
                 Kind::ExportAssignment if name == "default" && !s.as_export_assignment().is_export_equals() => {
-                    // `export default name`: the declaration name refers to (no module variable of its own, hir.rs)
-                    return match s.expression() {
-                        Some(x) if x.kind() == Kind::Identifier => self.js_local(n, f, x.text(), depth + 1),
-                        _ => Ok(Some(NodeBinding::Decl(s))),
-                    };
+                    if !self.module_vars.contains(&decl_id(f.file_name(), s))
+                        && let Some(x) = s.expression().filter(|e| e.kind() == Kind::Identifier)
+                    {
+                        return self.js_local(n, f, x.text(), depth + 1);
+                    }
+                    return Ok(Some(NodeBinding::Decl(s)));
                 }
                 Kind::ExportDeclaration if !s.as_export_declaration().is_type_only() => {
                     let ed = s.as_export_declaration();

@@ -56,7 +56,7 @@ if (( graph_mode )); then
     "$stage0" build --no-cache --backend forge "$graph_entry" -o "$scratch/seed"
 fi
 
-# The Rust core prints this only after checking every edge, the trailer and exit status.
+# The Rust core prints this only after checking every edge, the certificate and exit status.
 # Reject a skipped check, an empty graph, or a fallback to a different backend.
 stage_build() {
     if (( !graph_mode )); then "$@"; return; fi
@@ -67,6 +67,10 @@ stage_build() {
     if (( result )); then return "$result"; fi
     if [[ $(grep -Ec '^tsn: module graph cross-check passed \(files=[1-9][0-9]*, edges=[1-9][0-9]*\)$' "$log") != 1 ]]; then
         echo "bootstrap: expected exactly one nonempty module graph check" >&2
+        return 1
+    fi
+    if [[ $(grep -Ec '^tsn: verified module components \(modules=[1-9][0-9]*\)$' "$log") != 1 ]]; then
+        echo "bootstrap: expected exactly one nonempty module partition" >&2
         return 1
     fi
     if [[ $3 != --emit-c ]]; then grep -Fxq "tsn: linking ($linker backend)" "$log"; fi

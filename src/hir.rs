@@ -384,9 +384,9 @@ pub struct Lower<'c> {
     /// declarations that are module variables (top-level let/const/var) of any module of the program
     /// the last link of the chain of a `delete a?.b.c` being lowered: it deletes, and a short-circuit of that chain gives true (hir_flow.rs)
     chain_del: Option<P<Node>>,
-    module_vars: FxHashSet<DeclId>,
+    module_vars: &'c FxHashSet<DeclId>,
     /// module-level function declarations of any module of the program
-    module_funcs: FxHashSet<DeclId>,
+    module_funcs: &'c FxHashSet<DeclId>,
     /// locals captured by an inner function (they become cells)
     captured: FxHashSet<DeclId>,
     /// functions owning the `arguments` object some reference uses (hir_args.rs)
@@ -410,7 +410,7 @@ pub struct Lower<'c> {
     /// JavaScript modules' exports by name (hir_npm.rs)
     export_cache: npm_link::ExportCache,
     /// other modules' lexical bindings read through an import cycle (hir_tdz.rs)
-    tdz: FxHashMap<DeclId, tdz::Flag>,
+    tdz: &'c FxHashMap<DeclId, tdz::Flag>,
     /// functions lowered from source, by node (hir_src.rs)
     fsrc: Vec<(DeclId, P<Node>)>,
     /// do this file's types give facts (hir_types.rs; None: not asked yet)
@@ -512,7 +512,7 @@ pub struct Globals {
     pub node: super::nodelib::Lib,
     /// the modules Node's resolution loads (npm packages; src/npm.rs)
     pub npm: std::sync::Arc<super::npm::Modules>,
-    /// the modules in an import cycle, and their lexical bindings' "initialized" flags (hir_tdz.rs)
+    /// Modules exposed to early reads through import cycles and their initialization flags.
     pub cyclic: std::sync::Arc<FxHashSet<String>>,
     pub tdz: FxHashMap<DeclId, tdz::Flag>,
 }
@@ -557,9 +557,8 @@ pub fn collect_globals(file: P<SourceFile>, g: &mut Globals) -> Vec<DeclId> {
                 g.funcs.insert(id);
             }
         }
-        // `export default <expr>` / `export = <expr>`: a module variable identified by the statement itself (an
-        // importer's alias resolves to this declaration); `export default name` is name's own declaration (hir_node.rs)
-        if s.kind() == Kind::ClassDeclaration || ns::ns_global(s) || (s.kind() == Kind::ExportAssignment && !export_default_name(s)) {
+        // Export expressions have storage identified by the statement itself.
+        if s.kind() == Kind::ClassDeclaration || ns::ns_global(s) || (s.kind() == Kind::ExportAssignment && !default_alias(s)) {
             let id = decl_id(path, s);
             g.vars.insert(id);
             vars.push(id);
@@ -582,9 +581,9 @@ pub fn lower_module(c: &mut Checker, file: P<SourceFile>, g: &Globals) -> Res<Mo
     let mut l = Lower {
         c,
         file,
-        module_vars: g.vars.clone(),
+        module_vars: &g.vars,
         chain_del: None,
-        module_funcs: g.funcs.clone(),
+        module_funcs: &g.funcs,
         captured: FxHashSet::default(),
         args_users: FxHashMap::default(),
         args_elide: FxHashMap::default(),
@@ -597,13 +596,13 @@ pub fn lower_module(c: &mut Checker, file: P<SourceFile>, g: &Globals) -> Res<Mo
         node: g.node.clone(),
         npm: g.npm.clone(),
         export_cache: Default::default(),
-        tdz: g.tdz.clone(),
+        tdz: &g.tdz,
         fsrc: Vec::new(),
         types: None,
         shared: Default::default(),
         bound: Default::default(),
     };
-    // module variables are storage from the start (functions may read them before their declaration runs: TDZ is not modelled)
+    // Module variables have storage from the start. Initialization checks use separate flags.
     let mut m = Module { path: file.file_name().to_string(), module_vars: collect_globals(file, &mut Globals { npm: g.npm.clone(), cyclic: g.cyclic.clone(), ..Default::default() }), ..Default::default() };
     m.lexical = tdz::lexical_ids(file, &g.tdz);
     let mut stack = vec![init_id(file.file_name())];
@@ -634,7 +633,10 @@ pub fn lower_module(c: &mut Checker, file: P<SourceFile>, g: &Globals) -> Res<Mo
                 let mut out = Vec::new();
                 super::collect::recover(super::collect::guard(|| Lower::at(file, s), || l.stmt(s, &mut out)))?;
                 m.init.extend(out);
-                l.tdz_mark(s, &mut m.init);
+                // Variable declarations set each flag as the binding is written.
+                if matches!(s.kind(), Kind::ClassDeclaration | Kind::ExportAssignment) {
+                    l.tdz_mark(l.decl(s), &mut m.init);
+                }
             }
         }
     }
@@ -649,9 +651,20 @@ pub fn lower_module(c: &mut Checker, file: P<SourceFile>, g: &Globals) -> Res<Mo
     Ok(m)
 }
 
-/// `export default name;` (not `export =`): the default export is the declaration `name` refers to.
-fn export_default_name(n: P<Node>) -> bool {
-    n.kind() == Kind::ExportAssignment && n.expression().is_some_and(|e| e.kind() == Kind::Identifier) && !n.as_export_assignment().is_export_equals()
+/// A local variable in `export default x` is read at the export statement.
+/// `export {x as default}` instead names x's live binding. Keep the existing
+/// alias handling for other identifiers (including type-only exports).
+fn default_alias(n: P<Node>) -> bool {
+    if n.as_export_assignment().is_export_equals() { return false; }
+    let Some(x) = n.expression().filter(|e| e.kind() == Kind::Identifier) else { return false };
+    let Some(file) = tsrs_ast::get_source_file_of_node(n) else { return true };
+    !file.as_node().statements().iter().any(|s| {
+        s.kind() == Kind::VariableStatement
+            && s.as_variable_statement().declaration_list.as_variable_declaration_list().declarations.nodes().iter()
+                .filter(|&&d| !lib::ambient_value_decl(d))
+                .flat_map(|&d| pattern::binding_decls(d))
+                .any(|b| b.name().is_some_and(|id| id.text() == x.text()))
+    })
 }
 
 fn is_fn(k: Kind) -> bool {
@@ -934,8 +947,7 @@ impl<'c> Lower<'c> {
             // imports and export lists run nothing here: bindings resolve to the exporting module's storage, and the
             // driver runs dependencies' init functions first (ESM evaluation order)
             Kind::ImportDeclaration => {}
-            // `export default x`: importers resolve the binding to x's declaration (hir_node.rs, resolve)
-            Kind::ExportAssignment if export_default_name(n) => {}
+            Kind::ExportAssignment if default_alias(n) => {}
             Kind::ExportAssignment => {
                 let x = n.expression().unwrap();
                 let name = if n.as_export_assignment().is_export_equals() { None } else { Some("default") };
@@ -1050,6 +1062,7 @@ impl<'c> Lower<'c> {
                 continue; // `var x;` stores nothing here: the binding keeps what it has (hir_vars.rs `var_cells`)
             }
             out.push(HStmt::Let(v, init));
+            self.tdz_mark(id, out);
         }
         Ok(())
     }

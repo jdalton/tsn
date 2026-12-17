@@ -92,6 +92,14 @@ impl Lower<'_> {
         let mut sym = sym;
         for _ in 0..64 {
             let Some(d) = alias_decl(sym) else { return Ok(None) };
+            // The checker follows `export default x` through to x. Stop at
+            // the runtime snapshot before following another alias link.
+            if d.kind() == Kind::ExportAssignment && !d.as_export_assignment().is_export_equals()
+                && let Some(file) = tsrs_ast::get_source_file_of_node(d)
+                && self.module_vars.contains(&decl_id(file.file_name(), d))
+            {
+                return Ok(Some(NodeBinding::Decl(d)));
+            }
             if let Some(spec) = nodelib::alias_module_spec(d)
                 && let Some(b) = self.json_binding(n, d, spec.text())?
             {

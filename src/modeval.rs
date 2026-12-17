@@ -79,7 +79,7 @@ pub type LitOf<'a> = &'a dyn Fn(DeclId, u32) -> Option<Lit>;
 /// The modules of import cycles (the init functions) and what decides whether they may be static.
 #[derive(Default)]
 pub struct Cycles {
-    /// inits that must run (strict mode: every module of a cycle; TSN_V2_STATIC=0: all)
+    /// inits that must run (exposed siblings, cycles in strict mode, all when TSN_V2_STATIC=0)
     pub pinned: FxHashSet<DeclId>,
     /// modules of a cycle that may be static under deviation D1
     pub cyclic: FxHashSet<DeclId>,
@@ -208,7 +208,7 @@ pub fn evaluate(funcs: &[mir::Func], inits: &[DeclId], owner: &FxHashMap<DeclId,
         let skip = if k + 1 == n {
             "(entry module)"
         } else if cycles.pinned.contains(&init) {
-            "(import cycle)"
+            "(runtime initialization required)"
         } else if called.contains(&init) {
             "(init called from code: CommonJS load, require / import() of an ES module graph)"
         } else {
