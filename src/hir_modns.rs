@@ -165,6 +165,16 @@ impl Lower<'_> {
             if name == "export=" {
                 return self.err(n, &format!("the namespace object of a module with `export =` ({})", f.file_name()));
             }
+            // The checker may have kept a type-only path when two stars
+            // meet. Resolve inherited names by the same rule as reads.
+            if !nodelib::is_lib_file(f) && (!m.exports().is_some_and(|table| table.lookup(&name).is_some())
+                || node::type_only_alias(self.c, s))
+            {
+                if self.export_of(n, f, &name)?.is_some() {
+                    v.push(name);
+                }
+                continue;
+            }
             if node::type_only_alias(self.c, s) {
                 continue;
             }

@@ -558,7 +558,7 @@ pub fn collect_globals(c: &mut Checker, file: P<SourceFile>, g: &mut Globals) ->
             }
         }
         // Export expressions have storage identified by the statement itself.
-        if s.kind() == Kind::ClassDeclaration || ns::ns_global(s) || (s.kind() == Kind::ExportAssignment && export_has_storage(c, s)) {
+        if s.kind() == Kind::ClassDeclaration || ns::ns_global(s) || (s.kind() == Kind::ExportAssignment && export_has_storage(c, s, &g.npm)) {
             let id = decl_id(path, s);
             g.vars.insert(id);
             vars.push(id);
@@ -655,14 +655,23 @@ pub fn lower_module(c: &mut Checker, file: P<SourceFile>, g: &Globals, module_va
 /// follows aliases to determine whether there is a source value. The initializer
 /// still evaluates the original expression so intermediate snapshots are honored.
 /// `export {x as default}` is an ExportDeclaration and keeps its live binding.
-fn export_has_storage(c: &mut Checker, n: P<Node>) -> bool {
+fn export_has_storage(c: &mut Checker, n: P<Node>, npm: &crate::npm::Modules) -> bool {
     if n.as_export_assignment().is_export_equals() { return true; }
     let Some(x) = n.expression().filter(|e| e.kind() == Kind::Identifier) else { return true };
     let Some(mut sym) = c.get_symbol_at_location_exported(x) else { return global_constant(x.text()).is_some() };
     if node::type_only_alias(c, sym) { return false; }
     // A type-only import can share its name with a local runtime binding.
-    if sym.flags().intersects(tsrs_ast::SymbolFlags::Alias) && !sym.flags().intersects(tsrs_ast::SymbolFlags::Value) {
-        sym = c.get_aliased_symbol(sym);
+    if node::alias_without_value(sym) {
+        let binding = sym;
+        sym = node::value_target(c, sym);
+        // A .d.ts has no storage, but an import backed by JavaScript can
+        // still supply a value. The expression here owns the snapshot.
+        if sym.flags().intersects(tsrs_ast::SymbolFlags::Value)
+            && vars::value_decl(sym).and_then(tsrs_ast::get_source_file_of_node).is_some_and(|f| f.is_declaration_file())
+            && node::imports_esm(c, npm, binding)
+        {
+            return true;
+        }
     } else if global_constant(x.text()).is_some() {
         return true;
     }

@@ -110,3 +110,63 @@ by 72 direct re-exports. Use `--depth 1` through `--depth 4` to vary the
 first group. This exercises the implementation on particular schedules.
 The induction above covers arbitrary finite chains under its stated
 assumptions. Neither covers a binding cycle with no source slot.
+
+## Converging exports
+
+Add `--diamonds` to the compiler check to read the same slots through two
+branches of `export *` in both orders. **Two paths to the same binding
+preserve it. An explicit export takes precedence over both stars.**
+
+Both branches forward `live` from the writable source and `saved` from
+the snapshot behind 72 re-exports. They disagree on `pick`. Each join
+explicitly exports a third slot as `pick`. Its initializer reads an
+import called `K` from a module that exports both a type named `K` and
+the source value under that name. The wrapper's `export default K`
+captures the value after all path writes and before the final write.
+
+The original schedule stays intact. The checker adds named imports,
+static and computed namespace reads, and a direct read of the wrapper.
+At depth three the final values of `live`, `saved` and `pick` are 110, 1
+and 109. After initialization each namespace must contain just these
+three names. A default export on the left branch cannot pass through
+`export *`.
+
+The seven extra modules and five new entry imports add 19 requests.
+The checker counts quoted relative module paths in the generated files
+to cross-check this total. At depth three it expects 121 project modules,
+382 requests and 11,050 reads. This is a compiler test for these joins.
+The chain proof assumes binding resolution and does not prove the rules
+for star exports or name conflicts.
+
+## When can a lookup survive the next query?
+
+Run `python3 tools/fv/verify_export_search.py` with the same Z3 package.
+The [search model](verify_export_search.py) checks one rule. **A lookup
+finds the slot exactly when there is a path to it. Every result retained
+for another query must obey the same rule.**
+
+For example, A looks in B first and then in a source module. B looks
+only in A. During a lookup from A, the inner lookup from B cuts the
+cycle and returns a miss. A then finds the source. A fresh query from B
+also reaches that source, so saving the inner miss would give a wrong
+answer. The negative control asks Z3 to exhibit this error.
+
+The model has three vertices, each a module and export name. Each vertex
+has four ordered positions that may point to a vertex, point to the one
+slot, or be empty. This covers all orders of the distinct destinations
+and also permits duplicates and self loops. The reference computes
+reachability by expanding outward from the slot. Two rounds suffice
+because a shortest path visits each vertex at most once.
+
+The search follows the cache and repeat rules in `hir_npm.rs`. It keeps
+a visited set for one root query. After a repeat, only the root can
+publish a new cache entry. For each starting vertex, Z3 looks for an
+incorrect result or cache entry starting from any correct partial cache.
+All three queries must return `unsat` and the negative control must
+return `sat`. The empty cache is correct, so preservation extends to any
+sequence of queries on the same modeled graph.
+
+This bound applies after removing type-only edges and selecting explicit
+exports. It assumes every terminal denotes the same real slot. It does
+not check how the compiler constructs those edges, resolve conflicts
+between different slots, or prove that the Rust code matches the model.

@@ -17,13 +17,27 @@ import sys
 import tempfile
 
 
-def expected(edges, leaves):
+DEEP = 'S' + 'R' * 72
+
+
+def diamond_reads():
+    # Both star orders must resolve to the same three slots.
+    yield 'merged', 'merged'
+    for join in ('joinLR', 'joinRL'):
+        for name, slot in [('live', ''), ('saved', DEEP), ('pick', 'merged')]:
+            yield f'{join}_{name}', slot
+            yield f'{join}.{name}', slot
+            yield f'lookup({join}, "{name}")', slot
+
+
+def expected(edges, leaves, extra=()):
     # Live edges never introduce a slot. The last S on a path owns the read.
     def read(path):
         return cells.get(path.rstrip('LR'), 'TDZ')
 
     def observe():
-        return [read(p) for p in leaves] + [read('self'), read('view'), read('fn')]
+        return [read(p) for p in leaves] + [read('self'), read('view'), read('fn')] + [
+            read(slot) for _, slot in extra]
 
     cells = {}
     yield observe()
@@ -36,13 +50,32 @@ def expected(edges, leaves):
     # Reading a namespace member and calling a closure both observe live x
     # once the corresponding default expression has been evaluated.
     cells['view'] = cells['fn'] = cells['']
+    if extra:
+        cells['merged'] = cells['']
     yield observe()
     cells['self'] = cells['']
     cells[''] = cells['view'] = cells['fn'] = str(len(edges) + 1)
     yield observe()
 
 
-def generate(root, leaves, edges):
+def diamonds(write, imports, code):
+    write('bridge', 'export type K = number; export { x as K } from "./source.mts";')
+    write('wrapper', 'import { K } from "./bridge.mts"; export default K;')
+    write('hub', f'export {{ default as saved }} from "./{DEEP}.mts"; export {{ x as live }} from "./source.mts";')
+    write('left', 'export * from "./hub.mts"; export { live as pick, live as default } from "./hub.mts";')
+    write('right', 'export * from "./hub.mts"; import { saved as local } from "./hub.mts"; export { local as pick };')
+    imports.append('import merged from "./wrapper.mts";')
+    code.append('function lookup(ns: typeof joinLR, key: keyof typeof joinLR) { return ns[key]; }')
+    for join, order in [('joinLR', ('left', 'right')), ('joinRL', ('right', 'left'))]:
+        stars = [f'export * from "./{side}.mts";' for side in order]
+        write(join, '\n'.join(stars + ['export { default as pick } from "./wrapper.mts";']))
+        imports.append(f'import * as {join} from "./{join}.mts";')
+        names = ', '.join(f'{key} as {join}_{key}' for key in ('live', 'saved', 'pick'))
+        imports.append(f'import {{ {names} }} from "./{join}.mts";')
+        code.append(f'if (Object.keys({join}).join(",") !== "live,pick,saved") throw new Error("{join} keys");')
+
+
+def generate(root, leaves, edges, extra=()):
     def write(name, code):
         (root / (name + '.mts')).write_text(code + '\n')
 
@@ -64,6 +97,7 @@ def generate(root, leaves, edges):
     imports += [f'import v{p} from "./{p}.mts";' for p in leaves]
     imports += ['import view from "./view.mts";', 'import fn from "./fn.mts";']
     reads = [f'v{p}' for p in leaves] + ['saved', 'view.x', 'fn()']
+    reads.extend(expr for expr, _ in extra)
     code = ['function check(get: () => number): string {',
             '  let v: unknown;',
             '  try { v = get(); }',
@@ -73,6 +107,8 @@ def generate(root, leaves, edges):
     code += [f'    check(() => {expr}),' for expr in reads]
     code += ['  ].join(" "));', '}', 'observe();', 'export default live;',
              f'put({len(edges) + 1});', 'observe();']
+    if extra:
+        diamonds(write, imports, code)
     write('main', '\n'.join(imports + code))
 
 
@@ -88,7 +124,7 @@ def check(tool, output, matrix, names):
             raise SystemExit(f'{tool}: bad column count in row {i}')
         for name, a, b in zip(names, got, want):
             if a != b:
-                kind = name if name in ('self', 'view', 'fn') else 'chain'
+                kind = name if name in ('self', 'view', 'fn', 'merged') else 'chain'
                 if kind not in shown:
                     print(f'{tool} row {i} {name} expected {b}, got {a}')
                     shown.add(kind)
@@ -131,14 +167,16 @@ def main():
     parser.add_argument('compiler', type=Path)
     parser.add_argument('--backend', choices=['forge', 'c'], default='forge')
     parser.add_argument('--depth', type=int, choices=range(1, 5), default=3)
+    parser.add_argument('--diamonds', action='store_true', help='also check converging star exports and aliases')
     args = parser.parse_args()
-    leaves = list(map(''.join, itertools.product('SLR', repeat=args.depth))) + ['S' + 'R'*72]
+    extra = list(diamond_reads()) if args.diamonds else []
+    leaves = list(map(''.join, itertools.product('SLR', repeat=args.depth))) + [DEEP]
     edges = list(dict.fromkeys(p[:k] for p in leaves for k in range(1, len(p)+1)))
-    matrix = list(expected(edges, leaves))
-    names = leaves + ['self', 'view', 'fn']
+    matrix = list(expected(edges, leaves, extra))
+    names = leaves + ['self', 'view', 'fn'] + [expr for expr, _ in extra]
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
-        generate(root, leaves, edges)
+        generate(root, leaves, edges, extra)
 
         def run(*cmd):
             return subprocess.check_output(cmd, cwd=work, text=True, timeout=180)
@@ -148,7 +186,16 @@ def main():
         # imports all leaves and five fixed modules. start, view and fn
         # each import one module. Count requests even for a repeated target.
         requests = 3 * len(edges) + len(leaves) + 8
-        build(args, root, len(edges) + 5, requests)
+        modules = len(edges) + 5
+        if args.diamonds:
+            modules += 7
+            requests += 19  # bridge + wrapper + hub + arms + joins + main: 1+1+2+4+6+5
+            files = list(root.glob('*.mts'))
+            # Only import and re-export sites contain relative .mts strings in this fixture.
+            sites = sum(len(re.findall(r'"\./[a-zA-Z]+\.mts"', f.read_text())) for f in files)
+            if (len(files), sites) != (modules, requests):
+                raise SystemExit(f'Generated {len(files)} modules and {sites} requests, expected {modules}, {requests}')
+        build(args, root, modules, requests)
         check(args.backend, run(root / 'main'), matrix, names)
 
 

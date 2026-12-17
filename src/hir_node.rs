@@ -48,13 +48,47 @@ pub(super) fn alias_decl(sym: P<Symbol>) -> Option<P<Node>> {
         .or_else(|| decls.first().copied())
 }
 
+pub(super) fn alias_without_value(sym: P<Symbol>) -> bool {
+    sym.flags().intersects(tsrs_ast::SymbolFlags::Alias) && !sym.flags().intersects(tsrs_ast::SymbolFlags::Value)
+}
+
 /// A class can have a runtime value even though an import or export
 /// of it is erased. Test the alias itself before inspecting the target.
 pub(super) fn type_only_alias(c: &mut Checker, sym: P<Symbol>) -> bool {
-    sym.flags().intersects(tsrs_ast::SymbolFlags::Alias)
-        && !sym.flags().intersects(tsrs_ast::SymbolFlags::Value)
+    alias_without_value(sym)
         && (c.get_type_only_alias_declaration(sym).is_some()
             || alias_decl(sym).is_some_and(tsrs_ast::is_type_only_import_or_export_declaration))
+}
+
+/// The checker follows pure aliases but stops when a re-export shares its name
+/// with a type. Snapshot allocation and reads must agree on the value behind it.
+pub(super) fn value_target(c: &mut Checker, mut sym: P<Symbol>) -> P<Symbol> {
+    let mut seen = FxHashSet::default();
+    while alias_without_value(sym) {
+        let next = c.get_aliased_symbol(sym);
+        // Only a further alias needs a cycle check. Ordinary imports allocate nothing here.
+        if next == sym || !alias_without_value(next) || !seen.insert(next) || type_only_alias(c, next) {
+            return next;
+        }
+        sym = next;
+    }
+    sym
+}
+
+/// A declaration may describe an actual JS implementation. Inspect the
+/// import edge, since following the alias can skip a TS barrel's export * and
+/// land directly on a .d.ts with no information about the runtime module.
+pub(super) fn imports_esm(c: &mut Checker, npm: &crate::npm::Modules, sym: P<Symbol>) -> bool {
+    let Some(d) = alias_decl(sym) else { return false };
+    let Some(spec) = nodelib::alias_module_spec(d) else { return false };
+    let Some(file) = tsrs_ast::get_source_file_of_node(d) else { return false };
+    if let Some(target) = npm.module(file.file_name(), spec.text()) {
+        return matches!(target, Ok(crate::npm::Target::Esm(t)) if !t.is_declaration_file());
+    }
+    c.resolve_external_module_name_exported(spec, None).is_some_and(|m| {
+        m.declarations().iter().any(|d| d.kind() == Kind::SourceFile
+            && !d.as_source_file_p().is_declaration_file() && !nodelib::is_lib_file(d.as_source_file_p()))
+    })
 }
 
 /// Whether `sym` is an ambient global alias (e.g. `declare global { export import Bun = BunModule; }` in a `.d.ts`
@@ -70,21 +104,8 @@ pub(super) fn is_ambient_global_alias(sym: P<Symbol>) -> bool {
 }
 
 impl Lower<'_> {
-    /// Follow `Alias` chains through merged symbols (such as `export type X = ...; export * as X from "./x.js"`):
-    /// the checker's `get_aliased_symbol` stops at a target that is not a pure alias because it merges with a type or
-    /// interface. For value lowering, keep following `Alias` while the symbol has no value flag of its own.
-    pub(super) fn aliased_symbol(&mut self, mut sym: P<Symbol>) -> P<Symbol> {
-        for _ in 0..64 {
-            if !sym.flags().intersects(tsrs_ast::SymbolFlags::Alias) || sym.flags().intersects(tsrs_ast::SymbolFlags::Value) {
-                break;
-            }
-            let next = self.c.get_aliased_symbol(sym);
-            if next == sym {
-                break;
-            }
-            sym = next;
-        }
-        sym
+    pub(super) fn aliased_symbol(&mut self, sym: P<Symbol>) -> P<Symbol> {
+        value_target(self.c, sym)
     }
 
     /// The export `name` of implementation module `f`: its declaration (through re-exports). None: not exported.
@@ -105,6 +126,9 @@ impl Lower<'_> {
         let mut seen = FxHashSet::default();
         while seen.insert(sym) {
             let Some(d) = alias_decl(sym) else { return Ok(None) };
+            if tsrs_ast::is_type_only_import_or_export_declaration(d) {
+                return Ok(None);
+            }
             // The checker follows `export default x` through to x. Stop at
             // the runtime snapshot before following another alias link.
             if d.kind() == Kind::ExportAssignment && !d.as_export_assignment().is_export_equals()
@@ -141,10 +165,11 @@ impl Lower<'_> {
                     None => self.err(n, &format!("module \"{}\" has no export named \"{name}\"; an import of it", spec.text())),
                 };
             }
+            if let Some(b) = self.ts_star_binding(n, d)? {
+                return Ok(Some(b));
+            }
             match self.c.get_immediate_aliased_symbol(sym) {
                 Some(s) if s.flags().intersects(tsrs_ast::SymbolFlags::Alias) => sym = s,
-                // a TypeScript module's `export * from "pkg"` binding (the checker names the package's .d.ts): hir_npm.rs
-                Some(s) => return self.ts_star_binding(n, d, s),
                 _ => return Ok(None),
             }
         }
