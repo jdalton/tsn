@@ -16,6 +16,18 @@ cli=compiler/ts/graph.ts
 "${TSC:-tsc}" -p compiler/ts --typeRoots "$types"
 "$stage0" build --no-cache "$cli" -o "$work/graph"
 
+# Compare the live frontend's requests with an independent parse of the
+# same files. Keep each request private and pass it to the real checker.
+cat > "$work/record" <<'SH'
+#!/bin/bash
+set -euo pipefail
+umask 077
+dir=${0%/*}
+test ! -e "$dir/request.json"
+tee "$dir/request.json" | "$dir/graph" "$@"
+SH
+chmod +x "$work/record"
+
 compare_graph() {
     local target=$1 dir count
     dir=$(mktemp -d "$work/project.XXXXXX")
@@ -24,11 +36,12 @@ compare_graph() {
     env PATH= "$work/graph" "$dir/snapshot.bin" "$TSN_LIB/node" > "$dir/native.ndjson"
     diff -u "$dir/node.ndjson" "$dir/native.ndjson"
     # Exercise the actual pre-lowering gate, independently of the snapshot export.
-    TSN_MODULE_GRAPH_CHECK="$work/graph" TSN_OUT="$dir/out.c" "$stage0" build "$target" 2>"$dir/build.log" || {
+    TSN_MODULE_GRAPH_CHECK="$work/record" TSN_OUT="$dir/out.c" "$stage0" build "$target" 2>"$dir/build.log" || {
         cat "$dir/build.log" >&2
         return 1
     }
     test -s "$dir/out.c"
+    mv "$work/request.json" "$dir/"
     grep -E '^tsn: verified module components \(modules=[1-9][0-9]*\)$' "$dir/build.log"
     grep -E '^tsn: verified module evaluation order \(plans=[1-9][0-9]*\)$' "$dir/build.log"
     count=$(wc -l < "$dir/rust.ndjson")
@@ -139,6 +152,55 @@ console.log(util.format("%s", data.ok), local(s => s));
 TS
 compare_graph "$work/cts-shadow/main.cts"
 for target in "$@"; do compare_graph "$target"; done
+
+# Identical requests are distinct sites. Check UTF-8 offsets after a BOM,
+# CRLF and an astral character, including trivia before a string literal.
+mkdir "$work/sites"
+echo 'export type T = number; export const x = 1;' > "$work/sites/dep.mts"
+printf '\357\273\277// 🌍\r\n' > "$work/sites/main.mts"
+cat >> "$work/sites/main.mts" <<'TS'
+import type { T } from "./dep.mts";
+export type { T } from "./dep.mts";
+import /* comment */ "./dep.mts";
+import "./dep.mts";
+export { x } from "./\u0064ep.mts";
+import { type T as Local, x } from "./dep.mts";
+export { type T as Other } from "./dep.mts";
+const value: Local = x;
+export { value };
+TS
+TSN_MODULE_GRAPH_CHECK="$work/record" TSN_OUT="$work/sites/out.c" "$stage0" build "$work/sites/main.mts"
+mv "$work/request.json" "$work/sites/"
+oracle=tools/fv/check_static_sites.mjs
+"$node" "$oracle" "$work"/project.*/request.json "$work/sites/request.json"
+python3 - "$work/sites" <<'PY'
+import json, sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+request = json.loads((root / "request.json").read_bytes())
+[main] = [f for f in request["files"] if Path(f["path"]).resolve() == (root / "main.mts").resolve()]
+a, b, c, d, e = main["sites"]
+assert all(s["text"] == "./dep.mts" for s in main["sites"])
+assert [s["kind"] for s in main["sites"]] == ["import", "import", "export", "import", "export"]
+for name, sites in [
+    ("omit", [a, c, d, e]), ("swap", [b, a, c, d, e]), ("extra", [a, b, c, d, e, e]),
+    ("offset", [a, b, dict(c, start=c["start"] + 1), d, e]),
+    ("kind", [a, b, dict(c, kind="import"), d, e]),
+    ("text", [a, b, c, dict(d, text="./bad.mts"), e]),
+    ("loader", [a, b, c, d, dict(e, loader="require")]),
+]:
+    main["sites"] = sites
+    (root / f"{name}.json").write_text(json.dumps(request))
+PY
+for fault in omit swap extra offset kind text loader; do
+    if "$node" "$oracle" "$work/sites/$fault.json" >"$work/log" 2>&1; then
+        echo "accepted corrupt static sites ($fault)" >&2
+        exit 1
+    fi
+    grep -Eq '^Error: static sites: file [0-9]+, (unexpected )?request [0-9]+' "$work/log"
+done
+echo "PASS static requests match TypeScript and reject seven corruptions"
 
 # Warm the executable cache without the gate. A requested check must still run.
 entry=$work/main.ts
@@ -319,11 +381,12 @@ mkdir "$work/trace"
 python3 -B tools/fv/module_order_cases.py "$work/trace"
 "$node" "$work/trace/main.mts" > "$work/node.out"
 diff -u "$work/trace/expected" "$work/node.out"
-TSN_MODULE_GRAPH_CHECK="$work/graph" "$stage0" build --no-cache "$work/trace/main.mts" -o "$work/trace-app" 2>"$work/trace.log" || {
+TSN_MODULE_GRAPH_CHECK="$work/record" "$stage0" build --no-cache "$work/trace/main.mts" -o "$work/trace-app" 2>"$work/trace.log" || {
     cat "$work/trace.log" >&2
     exit 1
 }
 grep -Fx 'tsn: verified module evaluation order (plans=3)' "$work/trace.log"
+"$node" "$oracle" "$work/request.json"
 "$work/trace-app" > "$work/actual"
 diff -u "$work/trace/expected" "$work/actual"
 echo "PASS side effects in 125 ordered graphs across startup and two lazy loads"
