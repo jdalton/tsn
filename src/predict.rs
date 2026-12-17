@@ -33,6 +33,7 @@ mod inc;
 pub use inc::{Frozen, finish_keep, predict_again, solve_only, update_specialized};
 #[path = "predict_modvar.rs"]
 mod modvar;
+pub(crate) use modvar::first_named;
 #[path = "predict_class.rs"]
 mod class;
 #[path = "predict_census.rs"]
