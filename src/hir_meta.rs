@@ -1,9 +1,8 @@
 //! HIR: dynamic `import("lit")` and `import.meta`.
 //!
 //! `import("lit")`: what it loads is decided at compile time (mod.rs `build`: a built-in module, Node's resolution, or the
-//! checker's module for a TypeScript file's relative specifier). The call returns `Promise.resolve().then(() => { run
-//! the module's not-yet-evaluated graph; return its namespace object })`: the module evaluates in a later job, not
-//! during the call (Node loads it asynchronously), a throw while evaluating rejects the promise, and the result is
+//! checker's module for a TypeScript file's relative specifier). Both literal and computed imports suspend once
+//! before running the module's not-yet-evaluated graph. A throw rejects the promise. On success the result is
 //! the module namespace object (hir_modns.rs). Each module that only dynamic imports load has an "evaluated" module
 //! variable so it runs once. `node:x` naming no built-in module rejects with ERR_UNKNOWN_BUILTIN_MODULE. Computed
 //! specifiers use the program's module table (computed_import). Refused: a second (options) argument, a JSON module;
@@ -156,6 +155,26 @@ pub(crate) fn startup_activity(
         if let Some(&id) = old.get(at) { inits.push(id); }
     }
     debug_assert!(events.next().is_none());
+}
+
+// Use the async function's own promise for import(), even if user code replaced
+// Promise.resolve or Promise.reject. Await only a primitive: the literal needs one
+// asynchronous turn, and the computed path needs ToString before that turn.
+// The argument expression stays in the caller, outside the rejection boundary.
+fn import_job(id: DeclId, input: Option<(HExpr, Var, Var)>, mut body: Vec<HStmt>) -> EK {
+    let (params, args, start) = match input {
+        Some((arg, param, spec)) => {
+            let path = e(EK::Template(vec![String::new(), String::new()], vec![e(EK::Read(param))]));
+            (vec![param], vec![arg], HStmt::Let(spec, Some(e(EK::Await(Box::new(path))))))
+        }
+        None => (vec![], vec![], HStmt::Expr(e(EK::Await(Box::new(e(EK::Undef)))))),
+    };
+    body.insert(0, start);
+    let job = e(EK::Func(Box::new(HFunc {
+        id, kind: FnKind::Arrow, inst_hint: 0, length: params.len() as u32 | (1 << 25), // async (fn_word)
+        name: String::new(), params, rest: false, body, captures: vec![], gk: super::GenKind::Async,
+    })));
+    EK::Call(Callee::Value(Box::new(job)), args)
 }
 
 // Use the same private [reason] state as tsn2_eval_mods. The reason itself
@@ -467,6 +486,16 @@ impl Lower<'_> {
         Ok(EK::Block(stmts, Box::new(e(EK::Read(r)))))
     }
 
+    // A resolution failure used to return a rejected promise from the literal import
+    // job. Preserve its two forwarding turns (thenable job, rejection reaction)
+    // for both spellings, without looking up mutable Promise methods. Construct
+    // the error at resolution time and keep it across the suspensions.
+    fn import_failure(&mut self, n: P<Node>, err: HExpr) -> Vec<HStmt> {
+        let reason = self.tmp(n, "import failure");
+        let turn = || HStmt::Expr(e(EK::Await(Box::new(e(EK::Undef)))));
+        vec![HStmt::Let(reason, Some(err)), turn(), turn(), HStmt::Throw(e(EK::Read(reason)), self.loc(n))]
+    }
+
     /// Computed import(), specifier `s` matched no module of the program: when it names a file path that provably does not
     /// exist (an absolute path, `./x` without other dot segments, a `file://` URL; no characters URL escaping would
     /// change), Node's ERR_MODULE_NOT_FOUND (thrown in the job: the promise rejects). Otherwise nothing (the caller stops).
@@ -502,8 +531,7 @@ impl Lower<'_> {
         let err = e(EK::New(Box::new(e(EK::Global("Error".into()))), vec![msg], "Error".into()));
         let props = vec![(Key::Name("code".into()), str_("ERR_MODULE_NOT_FOUND")), (Key::Name("url".into()), bin(BinOp::Add, str_("file://"), rd(p)))];
         let err = e(EK::Call(Callee::Method(Box::new(e(EK::Global("Object".into()))), Key::Name("assign".into())), vec![err, e(EK::Object(props))]));
-        let off = self.loc(n);
-        out.push(HStmt::If(missing, vec![HStmt::Throw(err, off)], vec![]));
+        out.push(HStmt::If(missing, self.import_failure(n, err), vec![]));
         out
     }
 
@@ -522,10 +550,7 @@ impl Lower<'_> {
         let id = mk_id(b"<import(expr)>");
         let param = Var::Local(mk_id(b"<import(expr) value>"));
         let s = Var::Local(mk_id(b"<import(expr) specifier>"));
-        // Template substitution uses ToString with the string hint. Await only its primitive
-        // result, so neither the input's then nor user-replaced Promise methods are observed.
-        let path = e(EK::Template(vec![String::new(), String::new()], vec![e(EK::Read(param))]));
-        let mut body = vec![HStmt::Let(s, Some(e(EK::Await(Box::new(path)))))];
+        let mut body = Vec::new();
         // a built-in module of the program: one table (it belongs to the first of them)
         if let Some((_, npm::Dyn::Module { target, .. })) = self.npm.computed.first().cloned() {
             let file = target.file_name().to_string();
@@ -571,11 +596,7 @@ impl Lower<'_> {
         ));
         body.push(HStmt::Expr(e(EK::Call(Callee::Native("__tsn2_unsupported".into(), 1), vec![what]))));
         body.push(HStmt::Return(Some(e(EK::Undef))));
-        let job = e(EK::Func(Box::new(HFunc {
-            id, kind: FnKind::Arrow, inst_hint: 0, length: 1 | (1 << 25), // one argument, async (fn_word)
-            name: String::new(), params: vec![param], rest: false, body, captures: vec![], gk: super::GenKind::Async,
-        })));
-        Ok(EK::Call(Callee::Value(Box::new(job)), vec![arg]))
+        Ok(import_job(id, Some((arg, param, s)), body))
     }
 
     /// `import("lit")` (see the module comment).
@@ -602,7 +623,7 @@ impl Lower<'_> {
                 // Node: Error [ERR_UNKNOWN_BUILTIN_MODULE]: No such built-in module: node:x
                 let err = e(EK::New(Box::new(e(EK::Global("Error".into()))), vec![e(EK::Str(format!("No such built-in module: {spec}")))], "Error".into()));
                 let err = e(EK::Call(Callee::Method(Box::new(e(EK::Global("Object".into()))), Key::Name("assign".into())), vec![err, e(EK::Object(vec![(Key::Name("code".into()), e(EK::Str("ERR_UNKNOWN_BUILTIN_MODULE".into())))]))]));
-                vec![HStmt::Return(Some(e(EK::Call(Callee::Method(Box::new(e(EK::Global("Promise".into()))), Key::Name("reject".into())), vec![err]))))]
+                self.import_failure(n, err)
             }
             npm::Dyn::NotFound(path) => {
                 // Node: Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<path>' imported from <importer> { code, url }
@@ -610,7 +631,7 @@ impl Lower<'_> {
                 let err = e(EK::New(Box::new(e(EK::Global("Error".into()))), vec![e(EK::Str(msg))], "Error".into()));
                 let props = vec![(Key::Name("code".into()), e(EK::Str("ERR_MODULE_NOT_FOUND".into()))), (Key::Name("url".into()), e(EK::Str(file_url(&path))))];
                 let err = e(EK::Call(Callee::Method(Box::new(e(EK::Global("Object".into()))), Key::Name("assign".into())), vec![err, e(EK::Object(props))]));
-                vec![HStmt::Return(Some(e(EK::Call(Callee::Method(Box::new(e(EK::Global("Promise".into()))), Key::Name("reject".into())), vec![err]))))]
+                self.import_failure(n, err)
             }
             npm::Dyn::PackageNotFound(name) => {
                 // Node: Error [ERR_MODULE_NOT_FOUND]: Cannot find package '<name>' imported from <importer> { code }
@@ -618,7 +639,7 @@ impl Lower<'_> {
                 let err = e(EK::New(Box::new(e(EK::Global("Error".into()))), vec![e(EK::Str(msg))], "Error".into()));
                 let props = vec![(Key::Name("code".into()), e(EK::Str("ERR_MODULE_NOT_FOUND".into())))];
                 let err = e(EK::Call(Callee::Method(Box::new(e(EK::Global("Object".into()))), Key::Name("assign".into())), vec![err, e(EK::Object(props))]));
-                vec![HStmt::Return(Some(e(EK::Call(Callee::Method(Box::new(e(EK::Global("Promise".into()))), Key::Name("reject".into())), vec![err]))))]
+                self.import_failure(n, err)
             }
             npm::Dyn::Refused(file) => {
                 let what = format!("import(\"{spec}\") of a module graph with top-level await ({file})");
@@ -635,8 +656,6 @@ impl Lower<'_> {
                 vec![HStmt::Return(Some(e(EK::Call(Callee::Func(load), vec![]))))]
             }
         };
-        let job = e(EK::Func(Box::new(HFunc { id, kind: FnKind::Arrow, inst_hint: 0, length: 0, name: String::new(), params: vec![], rest: false, body, captures: vec![], gk: super::GenKind::None })));
-        let start = e(EK::Call(Callee::Method(Box::new(e(EK::Global("Promise".into()))), Key::Name("resolve".into())), vec![]));
-        Ok(EK::Call(Callee::Method(Box::new(start), Key::Name("then".into())), vec![job]))
+        Ok(import_job(id, None, body))
     }
 }
