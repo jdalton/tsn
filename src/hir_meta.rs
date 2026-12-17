@@ -5,8 +5,9 @@
 //! the module's not-yet-evaluated graph; return its namespace object })`: the module evaluates in a later job, not
 //! during the call (Node loads it asynchronously), a throw while evaluating rejects the promise, and the result is
 //! the module namespace object (hir_modns.rs). Each module that only dynamic imports load has an "evaluated" module
-//! variable so it runs once. `node:x` naming no built-in module rejects with ERR_UNKNOWN_BUILTIN_MODULE. Refused: a
-//! non-literal specifier, a second (options) argument, a JSON module; a module with top-level await in the graph to run is
+//! variable so it runs once. `node:x` naming no built-in module rejects with ERR_UNKNOWN_BUILTIN_MODULE. Computed
+//! specifiers use the program's module table (computed_import). Refused: a second (options) argument, a JSON module;
+//! a module with top-level await in the graph to run is
 //! not compiled, and the program stops there if the import() runs (npm::Dyn::Refused).
 //!
 //! `import.meta` (Node 24): `url`, `filename`, `dirname` and `import.meta.resolve("literal")`, all compile-time
@@ -506,11 +507,9 @@ impl Lower<'_> {
         out
     }
 
-    /// `import(expr)` with a specifier computed at run time: `Promise.resolve([expr]).then(job)`; the job converts the value
-    /// to a string (a throw rejects) and, for a built-in module the program has (`fs` / `node:fs`), runs what its
-    /// import runs and returns its namespace object, like a literal import(). Any other specifier would need a module
-    /// loader at run time: the program stops there (explicit, never a wrong value). Not modelled: Node converts the
-    /// specifier to a string during the call, here in the job (observable only through a toString with side effects).
+    /// `import(expr)` calls an async function with the argument's value. Argument evaluation
+    /// stays in the caller (a throw escapes). The function converts that value before its first
+    /// suspension (a throw rejects), then looks up the resulting string in the module table.
     fn computed_import(&mut self, n: P<Node>) -> Res<EK> {
         let arg = self.expr(n.as_call_expression().arguments.nodes()[0])?;
         let at = crate::hir::identity::key(n);
@@ -520,10 +519,13 @@ impl Lower<'_> {
             h.field(crate::hir::id_file(&fname).as_bytes()).field(&at.to_le_bytes()).field(tag);
             DeclId(u64::from_str_radix(&h.hex()[..16], 16).unwrap_or(0))
         };
-        let (id, param, s) = (mk_id(b"<import(expr)>"), Var::Local(mk_id(b"<import(expr) value>")), Var::Local(mk_id(b"<import(expr) specifier>")));
-        // (the value travels in a one-element array: Promise.resolve would adopt a thenable specifier)
-        let value = e(EK::Get(Box::new(e(EK::Read(param))), Key::Expr(Box::new(e(EK::Num(0.0))))));
-        let mut body = vec![HStmt::Let(s, Some(e(EK::Bin(BinOp::Add, Box::new(e(EK::Str(String::new()))), Box::new(value)))))];
+        let id = mk_id(b"<import(expr)>");
+        let param = Var::Local(mk_id(b"<import(expr) value>"));
+        let s = Var::Local(mk_id(b"<import(expr) specifier>"));
+        // Template substitution uses ToString with the string hint. Await only its primitive
+        // result, so neither the input's then nor user-replaced Promise methods are observed.
+        let path = e(EK::Template(vec![String::new(), String::new()], vec![e(EK::Read(param))]));
+        let mut body = vec![HStmt::Let(s, Some(e(EK::Await(Box::new(path)))))];
         // a built-in module of the program: one table (it belongs to the first of them)
         if let Some((_, npm::Dyn::Module { target, .. })) = self.npm.computed.first().cloned() {
             let file = target.file_name().to_string();
@@ -569,9 +571,11 @@ impl Lower<'_> {
         ));
         body.push(HStmt::Expr(e(EK::Call(Callee::Native("__tsn2_unsupported".into(), 1), vec![what]))));
         body.push(HStmt::Return(Some(e(EK::Undef))));
-        let job = e(EK::Func(Box::new(HFunc { id, kind: FnKind::Arrow, inst_hint: 0, length: 1, name: String::new(), params: vec![param], rest: false, body, captures: vec![], gk: super::GenKind::None })));
-        let start = e(EK::Call(Callee::Method(Box::new(e(EK::Global("Promise".into()))), Key::Name("resolve".into())), vec![e(EK::Array(vec![arg]))]));
-        Ok(EK::Call(Callee::Method(Box::new(start), Key::Name("then".into())), vec![job]))
+        let job = e(EK::Func(Box::new(HFunc {
+            id, kind: FnKind::Arrow, inst_hint: 0, length: 1 | (1 << 25), // one argument, async (fn_word)
+            name: String::new(), params: vec![param], rest: false, body, captures: vec![], gk: super::GenKind::Async,
+        })));
+        Ok(EK::Call(Callee::Value(Box::new(job)), vec![arg]))
     }
 
     /// `import("lit")` (see the module comment).
