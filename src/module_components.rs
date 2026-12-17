@@ -20,12 +20,13 @@ pub enum CycleEvent {
     Commit { at: usize, member: usize },
 }
 
-/// Recover entry points for a single lazy root. Edges leaving the plan
-/// point to startup dependencies already evaluated. An acyclic dependency
-/// always replays the same prefix down to the cached failure. Only cycles
-/// can have a different prefix when the next load walks from another root.
-pub fn cycle_events(edges: &[Vec<u32>], ranks: &[usize], order: &[usize]) -> Vec<CycleEvent> {
-    let Some(&root) = order.last() else { return vec![] };
+/// Recover the intervals of selected members in a DFS forest. Edges
+/// outside the plan point to dependencies already evaluated at startup.
+/// A singleton can be active while one of its dependencies calls back.
+pub fn evaluation_events(
+    edges: &[Vec<u32>], ranks: &[usize], order: &[usize], roots: &[usize],
+    track: impl Fn(usize, bool) -> bool,
+) -> Vec<CycleEvent> {
     let mut positions = rustc_hash::FxHashMap::default();
     let mut bounds = rustc_hash::FxHashMap::default();
     for (i, &v) in order.iter().enumerate() {
@@ -33,7 +34,7 @@ pub fn cycle_events(edges: &[Vec<u32>], ranks: &[usize], order: &[usize]) -> Vec
         bounds.entry(ranks[v]).or_insert((i, i)).1 = i;
     }
     let mut events = Vec::new();
-    let mut stack = vec![(root, false)];
+    let mut stack: Vec<_> = roots.iter().rev().map(|&r| (r, false)).collect();
     let mut pending = Vec::new();
     let mut seen = vec![false; order.len()];
     let mut at = 0;
@@ -50,7 +51,7 @@ pub fn cycle_events(edges: &[Vec<u32>], ranks: &[usize], order: &[usize]) -> Vec
                 }
             }
         } else if !std::mem::replace(&mut seen[member], true) {
-            if first != last {
+            if track(member, first != last) {
                 events.push(CycleEvent::Enter { at, member });
                 pending.push(member);
             }
@@ -212,7 +213,7 @@ mod tests {
                 let mut trace = vec![];
                 visit(root, &g, &mut [false; 4], &mut trace);
                 let order: Vec<_> = trace.iter().filter_map(|&(u, body)| body.then_some(u)).collect();
-                let mut events = cycle_events(&g, &ranks, &order).into_iter().peekable();
+                let mut events = evaluation_events(&g, &ranks, &order, &[root], |_, multi| multi).into_iter().peekable();
                 let mut entered = [false; 4];
                 let mut pending = [false; 4];
                 let mut at = 0;
@@ -237,6 +238,58 @@ mod tests {
                     }
                 }
                 assert!(events.next().is_none() && !pending.contains(&true));
+            }
+        }
+    }
+
+    #[test]
+    fn reentry_in_a_forest_tracks_exactly_entered_dependencies() {
+        use CycleEvent::{Commit, Enter};
+        // Check sparse observation and multiple roots independently of
+        // Tarjan: x is active at body u iff x was entered and reaches u.
+        for bits in 0..512 {
+            let g: Vec<Vec<u32>> = (0..3).map(|i| (0..3).filter(|j| bits & (1 << (3*i+j)) != 0).collect()).collect();
+            let mut reach = [[false; 3]; 3];
+            for i in 0..3 {
+                reach[i][i] = true;
+                for &j in &g[i] { reach[i][j as usize] = true; }
+            }
+            for k in 0..3 {
+                for i in 0..3 {
+                    for j in 0..3 { reach[i][j] |= reach[i][k] && reach[k][j]; }
+                }
+            }
+            fn visit(g: &[Vec<u32>], i: usize, seen: &mut [bool; 3], steps: &mut Vec<(usize, [bool; 3])>) {
+                if std::mem::replace(&mut seen[i], true) { return; }
+                for &j in &g[i] { visit(g, j as usize, seen, steps); }
+                steps.push((i, *seen));
+            }
+            let ranks = native_ranks(&g);
+            for roots in [[0, 1, 2], [2, 1, 0], [1, 0, 1]] {
+                let mut steps = vec![];
+                let mut seen = [false; 3];
+                for root in roots { visit(&g, root, &mut seen, &mut steps); }
+                let order: Vec<_> = steps.iter().map(|s| s.0).collect();
+                for mask in 0..8 {
+                    let watch = |v: usize| mask & (1 << v) != 0;
+                    let mut events = evaluation_events(&g, &ranks, &order, &roots, |i, _| watch(order[i])).into_iter().peekable();
+                    let mut active = [false; 3];
+                    for at in 0..=steps.len() {
+                        while let Some(&event) = events.peek() {
+                            let (pos, member, enter) = match event {
+                                Enter { at, member } => (at, member, true),
+                                Commit { at, member } => (at, member, false),
+                            };
+                            if pos != at { break; }
+                            assert_ne!(std::mem::replace(&mut active[order[member]], enter), enter);
+                            events.next();
+                        }
+                        if let Some(&(u, entered)) = steps.get(at) {
+                            for x in 0..3 { assert_eq!(active[x], watch(x) && entered[x] && reach[x][u]); }
+                        }
+                    }
+                    assert!(events.next().is_none() && !active.contains(&true));
+                }
             }
         }
     }

@@ -20,7 +20,7 @@ pub fn check_env() -> Result<(), &'static str> {
 // Keep the resolved static dependencies, including implicit global providers.
 // Each walk has its own postorder, but a source has the same dependencies in
 // every walk. A dynamic import or require starts a new walk, not a static edge.
-type StaticDeps = rustc_hash::FxHashMap<P<SourceFile>, Vec<P<SourceFile>>>;
+type StaticDeps = rustc_hash::FxHashMap<P<SourceFile>, Vec<(P<SourceFile>, Option<P<Node>>)>>;
 
 /// One depth-first postorder from several roots evaluated in turn.
 fn module_order_roots(c: &mut Checker, roots: &[P<SourceFile>], lib: &nodelib::Lib, npm: &npm::Modules, deps: &mut StaticDeps) -> Result<Vec<P<SourceFile>>, String> {
@@ -49,7 +49,7 @@ fn module_order_roots(c: &mut Checker, roots: &[P<SourceFile>], lib: &nodelib::L
         // as if imported first. A provider on the current path is a cycle: allowed when every read waits for a call,
         // an error when one runs at module init (the global would not exist yet)
         for (g, p, init) in nodelib::global_reads(c, lib, f) {
-            if let Some(row) = &mut edges { row.push(p); }
+            if let Some(row) = &mut edges { row.push((p, None)); }
             let n = w.path.len();
             let on_path = w.path.iter().position(|x| *x == p);
             // the provider (or a module it imports, e.g. the one that really defines the global) is still being
@@ -102,7 +102,7 @@ fn module_order_roots(c: &mut Checker, roots: &[P<SourceFile>], lib: &nodelib::L
                     continue;
                 }
             };
-            if let Some(row) = &mut edges { row.push(t); }
+            if let Some(row) = &mut edges { row.push((t, Some(spec))); }
             step(c, t, w, lib, npm)?;
         }
         if let Some(row) = edges { w.deps.insert(f, row); }
@@ -315,8 +315,7 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
             {
                 all.push(t);
             }
-            // require() of an ES module: its graph runs at the call (hir_meta.rs require_esm), so it must not be part of
-            // the static graph, whose modules run in module order
+            // require(ESM) starts its own walk, possibly during startup.
             if kind == resolve::Kind::Require
                 && let Some(Ok(npm::Target::Esm(t))) = npm.required(f.file_name(), spec.text())
             {
@@ -351,7 +350,7 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
     let vertices = by_name.as_ref().unwrap_or(&all);
     let ids: rustc_hash::FxHashMap<_, _> = vertices.iter().enumerate().map(|(i, &f)| (f, i as u32)).collect();
     let edges: Vec<Vec<u32>> = vertices.iter().map(|f| {
-        deps.get(f).into_iter().flatten().filter_map(|t| ids.get(t).copied()).collect()
+        deps.get(f).into_iter().flatten().filter_map(|(t, _)| ids.get(t).copied()).collect()
     }).collect();
     // Use the very same plans for the cross-check and for marking early
     // reads. A require(ESM) can run before startup finishes, so keep its
@@ -381,7 +380,7 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
         }
         crate::module_graph::cross_check(std::path::Path::new(&helper), c, files, &lib, &npm, &all, &edges, &plans)
     });
-    drop(deps);
+
     for &file in &all {
         if let Some(node) = crate::decorators::first(file) {
             let start = node.pos().source_offset().unwrap_or(0) as usize;
@@ -410,18 +409,30 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
     }
     let mut sizes = vec![0; ranks.len()];
     for &rank in &ranks { sizes[rank] += 1; }
-    // A flat postorder cannot tell us which cyclic callers were entered
-    // before an exception. Share the extra events across identical plans.
+    // A require can observe a singleton before its own body starts.
+    // Keep its activity separate from the cached outcome of that body.
+    let watched = |m: P<SourceFile>| guarded.contains(m.file_name()) && !nodelib::is_lib_file(m);
+    let observed: rustc_hash::FxHashSet<_> = all.iter().copied().filter(|&m| watched(m) && !npm.is_cjs(m)).collect();
+    let watch_esm = |m| observed.contains(&m);
+    let startup = if order.iter().copied().any(watch_esm) {
+        let plan: Vec<_> = order.iter().map(|m| ids[m] as usize).collect();
+        let initial: Vec<_> = roots.iter().map(|m| ids[m] as usize).collect();
+        crate::module_components::evaluation_events(&edges, &ranks, &plan, &initial, |i, _| watch_esm(order[i]))
+    } else { Vec::new() };
     for (_, d) in loads() {
-        if let npm::Dyn::Module { eval, .. } = d
-            && eval.iter().any(|m| sizes[ranks[ids[m] as usize]] > 1 && !nodelib::is_lib_file(*m))
+        if let npm::Dyn::Module { target, eval } = d
+            && eval.iter().any(|&m| watch_esm(m) || (sizes[ranks[ids[&m] as usize]] > 1 && !nodelib::is_lib_file(m)))
             && !npm.cycle_events.contains_key(eval)
         {
             let plan: Vec<_> = eval.iter().map(|m| ids[m] as usize).collect();
-            let events = crate::module_components::cycle_events(&edges, &ranks, &plan);
+            let events = crate::module_components::evaluation_events(&edges, &ranks, &plan, &[ids[target] as usize],
+                |i, multi| multi || watch_esm(eval[i]));
             npm.cycle_events.insert(eval.clone(), events);
         }
     }
+    npm.require_deps = deps.into_iter().filter(|(m, _)| watched(*m)).map(|(m, row)| {
+        (m, row.into_iter().filter_map(|(t, site)| Some((t, site?))).filter(|(t, _)| watched(*t)).collect())
+    }).collect();
     // D1 permits eager pure definitions in actual cycles only. A later
     // sibling exposed through a hoisted function is outside that exception.
     let siblings = order.iter().filter(|f| {
@@ -510,7 +521,9 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
     // module order: a CommonJS node runs its load + export snapshot (hir_cjs.rs)
     let mut inits: Vec<hir::DeclId> = order.iter().map(|f| if npm.is_cjs(*f) { hir::cjs::esm_id(f.file_name()) } else { hir::init_id(f.file_name()) }).collect();
     // (the runtime's own modules: no closed-world check while they run, emit_c.rs `run_inits`)
-    emit_c::set_lib_inits(order.iter().filter(|f| nodelib::is_lib_file(**f) || hir::lib_rel(f.file_name()).is_some()).map(|f| hir::init_id(f.file_name())).collect());
+    let mut lib_inits = order.iter().filter(|f| nodelib::is_lib_file(**f) || hir::lib_rel(f.file_name()).is_some()).map(|f| hir::init_id(f.file_name())).collect();
+    hir::startup_activity(&mut mods, &mut inits, &order, &startup, &mut lib_inits);
+    emit_c::set_lib_inits(lib_inits);
     hir::fnvar::hoist(&mut mods, &mut inits);
     hir::shared::share(&mut mods)?;
     hir::gwrite::watch(&mut mods, &g.node);

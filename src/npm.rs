@@ -746,7 +746,10 @@ pub struct Modules {
     /// modules whose evaluation guards itself with its "evaluated" flag (it may run from require() of an ES module
     /// before its turn in module order, hir_meta.rs)
     pub guarded: rustc_hash::FxHashSet<String>,
-    /// Entry and completion points for cyclic members of a lazy evaluation plan.
+    /// Static import sites to check before a synchronous require(ESM)
+    /// starts any module. Omit runtime providers and erased imports.
+    pub require_deps: FxHashMap<P<SourceFile>, Vec<(P<SourceFile>, P<Node>)>>,
+    /// Entry and completion for cycles and synchronously observable modules.
     pub cycle_events: FxHashMap<Vec<P<SourceFile>>, Vec<crate::module_components::CycleEvent>>,
     /// the CommonJS files with a `require` function object (uses_require_value)
     pub require_value: rustc_hash::FxHashSet<String>,

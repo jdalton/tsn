@@ -71,6 +71,12 @@ pub fn cjs_vars(f: P<SourceFile>, m: &npm::Modules) -> Vec<DeclId> {
     // and its "evaluated" flag for dynamic import() (hir_meta.rs)
     // (and the object require() of an ES module returns, hir_meta.rs require_esm)
     let mut v: Vec<DeclId> = vec![super::modns::modns_id(file), super::meta::dyn_flag_id(file), super::modns::require_ns_id(file)];
+    if m.require_deps.contains_key(&f) {
+        v.push(super::meta::active_id(file));
+        if super::meta::has_links(m, f) {
+            v.push(super::meta::visit_id(file));
+        }
+    }
     v.extend(m.json_owned(f).iter().map(|j| json_id(j)));
     v.extend(m.text_owned(f).iter().map(|t| text_id(t)));
     if m.meta_object.contains(file) {
@@ -330,7 +336,11 @@ impl Lower<'_> {
     }
 
     fn cjs_throw(&mut self, n: P<Node>, msg: String, props: Vec<(Key, HExpr)>) -> EK {
-        let err = e(EK::New(Box::new(e(EK::Global("Error".into()))), vec![e(EK::Str(msg))], "Error".into()));
+        self.cjs_throw_message(n, e(EK::Str(msg)), props)
+    }
+
+    pub(super) fn cjs_throw_message(&mut self, n: P<Node>, msg: HExpr, props: Vec<(Key, HExpr)>) -> EK {
+        let err = e(EK::New(Box::new(e(EK::Global("Error".into()))), vec![msg], "Error".into()));
         let err = e(EK::Call(Callee::Method(Box::new(e(EK::Global("Object".into()))), Key::Name("assign".into())), vec![err, e(EK::Object(props))]));
         let off = self.loc(n);
         EK::Block(vec![HStmt::Throw(err, off)], Box::new(e(EK::Undef)))
@@ -515,7 +525,16 @@ impl Lower<'_> {
             None
         };
         load.extend(self.require_fn(resolver));
-        load.push(HStmt::Expr(e(EK::Call(Callee::Func(init_id(&file)), vec![]))));
+        let init = HStmt::Expr(e(EK::Call(Callee::Func(init_id(&file)), vec![])));
+        if self.npm.require_deps.contains_key(&self.file) {
+            // Pure CJS cycles still see partial exports. Only an ES graph
+            // linked from require() checks this private wrapper state.
+            let active = super::meta::active_id(&file);
+            load.push(set(active, e(EK::Bool(true))));
+            load.push(HStmt::Try { body: vec![init], catch: None, finally: Some(vec![set(active, e(EK::Bool(false)))]) });
+        } else {
+            load.push(init);
+        }
         load.push(HStmt::Expr(e(EK::Assign(Place::Prop(Box::new(module()), Key::Name("loaded".into())), None, Box::new(e(EK::Bool(true)))))));
         if cached {
             // A second execution would reuse the first wrapper's module variables.

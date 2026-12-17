@@ -52,6 +52,111 @@ fn assign(var: Var, value: EK) -> HStmt {
     HStmt::Expr(e(EK::Assign(Place::Var(var), None, Box::new(e(value)))))
 }
 
+pub(super) fn active_id(file: &str) -> DeclId {
+    super::shared::shared_id(file, "module evaluation active")
+}
+
+pub(super) fn has_links(npm: &npm::Modules, m: P<SourceFile>) -> bool {
+    !npm.is_cjs(m) && npm.require_deps.get(&m).is_some_and(|row| !row.is_empty())
+}
+
+pub(super) fn visit_id(file: &str) -> DeclId {
+    super::shared::shared_id(file, "require link visit")
+}
+
+fn link_id(file: &str) -> DeclId {
+    super::shared::shared_id(file, "require link check")
+}
+
+// Linking runs no module bodies. Stop at a module already evaluated
+// (including one with a cached error). Its unvisited descendants are
+// not new links. Evaluate the original plan afterwards so a cached
+// error is replayed only after any earlier siblings have run.
+//
+// Share one check per non-leaf. A fresh private token marks this walk
+// even on cycles and diamonds. At most one empty token per module is
+// retained, with no reference to a caller, an exception or a namespace.
+fn link_check(npm: &npm::Modules, m: P<SourceFile>) -> HFunc {
+    let file = m.file_name();
+    let token = Var::Local(super::shared::shared_id(file, "link token"));
+    let seen = Var::Module(visit_id(file));
+    let state = Var::Module(dyn_flag_id(file));
+    let done = e(EK::Bin(BinOp::StrictNe, Box::new(e(EK::Read(state))), Box::new(e(EK::Undef))));
+    let visited = e(EK::Bin(BinOp::StrictEq, Box::new(e(EK::Read(seen))), Box::new(e(EK::Read(token)))));
+    let mut body = vec![
+        HStmt::If(done, vec![HStmt::Return(None)], vec![]),
+        HStmt::If(visited, vec![HStmt::Return(None)], vec![]),
+        assign(seen, EK::Read(token)),
+    ];
+    for &(child, site) in &npm.require_deps[&m] {
+        let name = child.file_name();
+        let cjs = npm.is_cjs(child);
+        let reject = |test, kind: &str| {
+            let msg = format!("Cannot import {kind}Module {} in a cycle. (from {file})", site.text());
+            HStmt::If(test, vec![HStmt::Return(Some(e(EK::Str(msg))))], vec![])
+        };
+        // The CJS entry runs through an internal ES wrapper in tsn only.
+        if cjs && name != npm.entry {
+            let flag = e(EK::Read(Var::Module(dyn_flag_id(name))));
+            body.push(reject(e(EK::Bin(BinOp::StrictEq, Box::new(flag), Box::new(e(EK::Bool(false))))), ""));
+        }
+        let active = e(EK::Read(Var::Module(active_id(name))));
+        body.push(reject(active, if cjs { "CommonJS " } else { "" }));
+        if has_links(npm, child) {
+            let result = Var::Local(decl_id(file, site));
+            let call = e(EK::Call(Callee::Func(link_id(name)), vec![e(EK::Read(token))]));
+            body.push(HStmt::Let(result, Some(call)));
+            body.push(HStmt::If(e(EK::Read(result)), vec![HStmt::Return(Some(e(EK::Read(result))))], vec![]));
+        }
+    }
+    HFunc { id: link_id(file), kind: FnKind::Method, inst_hint: 0, length: 1, name: "<require link>".into(),
+            params: vec![token], rest: false, body, captures: vec![], gk: GenKind::None }
+}
+
+// Startup uses a list of independent initializer calls. Put the sparse
+// boundaries in that list, never inside a dependency that require() could
+// call earlier as part of a different walk. Startup errors are terminal.
+pub(crate) fn startup_activity(
+    mods: &mut Vec<Module>, inits: &mut Vec<DeclId>, order: &[P<SourceFile>],
+    events: &[crate::module_components::CycleEvent], lib: &mut FxHashSet<DeclId>,
+) {
+    use crate::module_components::CycleEvent::{Commit, Enter};
+    if events.is_empty() { return; }
+    let old = std::mem::take(inits);
+    let mut events = events.iter().peekable();
+    for at in 0..=old.len() {
+        let mut init = Vec::new();
+        while let Some(&&ev) = events.peek() {
+            let (pos, member, enter) = match ev {
+                Enter { at, member } => (at, member, true),
+                Commit { at, member } => (at, member, false),
+            };
+            if pos != at { break; }
+            let active = Var::Module(active_id(order[member].file_name()));
+            init.push(assign(active, EK::Bool(enter)));
+            events.next();
+        }
+        if !init.is_empty() {
+            // A final commit belongs to the entry itself. Preserve its
+            // position and return value even if its body returns early.
+            if at == old.len() {
+                let entry = order[at - 1].file_name();
+                let m = mods.iter_mut().find(|m| m.path == entry).expect("entry module");
+                let body = std::mem::take(&mut m.init);
+                m.init.push(HStmt::Try { body, catch: None, finally: Some(init) });
+                break;
+            }
+            let path = format!("<module evaluation {at}>");
+            let id = init_id(&path);
+            if old.get(at).is_some_and(|next| lib.contains(next)) { lib.insert(id); }
+            inits.push(id);
+            mods.push(Module { path, init, esm: true, ..Default::default() });
+        }
+        if let Some(&id) = old.get(at) { inits.push(id); }
+    }
+    debug_assert!(events.next().is_none());
+}
+
 // Use the same private [reason] state as tsn2_eval_mods. The reason itself
 // can be undefined, true or false, all of which are ordinary flag states.
 fn replay_failure(flag: Var) -> HStmt {
@@ -65,7 +170,8 @@ fn replay_failure(flag: Var) -> HStmt {
 // records which entries were actually reached. Checking for a cached failure
 // precedes entering that member, so a replay fails only its pending callers.
 // One handler per plan keeps nesting independent of the size of a cycle.
-fn cyclic_eval(steps: &[ModStep], events: &[crate::module_components::CycleEvent], file: &str) -> Vec<HStmt> {
+fn guarded_eval(steps: &[ModStep], events: &[crate::module_components::CycleEvent], eval: &[P<SourceFile>], npm: &npm::Modules) -> Vec<HStmt> {
+    let file = eval.last().unwrap().file_name();
     use crate::module_components::CycleEvent::{Commit, Enter};
     let local = |key| Var::Local(super::shared::shared_id(file, key));
     let cursor = local("evaluation cursor");
@@ -83,16 +189,24 @@ fn cyclic_eval(steps: &[ModStep], events: &[crate::module_components::CycleEvent
             start = at;
         }
         let flag = Var::Module(steps[member].flag);
+        let m = eval[member];
+        let active = (npm.require_deps.contains_key(&m) && !npm.is_cjs(m)).then(|| Var::Module(active_id(m.file_name())));
         let next = i + 1;
         match event {
             Enter { .. } => {
                 body.push(replay_failure(flag));
+                if let Some(var) = active { body.push(assign(var, EK::Bool(true))); }
                 begin[member] = next;
             }
             Commit { .. } => {
                 let cmp = |op, n: usize| Box::new(e(EK::Bin(op, Box::new(e(EK::Read(cursor))), Box::new(e(EK::Num(n as f64))))));
                 let pending = e(EK::Logical { and: true, a: cmp(BinOp::Ge, begin[member]), b: cmp(BinOp::Lt, next) });
-                catch.push(HStmt::If(pending, vec![assign(flag, EK::Read(saved))], vec![]));
+                let mut unwind = vec![assign(flag, EK::Read(saved))];
+                if let Some(var) = active {
+                    body.push(assign(var, EK::Bool(false)));
+                    unwind.push(assign(var, EK::Bool(false)));
+                }
+                catch.push(HStmt::If(pending, unwind, vec![]));
                 // Nothing can throw between the commits of one component.
                 if at == steps.len() || matches!(events.get(next), Some(Commit { at: end, member: m })
                     if *end == at && steps[*m].kind != ModEvalKind::Once)
@@ -192,6 +306,9 @@ impl Lower<'_> {
         if !self.npm.guarded.contains(&file) {
             return;
         }
+        if has_links(&self.npm, self.file) {
+            m.funcs.push(link_check(&self.npm, self.file));
+        }
         let flag = Var::Module(dyn_flag_id(&file));
         let err = self.tmp(self.file.as_node(), "module initialization error");
         let wrap = |body: &mut Vec<HStmt>| {
@@ -237,15 +354,14 @@ impl Lower<'_> {
         if steps.is_empty() {
             Ok(vec![])
         } else if let Some(events) = self.npm.cycle_events.get(eval) {
-            Ok(cyclic_eval(&steps, events, eval.last().unwrap().file_name()))
+            Ok(guarded_eval(&steps, events, eval, &self.npm))
         } else {
             Ok(vec![HStmt::Expr(e(EK::EvalMods(steps)))])
         }
     }
 
-    /// `require("lit")` of an ES module in a CommonJS file (Node 22.12+): the module's graph evaluates synchronously
-    /// (the modules not run yet; mod.rs refuses a graph the program also imports statically), and the result is the
-    /// namespace object — or its `"module.exports"` export when it has one (Node's rule).
+    /// Synchronous require(ESM) returns the namespace after evaluating
+    /// dependencies not already initialized by this or another walk.
     pub(super) fn require_esm(&mut self, n: P<Node>, spec: &str) -> Res<EK> {
         let key = (self.file.file_name().to_string(), npm::require_key(spec));
         let (target, eval) = match self.npm.dynamic.get(&key) {
@@ -253,11 +369,34 @@ impl Lower<'_> {
             Some(Err(m)) => return self.err(n, &format!("require(\"{spec}\") of an ES module ({m})")),
             _ => return self.err(n, &format!("require(\"{spec}\") of an ES module (not in the module map)")),
         };
-        let mut body = self.eval_graph(n, &format!("require(\"{spec}\")"), &eval)?;
-        // the module is still evaluating (require() from inside its own graph): Node throws ERR_REQUIRE_CYCLE_MODULE
-        let done = e(EK::Bin(BinOp::StrictNe, Box::new(e(EK::Read(Var::Module(dyn_flag_id(target.file_name()))))), Box::new(e(EK::Bool(true)))));
-        let what = format!("require(\"{spec}\") of an ES module that is still evaluating (a cycle)");
-        body.push(HStmt::If(done, vec![HStmt::Expr(e(EK::Call(Callee::Native("__tsn2_unsupported".into(), 1), vec![e(EK::Str(what))])))], vec![]));
+        let file = target.file_name();
+        let load = self.shared(file, "require evaluation", vec![], |l| {
+            let flag = Var::Module(dyn_flag_id(file));
+            let mut run = vec![
+                replay_failure(flag),
+                HStmt::If(e(EK::Read(flag)), vec![HStmt::Return(None)], vec![]),
+            ];
+            // Fail linking before running any dependency or installing
+            // a failure handler. The caller can catch this and continue.
+            if has_links(&l.npm, target) {
+                let msg = Var::Local(super::shared::shared_id(file, "require link message"));
+                let check = e(EK::Call(Callee::Func(link_id(file)), vec![e(EK::Object(vec![]))]));
+                run.push(HStmt::Let(msg, Some(check)));
+                run.push(HStmt::If(e(EK::Read(msg)), vec![HStmt::Return(Some(e(EK::Read(msg))))], vec![]));
+            }
+            run.extend(l.eval_graph(n, &format!("require(\"{spec}\")"), &eval)?);
+            Ok(run)
+        })?;
+        let active = e(EK::Read(Var::Module(active_id(file))));
+        let direct = format!("Cannot require() ES Module {file} in a cycle. (from {}) \
+            A cycle involving require(esm) is not allowed to maintain invariants mandated by the ECMAScript specification. \
+            Try making at least part of the dependency in the graph lazily loaded.", self.file.file_name());
+        let call = e(EK::Call(Callee::Func(load), vec![]));
+        let result = e(EK::Cond(Box::new(active), Box::new(e(EK::Str(direct))), Box::new(call)));
+        let msg = self.tmp(n, "require cycle");
+        let code = (Key::Name("code".into()), e(EK::Str("ERR_REQUIRE_CYCLE_MODULE".into())));
+        let fail = self.cjs_throw_message(n, e(EK::Read(msg)), vec![code]);
+        let body = vec![HStmt::Let(msg, Some(result)), HStmt::If(e(EK::Read(msg)), vec![HStmt::Expr(e(fail))], vec![])];
         let value = match self.export_of(n, target, "module.exports")? {
             Some(_) => return self.err(n, &format!("require(\"{spec}\") of an ES module exporting \"module.exports\"")),
             None => self.require_ns_value(n, target)?,

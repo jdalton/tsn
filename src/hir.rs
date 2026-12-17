@@ -21,7 +21,7 @@ mod cts;
 pub mod modns;
 #[path = "hir_meta.rs"]
 mod meta;
-pub(crate) use meta::has_top_level_await;
+pub(crate) use meta::{has_top_level_await, startup_activity};
 pub use meta::file_url as meta_file_url;
 #[path = "hir_tdz.rs"]
 pub mod tdz;
