@@ -412,6 +412,12 @@ fn absent_file(dep: &Path) -> Option<&Path> {
     dep.to_str()?.strip_prefix("!absent:").map(Path::new)
 }
 
+// Config lookup can skip a directory before trying the same name with .json.
+// Only its kind matters here. Directory contents have separate dependencies.
+fn directory_dep(dep: &Path) -> Option<&Path> {
+    dep.to_str()?.strip_prefix("!dir:").map(Path::new)
+}
+
 // LOAD_AS_FILE can find a symlink with an appended extension. The target's
 // extension decides the loader, and its real path determines JSON identity.
 fn json_candidate(name: &str) -> bool {
@@ -425,6 +431,11 @@ fn fingerprint(version: &str, options: &str, deps: &[PathBuf]) -> Option<String>
     for d in deps {
         if let Some(path) = absent_file(d) {
             if path.exists() { return None; }
+            h.field(d.to_string_lossy().as_bytes());
+            continue;
+        }
+        if let Some(path) = directory_dep(d) {
+            if !path.is_dir() { return None; }
             h.field(d.to_string_lossy().as_bytes());
             continue;
         }
@@ -742,6 +753,7 @@ fn store(o: &Opts, c: &Ctx, tmp: &Path, prog: PathBuf, deps: Vec<PathBuf>, libs:
     let cache = cache_dir();
     let changed = deps.iter().any(|d| {
         if let Some(path) = absent_file(d) { return path.exists(); }
+        if let Some(path) = directory_dep(d) { return !path.is_dir(); }
         std::fs::metadata(d).and_then(|m| m.modified()).map(|t| t > started).unwrap_or(true)
     });
     if o.cache && !changed && let Some(fp) = fingerprint(&c.version, &c.options, &deps) {
@@ -929,6 +941,9 @@ unsafe extern "C" {
 /// A JSON symlink can change identity without a size or mtime change.
 fn snapshot(files: &[PathBuf]) -> Vec<Option<(u64, SystemTime, Option<PathBuf>)>> {
     files.iter().map(|f| {
+        if let Some(path) = directory_dep(f) {
+            return path.is_dir().then_some((0, SystemTime::UNIX_EPOCH, None));
+        }
         let path = absent_file(f).unwrap_or(f);
         let m = std::fs::metadata(path).ok()?;
         let target = if json_candidate(&path.to_string_lossy()) { path.canonicalize().ok() } else { None };
@@ -1007,7 +1022,8 @@ fn watch(o: &Opts, mut c: Ctx) -> i32 {
 /// Record file dependencies and virtual-path exclusions, omitting bundled libraries.
 pub fn write_depfile(names: impl Iterator<Item = String>) {
     let Ok(path) = std::env::var("TSN_DEPFILE") else { return };
-    let mut v: Vec<String> = names.chain(crate::wasm::external_modules()).filter(|n| n.starts_with("!absent:") || Path::new(n).is_file()).collect();
+    let mut v: Vec<String> = names.chain(crate::wasm::external_modules())
+        .filter(|n| n.starts_with("!absent:") || n.starts_with("!dir:") || Path::new(n).is_file()).collect();
     v.sort();
     v.dedup();
     let text: String = v.iter().map(|n| format!("{n}\n")).collect();

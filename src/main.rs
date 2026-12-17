@@ -262,13 +262,35 @@ fn main_inner() {
     if fs.directory_exists(&config_path) {
         config_path = tspath::combine_paths(&config_path, &["tsconfig.json"]);
     }
+    // Both drivers consume this depfile. Let the config parser tell them which
+    // files decided extends (including package metadata and failed probes such
+    // as ./base before ./base.json). Stop tracking before loading the program.
+    let trace = std::env::var_os("TSN_DEPFILE").map(|_| Arc::new(tsrs_vfs::trackingvfs::FS::new(Arc::clone(&fs))));
+    let config_host = trace.as_ref().map(|fs| Host { fs: fs.clone(), cwd: cwd.clone() });
     let (config, errs) = tsoptions::get_parsed_command_line_of_config_file(
         &config_path,
         Some(&tsrs_core::CompilerOptions::default()),
         None,
-        host,
+        config_host.as_ref().unwrap_or(host),
         None,
     );
+    // The drivers already key the entry config, which can be generated during
+    // a build. Watching it as a new input would prevent caching that build.
+    let mut original_deps = Vec::new();
+    if let Some(trace) = trace {
+        for path in trace.seen_files() {
+            if path == config_path { continue; }
+            let file = std::path::Path::new(&path);
+            if file.is_file() {
+                original_deps.push(path);
+            } else if file.is_dir() {
+                // A directory can be replaced by an extensionless config.
+                original_deps.push(format!("!dir:{path}"));
+            } else if !file.exists() {
+                original_deps.push(format!("!absent:{path}"));
+            }
+        }
+    }
     if !errs.is_empty() || config.is_none() {
         let mut r = diag::Report::new();
         for d in &errs {
@@ -327,7 +349,6 @@ fn main_inner() {
     let mut check_js = config.compiler_options().is_some_and(|o| o.check_js.is_true());
     let mut config0 = with_package_js(config.with_file_names(roots.clone()));
     let mut program = load_with(if check_js { config } else { config0.with_file_names(roots.clone()) }, &fs);
-    let mut original_deps = Vec::new();
     let fs = if decorators::needed(program) {
         // A temporary entry config must not make the cache directory the
         // implicit source root. Preserve any explicit rootDir in the project.
@@ -342,12 +363,12 @@ fn main_inner() {
             program = load_with(original, &fs);
         }
         let output = decorators::lower(program, &config0, host.fs.as_ref(), check, |cfg| load_with(cfg, &fs)).unwrap_or_else(|mut report| {
-            driver::write_depfile(program.source_files().iter().map(|f| f.file_name().to_owned()));
+            driver::write_depfile(program.source_files().iter().map(|f| f.file_name().to_owned()).chain(original_deps.iter().cloned()));
             telemetry::write_child_meta("type_err", &report.codes(), None);
             report.finish(&dopts);
             std::process::exit(1)
         });
-        original_deps = output.deps;
+        original_deps.extend(output.deps);
         config0 = with_package_js(output.config);
         roots = config0.file_names().to_vec();
         check_js = false;

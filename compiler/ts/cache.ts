@@ -18,6 +18,8 @@ export function dependencyList(path: string): string[] {
 
 // Shared with src/driver.rs. Generated outputs and fallbacks rely on absent paths.
 const absent = "!absent:";
+// A directory may be replaced by a config file. Ignore changes to its contents.
+const directory = "!dir:";
 
 // LOAD_AS_FILE can resolve a suffixed symlink to JSON.
 function jsonCandidate(name: string): boolean {
@@ -25,6 +27,9 @@ function jsonCandidate(name: string): boolean {
 }
 
 function stamp(path: string): string {
+  if (path.startsWith(directory)) {
+    return statSync(path.slice(directory.length), { throwIfNoEntry: false })?.isDirectory() ? "dir" : "";
+  }
   if (path.startsWith(absent)) path = path.slice(absent.length);
   const stat = statSync(path, { throwIfNoEntry: false });
   return stat ? `${stat.size}:${stat.mtimeMs}` : "";
@@ -33,7 +38,7 @@ function stamp(path: string): string {
 export function snapshot(files: string[]): string {
   return JSON.stringify(files.map(file => {
     const time = stamp(file);
-    if (!time || file.startsWith(absent) || !jsonCandidate(file)) return time;
+    if (!time || file.startsWith(absent) || file.startsWith(directory) || !jsonCandidate(file)) return time;
     try { return [time, realpathSync(file)]; } catch { return ""; }
   }));
 }
@@ -90,6 +95,8 @@ function fingerprint(key: string, deps: string[], project: string[]): string {
     hash.update(JSON.stringify(file));
     if (file.startsWith(absent)) {
       if (stamp(file)) throw new Error("Generated module path now exists");
+    } else if (file.startsWith(directory)) {
+      if (!stamp(file)) throw new Error("Config lookup directory changed");
     } else {
       hash.update(readFileSync(file));
       // JSON identity follows the resolved path, even if the bytes are unchanged (src/driver.rs).
@@ -131,9 +138,10 @@ export function store(cache: string, key: string, deps: string[], project: strin
   const bin = join(cache, "bin");
   let destination = executable;
   try {
-    if (deps.some((file) => !file.startsWith(absent) && statSync(file).mtimeMs > started)) return executable;
+    const changed = (file: string) => !file.startsWith(absent) && !file.startsWith(directory) && statSync(file).mtimeMs > started;
+    if (deps.some(changed)) return executable;
     const cached = join(bin, fingerprint(key, deps, project));
-    if (deps.some((file) => !file.startsWith(absent) && statSync(file).mtimeMs > started)) return executable;
+    if (deps.some(changed)) return executable;
     mkdirSync(bin, { recursive: true });
     const run = join(cache, "run");
     mkdirSync(run, { recursive: true });
