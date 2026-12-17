@@ -672,6 +672,12 @@ pub fn needed(files: &[P<SourceFile>], required: &[&str]) -> Vec<String> {
                 }
                 add("internal/crypto_jwk", &mut out, &mut queue);
             }
+            if sf.file_name().ends_with(".cts") && !sf.is_declaration_file()
+                && sf.as_node().statements().iter().any(|s| s.kind() == Kind::ImportDeclaration
+                    && s.as_import_declaration().import_clause().is_some_and(|clause| !clause.is_type_only()))
+            {
+                add("internal/cts", &mut out, &mut queue);
+            }
             if calls_legacy_stream_in(*sf) {
                 add("internal/stream_call", &mut out, &mut queue);
             }
@@ -796,7 +802,7 @@ pub fn global_roots(c: &mut tsrs_checker::Checker, lib: &Lib, order: &[P<SourceF
     let mut roots: Vec<P<SourceFile>> = lib.bootstrap.clone();
     let used_mods = GLOBALS.iter().filter(|g| used.contains(&g.0)).map(|g| g.1);
     // ON_DEMAND modules are loaded only when a source file mentions their names (`needed`): present means used
-    for m in used_mods.chain(ON_DEMAND.iter().map(|x| x.1)).chain(ON_DEMAND_BY.iter().map(|x| x.1)).chain(["internal/stdio", "internal/blob_stream", "internal/stream_call"]) {
+    for m in used_mods.chain(ON_DEMAND.iter().map(|x| x.1)).chain(ON_DEMAND_BY.iter().map(|x| x.1)).chain(["internal/stdio", "internal/blob_stream", "internal/stream_call", "internal/cts"]) {
         if let Some(&f) = lib.files.get(m)
             && !roots.contains(&f)
         {

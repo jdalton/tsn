@@ -52,6 +52,8 @@ fn lexical_bindings(s: P<Node>, path: &str, g: &Globals) -> Vec<(P<Node>, String
             }
             out
         }
+        // NodeNext emits a const for each retained .cts import.
+        Kind::ImportDeclaration if g.cts_sources.contains_key(&s) => vec![(s, "import".into())],
         Kind::ClassDeclaration => vec![(s, s.name().map_or("default", |x| x.text()).to_string())],
         Kind::ExportAssignment if !s.as_export_assignment().is_export_equals() && g.vars.contains(&decl_id(path, s)) => vec![(s, "default".into())],
         _ => vec![],
@@ -92,7 +94,10 @@ pub fn collect(file: P<SourceFile>, g: &mut Globals, vars: &mut Vec<DeclId>) {
     let mut early = FxHashSet::default(); // names used by top-level code above the current statement
     for &s in file.as_node().statements() {
         for (b, name) in lexical_bindings(s, path, g) {
-            if !cyclic && !early.contains(&name) {
+            // The import may have several local names. A function can
+            // read any of them before the statement even without a cycle.
+            let import = s.kind() == Kind::ImportDeclaration;
+            if !import && !cyclic && !early.contains(&name) {
                 continue;
             }
             let var = flag_id(path, b);
@@ -100,7 +105,7 @@ pub fn collect(file: P<SourceFile>, g: &mut Globals, vars: &mut Vec<DeclId>) {
             vars.push(var);
             // A re-export can lead a hoisted function back to its own
             // still-uninitialized default expression, even via a self-import.
-            let check_calls = cyclic && matches!(s.kind(), Kind::VariableStatement | Kind::ExportAssignment);
+            let check_calls = import || cyclic && matches!(s.kind(), Kind::VariableStatement | Kind::ExportAssignment);
             g.tdz.insert(decl_id(path, b), Flag { var, name, file: path.to_string(), check_calls, start: s.pos().source_offset().unwrap_or(0) as u32 });
         }
         top_level_names(s, &mut early);

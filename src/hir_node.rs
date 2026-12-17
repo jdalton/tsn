@@ -206,6 +206,7 @@ impl Lower<'_> {
     fn node_ns_of(&mut self, e: P<Node>) -> Res<Option<P<SourceFile>>> {
         match e.kind() {
             Kind::Identifier => {
+                if self.cts_binding(e).is_some() { return Ok(None); }
                 let Some(sym) = self.c.get_symbol_at_location_exported(e) else { return Ok(None) };
                 if !sym.flags().intersects(tsrs_ast::SymbolFlags::Alias) {
                     return Ok(None);

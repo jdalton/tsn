@@ -218,3 +218,26 @@ output running in Node, then with the original TypeScript compiled by tsn.
 A static import in a separate `.cts` entry checks that the named property
 remains accessible to a CommonJS caller. The test does not model arbitrary
 `require` wrappers, additional named exports detected in JavaScript, or cycles.
+
+### Static imports in a CommonJS caller
+
+For a `.cts` caller, select a view once per retained import declaration
+and read its properties at each use. A named-only import reads the original
+value. For an ordinary object, each star gets a fresh view whose default
+points to that object. The view captures the original names and forwards
+reads of mutable properties. A truthy `__esModule` selects the original
+object, including its own default.
+
+Run `python3 tools/fv/check_cts_imports.py /path/to/tsn --backend forge`
+and repeat with `--backend c`, using the same TypeScript and Node versions.
+The test varies the marker and checks identity, call receivers and property
+reads before initialization, after mutation and after rebinding. One package
+maps the type declaration and the runtime value to different files.
+The same check composes all sequences of up to three star and default
+imports on two roots. On an unmarked root the number of views between
+the consumer and the root equals the number of stars. On a marked root
+whose default is itself the depth stays zero. All views see the mutation.
+The test checks the reference model against TypeScript's output first.
+This is a finite differential test. It does not cover cycles, arbitrary
+`require` calls or side effects of loading a dependency partway through
+the caller.

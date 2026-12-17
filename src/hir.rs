@@ -15,6 +15,8 @@ mod node;
 mod npm_link;
 #[path = "hir_cjs.rs"]
 pub mod cjs;
+#[path = "hir_cts.rs"]
+mod cts;
 #[path = "hir_modns.rs"]
 pub mod modns;
 #[path = "hir_meta.rs"]
@@ -385,6 +387,7 @@ pub struct Lower<'c> {
     /// the last link of the chain of a `delete a?.b.c` being lowered: it deletes, and a short-circuit of that chain gives true (hir_flow.rs)
     chain_del: Option<P<Node>>,
     module_vars: &'c FxHashSet<DeclId>,
+    cts_imports: FxHashMap<P<Node>, cts::Import>,
     /// module-level function declarations of any module of the program
     module_funcs: &'c FxHashSet<DeclId>,
     /// locals captured by an inner function (they become cells)
@@ -515,6 +518,8 @@ pub struct Globals {
     /// Modules exposed to early reads through import cycles and their initialization flags.
     pub cyclic: std::sync::Arc<FxHashSet<String>>,
     pub tdz: FxHashMap<DeclId, tdz::Flag>,
+    /// CommonJS import statement -> exporting module's assignment snapshot.
+    pub(crate) cts_sources: FxHashMap<P<Node>, DeclId>,
 }
 
 /// Add one module's top-level variables and function declarations to `g`; returns its variables in source order.
@@ -557,6 +562,12 @@ pub fn collect_globals(c: &mut Checker, file: P<SourceFile>, g: &mut Globals) ->
                 g.funcs.insert(id);
             }
         }
+        if s.kind() == Kind::ImportDeclaration && let Some(id) = cts::source(c, g, file, s) {
+            g.cts_sources.insert(s, id);
+            let slot = decl_id(path, s);
+            g.vars.insert(slot);
+            vars.push(slot);
+        }
         // Export expressions have storage identified by the statement itself.
         if s.kind() == Kind::ClassDeclaration || ns::ns_global(s) || (s.kind() == Kind::ExportAssignment && export_has_storage(c, s, &g.npm)) {
             let id = decl_id(path, s);
@@ -590,6 +601,7 @@ fn cts_assignment(file: P<SourceFile>) -> Option<P<Node>> {
 /// Lower one module. `g` holds the module-level declarations of the whole program (see collect_globals).
 pub fn lower_module(c: &mut Checker, file: P<SourceFile>, g: &Globals, module_vars: Vec<DeclId>) -> Res<Module> {
     let mut l = Lower {
+        cts_imports: Default::default(),
         c,
         file,
         module_vars: &g.vars,
@@ -632,9 +644,13 @@ pub fn lower_module(c: &mut Checker, file: P<SourceFile>, g: &Globals, module_va
     l.var_cells(file.as_node().statements(), &mut m.init);
     // tsc emits module.exports = expr at the end of the CommonJS body.
     // ES export default expressions still run at their source position.
+    let mut cts_sites = Vec::new();
     let last = cts_assignment(file);
     for s in file.as_node().statements().iter().copied().filter(|s| Some(*s) != last).chain(last) {
         match s.kind() {
+            Kind::ImportDeclaration if let Some(&source) = g.cts_sources.get(&s) => {
+                cts_sites.push((m.init.len(), s, source));
+            }
             // overload signatures and `declare function` (natives) run nothing
             Kind::FunctionDeclaration if s.body().is_none() => {}
             Kind::FunctionDeclaration => {
@@ -654,6 +670,7 @@ pub fn lower_module(c: &mut Checker, file: P<SourceFile>, g: &Globals, module_va
             }
         }
     }
+    l.init_cts_imports(&mut m, cts_sites)?;
     if g.npm.is_cjs(file) {
         m.funcs.extend(l.cjs_funcs()?);
     }
@@ -1138,6 +1155,9 @@ impl<'c> Lower<'c> {
     }
 
     fn resolve(&mut self, n: P<Node>) -> Res<Option<DeclId>> {
+        if let Some((s, _)) = self.cts_binding(n) {
+            return Ok(Some(self.decl(s)));
+        }
         if let Some(id) = self.cjs_resolve(n)? {
             return Ok(Some(id));
         }
@@ -1180,7 +1200,7 @@ impl<'c> Lower<'c> {
     fn ts_ns_of(&mut self, e: P<Node>) -> Res<Option<P<SourceFile>>> {
         match e.kind() {
             Kind::Identifier => {
-                if self.is_require_alias(e) || self.is_linked_binding(e) {
+                if self.cts_binding(e).is_some() || self.is_require_alias(e) || self.is_linked_binding(e) {
                     return Ok(None);
                 }
                 let Some(sym) = self.c.get_symbol_at_location_exported(e) else { return Ok(None) };
@@ -1258,6 +1278,9 @@ impl<'c> Lower<'c> {
     }
 
     fn expr_untyped(&mut self, n: P<Node>) -> Res<HExpr> {
+        if let Some(k) = self.cts_read(n) {
+            return Ok(self.mk(n, k));
+        }
         if let Some(k) = self.node_expr(n)? {
             return Ok(self.mk(n, k));
         }
@@ -1529,6 +1552,9 @@ impl<'c> Lower<'c> {
             Kind::Identifier => {
                 if let Some((o, k)) = self.ns_ref(n) {
                     return Ok(Place::Prop(Box::new(o), k));
+                }
+                if self.cts_binding(n).is_some() {
+                    return self.err(n, "an assignment to an imported binding");
                 }
                 if let Some(id) = self.resolve(n)? {
                     if self.module_funcs.contains(&id) {
