@@ -267,7 +267,7 @@ fn main_inner() {
     // as ./base before ./base.json). Stop tracking before loading the program.
     let trace = std::env::var_os("TSN_DEPFILE").map(|_| Arc::new(tsrs_vfs::trackingvfs::FS::new(Arc::clone(&fs))));
     let config_host = trace.as_ref().map(|fs| Host { fs: fs.clone(), cwd: cwd.clone() });
-    let (config, errs) = tsoptions::get_parsed_command_line_of_config_file(
+    let (config, mut errs) = tsoptions::get_parsed_command_line_of_config_file(
         &config_path,
         Some(&tsrs_core::CompilerOptions::default()),
         None,
@@ -291,7 +291,15 @@ fn main_inner() {
             }
         }
     }
+    // An unreadable entry config is reported separately. A parsed config
+    // can still carry errors in the file itself or any of its bases.
+    if let Some(parsed) = &config {
+        errs.extend(parsed.get_config_file_parsing_diagnostics().into_iter()
+            .filter(|d| d.category() == tsrs_diagnostics::Category::Error));
+    }
     if !errs.is_empty() || config.is_none() {
+        // Keep watching the files that could fix the failed lookup or parse.
+        driver::write_depfile(original_deps.into_iter());
         let mut r = diag::Report::new();
         for d in &errs {
             let file = d.file().map(|f| (f.file_name().to_string(), f.text().to_string()));
