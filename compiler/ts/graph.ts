@@ -1,4 +1,4 @@
-import { componentRanks } from "./components.ts";
+import { componentRanks, EvaluationOrder } from "./components.ts";
 import { mayEmit } from "./emit-policy.ts";
 import { readFileSync } from "node:fs";
 import { moduleEdges, resolveEdges, type GraphFile } from "./module-graph.ts";
@@ -13,7 +13,8 @@ if (!input || !nodeLib || process.argv.length !== 4) {
 const fs = new OsFs();
 if (input === "--check-v2") {
   type LiveFile = GraphFile & { runtime: boolean; decorated: boolean };
-  const request: { files: LiveFile[]; deps: number[][] } = JSON.parse(readFileSync(0, "utf8"));
+  type Plan = { roots: number[]; skipStartup: boolean };
+  const request: { files: LiveFile[]; deps: number[][]; plans?: Plan[] } = JSON.parse(readFileSync(0, "utf8"));
   const files = request.files;
   for (const file of files) {
     if (typeof file.runtime !== "boolean" || typeof file.decorated !== "boolean") process.exit(2);
@@ -24,6 +25,14 @@ if (input === "--check-v2") {
   for (const edge of edges) console.log(JSON.stringify(edge));
   console.log("TSN-GRAPH/2 " + edges.length);
   console.log("TSN-SCC/1" + (ranks.length ? " " + ranks.join(" ") : ""));
+  if (request.plans !== undefined) {
+    if (!Array.isArray(request.plans) || request.plans.length === 0) process.exit(2);
+    const planner = new EvaluationOrder(request.deps);
+    for (const plan of request.plans) {
+      const order = planner.plan(plan.roots, plan.skipStartup);
+      console.log("TSN-ORDER/1" + (order.length ? " " + order.join(" ") : ""));
+    }
+  }
 } else {
   const snapshot = readSnapshot(readFileSync(input));
   for (const edge of moduleEdges(snapshot, fs, fs.real(nodeLib))) {

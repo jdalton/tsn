@@ -63,3 +63,27 @@ graph extraction, the implementation
 of traversal or certificate validation, or module execution semantics.
 The span result gives a sufficient cover for forward reachability. It
 does not establish which bindings are read at runtime.
+
+## Checking the traversal premise on an actual build
+
+`TSN_MODULE_GRAPH_CHECK` compares the Rust plans with iterative TypeScript
+postorder over the same ordered adjacency and roots. Both follow one rule:
+on first entry mark the vertex, visit each dependency in order, then
+append the vertex. Thus a dependency that finishes later must already
+be active on the current path. The path supplies the required return walk.
+Equal ranks alone would allow unrelated siblings to swap places.
+
+Startup is closed under outgoing edges. Every walk starting in it stays
+inside it. Skipping those vertices during a dynamic import therefore
+leaves the same sequence as deleting them after a full traversal.
+A synchronous require keeps the full traversal.
+
+`tools/test-module-graph.sh` checks the iterative implementation against
+a recursive oracle on all directed graphs through four vertices with
+fixed root schedules. It also checks other root and neighbor orders,
+deep graphs and deliberately swapped startup and lazy answers. For a
+separate end-to-end check, [125 ordered three-module graphs](module_order_cases.py)
+log their side effects across startup and repeated dynamic imports.
+Both Node and the linked executable must match the model's trace.
+These are finite tests. The proof obligations above still assume accurate
+inputs and the DFS property.

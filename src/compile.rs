@@ -330,14 +330,48 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
     // bring an implementation into the checker without emitting its code.
     // The checked bootstrap can veto emission. Always enforce the invariant
     // locally too, including when an older helper accepts the input.
-    let ids: rustc_hash::FxHashMap<_, _> = all.iter().enumerate().map(|(i, &f)| (f, i as u32)).collect();
-    let edges: Vec<Vec<u32>> = all.iter().map(|f| {
-        deps.remove(f).unwrap_or_default().into_iter().filter_map(|t| ids.get(&t).copied()).collect()
-    }).collect();
-    drop(deps);
-    let checked = std::env::var_os(crate::module_graph::CHECK).map(|helper| {
-        crate::module_graph::cross_check(std::path::Path::new(&helper), c, files, &lib, &npm, &all, &edges)
+    let helper = std::env::var_os(crate::module_graph::CHECK);
+    // Keep the startup order out of the helper's vertex numbering. Do not
+    // reorder 'all' itself: lowering still consumes the original file order.
+    let by_name = helper.as_ref().map(|_| {
+        let mut files = all.clone();
+        files.sort_by(|a, b| a.file_name().cmp(b.file_name()));
+        files
     });
+    let vertices = by_name.as_ref().unwrap_or(&all);
+    let ids: rustc_hash::FxHashMap<_, _> = vertices.iter().enumerate().map(|(i, &f)| (f, i as u32)).collect();
+    let edges: Vec<Vec<u32>> = vertices.iter().map(|f| {
+        deps.get(f).into_iter().flatten().filter_map(|t| ids.get(t).copied()).collect()
+    }).collect();
+    // Use the very same plans for the cross-check and for marking early
+    // reads. A require(ESM) can run before startup finishes, so keep its
+    // full guarded walk. Only import() skips the startup closure.
+    let loads = || dynamic.iter().filter_map(|((_, key), d)| d.as_ref().ok().map(|d| (Some(key), d)))
+        .chain(computed.iter().flatten().map(|(_, d)| (None, d)))
+        .chain(computed_files.values().flatten().map(|(_, d)| (None, d)));
+    let checked = helper.map(|helper| {
+        use crate::module_graph::Plan;
+        // A dropped vertex must not disappear from both the postorder and
+        // the evidence used to check it. Every walked row must survive the
+        // projection intact. A require-only CJS file may have no such row.
+        let index = |f: &P<SourceFile>| {
+            let id = ids.get(f).copied().ok_or_else(|| std::io::Error::other("missing evaluation vertex"))?;
+            if deps.get(f).map(Vec::len) != Some(edges[id as usize].len()) {
+                return Err(std::io::Error::other(format!("incomplete dependencies at evaluation vertex {id}")));
+            }
+            Ok(id)
+        };
+        let indices = |files: &[P<SourceFile>]| files.iter().map(index).collect::<std::io::Result<Vec<_>>>();
+        let mut plans = vec![Plan { roots: indices(&roots)?, skip_startup: false, order: indices(&order)? }];
+        for (key, d) in loads() {
+            if let npm::Dyn::Module { target, eval } = d {
+                let skip_startup = !key.is_some_and(|k| npm::is_require_key(k));
+                plans.push(Plan { roots: vec![index(target)?], skip_startup, order: indices(eval)? });
+            }
+        }
+        crate::module_graph::cross_check(std::path::Path::new(&helper), c, files, &lib, &npm, &all, &edges, &plans)
+    });
+    drop(deps);
     for &file in &all {
         if let Some(node) = crate::decorators::first(file) {
             let start = node.pos().source_offset().unwrap_or(0) as usize;
@@ -357,14 +391,11 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
     let mut mark = |plan: &[P<SourceFile>]| {
         let indices: Vec<_> = plan.iter().map(|f| ids[f] as usize).collect();
         crate::module_components::mark_exposed(&edges, &ranks, &indices, |i| {
-            cyclic.insert(all[i].file_name().to_string());
+            cyclic.insert(vertices[i].file_name().to_string());
         });
     };
     mark(&order);
-    for d in dynamic.values().filter_map(|d| d.as_ref().ok())
-        .chain(computed.iter().flatten().map(|(_, d)| d))
-        .chain(computed_files.values().flatten().map(|(_, d)| d))
-    {
+    for (_, d) in loads() {
         if let npm::Dyn::Module { eval, .. } = d { mark(eval); }
     }
     // D1 permits eager pure definitions in actual cycles only. A later
@@ -375,7 +406,7 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
         let v = ids[*f] as usize;
         cyclic.contains(f.file_name()) && sizes[ranks[v]] == 1 && !edges[v].contains(&(v as u32))
     }).map(|f| f.file_name().to_owned()).collect();
-    drop((edges, ranks, ids));
+    drop((edges, ranks, ids, by_name));
     npm.assign_asset_owners(&all);
     npm.dynamic = dynamic;
     npm.computed = computed.unwrap_or_default();

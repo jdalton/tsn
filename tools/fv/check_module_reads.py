@@ -154,11 +154,12 @@ def build(args, root, modules, requests):
         edges = re.findall(r'^tsn: module graph cross-check passed \(files=(\d+), edges=(\d+)\)$',
                            result.stderr, re.M)
         ranks = re.findall(r'^tsn: verified module components \(modules=(\d+)\)$', result.stderr, re.M)
+        plans = re.findall(r'^tsn: verified module evaluation order \(plans=([1-9]\d*)\)$', result.stderr, re.M)
         # The compiler can also include library modules.
-        if (len(edges) != 1 or len(ranks) != 1 or int(edges[0][0]) < modules
+        if (len(edges) != 1 or len(ranks) != 1 or len(plans) != 1 or int(edges[0][0]) < modules
                 or int(edges[0][1]) < requests or int(ranks[0]) < modules):
             raise SystemExit(f'Expected one checked graph covering at least {modules} modules '
-                             f'and {requests} requests, got {edges}, {ranks}')
+                             f'and {requests} requests, got {edges}, {ranks}, {plans}')
         print(f'Checked {edges[0][0]} files, {edges[0][1]} edges, {ranks[0]} module ranks')
 
 

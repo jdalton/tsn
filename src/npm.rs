@@ -552,9 +552,15 @@ pub fn dyn_not_found(f: P<SourceFile>, spec: &str) -> Option<Dyn> {
         .or_else(|| resolve::esm_missing_package(&resolve::OsFs, dir, spec).map(Dyn::PackageNotFound))
 }
 
+const REQUIRE_PREFIX: &str = "\0require\0";
+
 /// The key of `require(spec)` of an ES module in `Modules::dynamic` (import() of the same specifier has its own entry).
 pub fn require_key(spec: &str) -> String {
-    format!("\0require\0{spec}")
+    format!("{REQUIRE_PREFIX}{spec}")
+}
+
+pub fn is_require_key(key: &str) -> bool {
+    key.starts_with(REQUIRE_PREFIX)
 }
 
 /// A declaration the parser made from JSDoc (an `@overload` signature: a FunctionDeclaration without body); it is

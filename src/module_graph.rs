@@ -129,10 +129,26 @@ fn reference(
     Ok(())
 }
 
+pub struct Plan {
+    pub roots: Vec<u32>,
+    pub skip_startup: bool,
+    pub order: Vec<u32>,
+}
+
+fn indices(out: &mut Vec<u8>, row: &[u32]) -> Result<()> {
+    out.push(b'[');
+    for (j, v) in row.iter().enumerate() {
+        if j != 0 { out.push(b','); }
+        write!(out, "{v}")?;
+    }
+    out.push(b']');
+    Ok(())
+}
+
 // The general TSNS snapshot includes entire source files, diagnostics and type
 // strings. Send only the syntax facts and checker fallback needed by graph.ts.
 // In particular, do not send the live npm table or per-site answers or component ranks.
-fn request(checker: &mut Checker, sources: &[P<SourceFile>], npm: &npm::Modules, emitted: &[P<SourceFile>], deps: &[Vec<u32>]) -> Result<Vec<u8>> {
+fn request(checker: &mut Checker, sources: &[P<SourceFile>], npm: &npm::Modules, emitted: &[P<SourceFile>], deps: &[Vec<u32>], plans: &[Plan]) -> Result<Vec<u8>> {
     let emitted: rustc_hash::FxHashSet<_> = emitted.iter().copied().collect();
     let ids: rustc_hash::FxHashMap<_, _> =
         sources.iter().enumerate().map(|(i, f)| (f.file_name(), i)).collect();
@@ -166,16 +182,18 @@ fn request(checker: &mut Checker, sources: &[P<SourceFile>], npm: &npm::Modules,
         }
         out.extend_from_slice(b"]}");
     }
-    // Numeric adjacency in emission order, without the component answers.
+    // Send only ordered adjacency and the roots, never the expected postorders.
     out.extend_from_slice(br#"],"deps":["#);
     for (i, row) in deps.iter().enumerate() {
         if i != 0 { out.push(b','); }
-        out.push(b'[');
-        for (j, v) in row.iter().enumerate() {
-            if j != 0 { out.push(b','); }
-            write!(out, "{v}")?;
-        }
-        out.push(b']');
+        indices(&mut out, row)?;
+    }
+    out.extend_from_slice(br#"],"plans":["#);
+    for (i, plan) in plans.iter().enumerate() {
+        if i != 0 { out.push(b','); }
+        out.extend_from_slice(br#"{"roots":"#);
+        indices(&mut out, &plan.roots)?;
+        write!(out, r#","skipStartup":{}}}"#, plan.skip_startup)?;
     }
     out.extend_from_slice(b"]}");
     Ok(out)
@@ -197,6 +215,19 @@ fn expect_row(reader: &mut impl BufRead, fields: &[(&str, String)], location: &s
     Ok(())
 }
 
+fn check_orders(reader: &mut impl BufRead, plans: &[Plan]) -> Result<()> {
+    use std::fmt::Write as _;
+    for (i, plan) in plans.iter().enumerate() {
+        let mut line = String::from("TSN-ORDER/1");
+        for id in &plan.order {
+            write!(&mut line, " {id}").unwrap();
+        }
+        line.push('\n');
+        expect_row(reader, &[("order", line)], &format!("evaluation plan {}", i + 1))?;
+    }
+    Ok(())
+}
+
 pub fn cross_check(
     helper: &Path,
     checker: &mut Checker,
@@ -205,9 +236,10 @@ pub fn cross_check(
     npm: &npm::Modules,
     emitted: &[P<SourceFile>],
     deps: &[Vec<u32>],
+    plans: &[Plan],
 ) -> Result<Vec<usize>> {
     let sources = sources(files);
-    let input = request(checker, &sources, npm, emitted, deps)?;
+    let input = request(checker, &sources, npm, emitted, deps, plans)?;
     // Always use a prebuilt executable, never invoke a nested build. Clear
     // inherited compiler controls (including CHECK) even for a wrapper.
     let helper = helper.canonicalize().map_err(|e| Error::other(format!("cannot locate helper: {e}")))?;
@@ -232,6 +264,7 @@ pub fn cross_check(
         let trailer = [("count", format!("TSN-GRAPH/2 {count}\n"))];
         expect_row(&mut reader, &trailer, &format!("trailer after edge {count}"))?;
         let ranks = crate::module_components::read_ranks(&mut reader, deps)?;
+        check_orders(&mut reader, plans)?;
         if !reader.fill_buf()?.is_empty() {
             return Err(Error::other(format!("unexpected output after {count} edges")));
         }
@@ -249,12 +282,29 @@ pub fn cross_check(
     sent?;
     eprintln!("tsn: module graph cross-check passed (files={}, edges={count})", sources.len());
     eprintln!("tsn: verified module components (modules={})", ranks.len());
+    eprintln!("tsn: verified module evaluation order (plans={})", plans.len());
     Ok(ranks)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn orders_require_exact_ids_and_one_line_per_plan_even_when_empty() {
+        let plans = [
+            Plan { roots: vec![0], skip_startup: false, order: vec![2, 1, 0] },
+            Plan { roots: vec![1], skip_startup: true, order: vec![] },
+        ];
+        let mut valid = &b"TSN-ORDER/1 2 1 0\nTSN-ORDER/1\nextra"[..];
+        check_orders(&mut valid, &plans).unwrap();
+        assert_eq!(valid, b"extra");
+        for bad in ["1 2 0", "2 1 0 0", "2 0", "2 01 0", "2 1 0 "] {
+            let line = format!("TSN-ORDER/1 {bad}\nTSN-ORDER/1\n");
+            assert!(check_orders(&mut line.as_bytes(), &plans).is_err());
+        }
+        assert!(check_orders(&mut &b"TSN-ORDER/1 2 1 0\n"[..], &plans).is_err());
+    }
 
     #[test]
     fn wire_strings_match_json_stringify() {

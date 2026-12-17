@@ -30,6 +30,7 @@ compare_graph() {
     }
     test -s "$dir/out.c"
     grep -E '^tsn: verified module components \(modules=[1-9][0-9]*\)$' "$dir/build.log"
+    grep -E '^tsn: verified module evaluation order \(plans=[1-9][0-9]*\)$' "$dir/build.log"
     count=$(wc -l < "$dir/rust.ndjson")
     grep -F ", edges=$((count)))" "$dir/build.log"
     python3 - "$dir" "$target" <<'PY'
@@ -168,8 +169,17 @@ result = subprocess.check_output([root / "graph", *sys.argv[1:]], input=request)
 rows = result.split(b"\n")
 assert rows.pop() == b""
 mode = (root / "mode").read_text().strip()
+data = json.loads(request)
+plans = data["plans"]
+assert plans and not plans[0]["skipStartup"]
+assert all(set(p) == {"roots", "skipStartup"} for p in plans)
+rank = next(i for i, row in enumerate(rows) if row.startswith(b"TSN-SCC/1"))
+answers = rows[rank + 1:]
+assert len(answers) == len(plans)
+assert all(row.split()[0] == b"TSN-ORDER/1" for row in answers)
+orders = [list(map(int, row.split()[1:])) for row in answers]
 if mode == "destination":
-    for i, row in enumerate(rows[:-2]):
+    for i, row in enumerate(rows[:rank - 1]):
         edge = json.loads(row)
         if edge[4] == "./dep.ts":
             edge[6] = "helper-output-canary"
@@ -178,16 +188,37 @@ if mode == "destination":
     else:
         raise AssertionError("missing test edge")
 elif mode == "truncated":
-    del rows[-2:]
+    del rows[rank - 1:]
 elif mode == "missing-ranks":
-    rows.pop()
+    del rows[rank:]
 elif mode in ("merge", "reverse"):
-    deps = json.loads(request)["deps"]
+    deps = data["deps"]
     assert any(deps)
-    ranks = list(map(int, rows[-1].split()[1:]))
+    ranks = list(map(int, rows[rank].split()[1:]))
     assert len(set(ranks)) > 1
     bad = [0 if mode == "merge" else max(ranks) - r for r in ranks]
-    rows[-1] = ("TSN-SCC/1 " + " ".join(map(str, bad))).encode()
+    rows[rank] = ("TSN-SCC/1 " + " ".join(map(str, bad))).encode()
+elif mode == "missing-order":
+    del rows[rank + 1:]
+elif mode in ("startup", "lazy"):
+    # Keep every edge, rank and vertex set intact. Swap just the two
+    # sibling dependencies of the chosen root in the returned postorder.
+    i = 0 if mode == "startup" else 1
+    assert len(plans) == 2 and plans[1]["skipStartup"]
+    assert not set(orders[0]).intersection(orders[1])
+    left, right = data["deps"][plans[i]["roots"][-1]][-2:]
+    order = orders[i]
+    a, b = order.index(left), order.index(right)
+    assert a < b
+    order[a], order[b] = order[b], order[a]
+    rows[rank + 1 + i] = ("TSN-ORDER/1 " + " ".join(map(str, order))).encode()
+elif mode == "require":
+    assert any(not p["skipStartup"] and p["roots"][0] in orders[0] and p["roots"][0] in order
+               for p, order in zip(plans[1:], orders[1:]))
+elif mode == "computed":
+    lazy = [order for p, order in zip(plans[1:], orders[1:]) if p["skipStartup"]]
+    assert [] in lazy and any(lazy)
+    assert all(set(orders[0]).isdisjoint(order) for order in lazy)
 elif mode == "extra":
     rows.append(b"helper-output-canary")
 elif mode == "empty":
@@ -200,7 +231,7 @@ for row in rows:
 sys.exit(9 if mode == "nonzero" else 0)
 PY
 chmod +x "$work/fault"
-for mode in destination truncated missing-ranks merge reverse extra empty nonzero missing; do
+for mode in destination truncated missing-ranks missing-order merge reverse extra empty nonzero missing; do
     echo "$mode" > "$work/mode"
     helper="$work/fault"
     if [[ "$mode" == missing ]]; then helper="$work/missing"; fi
@@ -214,6 +245,7 @@ for mode in destination truncated missing-ranks merge reverse extra empty nonzer
     case "$mode" in
         destination) grep -E 'edge [0-9]+ .*main.ts":[0-9]+\.\.[0-9]+ \(import, Rust checker\), field destination' "$work/log" ;;
         missing-ranks|merge|reverse) grep 'invalid module component certificate' "$work/log" ;;
+        missing-order) grep 'missing evaluation plan 1' "$work/log" ;;
         truncated) grep 'trailer' "$work/log" ;;
         extra) grep 'unexpected output' "$work/log" ;;
         empty) grep 'missing edge 1 ' "$work/log" ;;
@@ -221,6 +253,34 @@ for mode in destination truncated missing-ranks merge reverse extra empty nonzer
         missing) grep 'cannot locate helper' "$work/log" ;;
     esac
     echo "PASS build rejected $mode with no executable"
+done
+
+# Use side effects in reverse filename order. The lazy root shares a leaf
+# with startup. It must not re-run the leaf.
+for leaf in a z l r; do echo "console.log('$leaf');" > "$work/$leaf.mts"; done
+echo 'import "./a.mts"; import "./r.mts"; import "./l.mts"; console.log("lazy");' > "$work/lazy.mts"
+echo 'import "./z.mts"; import "./a.mts"; console.log("entry"); import("./lazy.mts");' > "$work/start.mts"
+"$node" "$work/start.mts" > "$work/node.out"
+printf 'z\na\nentry\nr\nl\nlazy\n' | diff -u - "$work/node.out"
+TSN_MODULE_GRAPH_CHECK="$work/graph" "$stage0" build --no-cache "$work/start.mts" -o "$work/start"
+"$work/start" > "$work/actual"
+diff -u "$work/node.out" "$work/actual"
+for mode in startup lazy; do
+    echo "$mode" > "$work/mode"
+    if TSN_MODULE_GRAPH_CHECK="$work/fault" TSN_OUT="$work/rejected.c" "$stage0" build "$work/start.mts" >"$work/log" 2>&1; then
+        echo "accepted swapped $mode siblings" >&2
+        exit 1
+    fi
+    test ! -e "$work/rejected.c"
+    grep 'mismatch at evaluation plan' "$work/log"
+    echo "PASS rejected swapped $mode siblings"
+done
+for mode in require computed; do
+    echo "$mode" > "$work/mode"
+    if [[ $mode == require ]]; then case_dir=15_require_esm; else case_dir=17_computed_import; fi
+    TSN_MODULE_GRAPH_CHECK="$work/fault" TSN_OUT="$work/$mode.c" "$stage0" build "tests/v2/v2_npm_$case_dir/main.ts"
+    test -s "$work/$mode.c"
+    echo "PASS $mode overlap with startup"
 done
 
 # Empty stdout cannot masquerade as a valid empty graph.
@@ -245,6 +305,28 @@ TSN_MODULE_GRAPH_CHECK="$work/graph" "$stage0" build --no-cache "$ranks" -o "$wo
 "$work/ranks" > "$work/ranks.out"
 diff -u "$work/node.out" "$work/ranks.out"
 grep 'PASS component ranks 66067 graphs' "$work/ranks.out"
+
+orders=compiler/ts/tests/evaluation-order.ts
+"$node" "$orders" > "$work/node.out"
+TSN_MODULE_GRAPH_CHECK="$work/graph" "$stage0" build --no-cache "$orders" -o "$work/orders"
+"$work/orders" > "$work/orders.out"
+diff -u "$work/node.out" "$work/orders.out"
+grep 'PASS evaluation order 66067 graphs' "$work/orders.out"
+
+# Compare actual side effects with both Node and a model independent of
+# the compiler's root and edge selection. The repeated load runs only once.
+mkdir "$work/trace"
+python3 -B tools/fv/module_order_cases.py "$work/trace"
+"$node" "$work/trace/main.mts" > "$work/node.out"
+diff -u "$work/trace/expected" "$work/node.out"
+TSN_MODULE_GRAPH_CHECK="$work/graph" "$stage0" build --no-cache "$work/trace/main.mts" -o "$work/trace-app" 2>"$work/trace.log" || {
+    cat "$work/trace.log" >&2
+    exit 1
+}
+grep -Fx 'tsn: verified module evaluation order (plans=3)' "$work/trace.log"
+"$work/trace-app" > "$work/actual"
+diff -u "$work/trace/expected" "$work/actual"
+echo "PASS side effects in 125 ordered graphs across startup and two lazy loads"
 
 # DFS finishes b before visiting c. The hoisted read can still reach c.
 # Exercise both a completed sibling edge (c -> b) and an acyclic leaf.
