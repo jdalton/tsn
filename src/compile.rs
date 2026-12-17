@@ -262,14 +262,19 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
         // ... and the program's modules its string literals name
         if npm::has_computed_import(f) && !computed_files.contains_key(f.file_name()) {
             let dir = std::path::Path::new(f.file_name()).parent().unwrap_or(std::path::Path::new("/")).to_path_buf();
-            let mut table = Vec::new();
+            let mut table: Vec<(Vec<String>, npm::Dyn)> = Vec::new();
             for spec in npm::string_specs(f) {
                 if nodelib::builtin_name(&spec).is_some() || spec.starts_with("node:") {
                     continue;
                 }
+                // Only plain file spellings are safe to normalize. A directory suffix, a URL
+                // escape or even a query like "?/../dep.ts" can otherwise alias a different file.
+                if spec.starts_with("//") || spec.contains(['?', '#', '%', '\\']) || matches!(spec.rsplit('/').next(), Some("" | "." | "..")) {
+                    continue;
+                }
                 let path = if resolve::is_path_spec(&spec) {
                     resolve::normalize(&dir.join(&spec))
-                } else if spec.starts_with('#') || spec.contains(':') {
+                } else if spec.contains(':') {
                     continue;
                 } else {
                     match resolve::resolve(&resolve::OsFs, &dir, &spec, resolve::Kind::Import) {
@@ -280,7 +285,12 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
                 let real = std::fs::canonicalize(&path).unwrap_or(path.clone());
                 let (p, r) = (path.to_string_lossy().to_string(), real.to_string_lossy().to_string());
                 let Some(t) = files.iter().copied().find(|x| (x.file_name() == p || x.file_name() == r) && !x.is_declaration_file() && !nodelib::is_lib_file(*x)) else { continue };
-                if table.iter().any(|(_, d): &(Vec<String>, npm::Dyn)| matches!(d, npm::Dyn::Module { target, .. } if *target == t)) {
+                // Dispatch compares the original strings. Share one evaluation plan per target,
+                // but keep all its spellings, even when a type mentions another spelling first.
+                if let Some((keys, _)) = table.iter_mut().find(|(_, d)| matches!(d, npm::Dyn::Module { target, .. } if *target == t)) {
+                    if !keys.contains(&spec) {
+                        keys.push(spec);
+                    }
                     continue;
                 }
                 let eval: Vec<P<SourceFile>> = module_order_roots(c, &[t], &lib, &npm, &mut deps)?.into_iter().filter(|m| !order.contains(m)).collect();

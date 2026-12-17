@@ -132,7 +132,7 @@ PY
 }
 
 for project in tests/cases-multi/{mod_06_reexport_barrel,cjs_m01_nested_dep} \
-    tests/v2/{v2_npm_14_ts_reexport_pkg,v2_npm_03_node_require,v2_npm_07_node_dynimport,v2_npm_15_require_esm,v2_npm_hash_and_node_addon,v2_npm_05_json,v2_npm_11_dynimport_missing}; do
+    tests/v2/{v2_npm_14_ts_reexport_pkg,v2_npm_03_node_require,v2_npm_07_node_dynimport,v2_npm_15_require_esm,v2_npm_hash_and_node_addon,v2_npm_05_json,v2_npm_11_dynimport_missing,v2_npm_20_import_aliases}; do
     compare_graph "$project/main.ts"
 done
 compare_graph tests/v2/v2_npm_text_assets/tsconfig.json
@@ -162,6 +162,13 @@ cat >> "$work/sites/main.mts" <<'TS'
 import type { T } from "./dep.mts";
 export type { T } from "./dep.mts";
 import /* comment */ "./dep.mts";
+type Dep = typeof import("./dep.mts");
+async function load(path: string) {
+    await import(/* 🐚 */ "./dep.mts");
+    await import(((`./dep.mts` as const) satisfies string)!);
+    await import(path);
+    return import("./\u0064ep.mts");
+}
 import "./dep.mts";
 export { x } from "./\u0064ep.mts";
 import { type T as Local, x } from "./dep.mts";
@@ -171,7 +178,7 @@ export { value };
 TS
 TSN_MODULE_GRAPH_CHECK="$work/record" TSN_OUT="$work/sites/out.c" "$stage0" build "$work/sites/main.mts"
 mv "$work/request.json" "$work/sites/"
-oracle=tools/fv/check_static_sites.mjs
+oracle=tools/fv/check_module_sites.mjs
 "$node" "$oracle" "$work"/project.*/request.json "$work/sites/request.json"
 python3 - "$work/sites" <<'PY'
 import json, sys
@@ -180,9 +187,12 @@ from pathlib import Path
 root = Path(sys.argv[1])
 request = json.loads((root / "request.json").read_bytes())
 [main] = [f for f in request["files"] if Path(f["path"]).resolve() == (root / "main.mts").resolve()]
-a, b, c, d, e = main["sites"]
+calls = [s for s in main["sites"] if s["kind"] == "dynamic"]
+x, y, z = calls
+declarations = [s for s in main["sites"] if s["kind"] != "dynamic"]
+a, b, c, d, e = declarations
 assert all(s["text"] == "./dep.mts" for s in main["sites"])
-assert [s["kind"] for s in main["sites"]] == ["import", "import", "export", "import", "export"]
+assert [s["kind"] for s in declarations] == ["import", "import", "export", "import", "export"]
 for name, sites in [
     ("omit", [a, c, d, e]), ("swap", [b, a, c, d, e]), ("extra", [a, b, c, d, e, e]),
     ("offset", [a, b, dict(c, start=c["start"] + 1), d, e]),
@@ -190,17 +200,27 @@ for name, sites in [
     ("text", [a, b, c, dict(d, text="./bad.mts"), e]),
     ("loader", [a, b, c, d, dict(e, loader="require")]),
 ]:
-    main["sites"] = sites
+    main["sites"] = calls + sites
+    (root / f"{name}.json").write_text(json.dumps(request))
+for name, sites in [
+    ("missing-call", [x, z]), ("swap-calls", [y, x, z]),
+    ("extra-call", [x, y, z, z]), ("wrong-span", [x, dict(y, end=y["end"] + 1), z]),
+]:
+    main["sites"] = sites + declarations
     (root / f"{name}.json").write_text(json.dumps(request))
 PY
-for fault in omit swap extra offset kind text loader; do
+for fault in omit swap extra offset kind text loader missing-call swap-calls extra-call wrong-span; do
+    case "$fault" in
+        *call*|wrong-span) group=dynamic ;;
+        *) group=static ;;
+    esac
     if "$node" "$oracle" "$work/sites/$fault.json" >"$work/log" 2>&1; then
-        echo "accepted corrupt static sites ($fault)" >&2
+        echo "accepted corrupt $group sites ($fault)" >&2
         exit 1
     fi
-    grep -Eq '^Error: static sites: file [0-9]+, (unexpected )?request [0-9]+' "$work/log"
+    grep -Eq "^Error: $group sites: file [0-9]+, (unexpected )?request [0-9]+" "$work/log"
 done
-echo "PASS static requests match TypeScript and reject seven corruptions"
+echo "PASS static and dynamic requests match TypeScript and reject eleven corruptions"
 
 # Warm the executable cache without the gate. A requested check must still run.
 entry=$work/main.ts
