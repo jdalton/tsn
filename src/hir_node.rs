@@ -48,6 +48,15 @@ pub(super) fn alias_decl(sym: P<Symbol>) -> Option<P<Node>> {
         .or_else(|| decls.first().copied())
 }
 
+/// A class can have a runtime value even though an import or export
+/// of it is erased. Test the alias itself before inspecting the target.
+pub(super) fn type_only_alias(c: &mut Checker, sym: P<Symbol>) -> bool {
+    sym.flags().intersects(tsrs_ast::SymbolFlags::Alias)
+        && !sym.flags().intersects(tsrs_ast::SymbolFlags::Value)
+        && (c.get_type_only_alias_declaration(sym).is_some()
+            || alias_decl(sym).is_some_and(tsrs_ast::is_type_only_import_or_export_declaration))
+}
+
 /// Whether `sym` is an ambient global alias (e.g. `declare global { export import Bun = BunModule; }` in a `.d.ts`
 /// file) rather than a user import in the current module.
 pub(super) fn is_ambient_global_alias(sym: P<Symbol>) -> bool {
@@ -89,8 +98,12 @@ impl Lower<'_> {
     /// If alias symbol `sym` (an import binding) is bound, directly or through re-exports, by an import / re-export
     /// of a built-in module: what it names. Err for a built-in module without implementation or a missing export.
     pub(super) fn node_binding(&mut self, n: P<Node>, sym: P<Symbol>) -> Res<Option<NodeBinding>> {
+        // A live re-export can forward to a snapshot at any depth. Only a
+        // repeated symbol proves a cycle. On a depth cutoff the fallback
+        // would resolve through the snapshot to the original live binding.
         let mut sym = sym;
-        for _ in 0..64 {
+        let mut seen = FxHashSet::default();
+        while seen.insert(sym) {
             let Some(d) = alias_decl(sym) else { return Ok(None) };
             // The checker follows `export default x` through to x. Stop at
             // the runtime snapshot before following another alias link.

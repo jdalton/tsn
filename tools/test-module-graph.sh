@@ -288,3 +288,56 @@ TSN_MODULE_GRAPH_CHECK="$work/graph" "$stage0" build --no-cache "$source" -o "$w
 "$work/checked" > "$work/actual"
 diff -u "$work/node.out" "$work/actual"
 echo "PASS early reads and per-binding initialization"
+
+# Cross the former 64-link alias limit. Falling back to the final symbol
+# would skip the snapshot in r0 and make both exports read the updated x.
+deep=$work/deep
+mkdir "$deep"
+cat > "$deep/source.mts" <<'TS'
+export let x = 0;
+export function change() { x = 9; }
+TS
+cat > "$deep/r0.mts" <<'TS'
+import { x } from "./source.mts";
+export default x;
+export { x as live };
+TS
+for ((i = 1; i <= 72; i++)); do
+    printf 'export { default, live } from "./r%d.mts";\n' "$((i - 1))" > "$deep/r$i.mts"
+done
+cat > "$deep/main.mts" <<'TS'
+import { change } from "./source.mts";
+import direct from "./r0.mts";
+import snapshot, { live } from "./r72.mts";
+change();
+console.log(direct, snapshot, live);
+TS
+"$node" "$deep/main.mts" > "$work/node.out"
+grep -Fxq '0 0 9' "$work/node.out"
+TSN_MODULE_GRAPH_CHECK="$work/graph" "$stage0" build --no-cache "$deep/main.mts" -o "$work/checked"
+"$work/checked" > "$work/actual"
+diff -u "$work/node.out" "$work/actual"
+echo "PASS default snapshot and live binding through 72 re-exports"
+
+# A class has a value, but an explicitly type-only import of it has none.
+# Node's type stripper cannot infer erasure of the identifier expression.
+erased=$work/erased
+mkdir "$erased"
+echo 'export class Item {}' > "$erased/source.mts"
+cat > "$erased/item.mts" <<'TS'
+import type { Item } from "./source.mts";
+export const keep = 1;
+export default Item;
+TS
+cat > "$erased/main.mts" <<'TS'
+import * as ns from "./item.mts";
+console.log(ns.keep, "default" in ns);
+TS
+"${TSC:-tsc}" --strict --skipLibCheck --module nodenext --rewriteRelativeImportExtensions \
+    --outDir "$erased/out" "$erased/main.mts"
+"$node" "$erased/out/main.mjs" > "$work/node.out"
+grep -Fxq '1 false' "$work/node.out"
+TSN_MODULE_GRAPH_CHECK="$work/graph" "$stage0" build --no-cache "$erased/main.mts" -o "$work/erased-check"
+"$work/erased-check" > "$work/actual"
+diff -u "$work/node.out" "$work/actual"
+echo "PASS type-only import omitted from the runtime namespace"

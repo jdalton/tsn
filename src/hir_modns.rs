@@ -165,10 +165,22 @@ impl Lower<'_> {
             if name == "export=" {
                 return self.err(n, &format!("the namespace object of a module with `export =` ({})", f.file_name()));
             }
-            let value = self.aliased_symbol(s).flags().intersects(tsrs_ast::SymbolFlags::Value);
-            if value {
-                v.push(name);
+            if node::type_only_alias(self.c, s) {
+                continue;
             }
+            let target = self.aliased_symbol(s);
+            if !target.flags().intersects(tsrs_ast::SymbolFlags::Value) {
+                continue;
+            }
+            // An ambient declaration in source contributes no namespace
+            // property. A .d.ts or built-in stub can have a separate implementation.
+            if let Some(d) = vars::value_decl(target)
+                && tsrs_ast::get_source_file_of_node(d).is_some_and(|file| !file.is_declaration_file() && !nodelib::is_lib_file(file))
+                && !vars::has_storage(d)
+            {
+                continue;
+            }
+            v.push(name);
         }
         if nodelib::is_lib_file(f) && !v.iter().any(|x| x == "default") {
             v.push("default".into());

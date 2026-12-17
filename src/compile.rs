@@ -425,13 +425,12 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
     }
     let _sites = hir::identity::index(&all);
     let mut g = hir::Globals { node: lib, npm: npm.clone(), cyclic: std::sync::Arc::new(cyclic), ..Default::default() };
-    for &f in &all {
-        hir::collect_globals(f, &mut g);
-    }
+    // Resolve each export's storage once, before lowering any importer.
+    let bindings: Vec<_> = all.iter().map(|&f| (f, hir::collect_globals(c, f, &mut g))).collect();
     let mut mods = Vec::new();
-    for &f in &all {
+    for (f, vars) in bindings {
         let (t0, r0) = (std::time::Instant::now(), if crate::prof::on() { rss_mb() } else { 0 });
-        mods.push(hir::lower_module(c, f, &g)?);
+        mods.push(hir::lower_module(c, f, &g, vars)?);
         if crate::prof::on() {
             let (dt, r1) = (t0.elapsed().as_secs_f64(), rss_mb());
             if dt > 0.1 || r1 > r0 + 30 {

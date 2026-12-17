@@ -35,7 +35,7 @@ fn e(k: EK) -> HExpr {
 }
 
 /// The lexical bindings top-level statement `s` declares: (binding declaration, name).
-fn lexical_bindings(s: P<Node>) -> Vec<(P<Node>, String)> {
+fn lexical_bindings(s: P<Node>, path: &str, g: &Globals) -> Vec<(P<Node>, String)> {
     match s.kind() {
         Kind::VariableStatement => {
             let list = s.as_variable_statement().declaration_list;
@@ -53,20 +53,20 @@ fn lexical_bindings(s: P<Node>) -> Vec<(P<Node>, String)> {
             out
         }
         Kind::ClassDeclaration => vec![(s, s.name().map_or("default", |x| x.text()).to_string())],
-        Kind::ExportAssignment if !default_alias(s) && !s.as_export_assignment().is_export_equals() => vec![(s, "default".into())],
+        Kind::ExportAssignment if !s.as_export_assignment().is_export_equals() && g.vars.contains(&decl_id(path, s)) => vec![(s, "default".into())],
         _ => vec![],
     }
 }
 
 /// The ids of `file`'s lexical bindings and of their flags (Module::lexical).
-pub fn lexical_ids(file: P<SourceFile>, flags: &FxHashMap<DeclId, Flag>) -> FxHashSet<DeclId> {
+pub fn lexical_ids(file: P<SourceFile>, g: &Globals) -> FxHashSet<DeclId> {
     let path = file.file_name();
     let mut out = FxHashSet::default();
     for &s in file.as_node().statements() {
-        for (b, _) in lexical_bindings(s) {
+        for (b, _) in lexical_bindings(s, path, g) {
             let id = decl_id(path, b);
             out.insert(id);
-            out.extend(flags.get(&id).map(|f| f.var));
+            out.extend(g.tdz.get(&id).map(|f| f.var));
         }
     }
     out
@@ -91,14 +91,16 @@ pub fn collect(file: P<SourceFile>, g: &mut Globals, vars: &mut Vec<DeclId>) {
     let cyclic = g.cyclic.contains(path);
     let mut early = FxHashSet::default(); // names used by top-level code above the current statement
     for &s in file.as_node().statements() {
-        for (b, name) in lexical_bindings(s) {
+        for (b, name) in lexical_bindings(s, path, g) {
             if !cyclic && !early.contains(&name) {
                 continue;
             }
             let var = flag_id(path, b);
             g.vars.insert(var);
             vars.push(var);
-            let check_calls = cyclic && s.kind() == Kind::VariableStatement;
+            // A re-export can lead a hoisted function back to its own
+            // still-uninitialized default expression, even via a self-import.
+            let check_calls = cyclic && matches!(s.kind(), Kind::VariableStatement | Kind::ExportAssignment);
             g.tdz.insert(decl_id(path, b), Flag { var, name, file: path.to_string(), check_calls, start: s.pos().source_offset().unwrap_or(0) as u32 });
         }
         top_level_names(s, &mut early);
