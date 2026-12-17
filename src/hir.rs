@@ -1184,7 +1184,7 @@ impl<'c> Lower<'c> {
                 // namespace. A static member lookup must still read the
                 // snapshot first, including its initialization check.
                 if namespace.is_some() && matches!(self.node_binding(e, sym)?,
-                    Some(node::NodeBinding::Decl(d)) if d.kind() == Kind::ExportAssignment)
+                    Some(node::NodeBinding::Decl(d, _)) if d.kind() == Kind::ExportAssignment)
                 {
                     return Ok(None);
                 }
@@ -1198,7 +1198,7 @@ impl<'c> Lower<'c> {
                 let Some(f) = self.ts_ns_of(pa.expression)? else { return Ok(None) };
                 Ok(match self.export_of(e, f, pa.name.text())? {
                     Some(node::NodeBinding::Namespace(g)) => Some(g),
-                    Some(node::NodeBinding::Decl(d)) if d.kind() == Kind::SourceFile && !d.as_source_file_p().is_declaration_file() => Some(d.as_source_file_p()),
+                    Some(node::NodeBinding::Decl(d, _)) if d.kind() == Kind::SourceFile && !d.as_source_file_p().is_declaration_file() => Some(d.as_source_file_p()),
                     _ => None,
                 })
             }
@@ -1219,10 +1219,10 @@ impl<'c> Lower<'c> {
         }
         let Some(f) = self.ts_ns_of(pa.expression)? else { return Ok(None) };
         match self.export_of(n, f, pa.name.text())? {
-            Some(node::NodeBinding::Decl(d)) if d.kind() == Kind::SourceFile && !d.as_source_file_p().is_declaration_file() => {
+            Some(node::NodeBinding::Decl(d, _)) if d.kind() == Kind::SourceFile && !d.as_source_file_p().is_declaration_file() => {
                 self.module_ns_value(n, d.as_source_file_p()).map(Some)
             }
-            Some(node::NodeBinding::Decl(d)) if !tsrs_ast::get_source_file_of_node(d).is_some_and(|x| x.is_declaration_file()) => {
+            Some(node::NodeBinding::Decl(d, _)) if !tsrs_ast::get_source_file_of_node(d).is_some_and(|x| x.is_declaration_file()) => {
                 let id = self.node_decl_id(n, d)?;
                 Ok(Some(if self.module_funcs.contains(&id) { EK::FuncRef(id) } else { self.module_read(n, id) }))
             }

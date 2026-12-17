@@ -141,32 +141,63 @@ for star exports or name conflicts.
 ## When can a lookup survive the next query?
 
 Run `python3 tools/fv/verify_export_search.py` with the same Z3 package.
-The [search model](verify_export_search.py) checks one rule. **A lookup
-finds the slot exactly when there is a path to it. Every result retained
-for another query must obey the same rule.**
+The [search model](verify_export_search.py) checks one rule. **Collect the
+distinct public bindings reachable for a name. Zero means absent, one
+means unique, and more than one means ambiguous.** A cache entry has
+to give the same answer as a fresh lookup. A conflict excludes a
+namespace key and cannot be cached as a miss.
 
 For example, A looks in B first and then in a source module. B looks
 only in A. During a lookup from A, the inner lookup from B cuts the
 cycle and returns a miss. A then finds the source. A fresh query from B
 also reaches that source, so saving the inner miss would give a wrong
-answer. The negative control asks Z3 to exhibit this error.
+answer.
 
-The model has three vertices, each a module and export name. Each vertex
-has four ordered positions that may point to a vertex, point to the one
-slot, or be empty. This covers all orders of the distinct destinations
-and also permits duplicates and self loops. The reference computes
-reachability by expanding outward from the slot. Two rounds suffice
+Each of the three vertices represents a module and export name. Its
+five ordered positions can forward to a vertex, provide either of two
+public bindings, or be empty. This covers all orders of the distinct
+destinations and permits duplicates and self loops. The reference
+computes reachability separately for each binding. Two rounds suffice
 because a shortest path visits each vertex at most once.
 
 The search follows the cache and repeat rules in `hir_npm.rs`. It keeps
 a visited set for one root query. After a repeat, only the root can
 publish a new cache entry. For each starting vertex, Z3 looks for an
 incorrect result or cache entry starting from any correct partial cache.
-All three queries must return `unsat` and the negative control must
-return `sat`. The empty cache is correct, so preservation extends to any
-sequence of queries on the same modeled graph.
+All three queries must return `unsat`. The empty cache is correct, so
+preservation extends to any sequence of queries on the same modeled graph.
+Three deliberately incorrect variants must return `sat`. They cache a
+partial miss, accept the first binding unconditionally, or ignore a
+conflict in a nested star.
 
-This bound applies after removing type-only edges and selecting explicit
-exports. It assumes every terminal denotes the same real slot. It does
-not check how the compiler constructs those edges, resolve conflicts
-between different slots, or prove that the Rust code matches the model.
+The bound assumes fixed edges after type erasure and explicit export
+precedence, valid runtime storage and no resolver errors. It does not
+prove that the Rust compiler constructs the right graph or implements
+the model.
+
+## Do real module namespaces follow the same rule?
+
+Run `python3 tools/fv/check_builtin_stars.py /path/to/tsn --backend forge`
+and repeat with `--backend c`. The [driver](check_builtin_stars.py)
+generates 63 namespace observations, reverses the order of the imports
+and checks both runs. It compares all keys in the fixture except
+`buffer.transcode`, an independent API gap, and checks the value behind
+two keys. A public function can be missing from the type declarations.
+A private helper can collide with an unrelated user export.
+The `node:console` case passes through a JavaScript star and a TypeScript
+star. The latter must not inherit the type declaration's `export =` marker.
+
+The driver reports Node differences separately. In Node 24.22.2 a nested
+conflict can expose a key on a second path. In one cycle the winner
+depends on which import comes first. The expected result follows
+[ResolveExport](https://tc39.es/ecma262/multipage/ecmascript-language-scripts-and-modules.html#sec-resolveexport),
+which propagates a conflict through the enclosing stars.
+
+For a wider check, run
+`python3 tools/fv/check_builtin_surface.py /path/to/tsn --backend forge`
+or choose `--backend c`. This [driver](check_builtin_surface.py)
+enumerates all 58 public builtins on Linux x64 Node 24.22.2. For each
+runtime, a JS star followed by a TS star must forward every named key,
+omit the default and preserve each value under `Object.is`. Every direct
+tsn key must also be public in Node. This allows unimplemented APIs.
+The [compatibility audit](../node-compat/audit.mjs) tracks missing names.

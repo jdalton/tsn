@@ -16,10 +16,11 @@ enum NsMember {
 }
 
 /// What an import binding from a built-in module names.
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub enum NodeBinding {
-    /// the declaration of the implementation module's export
-    Decl(P<Node>),
+    /// Storage plus, for synthetic Node modules, the public export symbol.
+    /// Two wrappers can expose the same implementation under distinct bindings.
+    Decl(P<Node>, Option<P<Symbol>>),
     /// the implementation module itself (namespace import; default import without a `default` export)
     Namespace(P<SourceFile>),
     /// a module variable with no declaration of its own (a CommonJS module's export snapshot, hir_cjs.rs)
@@ -110,10 +111,13 @@ impl Lower<'_> {
 
     /// The export `name` of implementation module `f`: its declaration (through re-exports). None: not exported.
     pub(super) fn node_export(&mut self, f: P<SourceFile>, name: &str) -> Option<P<Node>> {
+        self.node_export_symbol(f, name).map(|(_, d)| d)
+    }
+
+    pub(super) fn node_export_symbol(&mut self, f: P<SourceFile>, name: &str) -> Option<(P<Symbol>, P<Node>)> {
         let m = self.c.get_symbol_of_node_exported(f.as_node())?;
         let s = self.c.try_get_member_in_module_exports(name, m)?;
-        let s = self.aliased_symbol(s);
-        vars::value_decl(s)
+        Some((s, vars::value_decl(self.aliased_symbol(s))?))
     }
 
     /// If alias symbol `sym` (an import binding) is bound, directly or through re-exports, by an import / re-export
@@ -135,7 +139,7 @@ impl Lower<'_> {
                 && let Some(file) = tsrs_ast::get_source_file_of_node(d)
                 && self.module_vars.contains(&decl_id(file.file_name(), d))
             {
-                return Ok(Some(NodeBinding::Decl(d)));
+                return Ok(Some(NodeBinding::Decl(d, None)));
             }
             if let Some(spec) = nodelib::alias_module_spec(d)
                 && let Some(b) = self.json_binding(n, d, spec.text())?
@@ -219,7 +223,7 @@ impl Lower<'_> {
                 let Some(f) = self.node_ns_of(pa.expression)? else { return Ok(None) };
                 Ok(match self.export_of(e, f, pa.name.text())? {
                     Some(NodeBinding::Namespace(g)) => Some(g),
-                    Some(NodeBinding::Decl(d)) if d.kind() == Kind::SourceFile => Some(d.as_source_file_p()),
+                    Some(NodeBinding::Decl(d, _)) if d.kind() == Kind::SourceFile => Some(d.as_source_file_p()),
                     _ => None,
                 })
             }
@@ -239,9 +243,11 @@ impl Lower<'_> {
         }
         let Some(f) = self.node_ns_of(pa.expression)? else { return Ok(None) };
         let name = pa.name.text().to_string();
+        // Fall back to the actual namespace object for a hidden property.
+        if self.node.private_exports(f).contains(&name.as_str()) { return Ok(None); }
         match self.export_of(n, f, &name)? {
-            Some(NodeBinding::Decl(d)) if d.kind() == Kind::SourceFile => Ok(Some(NsMember::Ns(d.as_source_file_p()))),
-            Some(NodeBinding::Decl(d)) => self.node_decl_id(n, d).map(|x| Some(NsMember::Id(x))),
+            Some(NodeBinding::Decl(d, _)) if d.kind() == Kind::SourceFile => Ok(Some(NsMember::Ns(d.as_source_file_p()))),
+            Some(NodeBinding::Decl(d, _)) => self.node_decl_id(n, d).map(|x| Some(NsMember::Id(x))),
             Some(NodeBinding::Var(id)) => Ok(Some(NsMember::Id(id))),
             Some(NodeBinding::Namespace(g)) => Ok(Some(NsMember::Ns(g))),
             None if nodelib::is_lib_file(f) => self.err(n, &format!("export \"{name}\" of built-in module {}", f.file_name().rsplit("/node/").next().unwrap_or(""))),
@@ -263,7 +269,7 @@ impl Lower<'_> {
     pub(super) fn node_resolve(&mut self, n: P<Node>, sym: P<Symbol>) -> Res<Option<DeclId>> {
         if sym.flags().intersects(tsrs_ast::SymbolFlags::Alias) {
             return match self.node_binding(n, sym)? {
-                Some(NodeBinding::Decl(d)) => self.node_decl_id(n, d).map(Some),
+                Some(NodeBinding::Decl(d, _)) => self.node_decl_id(n, d).map(Some),
                 Some(NodeBinding::Var(id)) => Ok(Some(id)),
                 Some(NodeBinding::Namespace(_)) => self.err(n, "a built-in module's namespace object used as a value"),
                 None => Ok(None),

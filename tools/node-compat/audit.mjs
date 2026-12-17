@@ -17,6 +17,7 @@ if (mode !== '--list' && (process.version !== 'v24.22.2' || process.platform !==
 if (mode !== '--list') syncRegistry(mode === '--write');
 
 const rows = [];
+const privateExports = [];
 function record(kind, file, name, line = 0) {
   rows.push({ key: [kind, file, name.replace(/[\t\r\n]+/g, ' ')].join('\t'), line });
 }
@@ -44,10 +45,29 @@ for (const spec of builtinModules) {
     ? JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e',
         "import * as p from 'node:process'; console.log(JSON.stringify(Object.keys(p)))"], {env: {}, encoding: 'utf8'}))
     : Object.keys(await import('node:' + name));
+  // Library files export helpers to each other. Only names on Node's ESM
+  // namespace are public, including genuine names beginning with "_".
+  if (sf.statements.some(s => ts.isExportDeclaration(s) && !s.isTypeOnly && !s.exportClause))
+    throw Error('Resolve implementation stars before auditing ' + file); // noResolve above
+  const hidden = [...exports].filter(k => k !== 'default' && !keys.includes(k)).sort();
+  if (hidden.length) privateExports.push([name, hidden]);
   for (const key of keys) {
     if (key !== 'default' && key !== 'module.exports' && !key.startsWith('_') && !exports.has(key))
       record('export', name, key);
   }
+}
+
+if (mode !== '--list') {
+  const path = root + 'src/nodelib.rs';
+  const text = readFileSync(path, 'utf8');
+  const pattern = /const PRIVATE_EXPORTS:[^=]+= &\[\n[^;]*\n\];/g;
+  if (text.match(pattern)?.length !== 1) throw Error('Missing or ambiguous PRIVATE_EXPORTS');
+  const rows = privateExports.map(([name, keys]) =>
+    '    (' + JSON.stringify(name) + ', &[' + keys.map(k => JSON.stringify(k)).join(', ') + ']),');
+  const next = text.replace(pattern, () =>
+    'const PRIVATE_EXPORTS: &[(&str, &[&str])] = &[\n' + rows.sort().join('\n') + '\n];');
+  if (mode === '--write') writeFileSync(path, next);
+  else if (text !== next) throw Error('Builtin export drift. Review the changes, then run audit.mjs --write');
 }
 
 // Track uses of the library's forwarding helpers, not their single shared throw.

@@ -425,7 +425,7 @@ impl Lower<'_> {
     fn builtin_exports_make(&mut self, n: P<Node>, f: P<SourceFile>, spec: &str) -> Res<HExpr> {
         let value = |l: &mut Self, id: DeclId| e(if l.module_funcs.contains(&id) { EK::FuncRef(id) } else { EK::Read(l.var_of(id)) });
         Ok(match self.export_of(n, f, "default")? {
-            Some(NodeBinding::Decl(d)) => {
+            Some(NodeBinding::Decl(d, _)) => {
                 let id = self.node_decl_id(n, d)?;
                 value(self, id)
             }
@@ -436,20 +436,13 @@ impl Lower<'_> {
                 let names: Vec<String> = self.c.get_exports_of_module_exported(m).iter().filter(|s| s.flags().intersects(tsrs_ast::SymbolFlags::Value | tsrs_ast::SymbolFlags::Alias)).map(|s| s.name().to_string()).collect();
                 let mut props = Vec::new();
                 for name in names {
-                    match self.export_of(n, f, &name)? {
-                        Some(NodeBinding::Decl(d)) => {
-                            // (an exported type alias / interface that shares no value: skipped by the Value filter;
-                            // an alias that is only a type resolves to no module storage)
-                            let Ok(id) = self.node_decl_id(n, d) else { continue };
-                            let v = value(self, id);
-                            props.push((Key::Name(name), v));
-                        }
-                        Some(NodeBinding::Var(id)) => {
-                            let v = value(self, id);
-                            props.push((Key::Name(name), v));
-                        }
-                        _ => return self.err(n, &format!("require() of the built-in module \"{spec}\" (export {name})")),
-                    }
+                    // require() uses the implementation object, independently of ESM named exports.
+                    let Some(d) = self.node_export(f, &name) else {
+                        return self.err(n, &format!("require() of the built-in module \"{spec}\" (export {name})"));
+                    };
+                    // A type alias can have an export symbol but no storage.
+                    let Ok(id) = self.node_decl_id(n, d) else { continue };
+                    props.push((Key::Name(name), value(self, id)));
                 }
                 e(EK::Object(props))
             }

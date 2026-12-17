@@ -34,6 +34,10 @@ The scanner excludes underscore-prefixed names and default exports. It counts al
 
 The [registry generator](../tools/node-compat/registry.mjs) reads `builtinModules` and `isBuiltin` from the pinned Node executable. Running the audit with `--write` updates the compiler's public names, the runtime's ordered list and the inventory together. The [registry test](../tests/v2/v2_node_builtin_registry.ts) compares both spellings and checks the frozen array. The runtime list also includes Node's private underscore aliases. Four public modules require the `node:` prefix, so a bare package called `test` still resolves through the package loader.
 
+For each builtin, the audit also compares the implementation's exported values and aliases with the pinned Node ESM namespace. It records the extra names in `PRIVATE_EXPORTS` in [nodelib.rs](../src/nodelib.rs). This keeps helpers such as `buffer.bytesPerElement` available inside the library without forwarding them through a public `export *`. The comparison includes underscore names. Run `--write` after reviewing any change to this table.
+
+A runtime star can expose implemented names missing from the type declarations, such as `node:querystring`'s `unescapeBuffer`. When several stars meet, [ResolveExport](https://tc39.es/ecma262/multipage/ecmascript-language-scripts-and-modules.html#sec-resolveexport) compares the defining module and binding name. A conflict excludes the key from the namespace and propagates through further stars. Node 24.22.2 can show a key again through another path in a nested conflict, and in a cycle its result can depend on import order. tsn follows the binding rule in those cases.
+
 ## Port and verify
 
 1. Reproduce the user-visible operation on Node and tsn. Start with gaps that block a real program. Check Node's [library](https://github.com/nodejs/node/tree/v24.22.2/lib) and [tests](https://github.com/nodejs/node/tree/v24.22.2/test/parallel) at the same tag.
