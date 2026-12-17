@@ -13,6 +13,7 @@ fi
 cases=(
   v2_node_23_readline_fs_streams
   v2_node_readstream_eof
+  v2_node_readable_iterator
   v2_node_builtin_registry
   v2_node_http2_settings
   v2_node_events_listener_count

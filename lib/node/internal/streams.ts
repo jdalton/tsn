@@ -2828,123 +2828,83 @@ function streamToAsyncIterator(stream: any, options: { destroyOnReturn?: boolean
   if (typeof stream.read !== "function") {
     stream = Readable.wrap(stream, { objectMode: true });
   }
-  return createAsyncIterator(stream, options);
+  const iter = createAsyncIterator(stream, options);
+  (iter as any).stream = stream;
+  return iter;
 }
 
-const kAsyncIteratorProto = Object.getPrototypeOf(Object.getPrototypeOf((async function* () {})()));
-
-interface AsyncIterReq {
-  kind: number;
-  val: unknown;
-  res: (v: IteratorResult<unknown>) => void;
-  rej: (e: unknown) => void;
+// Keep the simple readable-only case cheap. Duplex, already closing, and
+// nonstandard streams need the full end-of-stream checks.
+function watchIteratorEnd(stream: any, end: StreamCallback): () => void {
+  if (stream instanceof Readable && stream._writableState === null) {
+    const state = stream._readableState as ReadableState;
+    const mask = kAutoDestroy | kEmitClose | kConstructed;
+    if (
+      (state.state & (mask | kClosed | kErrorEmitted | kEndEmitted | kDestroyed)) === mask &&
+      state.readable !== false &&
+      !((stream as any).req && (stream as any).aborted)
+    ) {
+      let finished = false;
+      const onEnd = (): void => {
+        finished = true;
+        if (stream.destroyed) end(null);
+      };
+      const onClose = (): void => {
+        end(getEosOnCloseError(stream, true, finished, false, false));
+      };
+      stream.on("end", onEnd);
+      stream.on("error", end);
+      stream.on("close", onClose);
+      return () => {
+        removeListener(stream, "end", onEnd);
+        removeListener(stream, "error", end);
+        removeListener(stream, "close", onClose);
+      };
+    }
+  }
+  return __eos(stream, { writable: false }, end);
 }
 
-class ReadableAsyncIterator {
-  declare stream: any;
-  declare _destroyOnReturn: boolean;
-  declare _error: Error | null | undefined;
-  declare _done: boolean;
-  declare _pending: boolean;
-  declare _eosCalled: boolean;
-  declare _readableFinished: boolean;
-  declare _res: ((v: IteratorResult<unknown>) => void) | null;
-  declare _rej: ((e: unknown) => void) | null;
-  declare _queue: AsyncIterReq[] | null;
-  declare _onReadable: Listener;
-  declare _onEnd: Listener | null;
-  declare _onError: Listener | null;
-  declare _onClose: Listener | null;
-  declare _eosCleanup: (() => void) | null;
+async function* createAsyncIterator(stream: any, options: { destroyOnReturn?: boolean } | undefined): AsyncGenerator<unknown> {
+  // Waiting for readable and yielding a chunk are separate async boundaries.
+  // Never consume a chunk inside the readable event itself.
+  let resume: (() => void) | undefined;
+  const wake = (): void => {
+    const resolve = resume;
+    if (resolve !== undefined) {
+      resume = undefined;
+      resolve();
+    }
+  };
+  stream.on("readable", wake);
 
-  constructor(stream: any, options: { destroyOnReturn?: boolean } | undefined) {
-    this.stream = stream;
-    this._destroyOnReturn = options?.destroyOnReturn !== false;
-    this._error = undefined;
-    this._done = false;
-    this._pending = false;
-    this._eosCalled = false;
-    this._readableFinished = false;
-    this._res = null;
-    this._rej = null;
-    this._queue = null;
+  let error: Error | null | undefined;
+  const onEos = (err?: Error | null): void => {
+    if (error !== undefined) return;
+    error = err ?? null;
+    wake();
+  };
+  const cleanup = watchIteratorEnd(stream, onEos);
 
-    const onReadable = (): void => { this._wake(); };
-    this._onReadable = onReadable;
-    stream.on("readable", onReadable);
-
-    if (stream instanceof Readable && stream._writableState === null) {
-      const rState = stream._readableState as ReadableState;
-      const st = rState.state;
-      const willEmitClose = (st & (kAutoDestroy | kEmitClose | kConstructed)) === (kAutoDestroy | kEmitClose | kConstructed);
-      if (
-        (st & (kClosed | kErrorEmitted | kEndEmitted | kDestroyed)) === 0 &&
-        willEmitClose &&
-        rState.readable !== false &&
-        !((stream as any).req && (stream as any).aborted)
-      ) {
-        const onEnd = (): void => {
-          this._readableFinished = true;
-          if (this.stream.destroyed) {
-            this._completeEos(null);
-          }
-        };
-        const onError = (err: Error): void => {
-          this._completeEos(err);
-        };
-        const onClose = (): void => {
-          this._completeEos(getEosOnCloseError(this.stream, true, this._readableFinished, false, false));
-        };
-        this._onEnd = onEnd;
-        this._onError = onError;
-        this._onClose = onClose;
-        this._eosCleanup = null;
-        stream.on("end", onEnd);
-        stream.on("error", onError);
-        stream.on("close", onClose);
+  try {
+    while (true) {
+      const chunk = stream.destroyed ? null : stream.read();
+      if (chunk !== null) {
+        yield chunk;
+      } else if (error) {
+        throw error;
+      } else if (error === null) {
         return;
+      } else {
+        await new Promise<void>((resolve) => {
+          resume = resolve;
+        });
       }
     }
-
-    this._onEnd = null;
-    this._onError = null;
-    this._onClose = null;
-    this._eosCleanup = __eos(stream, { writable: false }, (err?: Error | null) => {
-      this._error = err ? aggregateTwoErrors(this._error, err) : null;
-      this._wake();
-    });
-  }
-
-  _completeEos(err?: Error | null): void {
-    if (this._eosCalled) return;
-    this._eosCalled = true;
-    this._error = err ? aggregateTwoErrors(this._error, err) : null;
-    this._wake();
-  }
-
-  _cleanupListeners(): void {
-    if (this._eosCleanup !== null) {
-      const c = this._eosCleanup;
-      this._eosCleanup = null;
-      c();
-    } else {
-      this._eosCalled = true;
-      const s = this.stream;
-      if (this._onEnd !== null) {
-        removeListener(s, "end", this._onEnd);
-        removeListener(s, "error", this._onError as Listener);
-        removeListener(s, "close", this._onClose as Listener);
-        this._onEnd = null;
-        this._onError = null;
-        this._onClose = null;
-      }
-    }
-  }
-
-  _finish(error: Error | null | undefined): void {
-    if (this._done) return;
-    this._done = true;
-    const stream = this.stream;
+  } catch (err) {
+    error = aggregateTwoErrors(error, err as Error);
+    throw error;
+  } finally {
     const preserveHalfOpenDuplex =
       error === null &&
       stream.allowHalfOpen === true &&
@@ -2952,174 +2912,16 @@ class ReadableAsyncIterator {
       stream.writableEnded !== true;
 
     if (
-      (error || this._destroyOnReturn) &&
+      (error || options?.destroyOnReturn !== false) &&
       (error === undefined || stream._readableState?.autoDestroy) &&
       !preserveHalfOpenDuplex
     ) {
       destroyer(stream, null);
     } else {
-      removeListener(stream, "readable", this._onReadable);
-      this._cleanupListeners();
+      removeListener(stream, "readable", wake);
+      cleanup();
     }
   }
-
-  _advanceQueue(): void {
-    const q = this._queue;
-    if (q !== null && q.length > 0 && q[0].kind === 0) {
-      const head = q.shift() as AsyncIterReq;
-      this._res = head.res;
-      this._rej = head.rej;
-    } else {
-      this._pending = false;
-      this._res = null;
-      this._rej = null;
-    }
-  }
-
-  _drainDoneQueue(): void {
-    const q = this._queue;
-    if (q === null) return;
-    while (q.length > 0) {
-      const item = q.shift() as AsyncIterReq;
-      if (item.kind === 0) item.res({ value: undefined, done: true });
-      else if (item.kind === 1) item.res({ value: item.val, done: true });
-      else item.rej(item.val);
-    }
-  }
-
-  _drainControlQueue(): void {
-    const q = this._queue;
-    if (q === null || q.length === 0 || q[0].kind === 0) return;
-    const item = q.shift() as AsyncIterReq;
-    if (item.kind === 1) {
-      this._finish(this._error);
-      item.res({ value: item.val, done: true });
-    } else {
-      const err = aggregateTwoErrors(this._error, item.val as Error);
-      this._error = err;
-      this._finish(err);
-      item.rej(err);
-    }
-    this._drainDoneQueue();
-  }
-
-  _wake(): void {
-    while (this._pending) {
-      if (this._done) {
-        const res = this._res as (v: IteratorResult<unknown>) => void;
-        this._advanceQueue();
-        res({ value: undefined, done: true });
-        this._drainDoneQueue();
-        return;
-      }
-      const stream = this.stream;
-      let chunk: unknown;
-      try {
-        chunk = stream.destroyed ? null : stream.read();
-      } catch (e) {
-        const err = aggregateTwoErrors(this._error, e as Error);
-        this._error = err;
-        this._finish(err);
-        const rej = this._rej as (e: unknown) => void;
-        this._advanceQueue();
-        rej(err);
-        this._drainDoneQueue();
-        return;
-      }
-      if (chunk !== null) {
-        const res = this._res as (v: IteratorResult<unknown>) => void;
-        this._advanceQueue();
-        res({ value: chunk, done: false });
-        this._drainControlQueue();
-      } else if (this._error) {
-        const err = this._error;
-        this._finish(err);
-        const rej = this._rej as (e: unknown) => void;
-        this._advanceQueue();
-        rej(err);
-        this._drainDoneQueue();
-        return;
-      } else if (this._error === null) {
-        this._finish(null);
-        const res = this._res as (v: IteratorResult<unknown>) => void;
-        this._advanceQueue();
-        res({ value: undefined, done: true });
-        this._drainDoneQueue();
-        return;
-      } else {
-        return;
-      }
-    }
-  }
-
-  next(): Promise<IteratorResult<unknown>> {
-    if (this._done) return Promise.resolve({ value: undefined, done: true });
-    if (this._pending) {
-      return new Promise<IteratorResult<unknown>>((res, rej) => {
-        (this._queue ??= []).push({ kind: 0, val: undefined, res, rej });
-      });
-    }
-    const stream = this.stream;
-    let chunk: unknown;
-    try {
-      chunk = stream.destroyed ? null : stream.read();
-    } catch (e) {
-      const err = aggregateTwoErrors(this._error, e as Error);
-      this._error = err;
-      this._finish(err);
-      return Promise.reject(err);
-    }
-    if (chunk !== null) {
-      return Promise.resolve({ value: chunk, done: false });
-    }
-    if (this._error) {
-      const err = this._error;
-      this._finish(err);
-      return Promise.reject(err);
-    }
-    if (this._error === null) {
-      this._finish(null);
-      return Promise.resolve({ value: undefined, done: true });
-    }
-    this._pending = true;
-    return new Promise<IteratorResult<unknown>>((res, rej) => {
-      this._res = res;
-      this._rej = rej;
-    });
-  }
-
-  return(value?: unknown): Promise<IteratorResult<unknown>> {
-    if (this._done) return Promise.resolve({ value, done: true });
-    if (this._pending) {
-      return new Promise<IteratorResult<unknown>>((res, rej) => {
-        (this._queue ??= []).push({ kind: 1, val: value, res, rej });
-      });
-    }
-    this._finish(this._error);
-    return Promise.resolve({ value, done: true });
-  }
-
-  throw(err?: unknown): Promise<IteratorResult<unknown>> {
-    if (this._done) return Promise.reject(err);
-    if (this._pending) {
-      return new Promise<IteratorResult<unknown>>((res, rej) => {
-        (this._queue ??= []).push({ kind: 2, val: err, res, rej });
-      });
-    }
-    const error = aggregateTwoErrors(this._error, err as Error);
-    this._error = error;
-    this._finish(error);
-    return Promise.reject(error);
-  }
-
-  [Symbol.asyncIterator](): this {
-    return this;
-  }
-}
-Object.setPrototypeOf(ReadableAsyncIterator.prototype, kAsyncIteratorProto);
-
-function createAsyncIterator(stream: any, options: { destroyOnReturn?: boolean } | undefined): AsyncGenerator<unknown> {
-  return new ReadableAsyncIterator(stream, options) as unknown as AsyncGenerator<unknown>;
 }
 
 // Pluck off n bytes from an array of buffers.
