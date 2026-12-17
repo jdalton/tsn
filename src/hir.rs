@@ -576,6 +576,17 @@ pub fn collect_globals(c: &mut Checker, file: P<SourceFile>, g: &mut Globals) ->
     vars
 }
 
+/// Only a real assignment in a .cts implementation defines this snapshot.
+/// A declaration file's export= (possibly inherited through a star) does not.
+fn cts_assignment(file: P<SourceFile>) -> Option<P<Node>> {
+    if file.is_declaration_file() || !file.file_name().ends_with(".cts") {
+        return None;
+    }
+    file.as_node().statements().iter().copied().find(|s| {
+        s.kind() == Kind::ExportAssignment && s.as_export_assignment().is_export_equals()
+    })
+}
+
 /// Lower one module. `g` holds the module-level declarations of the whole program (see collect_globals).
 pub fn lower_module(c: &mut Checker, file: P<SourceFile>, g: &Globals, module_vars: Vec<DeclId>) -> Res<Module> {
     let mut l = Lower {
@@ -619,7 +630,10 @@ pub fn lower_module(c: &mut Checker, file: P<SourceFile>, g: &Globals, module_va
     l.json_imports(&mut m.init)?;
     // the module is the var scope of its top-level statements (hir_vars.rs)
     l.var_cells(file.as_node().statements(), &mut m.init);
-    for &s in file.as_node().statements() {
+    // tsc emits module.exports = expr at the end of the CommonJS body.
+    // ES export default expressions still run at their source position.
+    let last = cts_assignment(file);
+    for s in file.as_node().statements().iter().copied().filter(|s| Some(*s) != last).chain(last) {
         match s.kind() {
             // overload signatures and `declare function` (natives) run nothing
             Kind::FunctionDeclaration if s.body().is_none() => {}
@@ -1218,6 +1232,7 @@ impl<'c> Lower<'c> {
             return Ok(None);
         }
         let Some(f) = self.ts_ns_of(pa.expression)? else { return Ok(None) };
+        if cts_assignment(f).is_some() { return Ok(None); }
         match self.export_of(n, f, pa.name.text())? {
             Some(node::NodeBinding::Decl(d, _)) if d.kind() == Kind::SourceFile && !d.as_source_file_p().is_declaration_file() => {
                 self.module_ns_value(n, d.as_source_file_p()).map(Some)

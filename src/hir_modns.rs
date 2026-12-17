@@ -149,6 +149,9 @@ impl Lower<'_> {
 
     /// The export names of module `f` (unsorted).
     fn ns_names(&mut self, n: P<Node>, f: P<SourceFile>) -> Res<Vec<String>> {
+        if cts_assignment(f).is_some() {
+            return Ok(vec!["default".into(), "module.exports".into()]);
+        }
         if self.npm.is_cjs(f) {
             let mut v = vec!["default".to_string(), "module.exports".to_string()];
             v.extend(npm::cjs_export_names(f, &self.npm));
@@ -208,7 +211,7 @@ impl Lower<'_> {
             let mut pending = vec![f];
             while let Some(t) = pending.pop() {
                 if !seen.insert(t) || self.npm.is_cjs(t) { continue; }
-                if nodelib::is_lib_file(t) {
+                if nodelib::is_lib_file(t) || cts_assignment(t).is_some() {
                     for name in self.ns_names(n, t)? {
                         if name != "default" && !v.contains(&name) && self.namespace_has(n, f, &name)? {
                             v.push(name);

@@ -169,7 +169,7 @@ impl Lower<'_> {
                     None => self.err(n, &format!("module \"{}\" has no export named \"{name}\"; an import of it", spec.text())),
                 };
             }
-            if let Some(b) = self.ts_star_binding(n, d)? {
+            if let Some(b) = self.ts_import_binding(n, d)? {
                 return Ok(Some(b));
             }
             match self.c.get_immediate_aliased_symbol(sym) {
@@ -242,6 +242,9 @@ impl Lower<'_> {
             return Ok(None);
         }
         let Some(f) = self.node_ns_of(pa.expression)? else { return Ok(None) };
+        // Ordinary property access preserves the receiver on ns.default()
+        // and returns undefined for properties of the underlying value.
+        if cts_assignment(f).is_some() { return Ok(None); }
         let name = pa.name.text().to_string();
         // Fall back to the actual namespace object for a hidden property.
         if self.node.private_exports(f).contains(&name.as_str()) { return Ok(None); }

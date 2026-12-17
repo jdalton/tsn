@@ -201,3 +201,20 @@ runtime, a JS star followed by a TS star must forward every named key,
 omit the default and preserve each value under `Object.is`. Every direct
 tsn key must also be public in Node. This allows unimplemented APIs.
 The [compatibility audit](../node-compat/audit.mjs) tracks missing names.
+
+## CommonJS export assignments from TypeScript
+
+For a `.cts` module that emits just `module.exports = x` without other
+statically detected exports, take the snapshot at the end of the module
+body. The ESM namespace has two enumerable string keys, `default` and
+`module.exports`. Both read that snapshot. Mutating the object is visible
+through both names, while reassigning the local variable after evaluation
+does not replace the exported value.
+
+Run `python3 tools/fv/check_cts_namespace.py /path/to/tsn --backend forge`
+and repeat with `--backend c`. Set `TSC` to TypeScript 5.9.3 and `NODE` to
+Node 24. The check compares a small value model with TypeScript's NodeNext
+output running in Node, then with the original TypeScript compiled by tsn.
+A static import in a separate `.cts` entry checks that the named property
+remains accessible to a CommonJS caller. The test does not model arbitrary
+`require` wrappers, additional named exports detected in JavaScript, or cycles.

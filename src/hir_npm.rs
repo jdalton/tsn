@@ -164,6 +164,9 @@ impl Lower<'_> {
     }
 
     fn export_in(&mut self, n: P<Node>, t: P<SourceFile>, name: &str) -> Res<Option<NodeBinding>> {
+        if let Some(d) = cts_assignment(t) {
+            return Ok(matches!(name, "default" | "module.exports").then_some(NodeBinding::Decl(d, None)));
+        }
         if self.npm.is_cjs(t) {
             return Ok(self.cjs_export(t, name));
         }
@@ -207,27 +210,46 @@ impl Lower<'_> {
         self.module_vars.contains(&id) || self.module_funcs.contains(&id)
     }
 
-    /// The checker keeps one symbol when several stars supply the same
-    /// name. Its first path may be erased or may bypass a default snapshot.
-    /// Use the runtime edges for inherited exports, even if the checker's
-    /// eventual target has storage.
-    pub(super) fn ts_star_binding(&mut self, n: P<Node>, d: P<Node>) -> Res<Option<NodeBinding>> {
-        if !matches!(d.kind(), Kind::ImportSpecifier | Kind::ExportSpecifier) {
+    /// Recover runtime imports that the TypeScript alias alone cannot model.
+    pub(super) fn ts_import_binding(&mut self, n: P<Node>, d: P<Node>) -> Res<Option<NodeBinding>> {
+        if !matches!(d.kind(), Kind::ImportSpecifier | Kind::ExportSpecifier | Kind::ImportClause | Kind::NamespaceImport | Kind::NamespaceExport) {
             return Ok(None);
         }
         let Some(spec) = nodelib::alias_module_spec(d) else { return Ok(None) };
+        let Some(m) = self.c.resolve_external_module_name_exported(spec, None) else { return Ok(None) };
+        let Some(t) = m.declarations().iter().copied()
+            .find(|x| x.kind() == Kind::SourceFile && !x.as_source_file_p().is_declaration_file())
+        else { return Ok(None) };
+        let f = t.as_source_file_p();
+        // The checker can follow export= to an object, function or primitive.
+        // ESM sees the wrapper for a namespace and the snapshot for a default.
+        if cts_assignment(f).is_some() {
+            // A static import *inside* .cts is lowered through require by
+            // tsc. It must not be given an ES module namespace.
+            if tsrs_ast::get_source_file_of_node(d).is_some_and(|file| file.file_name().ends_with(".cts")) {
+                return Ok(None);
+            }
+            if matches!(d.kind(), Kind::NamespaceImport | Kind::NamespaceExport) {
+                return Ok(Some(NodeBinding::Namespace(f)));
+            }
+            let id = d.property_name().or(d.name());
+            let name = if d.kind() == Kind::ImportClause { "default" } else if let Some(ref id) = id { id.text() } else { return Ok(None) };
+            return match self.export_of(n, f, name)? {
+                Some(b) => Ok(Some(b)),
+                None => self.err(n, &format!("module \"{}\" has no export named \"{name}\"", spec.text())),
+            };
+        }
+        // The checker keeps one symbol when several stars supply the same
+        // name. Its first path may be erased or bypass a default snapshot.
+        if !matches!(d.kind(), Kind::ImportSpecifier | Kind::ExportSpecifier) { return Ok(None); }
         let Some(id) = d.property_name().or(d.name()) else { return Ok(None) };
         let name = id.text();
-        let Some(m) = self.c.resolve_external_module_name_exported(spec, None) else { return Ok(None) };
         if name == "default" || m.exports().and_then(|table| table.lookup(name))
             .is_some_and(|s| !node::type_only_alias(self.c, s))
         {
             return Ok(None);
         }
-        let Some(t) = m.declarations().iter().copied()
-            .find(|x| x.kind() == Kind::SourceFile && !x.as_source_file_p().is_declaration_file())
-        else { return Ok(None) };
-        self.export_of(n, t.as_source_file_p(), name)
+        self.export_of(n, f, name)
     }
 
     /// Resolve explicit exports before stars. The checker supplies candidate
