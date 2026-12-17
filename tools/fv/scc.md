@@ -87,3 +87,44 @@ log their side effects across startup and repeated dynamic imports.
 Both Node and the linked executable must match the model's trace.
 These are finite tests. The proof obligations above still assume accurate
 inputs and the DFS property.
+
+## Synchronous reentry
+
+At a module body U, an already entered module X is still evaluating
+exactly when X has a dependency path to U. A path can have length zero.
+For example, if A imports B and B imports A, then B can finish its body
+while A is still evaluating. At A's body a synchronous CommonJS request
+for B must still fail.
+
+Assume a fresh, synchronous DFS forest with the correct dependency
+order. A component finishes immediately after its last body returns.
+Let F(X) be that finish time for the component of X.
+
+1. The first member R discovered in a component reaches all other
+   members by paths inside it. All those vertices are undiscovered on
+   entry to R, so they become descendants of R. Its exit time is F(X).
+2. On each edge X → Y, F(Y) ≤ F(X). For distinct components, if the
+   component of X is discovered first, DFS completes Y's component
+   before leaving the first member of X's. If Y's is discovered first
+   it must finish before X's can be discovered, since Y cannot reach X.
+   The inequality extends along paths.
+3. At U's body, F(U) is still in the future. If X reaches U, so is F(X).
+   Conversely, if X has been entered and F(X) has yet to occur, its R
+   is still on the DFS stack. U is R or a descendant of R. X thus reaches
+   U through R.
+
+If Y enters while X is active, the same argument gives F(Y) ≤ F(X).
+This nesting lets the compiler keep only the observable members on a
+stack and pop them together at their component's last body. The last
+body can belong to an unobserved member. This argument assumes a fresh
+walk without exceptions. Cache replay and exception unwinding require
+separate checks.
+
+Run [check_module_reentry.py](check_module_reentry.py) with Node 24 on
+PATH and a tsn compiler path, selecting `--backend forge` or `--backend c`.
+It generates all 64 directed three-vertex graphs without self-edges in a
+fixed dependency order, each at startup and under dynamic import. At
+each body a CommonJS bridge tries to load each entered module. The test
+checks all 992 calls and their order against reachability and Node,
+with and without GC stress. This finite check exercises the emitted
+code. It leaves asynchronous evaluation and arbitrary nesting open.
