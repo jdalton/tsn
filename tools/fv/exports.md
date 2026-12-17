@@ -70,6 +70,25 @@ python3 tools/fv/check_module_reads.py /path/to/tsn --backend forge
 python3 tools/fv/check_module_reads.py /path/to/tsn --backend c
 ```
 
+To exercise the bootstrapped driver and graph helper together, use the
+outputs of `tools/bootstrap-stage1.sh --graph`. Use absolute paths because
+the builds run in a temporary directory.
+
+```sh
+stages=/absolute/path/to/bootstrap-output
+TSN_CORE_BIN=/absolute/path/to/tsn TSN_MODULE_GRAPH_CHECK="$stages/graph3" \
+  python3 tools/fv/check_module_reads.py "$stages/tsn-stage3" --backend forge
+```
+
+Use `--backend c` to change the target of the generated program. The
+TypeScript driver still invokes the Rust compiler core. The checker
+requires a fresh link with the requested backend. When
+`TSN_MODULE_GRAPH_CHECK` is set, it also requires one successful edge
+check and one verified component certificate. The reported counts must
+cover at least the generated modules and import or re-export sites.
+Library modules can add to these totals, so counts alone cannot identify
+individual edges. The core compares the helper's edges with its own.
+
 The check generates a graph of ES modules. A path runs from the original
 source to an importer. Each letter adds one edge. S evaluates a default
 expression, L re-exports a local import, and R re-exports directly. L and R

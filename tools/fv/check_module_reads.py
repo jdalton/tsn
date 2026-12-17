@@ -9,8 +9,11 @@ the label of its input when evaluated. Reading a pending snapshot must throw.
 """
 import argparse
 import itertools
+import os
 from pathlib import Path
+import re
 import subprocess
+import sys
 import tempfile
 
 
@@ -96,6 +99,33 @@ def check(tool, output, matrix, names):
         raise SystemExit(1)
 
 
+def build(args, root, modules, requests):
+    # A fallback or cached executable can print the right values without
+    # exercising the implementation we meant to check.
+    result = subprocess.run(
+        [args.compiler.resolve(), 'build', '--no-cache', '-v', '--backend', args.backend,
+         'main.mts', '-o', 'main'], cwd=root, text=True, stderr=subprocess.PIPE, timeout=180)
+    if result.returncode:
+        sys.stderr.write(result.stderr)
+        raise SystemExit(result.returncode)
+    lines = result.stderr.splitlines()
+    linker = 'C' if args.backend == 'c' else 'forge'
+    links = [line for line in lines if line.startswith('tsn: linking ')]
+    if links != [f'tsn: linking ({linker} backend)'] or any(
+            line.startswith('tsn: up to date') for line in lines):
+        raise SystemExit(f'Expected one fresh {linker} link, got {links}')
+    if 'TSN_MODULE_GRAPH_CHECK' in os.environ:
+        edges = re.findall(r'^tsn: module graph cross-check passed \(files=(\d+), edges=(\d+)\)$',
+                           result.stderr, re.M)
+        ranks = re.findall(r'^tsn: verified module components \(modules=(\d+)\)$', result.stderr, re.M)
+        # The compiler can also include library modules.
+        if (len(edges) != 1 or len(ranks) != 1 or int(edges[0][0]) < modules
+                or int(edges[0][1]) < requests or int(ranks[0]) < modules):
+            raise SystemExit(f'Expected one checked graph covering at least {modules} modules '
+                             f'and {requests} requests, got {edges}, {ranks}')
+        print(f'Checked {edges[0][0]} files, {edges[0][1]} edges, {ranks[0]} module ranks')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('compiler', type=Path)
@@ -114,8 +144,11 @@ def main():
             return subprocess.check_output(cmd, cwd=work, text=True, timeout=180)
 
         check('node', run('node', 'main.mts'), matrix, names)
-        run(args.compiler.resolve(), 'build', '--no-cache', '--backend', args.backend,
-            'main.mts', '-o', 'main')
+        # Each path step requests source, main and its predecessor. Main
+        # imports all leaves and five fixed modules. start, view and fn
+        # each import one module. Count requests even for a repeated target.
+        requests = 3 * len(edges) + len(leaves) + 8
+        build(args, root, len(edges) + 5, requests)
         check(args.backend, run(root / 'main'), matrix, names)
 
 
