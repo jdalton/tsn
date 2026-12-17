@@ -10,6 +10,58 @@ pub fn native_ranks(edges: &[Vec<u32>]) -> Vec<usize> {
     ranks
 }
 
+/// A cyclic module is pending from DFS entry until its entire component
+/// finishes. A throw in this interval fails it, even after its own body
+/// returned. A sibling that hasn't been entered must remain untouched.
+/// Both positions index the existing postorder, with events before bodies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CycleEvent {
+    Enter { at: usize, member: usize },
+    Commit { at: usize, member: usize },
+}
+
+/// Recover entry points for a single lazy root. Edges leaving the plan
+/// point to startup dependencies already evaluated. An acyclic dependency
+/// always replays the same prefix down to the cached failure. Only cycles
+/// can have a different prefix when the next load walks from another root.
+pub fn cycle_events(edges: &[Vec<u32>], ranks: &[usize], order: &[usize]) -> Vec<CycleEvent> {
+    let Some(&root) = order.last() else { return vec![] };
+    let mut positions = rustc_hash::FxHashMap::default();
+    let mut bounds = rustc_hash::FxHashMap::default();
+    for (i, &v) in order.iter().enumerate() {
+        positions.insert(v, i);
+        bounds.entry(ranks[v]).or_insert((i, i)).1 = i;
+    }
+    let mut events = Vec::new();
+    let mut stack = vec![(root, false)];
+    let mut pending = Vec::new();
+    let mut seen = vec![false; order.len()];
+    let mut at = 0;
+    while let Some((v, exit)) = stack.pop() {
+        let Some(&member) = positions.get(&v) else { continue };
+        let rank = ranks[v];
+        let (first, last) = bounds[&rank];
+        if exit {
+            assert_eq!(at, member, "module evaluation order changed");
+            at += 1;
+            if member == last {
+                while pending.last().is_some_and(|&i| ranks[order[i]] == rank) {
+                    events.push(CycleEvent::Commit { at, member: pending.pop().unwrap() });
+                }
+            }
+        } else if !std::mem::replace(&mut seen[member], true) {
+            if first != last {
+                events.push(CycleEvent::Enter { at, member });
+                pending.push(member);
+            }
+            stack.push((v, true));
+            stack.extend(edges[v].iter().rev().map(|&w| (w as usize, false)));
+        }
+    }
+    assert_eq!(at, order.len());
+    events
+}
+
 // An increasing edge in DFS postorder points back to an ancestor. That
 // ancestor's hoisted functions can expose any later dependency in the span,
 // even an acyclic sibling. For instance B calls A.read() while A imports B
@@ -120,6 +172,71 @@ mod tests {
                     }));
                     assert_eq!(valid(&g, &r), expected, "{g:?} {r:?}");
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn pending_cycles_follow_reachability() {
+        use CycleEvent::{Commit, Enter};
+        // A failure can occur on entry (cached) or in a module body. At
+        // either point exactly the already entered cyclic modules with a
+        // path to the failing module must remember its failure.
+        fn visit(u: usize, g: &[Vec<u32>], seen: &mut [bool; 4], trace: &mut Vec<(usize, bool)>) {
+            if std::mem::replace(&mut seen[u], true) { return; }
+            trace.push((u, false));
+            for &v in &g[u] { visit(v as usize, g, seen, trace); }
+            trace.push((u, true));
+        }
+        for bits in 0..1usize << 12 {
+            let mut g = vec![vec![]; 4];
+            let mut reach = [[false; 4]; 4];
+            let mut bit = 1;
+            for u in 0..4 {
+                for v in 0..4 {
+                    if u == v { continue; }
+                    if bits & bit != 0 {
+                        g[u].push(v as u32);
+                        reach[u][v] = true;
+                    }
+                    bit <<= 1;
+                }
+            }
+            for k in 0..4 {
+                for u in 0..4 {
+                    for v in 0..4 { reach[u][v] |= reach[u][k] && reach[k][v]; }
+                }
+            }
+            let ranks = native_ranks(&g);
+            for root in 0..4 {
+                let mut trace = vec![];
+                visit(root, &g, &mut [false; 4], &mut trace);
+                let order: Vec<_> = trace.iter().filter_map(|&(u, body)| body.then_some(u)).collect();
+                let mut events = cycle_events(&g, &ranks, &order).into_iter().peekable();
+                let mut entered = [false; 4];
+                let mut pending = [false; 4];
+                let mut at = 0;
+                for (u, body) in trace {
+                    for v in 0..4 {
+                        assert_eq!(pending[v], entered[v] && reach[v][v] && reach[v][u], "{g:?} {root} {u} {body}");
+                    }
+                    if !body {
+                        entered[u] = true;
+                        if reach[u][u] {
+                            let member = order.iter().position(|&x| x == u).unwrap();
+                            assert_eq!(events.next(), Some(Enter { at, member }));
+                            pending[u] = true;
+                        }
+                        continue;
+                    }
+                    at += 1;
+                    while let Some(&Commit { at: end, member }) = events.peek() {
+                        if end != at { break; }
+                        assert!(std::mem::take(&mut pending[order[member]]));
+                        events.next();
+                    }
+                }
+                assert!(events.next().is_none() && !pending.contains(&true));
             }
         }
     }

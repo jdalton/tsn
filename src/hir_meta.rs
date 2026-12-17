@@ -48,6 +48,68 @@ fn e(k: EK) -> HExpr {
     HExpr { k, ty: HTy::Other }
 }
 
+fn assign(var: Var, value: EK) -> HStmt {
+    HStmt::Expr(e(EK::Assign(Place::Var(var), None, Box::new(e(value)))))
+}
+
+// Use the same private [reason] state as tsn2_eval_mods. The reason itself
+// can be undefined, true or false, all of which are ordinary flag states.
+fn replay_failure(flag: Var) -> HStmt {
+    let tag = e(EK::Unary(UnOp::Typeof, Box::new(e(EK::Read(flag)))));
+    let failed = e(EK::Bin(BinOp::StrictEq, Box::new(tag), Box::new(e(EK::Str("object".into())))));
+    let reason = e(EK::Get(Box::new(e(EK::Read(flag))), Key::Expr(Box::new(e(EK::Num(0.0))))));
+    HStmt::If(failed, vec![HStmt::Throw(reason, u32::MAX)], vec![])
+}
+
+// Keep contiguous runs in the compact evaluation table. A local cursor
+// records which entries were actually reached. Checking for a cached failure
+// precedes entering that member, so a replay fails only its pending callers.
+// One handler per plan keeps nesting independent of the size of a cycle.
+fn cyclic_eval(steps: &[ModStep], events: &[crate::module_components::CycleEvent], file: &str) -> Vec<HStmt> {
+    use crate::module_components::CycleEvent::{Commit, Enter};
+    let local = |key| Var::Local(super::shared::shared_id(file, key));
+    let cursor = local("evaluation cursor");
+    let err = local("evaluation error");
+    let saved = local("evaluation failure");
+    let mut body = Vec::new();
+    let mut catch = vec![HStmt::Let(saved, Some(e(EK::Array(vec![e(EK::Read(err))]))))];
+    let mut begin = vec![0; steps.len()];
+    let mut start = 0;
+    for (i, &event) in events.iter().enumerate() {
+        let (Enter { at, member } | Commit { at, member }) = event;
+        if steps[member].kind == ModEvalKind::Once { continue; }
+        if at > start {
+            body.push(HStmt::Expr(e(EK::EvalMods(steps[start..at].to_vec()))));
+            start = at;
+        }
+        let flag = Var::Module(steps[member].flag);
+        let next = i + 1;
+        match event {
+            Enter { .. } => {
+                body.push(replay_failure(flag));
+                begin[member] = next;
+            }
+            Commit { .. } => {
+                let cmp = |op, n: usize| Box::new(e(EK::Bin(op, Box::new(e(EK::Read(cursor))), Box::new(e(EK::Num(n as f64))))));
+                let pending = e(EK::Logical { and: true, a: cmp(BinOp::Ge, begin[member]), b: cmp(BinOp::Lt, next) });
+                catch.push(HStmt::If(pending, vec![assign(flag, EK::Read(saved))], vec![]));
+                // Nothing can throw between the commits of one component.
+                if at == steps.len() || matches!(events.get(next), Some(Commit { at: end, member: m })
+                    if *end == at && steps[*m].kind != ModEvalKind::Once)
+                {
+                    continue;
+                }
+            }
+        }
+        body.push(assign(cursor, EK::Num(next as f64)));
+    }
+    if start < steps.len() {
+        body.push(HStmt::Expr(e(EK::EvalMods(steps[start..].to_vec()))));
+    }
+    catch.push(HStmt::Throw(e(EK::Read(err)), u32::MAX));
+    vec![HStmt::Let(cursor, Some(e(EK::Num(0.0)))), HStmt::Try { body, catch: Some((Some(err), catch)), finally: None }]
+}
+
 /// `await` outside any function in `f` (top-level await).
 pub(crate) fn has_top_level_await(n: P<Node>) -> bool {
     if matches!(n.kind(), Kind::FunctionDeclaration | Kind::FunctionExpression | Kind::ArrowFunction | Kind::MethodDeclaration | Kind::Constructor | Kind::GetAccessor | Kind::SetAccessor | Kind::ClassDeclaration | Kind::ClassExpression) {
@@ -123,7 +185,7 @@ impl Lower<'_> {
     }
 
     /// lower_module: a module in `npm.guarded` runs its body once — `undefined` (not run) → `false` (running) → `true`
-    /// (done) in its "evaluated" flag — whether module order, a require() of an ES module or an import() runs it first.
+    /// (done) or [reason] (failed), whether startup, require() or import() runs it first.
     /// A CommonJS node guards its ES-module evaluation (load + export snapshot).
     pub(super) fn guard_init(&mut self, m: &mut Module) {
         let file = self.file.file_name().to_string();
@@ -131,14 +193,16 @@ impl Lower<'_> {
             return;
         }
         let flag = Var::Module(dyn_flag_id(&file));
+        let err = self.tmp(self.file.as_node(), "module initialization error");
         let wrap = |body: &mut Vec<HStmt>| {
-            let mut out = vec![
-                HStmt::If(e(EK::Bin(BinOp::StrictNe, Box::new(e(EK::Read(flag))), Box::new(e(EK::Undef)))), vec![HStmt::Return(None)], vec![]),
-                HStmt::Expr(e(EK::Assign(Place::Var(flag), None, Box::new(e(EK::Bool(false)))))),
+            let started = e(EK::Bin(BinOp::StrictNe, Box::new(e(EK::Read(flag))), Box::new(e(EK::Undef))));
+            let catch = vec![assign(flag, EK::Array(vec![e(EK::Read(err))])), HStmt::Throw(e(EK::Read(err)), u32::MAX)];
+            *body = vec![
+                HStmt::If(started, vec![replay_failure(flag), HStmt::Return(None)], vec![]),
+                assign(flag, EK::Bool(false)),
+                HStmt::Try { body: std::mem::take(body), catch: Some((Some(err), catch)), finally: None },
+                assign(flag, EK::Bool(true)),
             ];
-            out.append(body);
-            out.push(HStmt::Expr(e(EK::Assign(Place::Var(flag), None, Box::new(e(EK::Bool(true)))))));
-            *body = out;
         };
         if self.npm.is_cjs(self.file) {
             let id = super::cjs::esm_id(&file);
@@ -151,7 +215,7 @@ impl Lower<'_> {
     }
 
     /// Run the modules of `eval` that have not run (each once, through its "evaluated" flag), in order.
-    /// Emitted as one data-driven `EK::EvalMods` (rt/tsn2_exc.h `tsn2_eval_mods`) rather than per-module
+    /// Emitted as data-driven `EK::EvalMods` runs (rt/tsn2_exc.h `tsn2_eval_mods`) rather than per-module
     /// try/catch wrapper functions and O(N²) unrolled init calls (docs/REPORT-v2size.md §11).
     fn eval_graph(&mut self, n: P<Node>, what: &str, eval: &[P<SourceFile>]) -> Res<Vec<HStmt>> {
         let mut steps = Vec::with_capacity(eval.len());
@@ -172,6 +236,8 @@ impl Lower<'_> {
         }
         if steps.is_empty() {
             Ok(vec![])
+        } else if let Some(events) = self.npm.cycle_events.get(eval) {
+            Ok(cyclic_eval(&steps, events, eval.last().unwrap().file_name()))
         } else {
             Ok(vec![HStmt::Expr(e(EK::EvalMods(steps)))])
         }

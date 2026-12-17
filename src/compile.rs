@@ -408,10 +408,22 @@ fn prepare_hir(c: &mut Checker, entry: P<SourceFile>, program: &Program, check: 
     for (_, d) in loads() {
         if let npm::Dyn::Module { eval, .. } = d { mark(eval); }
     }
-    // D1 permits eager pure definitions in actual cycles only. A later
-    // sibling exposed through a hoisted function is outside that exception.
     let mut sizes = vec![0; ranks.len()];
     for &rank in &ranks { sizes[rank] += 1; }
+    // A flat postorder cannot tell us which cyclic callers were entered
+    // before an exception. Share the extra events across identical plans.
+    for (_, d) in loads() {
+        if let npm::Dyn::Module { eval, .. } = d
+            && eval.iter().any(|m| sizes[ranks[ids[m] as usize]] > 1 && !nodelib::is_lib_file(*m))
+            && !npm.cycle_events.contains_key(eval)
+        {
+            let plan: Vec<_> = eval.iter().map(|m| ids[m] as usize).collect();
+            let events = crate::module_components::cycle_events(&edges, &ranks, &plan);
+            npm.cycle_events.insert(eval.clone(), events);
+        }
+    }
+    // D1 permits eager pure definitions in actual cycles only. A later
+    // sibling exposed through a hoisted function is outside that exception.
     let siblings = order.iter().filter(|f| {
         let v = ids[*f] as usize;
         cyclic.contains(f.file_name()) && sizes[ranks[v]] == 1 && !edges[v].contains(&(v as u32))
