@@ -9,8 +9,8 @@
 //! a module with top-level await in the graph to run is
 //! not compiled, and the program stops there if the import() runs (npm::Dyn::Refused).
 //!
-//! `import.meta` (Node 24): `url`, `filename`, `dirname` and `import.meta.resolve("literal")`, all compile-time
-//! strings. The module's path is the real path of the file compiled (Node's is the file run; the same when the program
+//! `import.meta` (Node 24): `url`, `filename`, `dirname`, `main`, and `import.meta.resolve("literal")`, all compile-time
+//! constants. The module's path is the real path of the file compiled (Node's is the file run; the same when the program
 //! runs where it was compiled, as for CommonJS `__filename`, hir_cjs.rs). `import.meta` as a value (the object itself)
 //! and `import.meta.resolve` of a non-literal are refused.
 use super::*;
@@ -283,8 +283,9 @@ impl Lower<'_> {
                     "url" => EK::Str(file_url(&path)),
                     "filename" => EK::Str(path),
                     "dirname" => EK::Str(path.rsplit_once('/').map(|(d, _)| if d.is_empty() { "/" } else { d }).unwrap_or(".").to_string()),
+                    "main" => EK::Bool(self.file.file_name() == self.npm.entry),
                     "resolve" => return self.err(n, "import.meta.resolve other than called with a string literal"),
-                    // (`main` and anything else: not modelled)
+                    // (anything else: not modelled)
                     other => return self.err(n, &format!("import.meta.{other}")),
                 }))
             }

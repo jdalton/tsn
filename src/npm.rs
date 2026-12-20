@@ -322,8 +322,8 @@ pub fn uses_resolver_value(f: P<SourceFile>) -> bool {
     found
 }
 
-/// An ES module that uses its `import.meta` object other than by reading `import.meta.url` / `.filename` / `.dirname` or
-/// calling `import.meta.resolve(x)` (then those are compile-time constants): it gets a real object (hir_meta.rs).
+/// An ES module that uses its `import.meta` object other than by reading `import.meta.url` / `.filename` / `.dirname` /
+/// `.main` or calling `import.meta.resolve(x)` (then those are compile-time constants): it gets a real object (hir_meta.rs).
 pub fn uses_meta_object(f: P<SourceFile>) -> bool {
     if !f.text().contains("import.meta") {
         return false;
@@ -336,7 +336,7 @@ pub fn uses_meta_object(f: P<SourceFile>) -> bool {
         let constant = n.parent().is_some_and(|p| {
             p.kind() == Kind::PropertyAccessExpression
                 && match p.as_property_access_expression().name.text() {
-                    "url" | "filename" | "dirname" => !p.parent().is_some_and(|g| match g.kind() {
+                    "url" | "filename" | "dirname" | "main" => !p.parent().is_some_and(|g| match g.kind() {
                         Kind::BinaryExpression => g.as_binary_expression().left == p && is_assignment(g.as_binary_expression().operator_token.kind()),
                         Kind::DeleteExpression | Kind::PrefixUnaryExpression | Kind::PostfixUnaryExpression => true,
                         _ => false,
